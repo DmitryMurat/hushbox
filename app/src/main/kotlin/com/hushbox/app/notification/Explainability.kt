@@ -15,7 +15,7 @@ object Explainability {
 
     fun explain(vector: FeatureVector, weights: ClassifierWeightsEntity): List<FeatureContribution> =
         listOf(
-            FeatureContribution("важность канала у приложения", weights.wChannelImportance * vector.channelImportanceNorm),
+            FeatureContribution("важность канала", weights.wChannelImportance * vector.channelImportanceNorm),
             FeatureContribution("категория приложения", weights.wCategoryPrior * vector.categoryPrior),
             FeatureContribution("ваша обычная реакция на уведомления этого приложения", weights.wAffinity * vector.affinityNorm),
         ).sortedByDescending { abs(it.contribution) }
