@@ -70,7 +70,7 @@ fun MainScreen(
             modifier = modifier,
             topBar = {
                 TopAppBar(
-                    title = { Text("Debug") },
+                    title = { Text("Экран отладки") },
                     navigationIcon = {
                         IconButton(onClick = { showDebugScreen = false }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
