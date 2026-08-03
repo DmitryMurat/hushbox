@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Заглавная "H" (Hushbox) в безопасной зоне adaptive icon (66x66, отступ 21dp) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,27L40,27L40,81L30,81Z M68,27L78,27L78,81L68,81Z M30,49L78,49L78,59L30,59Z" />
+</vector>
