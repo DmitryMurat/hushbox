@@ -1,7 +1,6 @@
 package com.hushbox.app.notification
 
 import android.app.NotificationManager
-import android.content.pm.ApplicationInfo
 import com.hushbox.app.data.local.NotificationFeatureEntity
 
 /**
@@ -22,21 +21,9 @@ object NotificationClassifier {
             }
         }
 
-        return when (features.appCategory) {
-            ApplicationInfo.CATEGORY_SOCIAL,
-            ApplicationInfo.CATEGORY_GAME,
-            ApplicationInfo.CATEGORY_AUDIO,
-            ApplicationInfo.CATEGORY_VIDEO,
-            ApplicationInfo.CATEGORY_IMAGE,
-            ApplicationInfo.CATEGORY_NEWS,
-            -> Priority.LOW
-
-            ApplicationInfo.CATEGORY_PRODUCTIVITY,
-            ApplicationInfo.CATEGORY_MAPS,
-            ApplicationInfo.CATEGORY_ACCESSIBILITY,
-            -> Priority.IMPORTANT
-
-            else -> Priority.IMPORTANT // CATEGORY_UNDEFINED/null — нейтральный дефолт, лучше false positive, чем скрыть важное
+        return when {
+            categoryPrior(features.appCategory) < 0.0 -> Priority.LOW
+            else -> Priority.IMPORTANT // включая нейтральный приор (0.0) — лучше false positive, чем скрыть важное
         }
     }
 }
