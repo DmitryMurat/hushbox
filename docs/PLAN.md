@@ -2,7 +2,7 @@
 
 ## Контекст
 
-Есть черновой план в [NotifyHub.md](../../Claude/NotifyHub.md) (кодовое название NotifyHub заменено на **Hushbox**, т.к. исходное было занято): нативное Android-приложение, которое перехватывает уведомления через `NotificationListenerService`, классифицирует их по важности и показывает пользователю дайджест вместо потока шума. Задача — переосмыслить этот план: сохранить архитектуру перехвата (она корректна), но заменить самую дорогую и рискованную часть — «ML-модель on-device (TFLite, недели 5-6)» — на подход, который дешевле, быстрее и **реально обучается на поведении конкретного пользователя** (это заявленная цель, а не просто общая классификация по словарю).
+Есть черновой план в [NotifyHub.md](NotifyHub.md) (кодовое название NotifyHub заменено на **Hushbox**, т.к. исходное было занято): нативное Android-приложение, которое перехватывает уведомления через `NotificationListenerService`, классифицирует их по важности и показывает пользователю дайджест вместо потока шума. Задача — переосмыслить этот план: сохранить архитектуру перехвата (она корректна), но заменить самую дорогую и рискованную часть — «ML-модель on-device (TFLite, недели 5-6)» — на подход, который дешевле, быстрее и **реально обучается на поведении конкретного пользователя** (это заявленная цель, а не просто общая классификация по словарю).
 
 Проект greenfield — кода ещё нет, это чисто архитектурное решение перед началом разработки.
 
@@ -71,10 +71,33 @@
    **P3 — параллельно, не блокирует разработку, но нужно до релиза:**
    11. Черновик Privacy Policy и текста обоснования для Play Console (декларация Notification Listener permission) — можно готовить параллельно с кодом.
    12. Unit-тесты `NotificationDao`/`NotificationRepository` на in-memory Room.
-2. **Фаза 2 (неделя 3): Базовая классификация** — `ApplicationInfo.category` + `NotificationChannel.importance` + regex-правила вместо ручного словаря 200+ приложений. Быстрее исходной Фазы 2.
-3. **Фаза 3 (недели 4-5): Онлайн-персонализация** — замена TFLite-фазы. Сбор implicit-сигналов реакции, инкрементальная модель весов признаков, экран «почему это важно».
+2. **Фаза 2 (неделя 3): Базовая классификация + задел под Фазу 3** — `ApplicationInfo.category` + `NotificationChannel.importance` + regex-правила вместо ручного словаря 200+ приложений. Дополнительно закладывается фундамент под implicit-обучение Фазы 3: переход на reason-aware `onNotificationRemoved` (различение «открыл» vs «смахнул» через `REASON_CLICK`/`REASON_CANCEL`), таблица агрегатов поведения `app_affinity` (без использования в классификации — только сбор), и поле `channelId` в `notification_features` (задел под гранулярный словарь Фазы 4-5). Детализация по приоритету:
+
+   **P0 — извлечение признаков:**
+   1. `AppCategoryResolver` — обёртка над `PackageManager.getApplicationInfo(packageName, 0).category`; `CATEGORY_UNDEFINED` — частый, ожидаемый случай.
+   2. Извлечение `channelImportance` и `channelId` — `NotificationListenerService.getNotificationChannel(pkg, user, channelId)`, вызывается прямо в сервисе.
+   3. `SensitiveKeywordMatcher` — regex-правила (OTP/код/номер заказа).
+   4. `hourOfDay` — расчёт из `postedAt`.
+
+   **P1 — сборка признаков + запись в БД + задел под Фазу 3:**
+   5. `NotificationFeatureExtractor` (чистая функция) + поле `channelId` в `NotificationFeatureEntity`.
+   6. `NotificationRepository.saveFeatures(entity)` поверх уже существующего `NotificationFeatureDao.upsert`.
+   7. Вызов экстрактора и `saveFeatures` из `onNotificationPosted`.
+   8. Переход на `onNotificationRemoved(sbn, rankingMap, reason)` — маппинг в `NotificationEventType.OPENED`/`DISMISSED` (уже существуют в enum с Фазы 1, не использовались).
+   9. Таблица `app_affinity` (packageName, opens, dismissals, score, updatedAt) + инкрементальный DAO.
+   10. Repository-метод обновления `app_affinity` при записи `OPENED`/`DISMISSED`.
+
+   **P2 — правила классификации + проверка:**
+   11. `NotificationClassifier` — `NotificationFeatureEntity -> Priority` (CRITICAL/IMPORTANT/LOW) по category/channelImportance/keyword; `app_affinity` в вердикт **не подмешивается** — это задача Фазы 3.
+   12. Debug-экран: приоритет и `app_affinity.score` рядом с каждым уведомлением.
+   13. Unit-тесты: резолверы, классификатор, маппинг `reason → EventType`, инкрементальная логика `app_affinity`.
+
+   **P3 — задокументировать/отложить:**
+   14. Известное ограничение `CATEGORY_UNDEFINED` — в README.
+   15. Явный редактируемый словарь — **перенесён в Фазу 4-5**.
+3. **Фаза 3 (недели 4-5): Онлайн-персонализация** — замена TFLite-фазы. Использование накопленных в Фазе 2 `app_affinity`/`notification_events` для адаптивного приоритета, инкрементальная модель весов признаков, экран «почему это важно».
 4. **Фаза 4 (недели 6-7): Дайджест и статистика** — как в исходном плане, графики на Vico.
-5. **Фаза 5 (неделя 7-8): Полировка и релиз** — без проксирования actions; явный чек-лист Play Console декларации для Notification Listener permission.
+5. **Фаза 5 (неделя 7-8): Полировка и релиз** — без проксирования actions; явный чек-лист Play Console декларации для Notification Listener permission. Сюда же — явный редактируемый словарь приоритетов: пользователь помечает важность на уровне приложения **и отдельно на уровне канала** (например, «Сбербанк: платежи — важно, промо — неважно»), используя `channelId`, накопленный с Фазы 2, и/или живой список каналов через `getNotificationChannels(pkg, user)`.
 
 ## Команда и бюджет
 

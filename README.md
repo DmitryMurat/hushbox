@@ -2,7 +2,7 @@
 
 Нативное Android-приложение, которое перехватывает уведомления через `NotificationListenerService`,
 классифицирует их по важности и учится на реакциях пользователя, чтобы показывать только то,
-что действительно важно. Полный план — [PLAN.md](PLAN.md), архитектурные решения — [ARCHITECTURE.md](ARCHITECTURE.md).
+что действительно важно. Полный план — [docs/PLAN.md](docs/PLAN.md), архитектурные решения — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Статус
 
@@ -33,11 +33,11 @@
   разрешения. Штатного программного обхода нет — единственное решение уровня приложения:
   экран с инструкцией добавить Hushbox в автозапуск / исключения battery-оптимизации для
   конкретного вендора. Это в бэклоге, не блокирует MVP.
-- Сервис работает в основном процессе приложения (архитектурное решение, см. ARCHITECTURE.md,
+- Сервис работает в основном процессе приложения (архитектурное решение, см. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
   п. 4) — краш UI теоретически может задеть сервис, отдельная изоляция не реализована в MVP.
 
 ## Приватность
 
 Вся обработка происходит on-device, сетевого слоя в MVP нет (ни `INTERNET`-permission, ни
-сетевого клиента). См. [PRIVACY_POLICY.md](PRIVACY_POLICY.md) — черновик для декларации в Google
-Play Console (Notification Listener permission требует отдельного обоснования и Privacy Policy).
+сетевого клиента). См. [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) — черновик для декларации
+в Google Play Console (Notification Listener permission требует отдельного обоснования и Privacy Policy).
