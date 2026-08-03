@@ -3,6 +3,23 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+      Package visibility (Android 11+, API 30): без этого PackageManager видит чужие пакеты
+      только пока у них есть активное уведомление (система выдаёт временную неявную видимость
+      NotificationListenerService на время жизни уведомления). Как только пользователь открывает
+      или смахивает уведомление, эта временная видимость пропадает, и getApplicationIcon()/
+      getApplicationInfo() для этого пакета начинают бросать NameNotFoundException — именно
+      поэтому иконка в списке переставала показываться после взаимодействия с уведомлением.
+      LAUNCHER-intent покрывает все обычные пользовательские приложения (источник почти всех
+      уведомлений); не требует обоснования в Play Console, в отличие от QUERY_ALL_PACKAGES.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".HushboxApp"
         android:allowBackup="true"
