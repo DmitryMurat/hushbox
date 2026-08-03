@@ -39,7 +39,8 @@ class NotificationListViewModel @Inject constructor(
         val pinnedByPackage = appSettings.associateBy { it.packageName }
         val weights = repository.getWeights()
         list.map {
-            it.toListItem(weights, affinityByPackage[it.packageName]?.score, pinnedByPackage[it.packageName]?.pinnedPriority)
+            val affinity = affinityByPackage[it.packageName]
+            it.toListItem(weights, affinity?.score, affinity?.dismissals ?: 0, pinnedByPackage[it.packageName]?.pinnedPriority)
         }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -47,6 +48,7 @@ class NotificationListViewModel @Inject constructor(
     private suspend fun NotificationEntity.toListItem(
         weights: ClassifierWeightsEntity,
         affinityScore: Double?,
+        dismissals: Int,
         pinnedPriority: Priority?,
     ): NotificationListItem {
         val features = repository.getFeatures(id)
@@ -61,13 +63,13 @@ class NotificationListViewModel @Inject constructor(
             )
         }
 
-        val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority)
+        val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority, dismissals)
         val reasons = if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
         } else {
-            val vector = NotificationFeatureVector.from(features, affinityScore)
+            val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
             Explainability.topReasons(vector, weights)
         }
         return NotificationListItem(

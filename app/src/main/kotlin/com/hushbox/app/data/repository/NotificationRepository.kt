@@ -82,8 +82,8 @@ class NotificationRepositoryImpl @Inject constructor(
 
         // Онлайн-обучение (Фаза 3): один шаг SGD на признаках этого уведомления.
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val affinityScore = appAffinityDao.find(packageName)?.score
-        val vector = NotificationFeatureVector.from(features, affinityScore)
+        val affinity = appAffinityDao.find(packageName)
+        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)
     }

@@ -14,11 +14,25 @@ data class FeatureVector(
     val affinityNorm: Double,
 )
 
+/** Сколько смахиваний конкретного приложения нужно накопить, прежде чем шумная категория
+ *  (соцсети/игры/медиа/новости, см. [categoryPrior]) начнёт понижать его приоритет. До этого
+ *  порога новое приложение получает нейтральный приор — первое же уведомление не должно
+ *  сразу прятаться в "Общие" только из-за декларированной категории. */
+private const val MIN_DISMISSALS_FOR_NEGATIVE_CATEGORY_PRIOR = 2
+
 object NotificationFeatureVector {
-    fun from(features: NotificationFeatureEntity, affinityScore: Double?): FeatureVector = FeatureVector(
-        bias = 1.0,
-        channelImportanceNorm = features.channelImportance?.let { it / 5.0 } ?: 0.5,
-        categoryPrior = categoryPrior(features.appCategory),
-        affinityNorm = affinityScore ?: 0.5,
-    )
+    fun from(features: NotificationFeatureEntity, affinityScore: Double?, dismissals: Int = 0): FeatureVector {
+        val rawCategoryPrior = categoryPrior(features.appCategory)
+        val gatedCategoryPrior = if (rawCategoryPrior < 0.0 && dismissals < MIN_DISMISSALS_FOR_NEGATIVE_CATEGORY_PRIOR) {
+            0.0
+        } else {
+            rawCategoryPrior
+        }
+        return FeatureVector(
+            bias = 1.0,
+            channelImportanceNorm = features.channelImportance?.let { it / 5.0 } ?: 0.5,
+            categoryPrior = gatedCategoryPrior,
+            affinityNorm = affinityScore ?: 0.5,
+        )
+    }
 }

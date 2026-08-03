@@ -23,11 +23,12 @@ object NotificationClassifier {
         weights: ClassifierWeightsEntity,
         affinityScore: Double?,
         pinnedPriority: Priority? = null,
+        dismissals: Int = 0,
     ): Priority {
         if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
 
-        val vector = NotificationFeatureVector.from(features, affinityScore)
+        val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
         val score = OnlineLogisticRegression.predict(vector, weights)
         return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
     }

@@ -24,12 +24,31 @@ class NotificationFeatureVectorTest {
     }
 
     @Test
-    fun `categoryPrior delegates to the shared categoryPrior bucket function`() {
-        val social = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL), affinityScore = null)
-        assertEquals(categoryPrior(ApplicationInfo.CATEGORY_SOCIAL), social.categoryPrior, 0.0001)
+    fun `positive categoryPrior delegates to the shared categoryPrior bucket function`() {
+        val productivity = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY), affinityScore = null)
+        assertEquals(categoryPrior(ApplicationInfo.CATEGORY_PRODUCTIVITY), productivity.categoryPrior, 0.0001)
 
         val undefined = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_UNDEFINED), affinityScore = null)
         assertEquals(0.0, undefined.categoryPrior, 0.0001)
+    }
+
+    @Test
+    fun `negative categoryPrior is gated until the app has been dismissed a few times`() {
+        // Первое уведомление шумной категории (соцсети/игры/медиа/новости) не должно сразу
+        // прятаться из-за категории — нужно накопить несколько смахиваний этого приложения.
+        val freshApp = NotificationFeatureVector.from(
+            feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
+            affinityScore = null,
+            dismissals = 0,
+        )
+        assertEquals(0.0, freshApp.categoryPrior, 0.0001)
+
+        val repeatedlyDismissed = NotificationFeatureVector.from(
+            feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
+            affinityScore = null,
+            dismissals = 2,
+        )
+        assertEquals(categoryPrior(ApplicationInfo.CATEGORY_SOCIAL), repeatedlyDismissed.categoryPrior, 0.0001)
     }
 
     @Test

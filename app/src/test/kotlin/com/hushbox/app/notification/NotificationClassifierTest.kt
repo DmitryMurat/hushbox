@@ -50,12 +50,26 @@ class NotificationClassifierTest {
     @Test
     fun `default weights fall back to app category when channel importance is unknown`() {
         assertEquals(
-            Priority.LOW,
-            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL),
-        )
-        assertEquals(
             Priority.IMPORTANT,
             classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY),
+        )
+    }
+
+    @Test
+    fun `noisy category does not demote a fresh app on its first notification`() {
+        // Приложение без накопленной статистики (0 смахиваний) не должно сразу падать в LOW
+        // только из-за декларированной категории — иначе оно "прячется" с первого показа.
+        assertEquals(
+            Priority.IMPORTANT,
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL, dismissals = 0),
+        )
+    }
+
+    @Test
+    fun `noisy category demotes the app once it has been dismissed a few times`() {
+        assertEquals(
+            Priority.LOW,
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL, dismissals = 2),
         )
     }
 
@@ -118,10 +132,12 @@ class NotificationClassifierTest {
     private fun classify(
         appCategory: Int? = null,
         channelImportance: Int? = null,
+        dismissals: Int = 0,
     ): Priority = NotificationClassifier.classify(
         feature(appCategory = appCategory, channelImportance = channelImportance),
         defaultWeights,
         affinityScore = null,
+        dismissals = dismissals,
     )
 
     private fun feature(
