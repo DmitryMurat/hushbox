@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,14 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.notification.Priority
 
 private fun emptyStateText(priority: Priority, showAll: Boolean): String = when {
@@ -112,19 +112,18 @@ fun TabNotificationScreen(
 private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, onReclassifyClick: () -> Unit) {
     val notification = item.notification
     val context = LocalContext.current
-    val iconBitmap = remember(notification.packageName) {
-        runCatching {
-            context.packageManager.getApplicationIcon(notification.packageName).toBitmap().asImageBitmap()
-        }.getOrNull()
+    var iconBitmap by remember(notification.packageName) {
+        mutableStateOf(AppIconCache.peekIcon(notification.packageName))
+    }
+    var appLabel by remember(notification.packageName) {
+        mutableStateOf(AppIconCache.peekLabel(notification.packageName) ?: notification.packageName)
+    }
+    LaunchedEffect(notification.packageName) {
+        iconBitmap = AppIconCache.icon(context, notification.packageName)
+        appLabel = AppIconCache.label(context, notification.packageName)
     }
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-    }
-    val appLabel = remember(notification.packageName) {
-        runCatching {
-            val pm = context.packageManager
-            pm.getApplicationLabel(pm.getApplicationInfo(notification.packageName, 0)).toString()
-        }.getOrDefault(notification.packageName)
     }
 
     Card(
@@ -136,8 +135,9 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
         Box {
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
                 Box {
-                    if (iconBitmap != null) {
-                        Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+                    val icon = iconBitmap
+                    if (icon != null) {
+                        Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(40.dp))
                     } else {
                         // Не удалось получить иконку приложения (например, package visibility на Android
                         // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
@@ -215,36 +215,37 @@ private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
             Column(modifier = Modifier.padding(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = appLabel,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 48.dp),
                     )
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
                         Icon(Icons.Filled.Close, contentDescription = "Отмена")
                     }
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                 ) {
                     ReclassifyOption(
                         Icons.Filled.Notifications,
-                        contentDescription = "Важное",
+                        label = "Важное",
                         selected = currentPriority == Priority.IMPORTANT,
                         onClick = { onSelect(Priority.IMPORTANT) },
                     )
                     ReclassifyOption(
                         Icons.Filled.Inbox,
-                        contentDescription = "Общее",
+                        label = "Общее",
                         selected = currentPriority == Priority.LOW,
                         onClick = { onSelect(Priority.LOW) },
                     )
                     ReclassifyOption(
                         Icons.Filled.Adjust,
-                        contentDescription = "Автоматически",
+                        label = "Автоматически",
                         selected = currentPriority == null,
                         onClick = { onSelect(null) },
                     )
@@ -255,13 +256,22 @@ private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -
 }
 
 @Composable
-private fun ReclassifyOption(icon: ImageVector, contentDescription: String, selected: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
+private fun ReclassifyOption(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick).padding(4.dp),
+    ) {
         Icon(
             icon,
-            contentDescription = contentDescription,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(28.dp),
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(28.dp).padding(bottom = 4.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
         )
     }
 }

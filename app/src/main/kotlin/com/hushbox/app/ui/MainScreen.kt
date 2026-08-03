@@ -153,6 +153,9 @@ fun MainScreen(
     ) { paddingValues ->
         HorizontalPager(
             state = pagerState,
+            // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
+            // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
+            beyondViewportPageCount = 1,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
