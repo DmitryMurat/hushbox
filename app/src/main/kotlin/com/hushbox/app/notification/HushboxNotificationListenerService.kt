@@ -7,6 +7,7 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
+import com.hushbox.app.di.TimeProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -14,12 +15,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     private lateinit var repository: NotificationRepository
     private lateinit var applicationScope: CoroutineScope
+    private lateinit var timeProvider: TimeProvider
 
     override fun onCreate() {
         super.onCreate()
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
         repository = entryPoint.notificationRepository()
         applicationScope = entryPoint.applicationScope()
+        timeProvider = entryPoint.timeProvider()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -44,6 +47,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        // Обработка удаления/прочтения — часть P2, здесь пока не реализована.
+        applicationScope.launch {
+            repository.recordEventForKey(
+                notificationKey = sbn.key,
+                eventType = NotificationEventType.REMOVED,
+                timestamp = timeProvider.nowMillis(),
+            )
+        }
     }
 }

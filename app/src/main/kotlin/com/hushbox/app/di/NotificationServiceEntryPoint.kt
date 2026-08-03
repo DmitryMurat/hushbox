@@ -20,6 +20,8 @@ interface NotificationServiceEntryPoint {
     @ApplicationScope
     fun applicationScope(): CoroutineScope
 
+    fun timeProvider(): TimeProvider
+
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =
             EntryPoints.get(context.applicationContext, NotificationServiceEntryPoint::class.java)
