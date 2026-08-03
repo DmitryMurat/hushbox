@@ -22,6 +22,7 @@ data class NotificationListItem(
     val priority: Priority,
     val affinityScore: Double?,
     val reasons: List<String>,
+    val isPinned: Boolean,
 )
 
 @HiltViewModel
@@ -39,23 +40,46 @@ class NotificationListViewModel @Inject constructor(
     private suspend fun NotificationEntity.toListItem(weights: ClassifierWeightsEntity): NotificationListItem {
         val features = repository.getFeatures(id)
         val affinityScore = repository.getAffinity(packageName)?.score
+        val pinnedPriority = repository.getPinnedPriority(packageName)
 
         if (features == null) {
-            return NotificationListItem(notification = this, priority = Priority.IMPORTANT, affinityScore = affinityScore, reasons = emptyList())
+            return NotificationListItem(
+                notification = this,
+                priority = pinnedPriority ?: Priority.IMPORTANT,
+                affinityScore = affinityScore,
+                reasons = emptyList(),
+                isPinned = pinnedPriority != null,
+            )
         }
 
-        val priority = NotificationClassifier.classify(features, weights, affinityScore)
-        val reasons = if (features.hasSensitiveKeyword) {
+        val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority)
+        val reasons = if (pinnedPriority != null) {
+            listOf("Задано вручную")
+        } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
         } else {
             val vector = NotificationFeatureVector.from(features, affinityScore)
             Explainability.topReasons(vector, weights)
         }
-        return NotificationListItem(notification = this, priority = priority, affinityScore = affinityScore, reasons = reasons)
+        return NotificationListItem(
+            notification = this,
+            priority = priority,
+            affinityScore = affinityScore,
+            reasons = reasons,
+            isPinned = pinnedPriority != null,
+        )
     }
 
     fun markRead(item: NotificationListItem) {
         viewModelScope.launch { repository.markRead(item.notification.id) }
+    }
+
+    fun setPinnedPriority(packageName: String, priority: Priority) {
+        viewModelScope.launch { repository.setPinnedPriority(packageName, priority, System.currentTimeMillis()) }
+    }
+
+    fun clearPinnedPriority(packageName: String) {
+        viewModelScope.launch { repository.clearPinnedPriority(packageName) }
     }
 
     fun clearAllEvents() {

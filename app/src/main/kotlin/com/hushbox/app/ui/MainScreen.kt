@@ -151,6 +151,13 @@ fun MainScreen(
                 viewModel.markRead(item)
                 launchApp(context, item.notification.packageName)
             },
+            onReclassify = { packageName, priority ->
+                if (priority == null) {
+                    viewModel.clearPinnedPriority(packageName)
+                } else {
+                    viewModel.setPinnedPriority(packageName, priority)
+                }
+            },
         )
     }
 

@@ -2,6 +2,8 @@ package com.hushbox.app.data.repository
 
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppSettingsDao
+import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationDao
@@ -13,6 +15,7 @@ import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.OnlineLogisticRegression
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,6 +35,10 @@ interface NotificationRepository {
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
     suspend fun markRead(notificationId: Long)
 
+    suspend fun getPinnedPriority(packageName: String): Priority?
+    suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long)
+    suspend fun clearPinnedPriority(packageName: String)
+
     /** Удаляет все уведомления; связанные события и признаки удаляются каскадом. */
     suspend fun clearAll()
 }
@@ -43,6 +50,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationFeatureDao: NotificationFeatureDao,
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
+    private val appSettingsDao: AppSettingsDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -90,6 +98,14 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
+
+    override suspend fun getPinnedPriority(packageName: String): Priority? =
+        appSettingsDao.find(packageName)?.pinnedPriority
+
+    override suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long) =
+        appSettingsDao.upsert(AppSettingsEntity(packageName = packageName, pinnedPriority = priority, updatedAt = timestamp))
+
+    override suspend fun clearPinnedPriority(packageName: String) = appSettingsDao.clear(packageName)
 
     override suspend fun clearAll() = notificationDao.deleteAll()
 }

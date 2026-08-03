@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
@@ -40,4 +41,7 @@ object DatabaseModule {
 
     @Provides
     fun provideClassifierWeightsDao(db: AppDatabase): ClassifierWeightsDao = db.classifierWeightsDao()
+
+    @Provides
+    fun provideAppSettingsDao(db: AppDatabase): AppSettingsDao = db.appSettingsDao()
 }

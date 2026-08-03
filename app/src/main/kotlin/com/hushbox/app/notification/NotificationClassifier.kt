@@ -4,6 +4,10 @@ import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 
 /**
+ * `pinnedPriority` — ручной оверрайд пользователя по пакету (см. `AppSettingsEntity`), проверяется
+ * первым и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в
+ * `NotificationRepository.recordEventForKey` продолжает обучаться на реальных open/dismiss как обычно.
+ *
  * `hasSensitiveKeyword` — жёсткий оверрайд в CRITICAL **вне обучаемой модели**: продуктовое
  * решение, коды подтверждения не должны пропадать из-за персонализации, даже если пользователь
  * массово смахивает уведомления этого приложения. Иначе — [OnlineLogisticRegression.predict]
@@ -18,7 +22,9 @@ object NotificationClassifier {
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
         affinityScore: Double?,
+        pinnedPriority: Priority? = null,
     ): Priority {
+        if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
 
         val vector = NotificationFeatureVector.from(features, affinityScore)

@@ -2,8 +2,7 @@ package com.hushbox.app.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,9 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,9 +63,10 @@ fun TabNotificationScreen(
     showAll: Boolean,
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
+    onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
 ) {
     val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
-    var reasonsDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
+    var reclassifyDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
         if (filtered.isEmpty()) {
@@ -79,21 +81,27 @@ fun TabNotificationScreen(
                     NotificationCard(
                         item,
                         onClick = { onCardClick(item) },
-                        onLongClick = { reasonsDialogFor = item },
+                        onReclassifyClick = { reclassifyDialogFor = item },
                     )
                 }
             }
         }
     }
 
-    reasonsDialogFor?.let { item ->
-        ReasonsDialog(item = item, onDismiss = { reasonsDialogFor = null })
+    reclassifyDialogFor?.let { item ->
+        ReclassifyDialog(
+            item = item,
+            onSelect = { newPriority ->
+                onReclassify(item.notification.packageName, newPriority)
+                reclassifyDialogFor = null
+            },
+            onDismiss = { reclassifyDialogFor = null },
+        )
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, onReclassifyClick: () -> Unit) {
     val notification = item.notification
     val context = LocalContext.current
     val iconBitmap = remember(notification.packageName) {
@@ -109,59 +117,80 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .clickable(onClick = onClick),
     ) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            Box {
-                if (iconBitmap != null) {
-                    Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
-                } else {
-                    // Не удалось получить иконку приложения (например, package visibility на Android
-                    // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
-                    Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
+        Box {
+            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+                Box {
+                    if (iconBitmap != null) {
+                        Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+                    } else {
+                        // Не удалось получить иконку приложения (например, package visibility на Android
+                        // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
+                        Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
+                    }
+                    if (!notification.isRead) {
+                        Icon(
+                            Icons.Filled.Circle,
+                            contentDescription = "Непрочитано",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(12.dp)
+                                .align(Alignment.TopEnd)
+                                .clip(CircleShape),
+                        )
+                    }
                 }
-                if (!notification.isRead) {
-                    Icon(
-                        Icons.Filled.Circle,
-                        contentDescription = "Непрочитано",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(12.dp)
-                            .align(Alignment.TopEnd)
-                            .clip(CircleShape),
+                Column(modifier = Modifier.padding(start = 12.dp, end = 32.dp).weight(1f)) {
+                    Text(
+                        text = notification.title ?: "(без заголовка)",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Text(text = relativeTime.toString(), style = MaterialTheme.typography.labelSmall)
+                    Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(
-                    text = notification.title ?: "(без заголовка)",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            IconButton(onClick = onReclassifyClick, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(
+                    Icons.Filled.Tune,
+                    contentDescription = "Изменить важность",
+                    tint = if (item.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(text = relativeTime.toString(), style = MaterialTheme.typography.labelSmall)
-                Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
 
 @Composable
-private fun ReasonsDialog(item: NotificationListItem, onDismiss: () -> Unit) {
+private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Почему это важно") },
+        title = { Text("Изменить важность") },
         text = {
-            if (item.reasons.isEmpty()) {
-                Text("Нет данных для объяснения.")
-            } else {
-                Column {
-                    item.reasons.forEach { reason -> Text("• $reason") }
-                }
+            Column {
+                Text(
+                    "Приложение: ${item.notification.packageName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                ReclassifyOption("Критичное", onClick = { onSelect(Priority.CRITICAL) })
+                ReclassifyOption("Важное", onClick = { onSelect(Priority.IMPORTANT) })
+                ReclassifyOption("Общее", onClick = { onSelect(Priority.LOW) })
+                ReclassifyOption("Автоматически", onClick = { onSelect(null) })
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Понятно") }
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
         },
     )
+}
+
+@Composable
+private fun ReclassifyOption(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(label, modifier = Modifier.fillMaxWidth())
+    }
 }
