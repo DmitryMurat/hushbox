@@ -1,6 +1,7 @@
 package com.hushbox.app.notification
 
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
@@ -73,13 +74,29 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+    override fun onNotificationRemoved(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap,
+        reason: Int,
+    ) {
         applicationScope.launch {
             repository.recordEventForKey(
                 notificationKey = sbn.key,
-                eventType = NotificationEventType.REMOVED,
+                eventType = removalReasonToEventType(reason),
                 timestamp = timeProvider.nowMillis(),
             )
         }
     }
+}
+
+/**
+ * Без `reason` Android не даёт различить «пользователь открыл» (`REASON_CLICK`) и «пользователь
+ * смахнул» (`REASON_CANCEL`) — а без этого различения implicit-обучение в Фазе 3 нереализуемо.
+ * Остальные reason-коды (приложение само убрало уведомление, канал забанен и т.п.) не несут
+ * сигнала о намерении пользователя — пишем как раньше обобщённый `REMOVED`.
+ */
+internal fun removalReasonToEventType(reason: Int): NotificationEventType = when (reason) {
+    NotificationListenerService.REASON_CLICK -> NotificationEventType.OPENED
+    NotificationListenerService.REASON_CANCEL -> NotificationEventType.DISMISSED
+    else -> NotificationEventType.REMOVED
 }
