@@ -2,6 +2,8 @@ package com.hushbox.app.data.repository
 
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.ClassifierWeightsDao
+import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -9,6 +11,8 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.notification.NotificationFeatureVector
+import com.hushbox.app.notification.OnlineLogisticRegression
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,6 +28,8 @@ interface NotificationRepository {
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
     suspend fun getAffinity(packageName: String): AppAffinityEntity?
+    suspend fun getWeights(): ClassifierWeightsEntity
+    suspend fun saveWeights(entity: ClassifierWeightsEntity)
 }
 
 @Singleton
@@ -32,6 +38,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationEventDao: NotificationEventDao,
     private val notificationFeatureDao: NotificationFeatureDao,
     private val appAffinityDao: AppAffinityDao,
+    private val classifierWeightsDao: ClassifierWeightsDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -50,18 +57,21 @@ class NotificationRepositoryImpl @Inject constructor(
             ),
         )
 
-        // app_affinity — только задел под Фазу 3, здесь лишь собирается, в классификации не используется.
-        when (eventType) {
-            NotificationEventType.OPENED -> {
-                val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
-                appAffinityDao.incrementOpen(packageName, timestamp)
-            }
-            NotificationEventType.DISMISSED -> {
-                val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
-                appAffinityDao.incrementDismiss(packageName, timestamp)
-            }
-            else -> Unit
+        val label = when (eventType) {
+            NotificationEventType.OPENED -> 1
+            NotificationEventType.DISMISSED -> 0
+            else -> return
         }
+
+        val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
+        if (label == 1) appAffinityDao.incrementOpen(packageName, timestamp) else appAffinityDao.incrementDismiss(packageName, timestamp)
+
+        // Онлайн-обучение (Фаза 3): один шаг SGD на признаках этого уведомления.
+        val features = notificationFeatureDao.findFor(notificationId) ?: return
+        val affinityScore = appAffinityDao.find(packageName)?.score
+        val vector = NotificationFeatureVector.from(features, affinityScore)
+        val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
+        saveWeights(updatedWeights)
     }
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
@@ -70,4 +80,8 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationFeatureDao.findFor(notificationId)
 
     override suspend fun getAffinity(packageName: String): AppAffinityEntity? = appAffinityDao.find(packageName)
+
+    override suspend fun getWeights(): ClassifierWeightsEntity = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
+
+    override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
 }

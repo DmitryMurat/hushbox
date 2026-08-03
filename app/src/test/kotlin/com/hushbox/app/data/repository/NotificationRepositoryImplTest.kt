@@ -3,12 +3,15 @@ package com.hushbox.app.data.repository
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,6 +35,7 @@ class NotificationRepositoryImplTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             database.appAffinityDao(),
+            database.classifierWeightsDao(),
         )
     }
 
@@ -90,6 +94,43 @@ class NotificationRepositoryImplTest {
         repository.recordEventForKey("key-1", NotificationEventType.POSTED, timestamp = 4_000)
 
         assertEquals(null, database.appAffinityDao().find("com.example.app"))
+    }
+
+    @Test
+    fun `recordEventForKey updates classifier weights when features exist`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = null,
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val before = repository.getWeights()
+
+        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
+
+        val after = repository.getWeights()
+        assertNotEquals(before.wBias, after.wBias, 0.0)
+        assertEquals(4_000L, after.updatedAt)
+    }
+
+    @Test
+    fun `recordEventForKey leaves weights untouched when no features were saved`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val before = repository.getWeights()
+
+        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
+
+        assertEquals(before, repository.getWeights())
+    }
+
+    @Test
+    fun `getWeights returns DEFAULT before any personalization happened`() = runTest {
+        assertEquals(ClassifierWeightsEntity.DEFAULT.copy(updatedAt = 0L), repository.getWeights().copy(updatedAt = 0L))
     }
 
     @Test
