@@ -3,7 +3,7 @@ package com.hushbox.app.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
@@ -77,7 +77,7 @@ fun MainScreen(
                     title = { Text("Hushbox") },
                     actions = {
                         IconButton(onClick = { showDebugScreen = true }) {
-                            Icon(Icons.Filled.Build, contentDescription = "Debug-экран")
+                            Icon(Icons.Filled.Handyman, contentDescription = "Debug-экран")
                         }
                     },
                 )
