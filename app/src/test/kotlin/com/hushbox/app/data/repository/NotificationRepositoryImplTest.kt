@@ -7,6 +7,7 @@ import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -153,6 +154,42 @@ class NotificationRepositoryImplTest {
         val all = repository.observeAll().first()
         assertEquals(1, all.size)
         assertEquals("key-1", all.single().notificationKey)
+    }
+
+    @Test
+    fun `getPinnedPriority returns null before any override was set`() = runTest {
+        assertEquals(null, repository.getPinnedPriority("com.example.app"))
+    }
+
+    @Test
+    fun `setPinnedPriority makes getPinnedPriority return the pinned value`() = runTest {
+        repository.setPinnedPriority("com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        assertEquals(Priority.IMPORTANT, repository.getPinnedPriority("com.example.app"))
+    }
+
+    @Test
+    fun `setPinnedPriority overwrites a previously pinned value for the same package`() = runTest {
+        repository.setPinnedPriority("com.example.app", Priority.LOW, timestamp = 1_000)
+        repository.setPinnedPriority("com.example.app", Priority.CRITICAL, timestamp = 2_000)
+
+        assertEquals(Priority.CRITICAL, repository.getPinnedPriority("com.example.app"))
+    }
+
+    @Test
+    fun `clearPinnedPriority resets getPinnedPriority back to null`() = runTest {
+        repository.setPinnedPriority("com.example.app", Priority.LOW, timestamp = 1_000)
+
+        repository.clearPinnedPriority("com.example.app")
+
+        assertEquals(null, repository.getPinnedPriority("com.example.app"))
+    }
+
+    @Test
+    fun `pinned priority is scoped per package`() = runTest {
+        repository.setPinnedPriority("com.example.app", Priority.LOW, timestamp = 1_000)
+
+        assertEquals(null, repository.getPinnedPriority("com.example.other"))
     }
 
     private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(

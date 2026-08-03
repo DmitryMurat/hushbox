@@ -69,6 +69,36 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `pinned priority overrides weights-based classification`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = null),
+        )
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = Priority.IMPORTANT),
+        )
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = Priority.CRITICAL),
+        )
+    }
+
+    @Test
+    fun `pinned priority wins even over the sensitive keyword override`() {
+        // Осознанное решение: если пользователь явно закрепил приложение как "Общее", даже
+        // похожие на OTP уведомления этого приложения не должны продолжать всплывать как CRITICAL.
+        val features = feature(hasSensitiveKeyword = true)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = Priority.LOW),
+        )
+    }
+
+    @Test
     fun `learned weights change the verdict without touching the keyword override`() {
         val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
         // Достаточно сместить wChannelImportance ниже нуля, чтобы raньше IMPORTANT стало LOW —

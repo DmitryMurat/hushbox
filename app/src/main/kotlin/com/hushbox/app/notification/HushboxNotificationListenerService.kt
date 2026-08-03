@@ -57,17 +57,29 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
             val appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName)
             val channelImportance = resolveChannel(rankingMap, sbn.key)?.importance
-            repository.saveFeatures(
-                NotificationFeatureExtractor.extract(
-                    notificationId = id,
-                    appCategory = appCategory,
-                    channelId = channelId,
-                    channelImportance = channelImportance,
-                    title = title,
-                    text = text,
-                    postedAt = sbn.postTime,
-                ),
+            val features = NotificationFeatureExtractor.extract(
+                notificationId = id,
+                appCategory = appCategory,
+                channelId = channelId,
+                channelImportance = channelImportance,
+                title = title,
+                text = text,
+                postedAt = sbn.postTime,
             )
+            repository.saveFeatures(features)
+
+            val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
+            val weights = repository.getWeights()
+            val affinityScore = repository.getAffinity(sbn.packageName)?.score
+            val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority)
+            // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
+            // Hushbox (вкладка "Общие"). cancelNotification() здесь приходит в onNotificationRemoved
+            // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
+            // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
+            // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
+            if (priority == Priority.LOW) {
+                cancelNotification(sbn.key)
+            }
         }
     }
 
