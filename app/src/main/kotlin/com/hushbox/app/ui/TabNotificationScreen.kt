@@ -120,6 +120,12 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
     }
+    val appLabel = remember(notification.packageName) {
+        runCatching {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(notification.packageName, 0)).toString()
+        }.getOrDefault(notification.packageName)
+    }
 
     Card(
         modifier = Modifier
@@ -150,6 +156,12 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
                     }
                 }
                 Column(modifier = Modifier.padding(start = 12.dp, end = 32.dp).weight(1f)) {
+                    Text(
+                        text = appLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = notification.title ?: "(без заголовка)",
                         style = MaterialTheme.typography.titleMedium,
