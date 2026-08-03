@@ -5,6 +5,8 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.NotificationFeatureDao
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,12 +18,15 @@ interface NotificationRepository {
 
     /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна. */
     suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long)
+
+    suspend fun saveFeatures(entity: NotificationFeatureEntity)
 }
 
 @Singleton
 class NotificationRepositoryImpl @Inject constructor(
     private val notificationDao: NotificationDao,
     private val notificationEventDao: NotificationEventDao,
+    private val notificationFeatureDao: NotificationFeatureDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -40,4 +45,6 @@ class NotificationRepositoryImpl @Inject constructor(
             ),
         )
     }
+
+    override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
 }

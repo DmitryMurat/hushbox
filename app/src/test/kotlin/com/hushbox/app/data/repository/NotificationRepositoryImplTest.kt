@@ -27,7 +27,11 @@ class NotificationRepositoryImplTest {
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
         ).allowMainThreadQueries().build()
-        repository = NotificationRepositoryImpl(database.notificationDao(), database.notificationEventDao())
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+        )
     }
 
     @After

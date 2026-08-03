@@ -22,6 +22,7 @@ import androidx.room.PrimaryKey
 data class NotificationFeatureEntity(
     @PrimaryKey val notificationId: Long,
     val appCategory: Int?,
+    val channelId: String?,
     val channelImportance: Int?,
     val hasSensitiveKeyword: Boolean,
     val hourOfDay: Int,

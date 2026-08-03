@@ -17,6 +17,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
 
+    private val channelResolver = NotificationChannelResolver { packageName, user, channelId ->
+        if (channelId == null) {
+            null
+        } else {
+            getNotificationChannels(packageName, user).firstOrNull { it.id == channelId }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
@@ -27,20 +35,39 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val extras = sbn.notification.extras
-        val entity = NotificationEntity(
-            notificationKey = sbn.key,
-            packageName = sbn.packageName,
-            title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString(),
-            text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString(),
-            postedAt = sbn.postTime,
-        )
+        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        val text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+        val channelId = sbn.notification.channelId
+
         applicationScope.launch {
-            val id = repository.upsert(entity)
+            val id = repository.upsert(
+                NotificationEntity(
+                    notificationKey = sbn.key,
+                    packageName = sbn.packageName,
+                    title = title,
+                    text = text,
+                    postedAt = sbn.postTime,
+                ),
+            )
             repository.recordEvent(
                 NotificationEventEntity(
                     notificationId = id,
                     eventType = NotificationEventType.POSTED,
                     timestamp = sbn.postTime,
+                ),
+            )
+
+            val appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName)
+            val channelImportance = channelResolver.resolve(sbn.packageName, sbn.user, channelId)?.importance
+            repository.saveFeatures(
+                NotificationFeatureExtractor.extract(
+                    notificationId = id,
+                    appCategory = appCategory,
+                    channelId = channelId,
+                    channelImportance = channelImportance,
+                    title = title,
+                    text = text,
+                    postedAt = sbn.postTime,
                 ),
             )
         }
