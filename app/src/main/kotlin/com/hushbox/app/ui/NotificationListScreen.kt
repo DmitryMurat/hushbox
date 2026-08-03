@@ -52,6 +52,12 @@ private fun NotificationRow(item: NotificationListItem) {
         )
         Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
         Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
+        if (item.reasons.isNotEmpty()) {
+            Text(
+                text = "почему: " + item.reasons.joinToString(separator = "; "),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

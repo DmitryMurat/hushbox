@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.Explainability
 import com.hushbox.app.notification.NotificationClassifier
+import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,6 +20,7 @@ data class NotificationListItem(
     val notification: NotificationEntity,
     val priority: Priority,
     val affinityScore: Double?,
+    val reasons: List<String>,
 )
 
 @HiltViewModel
@@ -35,7 +38,18 @@ class NotificationListViewModel @Inject constructor(
     private suspend fun NotificationEntity.toListItem(weights: ClassifierWeightsEntity): NotificationListItem {
         val features = repository.getFeatures(id)
         val affinityScore = repository.getAffinity(packageName)?.score
-        val priority = features?.let { NotificationClassifier.classify(it, weights, affinityScore) } ?: Priority.IMPORTANT
-        return NotificationListItem(notification = this, priority = priority, affinityScore = affinityScore)
+
+        if (features == null) {
+            return NotificationListItem(notification = this, priority = Priority.IMPORTANT, affinityScore = affinityScore, reasons = emptyList())
+        }
+
+        val priority = NotificationClassifier.classify(features, weights, affinityScore)
+        val reasons = if (features.hasSensitiveKeyword) {
+            listOf("похоже на код подтверждения/OTP")
+        } else {
+            val vector = NotificationFeatureVector.from(features, affinityScore)
+            Explainability.topReasons(vector, weights)
+        }
+        return NotificationListItem(notification = this, priority = priority, affinityScore = affinityScore, reasons = reasons)
     }
 }
