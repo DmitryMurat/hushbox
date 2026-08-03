@@ -9,6 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,16 +26,14 @@ private val TABS = listOf(
     MainTab(Priority.LOW, "Дайджест"),
 )
 
-/**
- * Навигационный каркас Фазы 4: 3 вкладки поверх уже существующего [NotificationListViewModel].
- * Фильтрация содержимого по вкладке — следующий шаг (P1), здесь только сама навигация.
- */
+/** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
     var selectedTab by remember { mutableStateOf(TABS.first()) }
+    val notifications by viewModel.notifications.collectAsState()
 
     Scaffold(
         modifier = modifier,
@@ -51,9 +50,10 @@ fun MainScreen(
             }
         },
     ) { paddingValues ->
-        NotificationListScreen(
+        TabNotificationScreen(
+            priority = selectedTab.priority,
+            items = notifications,
             modifier = Modifier.padding(paddingValues),
-            viewModel = viewModel,
         )
     }
 }
