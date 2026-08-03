@@ -155,21 +155,31 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
                         )
                     }
                 }
-                Column(modifier = Modifier.padding(start = 12.dp, end = 32.dp).weight(1f)) {
+                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(
                         text = appLabel,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = 32.dp),
                     )
                     Text(
                         text = notification.title ?: "(без заголовка)",
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = 32.dp),
                     )
-                    Text(text = relativeTime.toString(), style = MaterialTheme.typography.labelSmall)
-                    Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = relativeTime.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(end = 32.dp),
+                    )
+                    Text(
+                        text = notification.text ?: "(без текста)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.TopEnd)) {
