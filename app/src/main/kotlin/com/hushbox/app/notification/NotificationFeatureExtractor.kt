@@ -5,7 +5,7 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 /**
  * Чистая функция сборки признаков — не зависит от Android-классов, легко тестируется.
  * Вызывающий код (сервис) отвечает за извлечение сырых значений (category/channelImportance/
- * channelId через [AppCategoryResolver]/[NotificationChannelResolver]).
+ * channelId через [AppCategoryResolver]/[resolveChannel]).
  */
 object NotificationFeatureExtractor {
     fun extract(

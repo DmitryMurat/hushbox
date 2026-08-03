@@ -18,14 +18,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
 
-    private val channelResolver = NotificationChannelResolver { packageName, user, channelId ->
-        if (channelId == null) {
-            null
-        } else {
-            getNotificationChannels(packageName, user).firstOrNull { it.id == channelId }
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
@@ -34,7 +26,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         timeProvider = entryPoint.timeProvider()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        // Иначе наше же ongoing-уведомление статус-бара (HushboxStatusNotifier) триггерит
+        // onNotificationPosted само на себя при каждом notify() -> бесконечный цикл обновлений
+        // (isRead сбрасывается в 0 при апдейте той же записи, счётчик никогда не доходит до 0).
+        if (sbn.packageName == packageName) return
+
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
         val text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
@@ -59,7 +56,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             )
 
             val appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName)
-            val channelImportance = channelResolver.resolve(sbn.packageName, sbn.user, channelId)?.importance
+            val channelImportance = resolveChannel(rankingMap, sbn.key)?.importance
             repository.saveFeatures(
                 NotificationFeatureExtractor.extract(
                     notificationId = id,
@@ -79,6 +76,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         rankingMap: RankingMap,
         reason: Int,
     ) {
+        if (sbn.packageName == packageName) return
+
         applicationScope.launch {
             repository.recordEventForKey(
                 notificationKey = sbn.key,
