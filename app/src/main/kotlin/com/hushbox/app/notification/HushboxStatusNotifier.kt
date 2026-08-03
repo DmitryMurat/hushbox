@@ -1,10 +1,13 @@
 package com.hushbox.app.notification
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
@@ -75,6 +78,12 @@ class HushboxStatusNotifier @Inject constructor(
             .setContentIntent(contentIntent)
             .build()
 
+        if (!manager.areNotificationsEnabled()) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         manager.notify(STATUS_NOTIFICATION_ID, notification)
     }
 }

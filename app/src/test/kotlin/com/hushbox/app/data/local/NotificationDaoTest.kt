@@ -55,13 +55,23 @@ class NotificationDaoTest {
     }
 
     @Test
-    fun `upsert resets isRead when a notification is re-posted`() = runTest {
+    fun `upsert resets isRead when the content actually changed`() = runTest {
+        val id = dao.insert(sampleNotification(key = "key-1").copy(isRead = true))
+
+        dao.upsert(sampleNotification(key = "key-1", title = "Updated title", postedAt = 3_000))
+
+        val stored = dao.observeAll().first().single { it.id == id }
+        assertEquals(false, stored.isRead)
+    }
+
+    @Test
+    fun `upsert keeps isRead when the notification is re-posted unchanged`() = runTest {
         val id = dao.insert(sampleNotification(key = "key-1").copy(isRead = true))
 
         dao.upsert(sampleNotification(key = "key-1", postedAt = 3_000))
 
         val stored = dao.observeAll().first().single { it.id == id }
-        assertEquals(false, stored.isRead)
+        assertEquals(true, stored.isRead)
     }
 
     @Test
