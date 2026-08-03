@@ -3,9 +3,12 @@ package com.hushbox.app.notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
+import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
@@ -27,10 +30,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
-        // Иначе наше же ongoing-уведомление статус-бара (HushboxStatusNotifier) триггерит
-        // onNotificationPosted само на себя при каждом notify() -> бесконечный цикл обновлений
-        // (isRead сбрасывается в 0 при апдейте той же записи, счётчик никогда не доходит до 0).
-        if (sbn.packageName == packageName) return
+        if (isOwnNotification(sbn.packageName, packageName)) return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
@@ -71,19 +71,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName)
-            val priority = NotificationClassifier.classify(
-                features,
-                weights,
-                affinity?.score,
-                pinnedPriority,
-                affinity?.dismissals ?: 0,
-            )
+            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority)
+
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
             // Hushbox (вкладка "Общие"). cancelNotification() здесь приходит в onNotificationRemoved
             // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
             // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
             // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
-            if (priority == Priority.LOW) {
+            if (decision.shouldHide) {
                 cancelNotification(sbn.key)
             }
         }
@@ -94,7 +89,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         rankingMap: RankingMap,
         reason: Int,
     ) {
-        if (sbn.packageName == packageName) return
+        if (isOwnNotification(sbn.packageName, packageName)) return
 
         applicationScope.launch {
             repository.recordEventForKey(
@@ -116,4 +111,37 @@ internal fun removalReasonToEventType(reason: Int): NotificationEventType = when
     NotificationListenerService.REASON_CLICK -> NotificationEventType.OPENED
     NotificationListenerService.REASON_CANCEL -> NotificationEventType.DISMISSED
     else -> NotificationEventType.REMOVED
+}
+
+/**
+ * Иначе наше же ongoing-уведомление статус-бара (HushboxStatusNotifier) триггерит
+ * onNotificationPosted/onNotificationRemoved само на себя при каждом notify()/cancel() ->
+ * бесконечный цикл обновлений (isRead сбрасывается при апдейте той же записи, счётчик
+ * никогда не доходит до 0).
+ */
+internal fun isOwnNotification(notificationPackageName: String, ownPackageName: String): Boolean =
+    notificationPackageName == ownPackageName
+
+internal data class PostedNotificationDecision(val priority: Priority, val shouldHide: Boolean)
+
+/**
+ * Скрываем из системной шторки только "Общие" (LOW) — оригинал остаётся доступен в самом
+ * Hushbox (вкладка "Общие"). Вынесено отдельно от [HushboxNotificationListenerService], так как
+ * `StatusBarNotification`/`RankingMap` не собрать в юнит-тесте без Robolectric-специфичных
+ * трюков, а сама решающая логика (классификация -> прятать ли) в этом не нуждается.
+ */
+internal fun decidePostedNotification(
+    features: NotificationFeatureEntity,
+    weights: ClassifierWeightsEntity,
+    affinity: AppAffinityEntity?,
+    pinnedPriority: Priority?,
+): PostedNotificationDecision {
+    val priority = NotificationClassifier.classify(
+        features,
+        weights,
+        affinity?.score,
+        pinnedPriority,
+        affinity?.dismissals ?: 0,
+    )
+    return PostedNotificationDecision(priority, shouldHide = priority == Priority.LOW)
 }

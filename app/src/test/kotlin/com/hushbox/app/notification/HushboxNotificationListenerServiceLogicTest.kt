@@ -1,0 +1,99 @@
+package com.hushbox.app.notification
+
+import android.app.NotificationManager
+import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HushboxNotificationListenerServiceLogicTest {
+
+    @Test
+    fun `own package's notifications are ignored, any other package is not`() {
+        assertTrue(isOwnNotification("com.hushbox.app", ownPackageName = "com.hushbox.app"))
+        assertFalse(isOwnNotification("com.example.other", ownPackageName = "com.hushbox.app"))
+    }
+
+    @Test
+    fun `LOW priority notifications are hidden from the shade`() {
+        val decision = decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            pinnedPriority = null,
+        )
+
+        assertEquals(Priority.LOW, decision.priority)
+        assertTrue(decision.shouldHide)
+    }
+
+    @Test
+    fun `IMPORTANT and CRITICAL notifications stay in the shade`() {
+        val important = decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            pinnedPriority = null,
+        )
+        assertEquals(Priority.IMPORTANT, important.priority)
+        assertFalse(important.shouldHide)
+
+        val critical = decidePostedNotification(
+            features = feature(hasSensitiveKeyword = true),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            pinnedPriority = null,
+        )
+        assertEquals(Priority.CRITICAL, critical.priority)
+        assertFalse(critical.shouldHide)
+    }
+
+    @Test
+    fun `pinning an app as LOW hides its notifications even when the raw classifier would not`() {
+        val decision = decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            pinnedPriority = Priority.LOW,
+        )
+
+        assertTrue(decision.shouldHide)
+    }
+
+    @Test
+    fun `a noisy app's high dismissal history can push it into being hidden`() {
+        val features = feature(channelImportance = null, appCategory = android.content.pm.ApplicationInfo.CATEGORY_SOCIAL)
+        val affinity = AppAffinityEntity(
+            packageName = "com.example.social",
+            opens = 0,
+            dismissals = 5,
+            score = -0.9,
+            updatedAt = 0,
+        )
+
+        val decision = decidePostedNotification(
+            features = features,
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = affinity,
+            pinnedPriority = null,
+        )
+
+        assertTrue(decision.shouldHide)
+    }
+
+    private fun feature(
+        appCategory: Int? = null,
+        channelImportance: Int? = null,
+        hasSensitiveKeyword: Boolean = false,
+    ) = NotificationFeatureEntity(
+        notificationId = 1,
+        appCategory = appCategory,
+        channelId = null,
+        channelImportance = channelImportance,
+        hasSensitiveKeyword = hasSensitiveKeyword,
+        hourOfDay = 12,
+    )
+}
