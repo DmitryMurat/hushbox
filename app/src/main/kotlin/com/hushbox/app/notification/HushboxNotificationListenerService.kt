@@ -31,6 +31,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (isOwnNotification(sbn.packageName, packageName)) return
+        if (isUnhideable(sbn.notification.flags)) return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
@@ -121,6 +122,16 @@ internal fun removalReasonToEventType(reason: Int): NotificationEventType = when
  */
 internal fun isOwnNotification(notificationPackageName: String, ownPackageName: String): Boolean =
     notificationPackageName == ownPackageName
+
+/**
+ * Android документирует, что [NotificationListenerService.cancelNotification] не действует на
+ * уведомления с FLAG_ONGOING_EVENT/FLAG_NO_CLEAR (VPN-статус, USB-debugging, foreground-service
+ * и т.п.) — вызов молча ничего не делает. Раз скрыть их из шторки в принципе нельзя, не показываем
+ * их и в самом Hushbox, чтобы не создавать видимость управляемости там, где её нет.
+ */
+internal fun isUnhideable(flags: Int): Boolean =
+    (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
+        (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
 
 internal data class PostedNotificationDecision(val priority: Priority, val shouldHide: Boolean)
 

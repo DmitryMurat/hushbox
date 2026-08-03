@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import android.app.Notification
 import android.app.NotificationManager
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
@@ -15,6 +16,14 @@ class HushboxNotificationListenerServiceLogicTest {
     fun `own package's notifications are ignored, any other package is not`() {
         assertTrue(isOwnNotification("com.hushbox.app", ownPackageName = "com.hushbox.app"))
         assertFalse(isOwnNotification("com.example.other", ownPackageName = "com.hushbox.app"))
+    }
+
+    @Test
+    fun `ongoing and no-clear notifications are unhideable, a plain notification is not`() {
+        assertTrue(isUnhideable(Notification.FLAG_ONGOING_EVENT))
+        assertTrue(isUnhideable(Notification.FLAG_NO_CLEAR))
+        assertTrue(isUnhideable(Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR))
+        assertFalse(isUnhideable(0))
     }
 
     @Test
