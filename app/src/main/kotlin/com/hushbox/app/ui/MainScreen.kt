@@ -32,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
+import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
 
 private data class MainTab(val priority: Priority, val label: String, val icon: ImageVector)
@@ -88,7 +90,7 @@ fun MainScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Hushbox") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     IconButton(onClick = { showAll = !showAll }) {
                         Icon(
