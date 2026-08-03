@@ -8,9 +8,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.MarkChatUnread
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -37,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
@@ -47,8 +47,8 @@ private data class MainTab(val priority: Priority, val label: String, val icon: 
 
 private val TABS = listOf(
     MainTab(Priority.CRITICAL, "Критичные", Icons.Filled.Star),
-    MainTab(Priority.IMPORTANT, "Важные", Icons.Filled.Notifications),
-    MainTab(Priority.LOW, "Общие", Icons.Filled.Inbox),
+    MainTab(Priority.IMPORTANT, "Важные", Icons.Filled.Inbox),
+    MainTab(Priority.LOW, "Общие", Icons.Filled.Archive),
 )
 
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
@@ -101,7 +101,7 @@ fun MainScreen(
                 actions = {
                     IconButton(onClick = { showAll = !showAll }) {
                         Icon(
-                            if (showAll) Icons.Filled.MarkChatUnread else Icons.Filled.DoneAll,
+                            if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
                             contentDescription = if (showAll) "Показать только непрочитанные" else "Показать все",
                         )
                     }
