@@ -21,10 +21,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                PermissionScreen(
-                    isAccessGranted = isAccessGranted,
-                    onRequestAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                )
+                if (isAccessGranted) {
+                    NotificationListScreen()
+                } else {
+                    PermissionScreen(
+                        isAccessGranted = isAccessGranted,
+                        onRequestAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                    )
+                }
             }
         }
     }
