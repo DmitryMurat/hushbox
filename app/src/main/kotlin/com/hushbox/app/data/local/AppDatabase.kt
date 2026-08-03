@@ -1,0 +1,21 @@
+package com.hushbox.app.data.local
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+
+@Database(
+    entities = [
+        NotificationEntity::class,
+        NotificationFeatureEntity::class,
+        NotificationEventEntity::class,
+    ],
+    version = 1,
+    exportSchema = false,
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun notificationDao(): NotificationDao
+    abstract fun notificationFeatureDao(): NotificationFeatureDao
+    abstract fun notificationEventDao(): NotificationEventDao
+}
