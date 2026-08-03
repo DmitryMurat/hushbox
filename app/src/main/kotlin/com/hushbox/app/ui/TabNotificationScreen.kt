@@ -2,7 +2,8 @@ package com.hushbox.app.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,12 +14,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,6 +52,7 @@ fun TabNotificationScreen(
     onCardClick: (NotificationListItem) -> Unit = {},
 ) {
     val filtered = items.filter { it.priority == priority }
+    var reasonsDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
         if (filtered.isEmpty()) {
@@ -57,15 +64,24 @@ fun TabNotificationScreen(
         } else {
             LazyColumn(contentPadding = PaddingValues(all = 8.dp)) {
                 items(items = filtered, key = { item -> item.notification.id }) { item ->
-                    NotificationCard(item, onClick = { onCardClick(item) })
+                    NotificationCard(
+                        item,
+                        onClick = { onCardClick(item) },
+                        onLongClick = { reasonsDialogFor = item },
+                    )
                 }
             }
         }
     }
+
+    reasonsDialogFor?.let { item ->
+        ReasonsDialog(item = item, onDismiss = { reasonsDialogFor = null })
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit) {
+private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, onLongClick: () -> Unit) {
     val notification = item.notification
     val context = LocalContext.current
     val iconBitmap = remember(notification.packageName) {
@@ -81,7 +97,7 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
             if (iconBitmap != null) {
@@ -96,4 +112,24 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun ReasonsDialog(item: NotificationListItem, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Почему это важно") },
+        text = {
+            if (item.reasons.isEmpty()) {
+                Text("Нет данных для объяснения.")
+            } else {
+                Column {
+                    item.reasons.forEach { reason -> Text("• $reason") }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Понятно") }
+        },
+    )
 }
