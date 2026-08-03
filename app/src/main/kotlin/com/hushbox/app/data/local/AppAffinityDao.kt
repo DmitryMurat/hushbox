@@ -1,0 +1,49 @@
+package com.hushbox.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+
+@Dao
+interface AppAffinityDao {
+
+    @Query("SELECT * FROM app_affinity WHERE packageName = :packageName")
+    suspend fun find(packageName: String): AppAffinityEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: AppAffinityEntity)
+
+    @Transaction
+    suspend fun incrementOpen(packageName: String, timestamp: Long) {
+        val current = find(packageName)
+        val opens = (current?.opens ?: 0) + 1
+        val dismissals = current?.dismissals ?: 0
+        upsert(
+            AppAffinityEntity(
+                packageName = packageName,
+                opens = opens,
+                dismissals = dismissals,
+                score = opens.toDouble() / (opens + dismissals),
+                updatedAt = timestamp,
+            ),
+        )
+    }
+
+    @Transaction
+    suspend fun incrementDismiss(packageName: String, timestamp: Long) {
+        val current = find(packageName)
+        val opens = current?.opens ?: 0
+        val dismissals = (current?.dismissals ?: 0) + 1
+        upsert(
+            AppAffinityEntity(
+                packageName = packageName,
+                opens = opens,
+                dismissals = dismissals,
+                score = opens.toDouble() / (opens + dismissals),
+                updatedAt = timestamp,
+            ),
+        )
+    }
+}

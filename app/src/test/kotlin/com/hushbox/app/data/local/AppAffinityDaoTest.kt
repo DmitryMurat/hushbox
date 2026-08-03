@@ -1,0 +1,80 @@
+package com.hushbox.app.data.local
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AppAffinityDaoTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var dao: AppAffinityDao
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        dao = database.appAffinityDao()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `find returns null for a package with no recorded affinity`() = runTest {
+        assertNull(dao.find("com.example.unknown"))
+    }
+
+    @Test
+    fun `incrementOpen creates a row with score 1 for a first open`() = runTest {
+        dao.incrementOpen("com.example.app", timestamp = 1_000)
+
+        val stored = dao.find("com.example.app")
+        assertEquals(1, stored?.opens)
+        assertEquals(0, stored?.dismissals)
+        assertEquals(1.0, stored?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `incrementDismiss creates a row with score 0 for a first dismissal`() = runTest {
+        dao.incrementDismiss("com.example.app", timestamp = 1_000)
+
+        val stored = dao.find("com.example.app")
+        assertEquals(0, stored?.opens)
+        assertEquals(1, stored?.dismissals)
+        assertEquals(0.0, stored?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `mixed opens and dismissals accumulate into the running score`() = runTest {
+        dao.incrementOpen("com.example.app", timestamp = 1_000)
+        dao.incrementOpen("com.example.app", timestamp = 2_000)
+        dao.incrementDismiss("com.example.app", timestamp = 3_000)
+
+        val stored = dao.find("com.example.app")
+        assertEquals(2, stored?.opens)
+        assertEquals(1, stored?.dismissals)
+        assertEquals(2.0 / 3.0, stored?.score ?: -1.0, 0.0001)
+        assertEquals(3_000L, stored?.updatedAt)
+    }
+
+    @Test
+    fun `affinity is tracked independently per package`() = runTest {
+        dao.incrementOpen("com.example.a", timestamp = 1_000)
+        dao.incrementDismiss("com.example.b", timestamp = 1_000)
+
+        assertEquals(1.0, dao.find("com.example.a")?.score ?: -1.0, 0.0001)
+        assertEquals(0.0, dao.find("com.example.b")?.score ?: -1.0, 0.0001)
+    }
+}

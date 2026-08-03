@@ -9,6 +9,7 @@ import androidx.room.TypeConverters
         NotificationEntity::class,
         NotificationFeatureEntity::class,
         NotificationEventEntity::class,
+        AppAffinityEntity::class,
     ],
     version = 1,
     exportSchema = false,
@@ -18,4 +19,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun notificationFeatureDao(): NotificationFeatureDao
     abstract fun notificationEventDao(): NotificationEventDao
+    abstract fun appAffinityDao(): AppAffinityDao
 }

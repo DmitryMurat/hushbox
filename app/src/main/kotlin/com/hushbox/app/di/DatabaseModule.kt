@@ -2,6 +2,7 @@ package com.hushbox.app.di
 
 import android.content.Context
 import androidx.room.Room
+import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
@@ -32,4 +33,7 @@ object DatabaseModule {
 
     @Provides
     fun provideNotificationEventDao(db: AppDatabase): NotificationEventDao = db.notificationEventDao()
+
+    @Provides
+    fun provideAppAffinityDao(db: AppDatabase): AppAffinityDao = db.appAffinityDao()
 }
