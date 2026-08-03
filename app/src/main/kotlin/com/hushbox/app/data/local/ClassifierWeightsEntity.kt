@@ -21,8 +21,11 @@ data class ClassifierWeightsEntity(
     companion object {
         const val SINGLETON_ID = 0
 
+        // wBias = -1.0 калибрует порог 0.5 так, что channelImportance=DEFAULT (норм. 0.6) и
+        // нейтральная категория при неизвестном канале (норм. 0.5, priorCategory=0) обе дают
+        // z=0 -> IMPORTANT — ровно то же пороговое поведение, что и в rule-based Фазе 2.
         val DEFAULT = ClassifierWeightsEntity(
-            wBias = 0.0,
+            wBias = -1.0,
             wChannelImportance = 2.0,
             wCategoryPrior = 1.0,
             wAffinity = 0.0,

@@ -2,83 +2,97 @@ package com.hushbox.app.notification
 
 import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
+import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NotificationClassifierTest {
 
+    private val defaultWeights = ClassifierWeightsEntity.DEFAULT
+
     @Test
-    fun `sensitive keyword always wins regardless of category or channel`() {
+    fun `sensitive keyword always wins regardless of category, channel or weights`() {
         val features = feature(
             appCategory = ApplicationInfo.CATEGORY_GAME,
             channelImportance = NotificationManager.IMPORTANCE_MIN,
             hasSensitiveKeyword = true,
         )
-        assertEquals(Priority.CRITICAL, NotificationClassifier.classify(features))
-    }
-
-    @Test
-    fun `high and default channel importance map to IMPORTANT`() {
         assertEquals(
-            Priority.IMPORTANT,
-            NotificationClassifier.classify(feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)),
-        )
-        assertEquals(
-            Priority.IMPORTANT,
-            NotificationClassifier.classify(feature(channelImportance = NotificationManager.IMPORTANCE_MAX)),
-        )
-        assertEquals(
-            Priority.IMPORTANT,
-            NotificationClassifier.classify(feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)),
+            Priority.CRITICAL,
+            NotificationClassifier.classify(features, defaultWeights, affinityScore = 0.0),
         )
     }
 
     @Test
-    fun `low, min and none channel importance map to LOW`() {
+    fun `default weights map high and default channel importance to IMPORTANT`() {
         assertEquals(
-            Priority.LOW,
-            NotificationClassifier.classify(feature(channelImportance = NotificationManager.IMPORTANCE_LOW)),
+            Priority.IMPORTANT,
+            classify(channelImportance = NotificationManager.IMPORTANCE_HIGH),
         )
         assertEquals(
-            Priority.LOW,
-            NotificationClassifier.classify(feature(channelImportance = NotificationManager.IMPORTANCE_MIN)),
+            Priority.IMPORTANT,
+            classify(channelImportance = NotificationManager.IMPORTANCE_MAX),
         )
         assertEquals(
-            Priority.LOW,
-            NotificationClassifier.classify(feature(channelImportance = NotificationManager.IMPORTANCE_NONE)),
+            Priority.IMPORTANT,
+            classify(channelImportance = NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 
     @Test
-    fun `falls back to app category when channel importance is unknown`() {
+    fun `default weights map low, min and none channel importance to LOW`() {
+        assertEquals(Priority.LOW, classify(channelImportance = NotificationManager.IMPORTANCE_LOW))
+        assertEquals(Priority.LOW, classify(channelImportance = NotificationManager.IMPORTANCE_MIN))
+        assertEquals(Priority.LOW, classify(channelImportance = NotificationManager.IMPORTANCE_NONE))
+    }
+
+    @Test
+    fun `default weights fall back to app category when channel importance is unknown`() {
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(
-                feature(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL),
-            ),
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL),
         )
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(
-                feature(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY),
-            ),
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY),
         )
     }
 
     @Test
-    fun `undefined category and unknown channel default to IMPORTANT, not LOW`() {
+    fun `default weights default undefined category and unknown channel to IMPORTANT, not LOW`() {
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(
-                feature(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_UNDEFINED),
-            ),
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_UNDEFINED),
+        )
+        assertEquals(Priority.IMPORTANT, classify(channelImportance = null, appCategory = null))
+    }
+
+    @Test
+    fun `learned weights change the verdict without touching the keyword override`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        // Достаточно сместить wChannelImportance ниже нуля, чтобы raньше IMPORTANT стало LOW —
+        // именно так персонализация в Фазе 3 отклоняется от дефолтов Фазы 2.
+        val personalizedWeights = defaultWeights.copy(wChannelImportance = -5.0)
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, affinityScore = null),
         )
         assertEquals(
-            Priority.IMPORTANT,
-            NotificationClassifier.classify(feature(channelImportance = null, appCategory = null)),
+            Priority.LOW,
+            NotificationClassifier.classify(features, personalizedWeights, affinityScore = null),
         )
     }
+
+    private fun classify(
+        appCategory: Int? = null,
+        channelImportance: Int? = null,
+    ): Priority = NotificationClassifier.classify(
+        feature(appCategory = appCategory, channelImportance = channelImportance),
+        defaultWeights,
+        affinityScore = null,
+    )
 
     private fun feature(
         appCategory: Int? = null,
