@@ -10,6 +10,7 @@ import androidx.room.TypeConverters
         NotificationFeatureEntity::class,
         NotificationEventEntity::class,
         AppAffinityEntity::class,
+        ClassifierWeightsEntity::class,
     ],
     version = 1,
     exportSchema = false,
@@ -20,4 +21,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationFeatureDao(): NotificationFeatureDao
     abstract fun notificationEventDao(): NotificationEventDao
     abstract fun appAffinityDao(): AppAffinityDao
+    abstract fun classifierWeightsDao(): ClassifierWeightsDao
 }
