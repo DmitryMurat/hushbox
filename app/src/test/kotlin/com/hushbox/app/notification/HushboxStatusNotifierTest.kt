@@ -1,0 +1,157 @@
+package com.hushbox.app.notification
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.pm.ApplicationInfo
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNotificationManager
+
+@RunWith(RobolectricTestRunner::class)
+class HushboxStatusNotifierTest {
+
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private lateinit var database: AppDatabase
+    private lateinit var repository: NotificationRepository
+    private lateinit var notifier: HushboxStatusNotifier
+    private lateinit var shadowNotificationManager: ShadowNotificationManager
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.appSettingsDao(),
+        )
+        notifier = HushboxStatusNotifier(context, repository, CoroutineScope(SupervisorJob()))
+        shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
+        shadowNotificationManager.setNotificationsEnabled(true)
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `counts unread notifications into the matching priority bucket`() = runTest {
+        val critical = insertNotification(key = "c1", channelImportance = null, hasSensitiveKeyword = true)
+        val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val low1 = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        val low2 = insertNotification(key = "l2", channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        notifier.updateNotification(listOf(critical, important, low1, low2))
+
+        assertEquals("🔴 1 · 🟡 1 · 🟢 2", statusNotificationText())
+    }
+
+    @Test
+    fun `read notifications are not counted`() {
+        runTest {
+            val unread = insertNotification(key = "unread", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+            val readEntity = insertNotification(key = "read", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+            val read = readEntity.copy(isRead = true)
+
+            notifier.updateNotification(listOf(unread, read))
+
+            assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+        }
+    }
+
+    @Test
+    fun `notifications without saved features are skipped entirely`() = runTest {
+        val withFeatures = insertNotification(key = "with-features", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val withoutFeaturesId = repository.upsert(sampleNotification(key = "no-features"))
+        val withoutFeatures = sampleNotification(key = "no-features").copy(id = withoutFeaturesId)
+
+        notifier.updateNotification(listOf(withFeatures, withoutFeatures))
+
+        assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+    }
+
+    @Test
+    fun `all counts at zero cancels the status notification instead of posting an empty one`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "posted-then-read"))
+        repository.saveFeatures(
+            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
+        )
+        notifier.updateNotification(listOf(sampleNotification(key = "posted-then-read").copy(id = id)))
+        assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+
+        notifier.updateNotification(emptyList())
+
+        assertNull(activeStatusNotification())
+    }
+
+    private fun statusNotificationText(): String {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    }
+
+    private fun activeStatusNotification(): Notification? = shadowNotificationManager.getNotification(STATUS_NOTIFICATION_ID)
+
+    private var nextId = 1L
+
+    private suspend fun insertNotification(
+        key: String,
+        channelImportance: Int?,
+        hasSensitiveKeyword: Boolean = false,
+    ): NotificationEntity {
+        val entity = sampleNotification(key = key)
+        val id = repository.upsert(entity)
+        repository.saveFeatures(
+            sampleFeatures(
+                notificationId = id,
+                channelImportance = channelImportance,
+                hasSensitiveKeyword = hasSensitiveKeyword,
+            ),
+        )
+        return entity.copy(id = id)
+    }
+
+    private fun sampleNotification(key: String) = NotificationEntity(
+        notificationKey = key,
+        packageName = "com.example.app",
+        title = "Title",
+        text = "Text",
+        postedAt = 1_000,
+    )
+
+    private fun sampleFeatures(
+        notificationId: Long,
+        channelImportance: Int?,
+        hasSensitiveKeyword: Boolean = false,
+    ) = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = ApplicationInfo.CATEGORY_UNDEFINED,
+        channelId = null,
+        channelImportance = channelImportance,
+        hasSensitiveKeyword = hasSensitiveKeyword,
+        hourOfDay = 12,
+    )
+}

@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val STATUS_NOTIFICATION_ID = 1
+internal const val STATUS_NOTIFICATION_ID = 1
 
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
@@ -39,7 +39,9 @@ class HushboxStatusNotifier @Inject constructor(
         }
     }
 
-    private suspend fun updateNotification(notifications: List<NotificationEntity>) {
+    // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
+    // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
+    internal suspend fun updateNotification(notifications: List<NotificationEntity>) {
         val weights = repository.getWeights()
         var critical = 0
         var important = 0
