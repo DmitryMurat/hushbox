@@ -33,19 +33,23 @@ class NotificationListViewModel @Inject constructor(
     val notifications: StateFlow<List<NotificationListItem>> = combine(
         repository.observeAll(),
         repository.observeAffinities(),
-    ) { list, affinities ->
+        repository.observeAppSettings(),
+    ) { list, affinities, appSettings ->
         val affinityByPackage = affinities.associateBy { it.packageName }
+        val pinnedByPackage = appSettings.associateBy { it.packageName }
         val weights = repository.getWeights()
-        list.map { it.toListItem(weights, affinityByPackage[it.packageName]?.score) }
+        list.map {
+            it.toListItem(weights, affinityByPackage[it.packageName]?.score, pinnedByPackage[it.packageName]?.pinnedPriority)
+        }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private suspend fun NotificationEntity.toListItem(
         weights: ClassifierWeightsEntity,
         affinityScore: Double?,
+        pinnedPriority: Priority?,
     ): NotificationListItem {
         val features = repository.getFeatures(id)
-        val pinnedPriority = repository.getPinnedPriority(packageName)
 
         if (features == null) {
             return NotificationListItem(
