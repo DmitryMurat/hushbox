@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -37,9 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -157,11 +160,19 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
                     Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            IconButton(onClick = onReclassifyClick, modifier = Modifier.align(Alignment.TopEnd)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.TopEnd)) {
+                IconButton(onClick = onReclassifyClick) {
+                    Icon(
+                        Icons.Filled.Tune,
+                        contentDescription = "Изменить важность",
+                        tint = Color.White,
+                    )
+                }
                 Icon(
-                    Icons.Filled.Tune,
-                    contentDescription = "Изменить важность",
-                    tint = if (item.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (item.isPinned) Icons.Filled.TouchApp else Icons.Filled.Adjust,
+                    contentDescription = if (item.isPinned) "Классифицировано вручную" else "Классифицировано автоматически",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
@@ -181,36 +192,40 @@ private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                Column(modifier = Modifier.padding(top = 32.dp, start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+            Column(modifier = Modifier.padding(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = appLabel,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReclassifyOption(
-                            Icons.Filled.Notifications,
-                            contentDescription = "Важное",
-                            selected = currentPriority == Priority.IMPORTANT,
-                            onClick = { onSelect(Priority.IMPORTANT) },
-                        )
-                        ReclassifyOption(
-                            Icons.Filled.Inbox,
-                            contentDescription = "Общее",
-                            selected = currentPriority == Priority.LOW,
-                            onClick = { onSelect(Priority.LOW) },
-                        )
-                        ReclassifyOption(
-                            Icons.Filled.Adjust,
-                            contentDescription = "Автоматически",
-                            selected = currentPriority == null,
-                            onClick = { onSelect(null) },
-                        )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Отмена")
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Отмена")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                ) {
+                    ReclassifyOption(
+                        Icons.Filled.Notifications,
+                        contentDescription = "Важное",
+                        selected = currentPriority == Priority.IMPORTANT,
+                        onClick = { onSelect(Priority.IMPORTANT) },
+                    )
+                    ReclassifyOption(
+                        Icons.Filled.Inbox,
+                        contentDescription = "Общее",
+                        selected = currentPriority == Priority.LOW,
+                        onClick = { onSelect(Priority.LOW) },
+                    )
+                    ReclassifyOption(
+                        Icons.Filled.Adjust,
+                        contentDescription = "Автоматически",
+                        selected = currentPriority == null,
+                        onClick = { onSelect(null) },
+                    )
                 }
             }
         }
