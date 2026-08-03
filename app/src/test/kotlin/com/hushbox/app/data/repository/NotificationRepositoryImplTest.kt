@@ -31,6 +31,7 @@ class NotificationRepositoryImplTest {
             database.notificationDao(),
             database.notificationEventDao(),
             database.notificationFeatureDao(),
+            database.appAffinityDao(),
         )
     }
 
@@ -61,6 +62,37 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `recordEventForKey OPENED increments app_affinity opens for the notification's package`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app")
+        assertEquals(1, affinity?.opens)
+        assertEquals(0, affinity?.dismissals)
+    }
+
+    @Test
+    fun `recordEventForKey DISMISSED increments app_affinity dismissals for the notification's package`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 4_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app")
+        assertEquals(0, affinity?.opens)
+        assertEquals(1, affinity?.dismissals)
+    }
+
+    @Test
+    fun `recordEventForKey POSTED does not touch app_affinity`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.recordEventForKey("key-1", NotificationEventType.POSTED, timestamp = 4_000)
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app"))
+    }
+
+    @Test
     fun `upsert delegates to the dao and is visible via observeAll`() = runTest {
         repository.upsert(sampleNotification(key = "key-1"))
 
@@ -69,9 +101,9 @@ class NotificationRepositoryImplTest {
         assertEquals("key-1", all.single().notificationKey)
     }
 
-    private fun sampleNotification(key: String) = NotificationEntity(
+    private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(
         notificationKey = key,
-        packageName = "com.example.app",
+        packageName = packageName,
         title = "Title",
         text = "Text",
         postedAt = 1_000,

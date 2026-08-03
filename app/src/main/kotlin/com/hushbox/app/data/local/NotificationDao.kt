@@ -13,6 +13,9 @@ interface NotificationDao {
     @Query("SELECT id FROM notifications WHERE notificationKey = :key LIMIT 1")
     suspend fun findIdByKey(key: String): Long?
 
+    @Query("SELECT packageName FROM notifications WHERE notificationKey = :key LIMIT 1")
+    suspend fun findPackageNameByKey(key: String): String?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: NotificationEntity): Long
 

@@ -1,5 +1,6 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -27,6 +28,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationDao: NotificationDao,
     private val notificationEventDao: NotificationEventDao,
     private val notificationFeatureDao: NotificationFeatureDao,
+    private val appAffinityDao: AppAffinityDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -44,6 +46,19 @@ class NotificationRepositoryImpl @Inject constructor(
                 timestamp = timestamp,
             ),
         )
+
+        // app_affinity — только задел под Фазу 3, здесь лишь собирается, в классификации не используется.
+        when (eventType) {
+            NotificationEventType.OPENED -> {
+                val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
+                appAffinityDao.incrementOpen(packageName, timestamp)
+            }
+            NotificationEventType.DISMISSED -> {
+                val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
+                appAffinityDao.incrementDismiss(packageName, timestamp)
+            }
+            else -> Unit
+        }
     }
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
