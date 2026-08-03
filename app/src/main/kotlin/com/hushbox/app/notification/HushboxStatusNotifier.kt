@@ -1,0 +1,80 @@
+package com.hushbox.app.notification
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.hushbox.app.R
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.di.ApplicationScope
+import com.hushbox.app.ui.MainActivity
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private const val STATUS_NOTIFICATION_ID = 1
+
+/**
+ * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
+ * обновлялся бы, пока приложение свёрнуто) — постоянная сводка непрочитанных по приоритету в
+ * статус-баре. Обычное ongoing-уведомление, не foreground service (см. ARCHITECTURE.md, решение №23).
+ */
+@Singleton
+class HushboxStatusNotifier @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: NotificationRepository,
+    @ApplicationScope private val applicationScope: CoroutineScope,
+) {
+    fun start() {
+        applicationScope.launch {
+            repository.observeAll().collect { notifications -> updateNotification(notifications) }
+        }
+    }
+
+    private suspend fun updateNotification(notifications: List<NotificationEntity>) {
+        val weights = repository.getWeights()
+        var critical = 0
+        var important = 0
+        var low = 0
+        for (notification in notifications) {
+            if (notification.isRead) continue
+            val features = repository.getFeatures(notification.id) ?: continue
+            val affinity = repository.getAffinity(notification.packageName)?.score
+            when (NotificationClassifier.classify(features, weights, affinity)) {
+                Priority.CRITICAL -> critical++
+                Priority.IMPORTANT -> important++
+                Priority.LOW -> low++
+            }
+        }
+
+        val manager = NotificationManagerCompat.from(context)
+        if (critical == 0 && important == 0 && low == 0) {
+            manager.cancel(STATUS_NOTIFICATION_ID)
+            return
+        }
+
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText("🔴 $critical · 🟡 $important · 🟢 $low")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(contentIntent)
+            .build()
+
+        manager.notify(STATUS_NOTIFICATION_ID, notification)
+    }
+}
