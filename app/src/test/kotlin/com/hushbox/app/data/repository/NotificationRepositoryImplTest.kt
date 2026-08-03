@@ -134,6 +134,18 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `markRead flips isRead to true and leaves other notifications untouched`() = runTest {
+        val readId = repository.upsert(sampleNotification(key = "key-1"))
+        val otherId = repository.upsert(sampleNotification(key = "key-2"))
+
+        repository.markRead(readId)
+
+        val all = repository.observeAll().first()
+        assertTrue(all.single { it.id == readId }.isRead)
+        assertTrue(!all.single { it.id == otherId }.isRead)
+    }
+
+    @Test
     fun `upsert delegates to the dao and is visible via observeAll`() = runTest {
         repository.upsert(sampleNotification(key = "key-1"))
 

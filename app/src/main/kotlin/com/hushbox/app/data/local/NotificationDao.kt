@@ -40,6 +40,9 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications ORDER BY postedAt DESC")
     fun observeAll(): Flow<List<NotificationEntity>>
 
+    @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
+    suspend fun markRead(id: Long)
+
     @Query("SELECT id FROM notifications WHERE notificationKey = :key LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
 }

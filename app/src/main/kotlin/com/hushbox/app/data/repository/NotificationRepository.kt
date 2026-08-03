@@ -30,6 +30,7 @@ interface NotificationRepository {
     suspend fun getAffinity(packageName: String): AppAffinityEntity?
     suspend fun getWeights(): ClassifierWeightsEntity
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
+    suspend fun markRead(notificationId: Long)
 }
 
 @Singleton
@@ -84,4 +85,6 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun getWeights(): ClassifierWeightsEntity = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
 
     override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
+
+    override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
 }

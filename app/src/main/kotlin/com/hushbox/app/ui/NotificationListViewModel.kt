@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class NotificationListItem(
@@ -51,5 +52,9 @@ class NotificationListViewModel @Inject constructor(
             Explainability.topReasons(vector, weights)
         }
         return NotificationListItem(notification = this, priority = priority, affinityScore = affinityScore, reasons = reasons)
+    }
+
+    fun markRead(item: NotificationListItem) {
+        viewModelScope.launch { repository.markRead(item.notification.id) }
     }
 }

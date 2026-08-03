@@ -56,7 +56,10 @@ fun MainScreen(
             priority = selectedTab.priority,
             items = notifications,
             modifier = Modifier.padding(paddingValues),
-            onCardClick = { item -> launchApp(context, item.notification.packageName) },
+            onCardClick = { item ->
+                viewModel.markRead(item)
+                launchApp(context, item.notification.packageName)
+            },
         )
     }
 }
