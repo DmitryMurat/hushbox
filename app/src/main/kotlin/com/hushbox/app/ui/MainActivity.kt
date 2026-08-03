@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             HushboxTheme {
                 if (isAccessGranted) {
-                    NotificationListScreen()
+                    MainScreen()
                 } else {
                     PermissionScreen(
                         isAccessGranted = isAccessGranted,
