@@ -2,7 +2,10 @@ package com.hushbox.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DoneAll
@@ -28,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.launch
 
 private data class MainTab(val priority: Priority, val label: String, val icon: ImageVector)
 
@@ -53,7 +58,9 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
-    var selectedTab by remember { mutableStateOf(TABS.first()) }
+    val pagerState = rememberPagerState(pageCount = { TABS.size })
+    val coroutineScope = rememberCoroutineScope()
+    val selectedTab = TABS[pagerState.currentPage]
     var showDebugScreen by remember { mutableStateOf(false) }
     var showSettingsMenu by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
@@ -131,10 +138,12 @@ fun MainScreen(
         },
         bottomBar = {
             NavigationBar {
-                TABS.forEach { tab ->
+                TABS.forEachIndexed { index, tab ->
                     NavigationBarItem(
-                        selected = tab == selectedTab,
-                        onClick = { selectedTab = tab },
+                        selected = index == pagerState.currentPage,
+                        onClick = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                        },
                         icon = { Icon(tab.icon, contentDescription = tab.label) },
                         label = { Text(tab.label) },
                     )
@@ -142,23 +151,29 @@ fun MainScreen(
             }
         },
     ) { paddingValues ->
-        TabNotificationScreen(
-            priority = selectedTab.priority,
-            items = notifications,
-            showAll = showAll,
-            modifier = Modifier.padding(paddingValues),
-            onCardClick = { item ->
-                viewModel.markRead(item)
-                launchApp(context, item.notification.packageName)
-            },
-            onReclassify = { packageName, priority ->
-                if (priority == null) {
-                    viewModel.clearPinnedPriority(packageName)
-                } else {
-                    viewModel.setPinnedPriority(packageName, priority)
-                }
-            },
-        )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize(),
+        ) { page ->
+            TabNotificationScreen(
+                priority = TABS[page].priority,
+                items = notifications,
+                showAll = showAll,
+                onCardClick = { item ->
+                    viewModel.markRead(item)
+                    launchApp(context, item.notification.packageName)
+                },
+                onReclassify = { packageName, priority ->
+                    if (priority == null) {
+                        viewModel.clearPinnedPriority(packageName)
+                    } else {
+                        viewModel.setPinnedPriority(packageName, priority)
+                    }
+                },
+            )
+        }
     }
 
     if (showClearConfirmation) {
