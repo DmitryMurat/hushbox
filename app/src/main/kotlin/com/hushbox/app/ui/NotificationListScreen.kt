@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.hushbox.app.notification.Priority
 
 @Composable
 fun NotificationListScreen(
@@ -47,7 +47,7 @@ private fun NotificationRow(item: NotificationListItem) {
     val notification = item.notification
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "${notification.packageName} · ${item.priority.label()} · affinity=${item.affinityScore.format()}",
+            text = "${notification.packageName} · ${item.appCategory.categoryLabel()} · affinity=${item.affinityScore.format()}",
             style = MaterialTheme.typography.labelMedium,
         )
         Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
@@ -58,10 +58,19 @@ private fun NotificationRow(item: NotificationListItem) {
     }
 }
 
-private fun Priority.label(): String = when (this) {
-    Priority.CRITICAL -> "🔴"
-    Priority.IMPORTANT -> "🟡"
-    Priority.LOW -> "🟢"
+private fun Int?.categoryLabel(): String = when (this) {
+    null -> "неизвестно (приложение удалено)"
+    ApplicationInfo.CATEGORY_UNDEFINED -> "не задана"
+    ApplicationInfo.CATEGORY_GAME -> "игра"
+    ApplicationInfo.CATEGORY_AUDIO -> "аудио"
+    ApplicationInfo.CATEGORY_VIDEO -> "видео"
+    ApplicationInfo.CATEGORY_IMAGE -> "изображения"
+    ApplicationInfo.CATEGORY_SOCIAL -> "соцсеть"
+    ApplicationInfo.CATEGORY_NEWS -> "новости"
+    ApplicationInfo.CATEGORY_MAPS -> "карты"
+    ApplicationInfo.CATEGORY_PRODUCTIVITY -> "продуктивность"
+    ApplicationInfo.CATEGORY_ACCESSIBILITY -> "доступность"
+    else -> "категория #$this"
 }
 
 private fun Double?.format(): String = if (this == null) "—" else "%.2f".format(this)

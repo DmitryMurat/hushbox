@@ -1,15 +1,18 @@
 package com.hushbox.app.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
 import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,11 +26,13 @@ data class NotificationListItem(
     val affinityScore: Double?,
     val reasons: List<String>,
     val isPinned: Boolean,
+    val appCategory: Int?,
 )
 
 @HiltViewModel
 class NotificationListViewModel @Inject constructor(
     private val repository: NotificationRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     val notifications: StateFlow<List<NotificationListItem>> = combine(
@@ -52,6 +57,7 @@ class NotificationListViewModel @Inject constructor(
         pinnedPriority: Priority?,
     ): NotificationListItem {
         val features = repository.getFeatures(id)
+        val appCategory = AppCategoryResolver.resolve(context, packageName)
 
         if (features == null) {
             return NotificationListItem(
@@ -60,6 +66,7 @@ class NotificationListViewModel @Inject constructor(
                 affinityScore = affinityScore,
                 reasons = emptyList(),
                 isPinned = pinnedPriority != null,
+                appCategory = appCategory,
             )
         }
 
@@ -78,6 +85,7 @@ class NotificationListViewModel @Inject constructor(
             affinityScore = affinityScore,
             reasons = reasons,
             isPinned = pinnedPriority != null,
+            appCategory = appCategory,
         )
     }
 

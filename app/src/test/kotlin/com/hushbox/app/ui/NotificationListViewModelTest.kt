@@ -47,7 +47,7 @@ class NotificationListViewModelTest {
             database.classifierWeightsDao(),
             database.appSettingsDao(),
         )
-        viewModel = NotificationListViewModel(repository)
+        viewModel = NotificationListViewModel(repository, ApplicationProvider.getApplicationContext())
     }
 
     @After
