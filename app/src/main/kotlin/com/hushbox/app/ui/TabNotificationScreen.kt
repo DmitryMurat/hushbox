@@ -41,12 +41,12 @@ import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.notification.Priority
 
 private fun emptyStateText(priority: Priority, showAll: Boolean): String = when {
-    showAll && priority == Priority.CRITICAL -> "Нет критичных уведомлений."
-    showAll && priority == Priority.IMPORTANT -> "Нет важных уведомлений."
-    showAll && priority == Priority.LOW -> "Дайджест пуст."
-    priority == Priority.CRITICAL -> "Нет непрочитанных критичных уведомлений."
-    priority == Priority.IMPORTANT -> "Нет непрочитанных важных уведомлений."
-    else -> "Нет непрочитанных уведомлений в дайджесте."
+    showAll && priority == Priority.CRITICAL -> "Нет критичных уведомлений"
+    showAll && priority == Priority.IMPORTANT -> "Нет важных уведомлений"
+    showAll && priority == Priority.LOW -> "Нет общих уведомлений"
+    priority == Priority.CRITICAL -> "Нет непрочитанных критичных уведомлений"
+    priority == Priority.IMPORTANT -> "Нет непрочитанных важных уведомлений"
+    else -> "Нет непрочитанных общих уведомлений"
 }
 
 /**

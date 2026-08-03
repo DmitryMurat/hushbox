@@ -59,9 +59,9 @@ private fun NotificationRow(item: NotificationListItem) {
 }
 
 private fun Priority.label(): String = when (this) {
-    Priority.CRITICAL -> "🔴 критичное"
-    Priority.IMPORTANT -> "🟡 важное"
-    Priority.LOW -> "🟢 неважное"
+    Priority.CRITICAL -> "🔴"
+    Priority.IMPORTANT -> "🟡"
+    Priority.LOW -> "🟢"
 }
 
 private fun Double?.format(): String = if (this == null) "—" else "%.2f".format(this)

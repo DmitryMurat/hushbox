@@ -43,7 +43,7 @@ private data class MainTab(val priority: Priority, val label: String, val icon: 
 private val TABS = listOf(
     MainTab(Priority.CRITICAL, "Критичные", Icons.Filled.Star),
     MainTab(Priority.IMPORTANT, "Важные", Icons.Filled.Notifications),
-    MainTab(Priority.LOW, "Дайджест", Icons.Filled.Inbox),
+    MainTab(Priority.LOW, "Общие", Icons.Filled.Inbox),
 )
 
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
