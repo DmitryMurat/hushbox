@@ -7,11 +7,16 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class NotificationContent(val title: String?, val text: String?)
+
 @Dao
 interface NotificationDao {
 
     @Query("SELECT id FROM notifications WHERE notificationKey = :key LIMIT 1")
     suspend fun findIdByKey(key: String): Long?
+
+    @Query("SELECT title, text FROM notifications WHERE id = :id LIMIT 1")
+    suspend fun findContentById(id: Long): NotificationContent?
 
     @Query("SELECT packageName FROM notifications WHERE notificationKey = :key LIMIT 1")
     suspend fun findPackageNameByKey(key: String): String?
@@ -25,16 +30,23 @@ interface NotificationDao {
     )
     suspend fun updateContent(id: Long, title: String?, text: String?, postedAt: Long)
 
-    /** Вставляет новое уведомление либо обновляет существующее по [NotificationEntity.notificationKey]. */
+    /**
+     * Вставляет новое уведомление либо обновляет существующее по [NotificationEntity.notificationKey].
+     * Если заголовок и текст не изменились (приложение просто переотправило то же самое —
+     * прогресс-бар, счётчик и т.п.), не трогаем `isRead`/`postedAt` — иначе такое уведомление
+     * никогда не помечается прочитанным и постоянно всплывает в начало списка.
+     */
     @Transaction
     suspend fun upsert(entity: NotificationEntity): Long {
         val existingId = findIdByKey(entity.notificationKey)
-        return if (existingId != null) {
-            updateContent(existingId, entity.title, entity.text, entity.postedAt)
-            existingId
-        } else {
-            insert(entity)
+        if (existingId == null) {
+            return insert(entity)
         }
+        val existingContent = findContentById(existingId)
+        if (existingContent == null || existingContent.title != entity.title || existingContent.text != entity.text) {
+            updateContent(existingId, entity.title, entity.text, entity.postedAt)
+        }
+        return existingId
     }
 
     @Query("SELECT * FROM notifications ORDER BY postedAt DESC")
