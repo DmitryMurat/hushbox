@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -102,6 +105,10 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
             if (iconBitmap != null) {
                 Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+            } else {
+                // Не удалось получить иконку приложения (например, package visibility на Android
+                // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
+                Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
             }
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(

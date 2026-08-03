@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,6 +48,10 @@ fun MainScreen(
     var showDebugScreen by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
     val context = LocalContext.current
+
+    // Без этого системная кнопка "Назад" на debug-экране закрывает Activity целиком вместо
+    // возврата на главный экран — showDebugScreen не участвует в системном back stack сам по себе.
+    BackHandler(enabled = showDebugScreen) { showDebugScreen = false }
 
     if (showDebugScreen) {
         Scaffold(

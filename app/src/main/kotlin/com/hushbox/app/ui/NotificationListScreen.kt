@@ -46,8 +46,9 @@ fun NotificationListScreen(
 private fun NotificationRow(item: NotificationListItem) {
     val notification = item.notification
     Column(modifier = Modifier.padding(16.dp)) {
+        Text(text = notification.packageName, style = MaterialTheme.typography.labelMedium)
         Text(
-            text = "${notification.packageName} · ${item.priority.label()} · affinity=${item.affinityScore.format()}",
+            text = "${item.priority.label()} · affinity=${item.affinityScore.format()}",
             style = MaterialTheme.typography.labelMedium,
         )
         Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
