@@ -46,9 +46,8 @@ fun NotificationListScreen(
 private fun NotificationRow(item: NotificationListItem) {
     val notification = item.notification
     Column(modifier = Modifier.padding(16.dp)) {
-        Text(text = notification.packageName, style = MaterialTheme.typography.labelMedium)
         Text(
-            text = "${item.priority.label()} · affinity=${item.affinityScore.format()}",
+            text = "${notification.packageName} · ${item.priority.label()} · affinity=${item.affinityScore.format()}",
             style = MaterialTheme.typography.labelMedium,
         )
         Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
@@ -62,7 +61,7 @@ private fun NotificationRow(item: NotificationListItem) {
 private fun Priority.label(): String = when (this) {
     Priority.CRITICAL -> "🔴 критичное"
     Priority.IMPORTANT -> "🟡 важное"
-    Priority.LOW -> "🟢 второстепенное"
+    Priority.LOW -> "🟢 неважное"
 }
 
 private fun Double?.format(): String = if (this == null) "—" else "%.2f".format(this)
