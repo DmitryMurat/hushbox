@@ -4,6 +4,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -29,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,31 +40,36 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.notification.Priority
 
-private fun emptyStateText(priority: Priority): String = when (priority) {
-    Priority.CRITICAL -> "Нет критичных уведомлений."
-    Priority.IMPORTANT -> "Нет важных уведомлений."
-    Priority.LOW -> "Дайджест пуст."
+private fun emptyStateText(priority: Priority, showAll: Boolean): String = when {
+    showAll && priority == Priority.CRITICAL -> "Нет критичных уведомлений."
+    showAll && priority == Priority.IMPORTANT -> "Нет важных уведомлений."
+    showAll && priority == Priority.LOW -> "Дайджест пуст."
+    priority == Priority.CRITICAL -> "Нет непрочитанных критичных уведомлений."
+    priority == Priority.IMPORTANT -> "Нет непрочитанных важных уведомлений."
+    else -> "Нет непрочитанных уведомлений в дайджесте."
 }
 
 /**
  * Реальный экран вкладки — в отличие от debug-экрана ([NotificationListScreen], который
  * остаётся отдельно для разработки Фаз 5-6), показывает только отфильтрованные по приоритету
- * уведомления в виде карточек.
+ * уведомления в виде карточек. По умолчанию виден только непрочитанное ([showAll] = false) —
+ * полный список, включая прочитанные, открывается переключателем в MainScreen.
  */
 @Composable
 fun TabNotificationScreen(
     priority: Priority,
     items: List<NotificationListItem>,
+    showAll: Boolean,
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
 ) {
-    val filtered = items.filter { it.priority == priority }
+    val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
     var reasonsDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
         if (filtered.isEmpty()) {
             Text(
-                text = emptyStateText(priority),
+                text = emptyStateText(priority, showAll),
                 modifier = Modifier.padding(24.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -103,12 +112,25 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            if (iconBitmap != null) {
-                Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
-            } else {
-                // Не удалось получить иконку приложения (например, package visibility на Android
-                // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
-                Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
+            Box {
+                if (iconBitmap != null) {
+                    Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+                } else {
+                    // Не удалось получить иконку приложения (например, package visibility на Android
+                    // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
+                    Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
+                }
+                if (!notification.isRead) {
+                    Icon(
+                        Icons.Filled.Circle,
+                        contentDescription = "Непрочитано",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(12.dp)
+                            .align(Alignment.TopEnd)
+                            .clip(CircleShape),
+                    )
+                }
             }
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(
