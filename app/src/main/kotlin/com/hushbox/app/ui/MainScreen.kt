@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.notification.Priority
 
@@ -34,6 +35,7 @@ fun MainScreen(
 ) {
     var selectedTab by remember { mutableStateOf(TABS.first()) }
     val notifications by viewModel.notifications.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         modifier = modifier,
@@ -54,6 +56,7 @@ fun MainScreen(
             priority = selectedTab.priority,
             items = notifications,
             modifier = Modifier.padding(paddingValues),
+            onCardClick = { item -> launchApp(context, item.notification.packageName) },
         )
     }
 }
