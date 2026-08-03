@@ -1,13 +1,19 @@
 package com.hushbox.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.MarkChatUnread
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -15,6 +21,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,6 +53,11 @@ fun MainScreen(
 ) {
     var selectedTab by remember { mutableStateOf(TABS.first()) }
     var showDebugScreen by remember { mutableStateOf(false) }
+    var showSettingsMenu by remember { mutableStateOf(false) }
+    var showClearConfirmation by remember { mutableStateOf(false) }
+    // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
+    // полный список, включая уже прочитанные — общий для всех трёх вкладок.
+    var showAll by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
     val context = LocalContext.current
 
@@ -75,18 +87,45 @@ fun MainScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
-            // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
-            if (BuildConfig.DEBUG) {
-                TopAppBar(
-                    title = { Text("Hushbox") },
-                    actions = {
-                        IconButton(onClick = { showDebugScreen = true }) {
-                            Icon(Icons.Filled.Handyman, contentDescription = "Debug-экран")
+            TopAppBar(
+                title = { Text("Hushbox") },
+                actions = {
+                    IconButton(onClick = { showAll = !showAll }) {
+                        Icon(
+                            if (showAll) Icons.Filled.MarkChatUnread else Icons.Filled.DoneAll,
+                            contentDescription = if (showAll) "Показать только непрочитанные" else "Показать все",
+                        )
+                    }
+                    // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
+                    // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
+                    if (BuildConfig.DEBUG) {
+                        Box {
+                            IconButton(onClick = { showSettingsMenu = true }) {
+                                Icon(Icons.Filled.Settings, contentDescription = "Настройки")
+                            }
+                            DropdownMenu(
+                                expanded = showSettingsMenu,
+                                onDismissRequest = { showSettingsMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Очистить список событий") },
+                                    onClick = {
+                                        showSettingsMenu = false
+                                        showClearConfirmation = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Показать экран отладки") },
+                                    onClick = {
+                                        showSettingsMenu = false
+                                        showDebugScreen = true
+                                    },
+                                )
+                            }
                         }
-                    },
-                )
-            }
+                    }
+                },
+            )
         },
         bottomBar = {
             NavigationBar {
@@ -104,10 +143,34 @@ fun MainScreen(
         TabNotificationScreen(
             priority = selectedTab.priority,
             items = notifications,
+            showAll = showAll,
             modifier = Modifier.padding(paddingValues),
             onCardClick = { item ->
                 viewModel.markRead(item)
                 launchApp(context, item.notification.packageName)
+            },
+        )
+    }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text("Очистить список событий?") },
+            text = { Text("Все события будут удалены на всех вкладках. Это действие нельзя отменить.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirmation = false
+                        viewModel.clearAllEvents()
+                    },
+                ) {
+                    Text("Очистить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmation = false }) {
+                    Text("Отмена")
+                }
             },
         )
     }

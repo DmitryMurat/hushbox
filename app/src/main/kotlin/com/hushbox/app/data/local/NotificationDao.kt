@@ -45,4 +45,7 @@ interface NotificationDao {
 
     @Query("SELECT id FROM notifications WHERE notificationKey = :key LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
+
+    @Query("DELETE FROM notifications")
+    suspend fun deleteAll()
 }

@@ -57,4 +57,8 @@ class NotificationListViewModel @Inject constructor(
     fun markRead(item: NotificationListItem) {
         viewModelScope.launch { repository.markRead(item.notification.id) }
     }
+
+    fun clearAllEvents() {
+        viewModelScope.launch { repository.clearAll() }
+    }
 }

@@ -31,6 +31,9 @@ interface NotificationRepository {
     suspend fun getWeights(): ClassifierWeightsEntity
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
     suspend fun markRead(notificationId: Long)
+
+    /** Удаляет все уведомления; связанные события и признаки удаляются каскадом. */
+    suspend fun clearAll()
 }
 
 @Singleton
@@ -87,4 +90,6 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
+
+    override suspend fun clearAll() = notificationDao.deleteAll()
 }
