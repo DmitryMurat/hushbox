@@ -6,21 +6,24 @@
 
 ## Статус
 
-Фаза 1 (перехват и хранение) и Фаза 2 (базовая классификация + задел под Фазу 3) реализованы:
+Фазы 1-3 реализованы (перехват и хранение, базовая классификация, онлайн-персонализация):
 
 - Gradle-проект: Kotlin, Jetpack Compose, Hilt, Room (single module), `minSdk 26` / `targetSdk 35`.
 - Room-схема: `notifications`, `notification_features` (1:1, признаки классификатора: категория
   приложения, важность канала, `channelId`, ключевые слова, час суток), `notification_events`
-  (append-only лог implicit-сигналов), `app_affinity` (агрегаты open/dismiss по пакету — задел
-  под Фазу 3).
+  (append-only лог implicit-сигналов), `app_affinity` (агрегаты open/dismiss по пакету),
+  `classifier_weights` (веса онлайн-модели, таблица-синглтон).
 - `HushboxNotificationListenerService` перехватывает `onNotificationPosted`/`onNotificationRemoved`
   (reason-aware — различает «открыл» и «смахнул») и пишет в БД через `NotificationRepository`
   (доступ — через Hilt `EntryPoint`, т.к. сервис создаётся системой).
-- `NotificationClassifier` — rule-based приоритет (Критичное/Важное/Второстепенное) по категории
-  приложения, важности канала и ключевым словам; `app_affinity` пока не используется в вердикте —
-  это задача Фазы 3.
+- `NotificationClassifier` — `hasSensitiveKeyword` жёстко в CRITICAL, иначе онлайн-логистическая
+  регрессия (`OnlineLogisticRegression`) по category/channelImportance/`app_affinity`, обучаемая
+  на реальных `OPENED`/`DISMISSED` через SGD; `Explainability` объясняет вердикт («почему это важно»).
 - Экран запроса доступа к уведомлениям (deep link в системные настройки) и debug-экран со списком
-  перехваченных уведомлений, их приоритетом и текущим `app_affinity.score`.
+  перехваченных уведомлений, их приоритетом, `app_affinity.score` и причинами вердикта.
+
+Дальше — Фаза 4 (UI приложения): превращение debug-списка в реальный главный экран с вкладками
+Критичные/Важные/Дайджест, см. [docs/PLAN.md](docs/PLAN.md).
 
 ## Сборка
 
