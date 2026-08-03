@@ -1,0 +1,27 @@
+package com.hushbox.app.di
+
+import com.hushbox.app.data.repository.NotificationRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.EntryPoints
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+
+/**
+ * NotificationListenerService создаётся системой напрямую, а не через Hilt-граф,
+ * поэтому получает зависимости через EntryPoint вместо конструкторной инъекции.
+ * Тот же паттерн переиспользуется для WorkManager-воркера дайджеста (Фаза 4).
+ */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface NotificationServiceEntryPoint {
+    fun notificationRepository(): NotificationRepository
+
+    @ApplicationScope
+    fun applicationScope(): CoroutineScope
+
+    companion object {
+        fun resolve(context: android.content.Context): NotificationServiceEntryPoint =
+            EntryPoints.get(context.applicationContext, NotificationServiceEntryPoint::class.java)
+    }
+}
