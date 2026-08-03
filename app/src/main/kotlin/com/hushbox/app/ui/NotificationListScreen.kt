@@ -15,7 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.notification.Priority
 
 @Composable
 fun NotificationListScreen(
@@ -33,8 +33,8 @@ fun NotificationListScreen(
             )
         } else {
             LazyColumn {
-                items(items = notifications, key = { notification -> notification.id }) { notification ->
-                    NotificationRow(notification)
+                items(items = notifications, key = { item -> item.notification.id }) { item ->
+                    NotificationRow(item)
                     HorizontalDivider()
                 }
             }
@@ -43,10 +43,22 @@ fun NotificationListScreen(
 }
 
 @Composable
-private fun NotificationRow(notification: NotificationEntity) {
+private fun NotificationRow(item: NotificationListItem) {
+    val notification = item.notification
     Column(modifier = Modifier.padding(16.dp)) {
-        Text(text = notification.packageName, style = MaterialTheme.typography.labelMedium)
+        Text(
+            text = "${notification.packageName} · ${item.priority.label()} · affinity=${item.affinityScore.format()}",
+            style = MaterialTheme.typography.labelMedium,
+        )
         Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
         Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+private fun Priority.label(): String = when (this) {
+    Priority.CRITICAL -> "🔴 критичное"
+    Priority.IMPORTANT -> "🟡 важное"
+    Priority.LOW -> "🟢 второстепенное"
+}
+
+private fun Double?.format(): String = if (this == null) "—" else "%.2f".format(this)

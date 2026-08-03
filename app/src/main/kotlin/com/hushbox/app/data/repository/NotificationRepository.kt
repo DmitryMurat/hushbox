@@ -1,6 +1,7 @@
 package com.hushbox.app.data.repository
 
 import com.hushbox.app.data.local.AppAffinityDao
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -21,6 +22,8 @@ interface NotificationRepository {
     suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long)
 
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
+    suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
+    suspend fun getAffinity(packageName: String): AppAffinityEntity?
 }
 
 @Singleton
@@ -62,4 +65,9 @@ class NotificationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
+
+    override suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity? =
+        notificationFeatureDao.findFor(notificationId)
+
+    override suspend fun getAffinity(packageName: String): AppAffinityEntity? = appAffinityDao.find(packageName)
 }

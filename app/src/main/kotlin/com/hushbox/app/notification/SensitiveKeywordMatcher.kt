@@ -8,11 +8,13 @@ package com.hushbox.app.notification
  */
 object SensitiveKeywordMatcher {
 
+    // (?iu), не (?i): plain CASE_INSENSITIVE в JVM regex по умолчанию складывает регистр
+    // только для ASCII — без Unicode-флага кириллица (заглавные "Код"/"Номер" и т.п.) не совпадёт.
     private val PATTERNS = listOf(
-        Regex("(?i)\\b(otp|one[- ]time (code|password)|verification code|confirmation code)\\b"),
-        Regex("(?i)(код подтверждения|одноразовый код|проверочный код|код доступа)"),
-        Regex("(?i)\\b(order (number|#)|tracking number)\\b"),
-        Regex("(?i)(номер заказа|номер отслеживания|трек-номер)"),
+        Regex("(?iu)\\b(otp|one[- ]time (code|password)|verification code|confirmation code)\\b"),
+        Regex("(?iu)(код подтверждения|одноразовый код|проверочный код|код доступа)"),
+        Regex("(?iu)\\b(order (number|#)|tracking number)\\b"),
+        Regex("(?iu)(номер заказа|номер отслеживания|трек-номер)"),
     )
 
     fun matches(title: String?, text: String?): Boolean {
