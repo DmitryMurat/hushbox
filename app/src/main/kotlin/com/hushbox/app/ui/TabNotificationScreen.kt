@@ -4,7 +4,6 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.notification.Priority
@@ -104,10 +104,13 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
                 Image(bitmap = iconBitmap, contentDescription = null, modifier = Modifier.size(40.dp))
             }
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
-                    Text(text = relativeTime.toString(), style = MaterialTheme.typography.labelSmall)
-                }
+                Text(
+                    text = notification.title ?: "(без заголовка)",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(text = relativeTime.toString(), style = MaterialTheme.typography.labelSmall)
                 Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
             }
         }
