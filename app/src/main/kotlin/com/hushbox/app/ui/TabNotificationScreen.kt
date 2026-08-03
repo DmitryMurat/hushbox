@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -190,12 +189,6 @@ private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReclassifyOption(
-                            Icons.Filled.Star,
-                            contentDescription = "Критичное",
-                            selected = currentPriority == Priority.CRITICAL,
-                            onClick = { onSelect(Priority.CRITICAL) },
-                        )
                         ReclassifyOption(
                             Icons.Filled.Notifications,
                             contentDescription = "Важное",
