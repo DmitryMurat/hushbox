@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,17 +16,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,9 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.notification.Priority
 
@@ -165,32 +171,67 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
 
 @Composable
 private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Изменить важность") },
-        text = {
-            Column {
-                Text(
-                    "Приложение: ${item.notification.packageName}",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                ReclassifyOption("Критичное", onClick = { onSelect(Priority.CRITICAL) })
-                ReclassifyOption("Важное", onClick = { onSelect(Priority.IMPORTANT) })
-                ReclassifyOption("Общее", onClick = { onSelect(Priority.LOW) })
-                ReclassifyOption("Автоматически", onClick = { onSelect(null) })
+    val currentPriority = if (item.isPinned) item.priority else null
+    val context = LocalContext.current
+    val appLabel = remember(item.notification.packageName) {
+        runCatching {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(item.notification.packageName, 0)).toString()
+        }.getOrDefault(item.notification.packageName)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(top = 32.dp, start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+                    Text(
+                        text = appLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReclassifyOption(
+                            Icons.Filled.Star,
+                            contentDescription = "Критичное",
+                            selected = currentPriority == Priority.CRITICAL,
+                            onClick = { onSelect(Priority.CRITICAL) },
+                        )
+                        ReclassifyOption(
+                            Icons.Filled.Notifications,
+                            contentDescription = "Важное",
+                            selected = currentPriority == Priority.IMPORTANT,
+                            onClick = { onSelect(Priority.IMPORTANT) },
+                        )
+                        ReclassifyOption(
+                            Icons.Filled.Inbox,
+                            contentDescription = "Общее",
+                            selected = currentPriority == Priority.LOW,
+                            onClick = { onSelect(Priority.LOW) },
+                        )
+                        ReclassifyOption(
+                            Icons.Filled.Adjust,
+                            contentDescription = "Автоматически",
+                            selected = currentPriority == null,
+                            onClick = { onSelect(null) },
+                        )
+                    }
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Отмена")
+                }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        },
-    )
+        }
+    }
 }
 
 @Composable
-private fun ReclassifyOption(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(label, modifier = Modifier.fillMaxWidth())
+private fun ReclassifyOption(icon: ImageVector, contentDescription: String, selected: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(28.dp),
+        )
     }
 }
