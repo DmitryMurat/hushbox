@@ -5,12 +5,16 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AppAffinityDao {
 
     @Query("SELECT * FROM app_affinity WHERE packageName = :packageName")
     suspend fun find(packageName: String): AppAffinityEntity?
+
+    @Query("SELECT * FROM app_affinity")
+    fun observeAll(): Flow<List<AppAffinityEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: AppAffinityEntity)

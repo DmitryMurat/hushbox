@@ -12,7 +12,7 @@ import com.hushbox.app.notification.Priority
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -30,16 +30,21 @@ class NotificationListViewModel @Inject constructor(
     private val repository: NotificationRepository,
 ) : ViewModel() {
 
-    val notifications: StateFlow<List<NotificationListItem>> = repository.observeAll()
-        .map { list ->
-            val weights = repository.getWeights()
-            list.map { it.toListItem(weights) }
-        }
+    val notifications: StateFlow<List<NotificationListItem>> = combine(
+        repository.observeAll(),
+        repository.observeAffinities(),
+    ) { list, affinities ->
+        val affinityByPackage = affinities.associateBy { it.packageName }
+        val weights = repository.getWeights()
+        list.map { it.toListItem(weights, affinityByPackage[it.packageName]?.score) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private suspend fun NotificationEntity.toListItem(weights: ClassifierWeightsEntity): NotificationListItem {
+    private suspend fun NotificationEntity.toListItem(
+        weights: ClassifierWeightsEntity,
+        affinityScore: Double?,
+    ): NotificationListItem {
         val features = repository.getFeatures(id)
-        val affinityScore = repository.getAffinity(packageName)?.score
         val pinnedPriority = repository.getPinnedPriority(packageName)
 
         if (features == null) {

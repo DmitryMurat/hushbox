@@ -1,0 +1,98 @@
+package com.hushbox.app.ui
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Регрессия для бага: affinity на экране отладки не пересчитывался после дисмисса уведомления
+ * (особенно свайпа с экрана блокировки), потому что читался разовым запросом, подмешиваемым
+ * только при переэмиссии Flow уведомлений, а дисмисс не трогает таблицу `notifications`.
+ */
+@RunWith(RobolectricTestRunner::class)
+class NotificationListViewModelTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: NotificationRepository
+    private lateinit var viewModel: NotificationListViewModel
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.appSettingsDao(),
+        )
+        viewModel = NotificationListViewModel(repository)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `affinity update without a notifications table write is reflected in the list`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val initial = viewModel.notifications.first { it.isNotEmpty() }
+        assertEquals(null, initial.single().affinityScore)
+
+        // Simulates the dismiss path (recordEventForKey): only app_affinity is written,
+        // the notifications row itself is left untouched.
+        repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
+
+        val updated = viewModel.notifications.first { it.single().affinityScore != null }
+        assertEquals(0.0, updated.single().affinityScore)
+    }
+
+    @Test
+    fun `multiple affinity updates for the same package keep refreshing the score`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        viewModel.notifications.first { it.isNotEmpty() }
+
+        repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
+        viewModel.notifications.first { it.singleOrNull()?.affinityScore == 0.0 }
+
+        repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app"))
+        viewModel.notifications.first { it.size == 2 }
+        repository.recordEventForKey("key-2", NotificationEventType.OPENED, timestamp = 2_000)
+
+        val updated = viewModel.notifications.first { list -> list.all { it.affinityScore == 0.5 } }
+        val affinities = updated.associate { it.notification.notificationKey to it.affinityScore }
+        assertEquals(0.5, affinities.getValue("key-1")!!, 0.0)
+        assertEquals(0.5, affinities.getValue("key-2")!!, 0.0)
+    }
+
+    private fun sampleNotification(key: String, packageName: String) = NotificationEntity(
+        notificationKey = key,
+        packageName = packageName,
+        title = "Title",
+        text = "Text",
+        postedAt = 1_000,
+    )
+}

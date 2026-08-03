@@ -31,6 +31,7 @@ interface NotificationRepository {
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
     suspend fun getAffinity(packageName: String): AppAffinityEntity?
+    fun observeAffinities(): Flow<List<AppAffinityEntity>>
     suspend fun getWeights(): ClassifierWeightsEntity
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
     suspend fun markRead(notificationId: Long)
@@ -92,6 +93,8 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationFeatureDao.findFor(notificationId)
 
     override suspend fun getAffinity(packageName: String): AppAffinityEntity? = appAffinityDao.find(packageName)
+
+    override fun observeAffinities(): Flow<List<AppAffinityEntity>> = appAffinityDao.observeAll()
 
     override suspend fun getWeights(): ClassifierWeightsEntity = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
 
