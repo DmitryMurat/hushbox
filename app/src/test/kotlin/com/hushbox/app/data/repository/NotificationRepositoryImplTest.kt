@@ -91,6 +91,26 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `recordEventForKey keeps affinity independent per channel within the same package`() = runTest {
+        val messageId = repository.upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        val promoId = repository.upsert(sampleNotification(key = "promo-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
+
+        repository.recordEventForKey("msg-1", NotificationEventType.OPENED, timestamp = 1_000)
+        repository.recordEventForKey("promo-1", NotificationEventType.DISMISSED, timestamp = 2_000)
+
+        val messagesAffinity = repository.getAffinity("com.example.app", "messages")
+        val promoAffinity = repository.getAffinity("com.example.app", "promo")
+        assertEquals(1, messagesAffinity?.opens)
+        assertEquals(0, messagesAffinity?.dismissals)
+        assertEquals(1.0, messagesAffinity?.score ?: -1.0, 0.0001)
+        assertEquals(0, promoAffinity?.opens)
+        assertEquals(1, promoAffinity?.dismissals)
+        assertEquals(0.0, promoAffinity?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
     fun `recordEventForKey POSTED does not touch app_affinity`() = runTest {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
 
@@ -277,5 +297,14 @@ class NotificationRepositoryImplTest {
         title = "Title",
         text = "Text",
         postedAt = 1_000,
+    )
+
+    private fun sampleFeatures(notificationId: Long, channelId: String?) = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = null,
+        channelId = channelId,
+        channelImportance = null,
+        hasSensitiveKeyword = false,
+        hourOfDay = 10,
     )
 }
