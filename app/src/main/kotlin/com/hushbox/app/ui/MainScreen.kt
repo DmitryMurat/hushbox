@@ -32,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -65,7 +64,6 @@ fun MainScreen(
     // полный список, включая уже прочитанные — общий для всех трёх вкладок.
     var showAll by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
-    val context = LocalContext.current
 
     // Без этого системная кнопка "Назад" на debug-экране закрывает Activity целиком вместо
     // возврата на главный экран — showDebugScreen не участвует в системном back stack сам по себе.
@@ -156,7 +154,6 @@ fun MainScreen(
                 showAll = showAll,
                 onCardClick = { item ->
                     viewModel.markRead(item)
-                    launchApp(context, item.notification.packageName)
                 },
                 onReclassify = { packageName, priority ->
                     if (priority == null) {
