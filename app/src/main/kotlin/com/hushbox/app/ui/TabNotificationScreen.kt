@@ -77,6 +77,7 @@ fun TabNotificationScreen(
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
+    onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
@@ -87,6 +88,7 @@ fun TabNotificationScreen(
         modifier = modifier,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
+        onRevert = onRevert,
         onDelete = onDelete,
         onCreateRule = onCreateRule,
     )
@@ -105,6 +107,7 @@ internal fun NotificationCardList(
     listState: LazyListState = rememberLazyListState(),
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
+    onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
@@ -127,6 +130,7 @@ internal fun NotificationCardList(
                         item,
                         onClick = { onCardClick(item) },
                         onReclassifyClick = { target -> onReclassify(item, target) },
+                        onRevertClick = { onRevert(item) },
                         onDeleteClick = { deleteDialogFor = item },
                         onCreateRuleClick = { onCreateRule(item) },
                     )
@@ -160,6 +164,7 @@ private fun NotificationCard(
     item: NotificationListItem,
     onClick: () -> Unit,
     onReclassifyClick: (target: Priority) -> Unit,
+    onRevertClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onCreateRuleClick: () -> Unit,
 ) {
@@ -289,12 +294,23 @@ private fun NotificationCard(
                         )
                     }
                     val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
+                    val wasManuallyMoved = notification.correctedPriority != null
+                    val reclassifyText = when {
+                        wasManuallyMoved && isCurrentlyImportant -> "Вернуть в обычные"
+                        wasManuallyMoved -> "Вернуть в важные"
+                        isCurrentlyImportant -> "Пометить как обычное"
+                        else -> "Пометить как важное"
+                    }
                     DropdownMenuItem(
-                        text = { Text(if (isCurrentlyImportant) "Пометить как обычное" else "Пометить как важное") },
+                        text = { Text(reclassifyText) },
                         leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                         onClick = {
                             showMenu = false
-                            onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
+                            if (wasManuallyMoved) {
+                                onRevertClick()
+                            } else {
+                                onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
+                            }
                         },
                     )
                     DropdownMenuItem(

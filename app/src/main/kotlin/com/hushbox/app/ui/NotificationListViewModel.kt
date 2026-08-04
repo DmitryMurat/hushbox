@@ -130,4 +130,11 @@ class NotificationListViewModel @Inject constructor(
             repository.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
         }
     }
+
+    fun revertCorrection(item: NotificationListItem) {
+        val correctedPriority = item.notification.correctedPriority ?: return
+        viewModelScope.launch {
+            repository.revertCorrection(item.notification.id, item.notification.packageName, correctedPriority, System.currentTimeMillis())
+        }
+    }
 }

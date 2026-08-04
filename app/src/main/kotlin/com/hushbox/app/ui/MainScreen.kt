@@ -289,6 +289,7 @@ fun MainScreen(
                                 viewModel.markRead(item)
                             },
                             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
+                            onRevert = { item -> viewModel.revertCorrection(item) },
                             onDelete = { item -> viewModel.delete(item) },
                             onCreateRule = { currentScreen = Screen.APP_RULES },
                         )

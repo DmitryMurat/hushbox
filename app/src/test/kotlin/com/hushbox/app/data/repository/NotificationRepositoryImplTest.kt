@@ -214,6 +214,62 @@ class NotificationRepositoryImplTest {
         assertEquals(null, repository.getPinnedPriority("com.example.other"))
     }
 
+    @Test
+    fun `revertCorrection clears correctedPriority`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1"))
+        repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val notification = repository.observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revertCorrection logs a CORRECTION_REVERTED event`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1"))
+        repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.CORRECTION_REVERTED && it.timestamp == 2_000L })
+    }
+
+    @Test
+    fun `revertCorrection nudges classifier weights back with the opposite label`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = null,
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val afterCorrection = repository.getWeights()
+
+        repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val afterRevert = repository.getWeights()
+        assertNotEquals(afterCorrection.wBias, afterRevert.wBias, 0.0)
+        assertEquals(2_000L, afterRevert.updatedAt)
+    }
+
+    @Test
+    fun `revertCorrection leaves weights untouched when no features were saved`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1"))
+        repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val before = repository.getWeights()
+
+        repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        assertEquals(before, repository.getWeights())
+    }
+
     private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(
         notificationKey = key,
         packageName = packageName,

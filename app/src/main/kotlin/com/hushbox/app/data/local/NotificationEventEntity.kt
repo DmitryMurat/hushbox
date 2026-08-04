@@ -13,6 +13,7 @@ enum class NotificationEventType {
     APP_MUTED,
     MARKED_IMPORTANT,
     MARKED_NORMAL,
+    CORRECTION_REVERTED,
 }
 
 /**

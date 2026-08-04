@@ -52,6 +52,15 @@ interface NotificationRepository {
      * делает один шаг SGD на его признаках — так похожие будущие оповещения классифицируются иначе.
      */
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long)
+
+    /**
+     * Отменяет ручную коррекцию, сделанную [correctPriority]: снимает флаг [NotificationEntity.correctedPriority]
+     * (оповещение возвращается в панель, куда его определил бы классификатор без коррекции) и делает обратный
+     * шаг SGD — с той же величиной, но противоположным знаком ошибки, — на текущих весах, чтобы компенсировать
+     * влияние коррекции на будущую классификацию. Так как SGD не обратим точно, это приближённая компенсация,
+     * а не восстановление весов "как будто коррекции не было".
+     */
+    suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long)
 }
 
 @Singleton
@@ -139,6 +148,21 @@ class NotificationRepositoryImpl @Inject constructor(
         // Тот же SGD-шаг, что и для реальных open/dismiss (см. recordEventForKey) — коррекция
         // тоже должна влиять на классификацию похожих будущих оповещений, а не только этого одного.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
+        val features = notificationFeatureDao.findFor(notificationId) ?: return
+        val affinity = appAffinityDao.find(packageName)
+        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
+        val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
+        saveWeights(updatedWeights)
+    }
+
+    override suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long) {
+        notificationDao.clearCorrectedPriority(notificationId)
+        notificationEventDao.insert(
+            NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
+        )
+
+        // Обратный шаг SGD с противоположным label на текущих весах — см. комментарий к интерфейсному методу.
+        val label = if (correctedPriority == Priority.IMPORTANT) 0 else 1
         val features = notificationFeatureDao.findFor(notificationId) ?: return
         val affinity = appAffinityDao.find(packageName)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)

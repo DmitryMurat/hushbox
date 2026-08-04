@@ -214,6 +214,7 @@ fun NotificationHistoryScreen(
             listState = listState,
             onCardClick = { viewModel.markRead(it) },
             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
+            onRevert = { viewModel.revertCorrection(it) },
             onDelete = { viewModel.delete(it) },
             onCreateRule = onCreateRule,
         )
