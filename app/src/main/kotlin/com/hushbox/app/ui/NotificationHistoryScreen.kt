@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
@@ -19,6 +21,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -41,6 +46,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
  * Полный список уведомлений (все приоритеты, включая прочитанные) с фильтром по приложению
  * и поиском по тексту — в отличие от вкладок MainScreen, не ограничен одним приоритетом.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationHistoryScreen(
     modifier: Modifier = Modifier,
@@ -68,28 +74,49 @@ fun NotificationHistoryScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
+            val searchInteractionSource = remember { MutableInteractionSource() }
+            BasicTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f).height(40.dp),
-                textStyle = MaterialTheme.typography.bodyLarge,
-                placeholder = { Text("Поиск по тексту", style = MaterialTheme.typography.bodyLarge) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
                 singleLine = true,
-                leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }, modifier = Modifier.size(32.dp)) {
-                            Icon(
-                                Icons.Filled.Clear,
-                                contentDescription = "Очистить поиск",
-                                modifier = Modifier.size(18.dp),
+                interactionSource = searchInteractionSource,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { innerTextField ->
+                    OutlinedTextFieldDefaults.DecorationBox(
+                        value = query,
+                        innerTextField = innerTextField,
+                        enabled = true,
+                        singleLine = true,
+                        visualTransformation = VisualTransformation.None,
+                        interactionSource = searchInteractionSource,
+                        placeholder = { Text("Поиск по тексту", style = MaterialTheme.typography.bodyLarge) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }, modifier = Modifier.size(32.dp)) {
+                                    Icon(
+                                        Icons.Filled.Clear,
+                                        contentDescription = "Очистить поиск",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        },
+                        contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
+                        container = {
+                            OutlinedTextFieldDefaults.ContainerBox(
+                                enabled = true,
+                                isError = false,
+                                interactionSource = searchInteractionSource,
+                                colors = OutlinedTextFieldDefaults.colors(),
                             )
-                        }
-                    }
+                        },
+                    )
                 },
-                contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
             )
             Box {
                 IconButton(onClick = { appMenuExpanded = true }) {
