@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,6 +51,7 @@ private fun NotificationRow(item: NotificationListItem) {
         Text(
             text = "${notification.packageName} · ${item.appCategory.categoryLabel()} · affinity=${item.affinityScore.format()}",
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
         )
         Text(
             text = notification.title ?: "(без заголовка)",
