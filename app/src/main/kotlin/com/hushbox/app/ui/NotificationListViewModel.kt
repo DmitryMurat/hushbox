@@ -74,7 +74,7 @@ class NotificationListViewModel @Inject constructor(
 
         val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority, dismissals, correctedPriority)
         val reasons = if (correctedPriority != null) {
-            listOf("Изменено вручную")
+            listOf("категория изменена пользователем")
         } else if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {
