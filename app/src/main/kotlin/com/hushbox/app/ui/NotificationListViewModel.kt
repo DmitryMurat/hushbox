@@ -43,10 +43,12 @@ class NotificationListViewModel @Inject constructor(
         val affinityByPackage = affinities.associateBy { it.packageName }
         val pinnedByPackage = appSettings.associateBy { it.packageName }
         val weights = repository.getWeights()
-        list.map {
-            val affinity = affinityByPackage[it.packageName]
-            it.toListItem(weights, affinity?.score, affinity?.dismissals ?: 0, pinnedByPackage[it.packageName]?.pinnedPriority)
-        }
+        list
+            .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+            .map {
+                val affinity = affinityByPackage[it.packageName]
+                it.toListItem(weights, affinity?.score, affinity?.dismissals ?: 0, pinnedByPackage[it.packageName]?.pinnedPriority)
+            }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
