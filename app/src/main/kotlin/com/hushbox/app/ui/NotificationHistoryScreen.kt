@@ -146,15 +146,24 @@ fun NotificationHistoryScreen(
                     )
                 }
                 DropdownMenu(expanded = appMenuExpanded, onDismissRequest = { appMenuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Все приложения") },
-                        onClick = {
-                            appMenuExpanded = false
-                            checkedPackage = null
-                            selectedPackage = null
-                        },
-                    )
-                    HorizontalDivider()
+                    if (selectedPackage != null) {
+                        DropdownMenuItem(
+                            text = { Text("Все приложения") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Apps,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp).alpha(0f),
+                                )
+                            },
+                            onClick = {
+                                appMenuExpanded = false
+                                checkedPackage = null
+                                selectedPackage = null
+                            },
+                        )
+                        HorizontalDivider()
+                    }
                     availableApps.forEach { packageName ->
                         val context = LocalContext.current
                         var iconBitmap by remember(packageName) {

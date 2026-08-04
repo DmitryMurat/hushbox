@@ -64,8 +64,8 @@ private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, DEBUG }
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 private fun screenLabel(screen: Screen): String = when (screen) {
-    Screen.MAIN -> "Список уведомлений"
-    Screen.EVENT_STATS -> "Статистика по событиям"
+    Screen.MAIN -> "Уведомления"
+    Screen.EVENT_STATS -> "Статистика"
     Screen.APP_RULES -> "Правила приложений"
     Screen.HISTORY -> "История уведомлений"
     Screen.DEBUG -> "Экран отладки"

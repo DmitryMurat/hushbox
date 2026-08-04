@@ -49,7 +49,7 @@ private fun NotificationRow(item: NotificationListItem) {
     val notification = item.notification
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "${notification.packageName} · ${item.appCategory.categoryLabel()} · affinity=${item.affinityScore.format()}",
+            text = "${notification.packageName} · ${item.appCategory.categoryLabel()} · aff=${item.affinityScore.format()}",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
