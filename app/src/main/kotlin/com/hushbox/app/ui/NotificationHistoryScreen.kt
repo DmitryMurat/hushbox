@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +59,8 @@ fun NotificationHistoryScreen(
     viewModel: NotificationListViewModel = hiltViewModel(),
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
-    val items by viewModel.notifications.collectAsState()
+    val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()
+    val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var checkedPackage by remember { mutableStateOf<String?>(null) }
@@ -66,16 +68,15 @@ fun NotificationHistoryScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    val availableApps = remember(items) {
-        items.map { it.notification.packageName }.distinct().sortedBy { AppIconCache.peekLabel(it) ?: it }
+    // Список приложений для фильтра — все пакеты, когда-либо попавшие в историю (из БД, не из
+    // текущей страницы), отсортированные по названию; лейблы могут ещё не быть в кэше при первом
+    // отображении, тогда сортируются по packageName до подгрузки.
+    val availableApps = remember(distinctPackages) {
+        distinctPackages.sortedBy { AppIconCache.peekLabel(it) ?: it }
     }
 
-    val filtered = remember(items, query, selectedPackage) {
-        items.filter { item ->
-            (selectedPackage == null || item.notification.packageName == selectedPackage) &&
-                matchesQuery(item, query)
-        }
-    }
+    LaunchedEffect(query) { viewModel.setHistoryQuery(query) }
+    LaunchedEffect(selectedPackage) { viewModel.setHistoryPackage(selectedPackage) }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -204,8 +205,8 @@ fun NotificationHistoryScreen(
             }
         }
 
-        NotificationCardList(
-            cards = filtered,
+        NotificationCardPagingList(
+            items = pagedItems,
             emptyStateText = if (query.isBlank() && selectedPackage == null) {
                 "История оповещений пуста"
             } else {
@@ -219,14 +220,4 @@ fun NotificationHistoryScreen(
             onCreateRule = onCreateRule,
         )
     }
-}
-
-private fun matchesQuery(item: NotificationListItem, query: String): Boolean {
-    val q = query.trim()
-    if (q.isEmpty()) return true
-    val notification = item.notification
-    val appLabel = AppIconCache.peekLabel(notification.packageName) ?: notification.packageName
-    return notification.title?.contains(q, ignoreCase = true) == true ||
-        notification.text?.contains(q, ignoreCase = true) == true ||
-        appLabel.contains(q, ignoreCase = true)
 }
