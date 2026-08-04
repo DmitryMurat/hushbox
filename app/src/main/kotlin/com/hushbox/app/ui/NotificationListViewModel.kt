@@ -3,6 +3,11 @@ package com.hushbox.app.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import androidx.paging.map
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
@@ -15,9 +20,14 @@ import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.removalReasonName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,48 +43,87 @@ data class NotificationListItem(
     val removalReasonLabel: String?,
 )
 
+/** Общий контекст обогащения (приоритет/explainability), собранный из ограниченных по размеру
+ * таблиц (веса, affinity, ручные оверрайды, события) — в отличие от самих уведомлений, не растёт
+ * бесконечно, поэтому безопасно держать целиком в памяти и переиспользовать как для обычного
+ * списка ([notifications]), так и для постраничной [historyItems]. */
+private data class EnrichmentContext(
+    val weights: ClassifierWeightsEntity,
+    val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
+    val pinnedByPackage: Map<String, Priority>,
+    val lastReasonByNotificationId: Map<Long, Int?>,
+)
+
+data class HistoryFilter(val packageName: String? = null, val query: String? = null)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NotificationListViewModel @Inject constructor(
     private val repository: NotificationRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-    val notifications: StateFlow<List<NotificationListItem>> = combine(
-        repository.observeAll(),
+    private val enrichmentContext: Flow<EnrichmentContext> = combine(
         repository.observeAffinities(),
         repository.observeAppSettings(),
         repository.observeEvents(),
-    ) { list, affinities, appSettings, events ->
-        val affinityByKey = affinities.associateBy { it.packageName to it.channelId }
-        val pinnedByPackage = appSettings.associateBy { it.packageName }
-        val lastReasonByNotificationId = events
-            .filter { it.reasonCode != null }
-            .groupBy { it.notificationId }
-            .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode }
-        val weights = repository.getWeights()
+    ) { affinities, appSettings, events ->
+        EnrichmentContext(
+            weights = repository.getWeights(),
+            affinityByKey = affinities.associateBy { it.packageName to it.channelId },
+            pinnedByPackage = appSettings.associateBy({ it.packageName }, { it.pinnedPriority }),
+            lastReasonByNotificationId = events
+                .filter { it.reasonCode != null }
+                .groupBy { it.notificationId }
+                .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode },
+        )
+    }
+
+    val notifications: StateFlow<List<NotificationListItem>> = combine(
+        repository.observeAll(),
+        enrichmentContext,
+    ) { list, ctx ->
         list
             .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
-            .map {
-                it.toListItem(
-                    weights,
-                    affinityByKey,
-                    pinnedByPackage[it.packageName]?.pinnedPriority,
-                    removalReasonName(lastReasonByNotificationId[it.id]),
-                )
-            }
+            .map { it.toListItem(ctx) }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private suspend fun NotificationEntity.toListItem(
-        weights: ClassifierWeightsEntity,
-        affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
-        pinnedPriority: Priority?,
-        removalReasonLabel: String?,
-    ): NotificationListItem {
+    private val historyFilter = MutableStateFlow(HistoryFilter())
+
+    /**
+     * Постраничная версия [notifications] для экрана «История оповещений» — в отличие от него,
+     * не грузит весь `notifications` в память (история копится бесконечно), фильтрация по
+     * пакету/тексту уходит в SQL через [NotificationRepository.pagingSource].
+     */
+    val historyItems: Flow<PagingData<NotificationListItem>> =
+        combine(historyFilter, enrichmentContext) { filter, ctx -> filter to ctx }
+            .flatMapLatest { (filter, ctx) ->
+                Pager(PagingConfig(pageSize = 40, enablePlaceholders = false)) {
+                    repository.pagingSource(filter.packageName, filter.query?.trim()?.ifBlank { null })
+                }.flow.map { pagingData -> pagingData.map { entity -> entity.toListItem(ctx) } }
+            }
+            .cachedIn(viewModelScope)
+
+    val availableHistoryPackages: StateFlow<List<String>> = repository.observeDistinctPackages()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setHistoryQuery(query: String) {
+        historyFilter.value = historyFilter.value.copy(query = query)
+    }
+
+    fun setHistoryPackage(packageName: String?) {
+        historyFilter.value = historyFilter.value.copy(packageName = packageName)
+    }
+
+    private suspend fun NotificationEntity.toListItem(ctx: EnrichmentContext): NotificationListItem {
+        val weights = ctx.weights
+        val pinnedPriority = ctx.pinnedByPackage[packageName]
+        val removalReasonLabel = removalReasonName(ctx.lastReasonByNotificationId[id])
         val features = repository.getFeatures(id)
         val appCategory = AppCategoryResolver.resolve(context, packageName)
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        val affinity = affinityByKey[packageName to channelId]
+        val affinity = ctx.affinityByKey[packageName to channelId]
         val affinityScore = affinity?.score
         val dismissals = affinity?.dismissals ?: 0
 
