@@ -5,7 +5,6 @@ import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,16 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Rule
@@ -50,13 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.hushbox.app.notification.NotificationRedaction
 import com.hushbox.app.notification.Priority
 
@@ -76,7 +70,7 @@ fun TabNotificationScreen(
     showAll: Boolean,
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
-    onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
+    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
@@ -102,12 +96,12 @@ internal fun NotificationCardList(
     cards: List<NotificationListItem>,
     emptyStateText: String,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
     onCardClick: (NotificationListItem) -> Unit = {},
-    onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
+    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
-    var reclassifyDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
     var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
@@ -121,29 +115,18 @@ internal fun NotificationCardList(
                 )
             }
         } else {
-            LazyColumn(contentPadding = PaddingValues(all = 8.dp)) {
+            LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
                 items(items = cards, key = { item -> item.notification.id }) { item ->
                     NotificationCard(
                         item,
                         onClick = { onCardClick(item) },
-                        onReclassifyClick = { reclassifyDialogFor = item },
+                        onReclassifyClick = { target -> onReclassify(item, target) },
                         onDeleteClick = { deleteDialogFor = item },
                         onCreateRuleClick = { onCreateRule(item) },
                     )
                 }
             }
         }
-    }
-
-    reclassifyDialogFor?.let { item ->
-        ReclassifyDialog(
-            item = item,
-            onSelect = { newPriority ->
-                onReclassify(item.notification.packageName, newPriority)
-                reclassifyDialogFor = null
-            },
-            onDismiss = { reclassifyDialogFor = null },
-        )
     }
 
     deleteDialogFor?.let { item ->
@@ -170,7 +153,7 @@ internal fun NotificationCardList(
 private fun NotificationCard(
     item: NotificationListItem,
     onClick: () -> Unit,
-    onReclassifyClick: () -> Unit,
+    onReclassifyClick: (target: Priority) -> Unit,
     onDeleteClick: () -> Unit,
     onCreateRuleClick: () -> Unit,
 ) {
@@ -278,12 +261,13 @@ private fun NotificationCard(
                             },
                         )
                     }
+                    val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
                     DropdownMenuItem(
-                        text = { Text("Поменять классификацию") },
+                        text = { Text(if (isCurrentlyImportant) "Пометить как обычное" else "Пометить как важное") },
                         leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                         onClick = {
                             showMenu = false
-                            onReclassifyClick()
+                            onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
                         },
                     )
                     DropdownMenuItem(
@@ -308,80 +292,5 @@ private fun NotificationCard(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -> Unit, onDismiss: () -> Unit) {
-    val currentPriority = if (item.isPinned) item.priority else null
-    val context = LocalContext.current
-    val appLabel = remember(item.notification.packageName) {
-        runCatching {
-            val pm = context.packageManager
-            pm.getApplicationLabel(pm.getApplicationInfo(item.notification.packageName, 0)).toString()
-        }.getOrDefault(item.notification.packageName)
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-            Column(modifier = Modifier.padding(8.dp)) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = appLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 48.dp),
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Отмена")
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
-                ) {
-                    ReclassifyOption(
-                        Icons.Filled.Inbox,
-                        label = "Важное",
-                        selected = currentPriority == Priority.IMPORTANT,
-                        onClick = { onSelect(Priority.IMPORTANT) },
-                    )
-                    ReclassifyOption(
-                        Icons.Filled.Archive,
-                        label = "Общее",
-                        selected = currentPriority == Priority.LOW,
-                        onClick = { onSelect(Priority.LOW) },
-                    )
-                    ReclassifyOption(
-                        Icons.Filled.Adjust,
-                        label = "Авто",
-                        selected = currentPriority == null,
-                        onClick = { onSelect(null) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReclassifyOption(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick).padding(4.dp),
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(28.dp).padding(bottom = 4.dp),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-        )
     }
 }

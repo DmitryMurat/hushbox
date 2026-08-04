@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
@@ -33,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Полный список уведомлений (все приоритеты, включая прочитанные) с фильтром по приложению
@@ -57,6 +60,8 @@ fun NotificationHistoryScreen(
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var appMenuExpanded by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     val availableApps = remember(items) {
         items.map { it.notification.packageName }.distinct().sortedBy { AppIconCache.peekLabel(it) ?: it }
@@ -77,7 +82,12 @@ fun NotificationHistoryScreen(
             val searchInteractionSource = remember { MutableInteractionSource() }
             BasicTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { newValue ->
+                    if (newValue.isEmpty() && query.isNotEmpty()) {
+                        coroutineScope.launch { listState.scrollToItem(0) }
+                    }
+                    query = newValue
+                },
                 modifier = Modifier.weight(1f).height(40.dp),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
                 singleLine = true,
@@ -97,7 +107,13 @@ fun NotificationHistoryScreen(
                         },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }, modifier = Modifier.size(32.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        query = ""
+                                        coroutineScope.launch { listState.scrollToItem(0) }
+                                    },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
                                     Icon(
                                         Icons.Filled.Clear,
                                         contentDescription = "Очистить поиск",
@@ -183,14 +199,9 @@ fun NotificationHistoryScreen(
             } else {
                 "Ничего не найдено"
             },
+            listState = listState,
             onCardClick = { viewModel.markRead(it) },
-            onReclassify = { packageName, priority ->
-                if (priority == null) {
-                    viewModel.clearPinnedPriority(packageName)
-                } else {
-                    viewModel.setPinnedPriority(packageName, priority)
-                }
-            },
+            onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
             onDelete = { viewModel.delete(it) },
             onCreateRule = onCreateRule,
         )
