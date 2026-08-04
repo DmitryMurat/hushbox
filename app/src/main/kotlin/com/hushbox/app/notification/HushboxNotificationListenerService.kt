@@ -116,12 +116,17 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 /**
  * Без `reason` Android не даёт различить «пользователь открыл» (`REASON_CLICK`) и «пользователь
  * смахнул» (`REASON_CANCEL`) — а без этого различения implicit-обучение в Фазе 3 нереализуемо.
- * Остальные reason-коды (приложение само убрало уведомление, канал забанен и т.п.) не несут
- * сигнала о намерении пользователя — пишем как раньше обобщённый `REMOVED`.
+ * `REASON_GROUP_SUMMARY_CANCELED` приравнивается к `REASON_CANCEL` — сводное уведомление группы
+ * система убирает по свайпу того же summary-элемента, это тот же пользовательский свайп, просто
+ * применённый ко всей группе разом. Остальные reason-коды (приложение само убрало уведомление,
+ * канал забанен и т.п.) не несут сигнала о намерении пользователя — пишем как раньше обобщённый
+ * `REMOVED`.
  */
 internal fun removalReasonToEventType(reason: Int): NotificationEventType = when (reason) {
     NotificationListenerService.REASON_CLICK -> NotificationEventType.OPENED
-    NotificationListenerService.REASON_CANCEL -> NotificationEventType.DISMISSED
+    NotificationListenerService.REASON_CANCEL,
+    NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED,
+    -> NotificationEventType.DISMISSED
     else -> NotificationEventType.REMOVED
 }
 

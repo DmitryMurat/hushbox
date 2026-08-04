@@ -49,7 +49,7 @@ private fun NotificationRow(item: NotificationListItem) {
     val notification = item.notification
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "${notification.packageName} · ${item.appCategory.categoryLabel()} · aff=${item.affinityScore.format()}",
+            text = "${notification.packageName} · ${item.appCategory.categoryLabel()}",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
@@ -60,9 +60,14 @@ private fun NotificationRow(item: NotificationListItem) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = "близость значения: " + item.affinityScore.format(),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Normal,
+        )
         if (item.removalReasonLabel != null) {
             Text(
-                text = "Системное действие: ${item.removalReasonLabel}",
+                text = "действие: ${item.removalReasonLabel}",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Normal,
             )

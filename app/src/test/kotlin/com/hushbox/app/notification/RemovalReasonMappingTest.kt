@@ -36,6 +36,14 @@ class RemovalReasonMappingTest {
     }
 
     @Test
+    fun `group summary cancellation is treated the same as a user swipe`() {
+        assertEquals(
+            NotificationEventType.DISMISSED,
+            removalReasonToEventType(NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED),
+        )
+    }
+
+    @Test
     fun `our own cancelNotification for hidden LOW notifications falls back to generic REMOVED, not DISMISSED`() {
         // HushboxNotificationListenerService скрывает "Общие" через cancelNotification(), что
         // приходит сюда с REASON_LISTENER_CANCEL — это не должно выглядеть как implicit-дизлайк

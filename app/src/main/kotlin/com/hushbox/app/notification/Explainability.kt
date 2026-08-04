@@ -23,6 +23,6 @@ object Explainability {
     fun topReasons(vector: FeatureVector, weights: ClassifierWeightsEntity, limit: Int = 2): List<String> =
         explain(vector, weights).take(limit).map { contribution ->
             val direction = if (contribution.contribution >= 0) "важно" else "неважно"
-            "${contribution.label} → $direction"
+            "${contribution.label}: $direction"
         }
 }
