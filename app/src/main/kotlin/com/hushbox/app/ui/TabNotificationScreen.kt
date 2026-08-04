@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
@@ -111,10 +114,86 @@ internal fun NotificationCardList(
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
+    NotificationCardListScaffold(
+        isEmpty = cards.isEmpty(),
+        emptyStateText = emptyStateText,
+        modifier = modifier,
+        onDelete = onDelete,
+    ) { requestDelete ->
+        LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
+            items(items = cards, key = { item -> item.notification.id }) { item ->
+                NotificationCard(
+                    item,
+                    onClick = { onCardClick(item) },
+                    onReclassifyClick = { target -> onReclassify(item, target) },
+                    onRevertClick = { onRevert(item) },
+                    onDeleteClick = { requestDelete(item) },
+                    onCreateRuleClick = { onCreateRule(item) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Постраничная версия [NotificationCardList] для «Истории оповещений» (Фаза 5, P0.2) — история
+ * копится бесконечно, поэтому вместо `List<NotificationListItem>` в памяти целиком берёт
+ * [LazyPagingItems] из [NotificationListViewModel.historyItems].
+ */
+@Composable
+internal fun NotificationCardPagingList(
+    items: LazyPagingItems<NotificationListItem>,
+    emptyStateText: String,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    onCardClick: (NotificationListItem) -> Unit = {},
+    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
+    onRevert: (item: NotificationListItem) -> Unit = {},
+    onDelete: (NotificationListItem) -> Unit = {},
+    onCreateRule: (NotificationListItem) -> Unit = {},
+) {
+    // Пустой список показываем только когда первая загрузка завершилась без ошибок и без данных —
+    // иначе на старте (пока идёт первый рефреш) на мгновение мелькает текст "пусто".
+    val isEmpty = items.itemCount == 0 && items.loadState.refresh !is LoadState.Loading
+    NotificationCardListScaffold(
+        isEmpty = isEmpty,
+        emptyStateText = emptyStateText,
+        modifier = modifier,
+        onDelete = onDelete,
+    ) { requestDelete ->
+        LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
+            items(count = items.itemCount, key = items.itemKey { it.notification.id }) { index ->
+                val item = items[index] ?: return@items
+                NotificationCard(
+                    item,
+                    onClick = { onCardClick(item) },
+                    onReclassifyClick = { target -> onReclassify(item, target) },
+                    onRevertClick = { onRevert(item) },
+                    onDeleteClick = { requestDelete(item) },
+                    onCreateRuleClick = { onCreateRule(item) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Общая обёртка (пустое состояние + диалог удаления) для [NotificationCardList] и
+ * [NotificationCardPagingList] — единственное отличие двух версий списка в том, откуда
+ * берутся элементы (`List` целиком в памяти против [LazyPagingItems]).
+ */
+@Composable
+private fun NotificationCardListScaffold(
+    isEmpty: Boolean,
+    emptyStateText: String,
+    modifier: Modifier,
+    onDelete: (NotificationListItem) -> Unit,
+    content: @Composable (requestDelete: (NotificationListItem) -> Unit) -> Unit,
+) {
     var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
-        if (cards.isEmpty()) {
+        if (isEmpty) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = emptyStateText,
@@ -124,18 +203,7 @@ internal fun NotificationCardList(
                 )
             }
         } else {
-            LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
-                items(items = cards, key = { item -> item.notification.id }) { item ->
-                    NotificationCard(
-                        item,
-                        onClick = { onCardClick(item) },
-                        onReclassifyClick = { target -> onReclassify(item, target) },
-                        onRevertClick = { onRevert(item) },
-                        onDeleteClick = { deleteDialogFor = item },
-                        onCreateRuleClick = { onCreateRule(item) },
-                    )
-                }
-            }
+            content { item -> deleteDialogFor = item }
         }
     }
 
