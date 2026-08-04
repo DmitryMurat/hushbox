@@ -236,7 +236,6 @@ fun MainScreen(
                                     viewModel.setPinnedPriority(packageName, priority)
                                 }
                             },
-                            onMarkRead = { item -> viewModel.markRead(item) },
                             onDelete = { item -> viewModel.delete(item) },
                         )
                     }

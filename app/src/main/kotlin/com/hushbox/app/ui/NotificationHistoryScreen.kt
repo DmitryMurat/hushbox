@@ -139,7 +139,6 @@ fun NotificationHistoryScreen(
                     viewModel.setPinnedPriority(packageName, priority)
                 }
             },
-            onMarkRead = { viewModel.markRead(it) },
             onDelete = { viewModel.delete(it) },
         )
     }

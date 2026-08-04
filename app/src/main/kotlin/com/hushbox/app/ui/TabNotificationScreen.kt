@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.TouchApp
@@ -73,7 +72,6 @@ fun TabNotificationScreen(
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
-    onMarkRead: (NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
 ) {
     val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
@@ -83,7 +81,6 @@ fun TabNotificationScreen(
         modifier = modifier,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
-        onMarkRead = onMarkRead,
         onDelete = onDelete,
     )
 }
@@ -100,7 +97,6 @@ internal fun NotificationCardList(
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
-    onMarkRead: (NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
 ) {
     var reclassifyDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
@@ -122,7 +118,6 @@ internal fun NotificationCardList(
                     NotificationCard(
                         item,
                         onClick = { onCardClick(item) },
-                        onMarkReadClick = { onMarkRead(item) },
                         onReclassifyClick = { reclassifyDialogFor = item },
                         onDeleteClick = { deleteDialogFor = item },
                     )
@@ -166,7 +161,6 @@ internal fun NotificationCardList(
 private fun NotificationCard(
     item: NotificationListItem,
     onClick: () -> Unit,
-    onMarkReadClick: () -> Unit,
     onReclassifyClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
@@ -252,16 +246,6 @@ private fun NotificationCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    if (!notification.isRead) {
-                        DropdownMenuItem(
-                            text = { Text("Пометить прочитанным") },
-                            leadingIcon = { Icon(Icons.Filled.DoneAll, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                onMarkReadClick()
-                            },
-                        )
-                    }
                     DropdownMenuItem(
                         text = { Text("Поменять классификацию") },
                         leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
