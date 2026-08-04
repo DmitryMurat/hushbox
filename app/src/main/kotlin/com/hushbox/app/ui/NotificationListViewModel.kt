@@ -100,8 +100,4 @@ class NotificationListViewModel @Inject constructor(
     fun clearPinnedPriority(packageName: String) {
         viewModelScope.launch { repository.clearPinnedPriority(packageName) }
     }
-
-    fun clearAllEvents() {
-        viewModelScope.launch { repository.clearAll() }
-    }
 }

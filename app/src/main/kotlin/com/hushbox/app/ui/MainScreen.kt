@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,7 +22,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -63,7 +61,6 @@ fun MainScreen(
     val selectedTab = TABS[pagerState.currentPage]
     var showDebugScreen by remember { mutableStateOf(false) }
     var showSettingsMenu by remember { mutableStateOf(false) }
-    var showClearConfirmation by remember { mutableStateOf(false) }
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех трёх вкладок.
     var showAll by remember { mutableStateOf(false) }
@@ -116,13 +113,6 @@ fun MainScreen(
                                 expanded = showSettingsMenu,
                                 onDismissRequest = { showSettingsMenu = false },
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("Очистить список событий") },
-                                    onClick = {
-                                        showSettingsMenu = false
-                                        showClearConfirmation = true
-                                    },
-                                )
                                 DropdownMenuItem(
                                     text = { Text("Показать экран отладки") },
                                     onClick = {
@@ -177,28 +167,5 @@ fun MainScreen(
                 },
             )
         }
-    }
-
-    if (showClearConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirmation = false },
-            title = { Text("Очистить список событий?") },
-            text = { Text("Все события будут удалены на всех вкладках. Это действие нельзя отменить.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearConfirmation = false
-                        viewModel.clearAllEvents()
-                    },
-                ) {
-                    Text("Очистить")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirmation = false }) {
-                    Text("Отмена")
-                }
-            },
-        )
     }
 }

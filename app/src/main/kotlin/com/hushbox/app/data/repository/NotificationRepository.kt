@@ -40,9 +40,6 @@ interface NotificationRepository {
     suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long)
     suspend fun clearPinnedPriority(packageName: String)
     fun observeAppSettings(): Flow<List<AppSettingsEntity>>
-
-    /** Удаляет все уведомления; связанные события и признаки удаляются каскадом. */
-    suspend fun clearAll()
 }
 
 @Singleton
@@ -112,6 +109,4 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun clearPinnedPriority(packageName: String) = appSettingsDao.clear(packageName)
 
     override fun observeAppSettings(): Flow<List<AppSettingsEntity>> = appSettingsDao.observeAll()
-
-    override suspend fun clearAll() = notificationDao.deleteAll()
 }
