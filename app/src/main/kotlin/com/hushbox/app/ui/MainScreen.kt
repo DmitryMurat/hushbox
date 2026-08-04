@@ -9,6 +9,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
@@ -99,6 +100,9 @@ fun MainScreen(
                             if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
                             contentDescription = if (showAll) "Показать только непрочитанные" else "Показать все",
                         )
+                    }
+                    IconButton(onClick = { viewModel.markAllRead() }) {
+                        Icon(Icons.Filled.DoneAll, contentDescription = "Прочитать все уведомления")
                     }
                     // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
                     // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.

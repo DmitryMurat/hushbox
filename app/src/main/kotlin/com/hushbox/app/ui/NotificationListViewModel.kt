@@ -95,6 +95,14 @@ class NotificationListViewModel @Inject constructor(
         viewModelScope.launch { repository.markRead(item.notification.id) }
     }
 
+    fun markAllRead() {
+        viewModelScope.launch { repository.markAllRead() }
+    }
+
+    fun delete(item: NotificationListItem) {
+        viewModelScope.launch { repository.delete(item.notification.id) }
+    }
+
     fun setPinnedPriority(packageName: String, priority: Priority) {
         viewModelScope.launch { repository.setPinnedPriority(packageName, priority, System.currentTimeMillis()) }
     }

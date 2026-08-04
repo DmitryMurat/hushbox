@@ -35,6 +35,8 @@ interface NotificationRepository {
     suspend fun getWeights(): ClassifierWeightsEntity
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
     suspend fun markRead(notificationId: Long)
+    suspend fun markAllRead()
+    suspend fun delete(notificationId: Long)
 
     suspend fun getPinnedPriority(packageName: String): Priority?
     suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long)
@@ -99,6 +101,10 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
+
+    override suspend fun markAllRead() = notificationDao.markAllRead()
+
+    override suspend fun delete(notificationId: Long) = notificationDao.delete(notificationId)
 
     override suspend fun getPinnedPriority(packageName: String): Priority? =
         appSettingsDao.find(packageName)?.pinnedPriority
