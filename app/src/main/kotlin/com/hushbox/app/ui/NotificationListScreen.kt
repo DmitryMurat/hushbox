@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -50,7 +51,12 @@ private fun NotificationRow(item: NotificationListItem) {
             text = "${notification.packageName} · ${item.appCategory.categoryLabel()} · affinity=${item.affinityScore.format()}",
             style = MaterialTheme.typography.labelMedium,
         )
-        Text(text = notification.title ?: "(без заголовка)", style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = notification.title ?: "(без заголовка)",
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
         item.reasons.forEach { reason ->
             Text(text = reason, style = MaterialTheme.typography.bodySmall)
