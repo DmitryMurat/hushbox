@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.History
@@ -58,7 +59,7 @@ private val TABS = listOf(
 )
 
 /** Экраны, доступные из выезжающего бокового меню. */
-private enum class Screen { MAIN, APP_RULES, HISTORY, DEBUG }
+private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, DEBUG }
 
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +88,15 @@ fun MainScreen(
         drawerContent = {
             ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.75f)) {
                 NavigationDrawerItem(
+                    label = { Text("Статистика по событиям") },
+                    icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
+                    selected = currentScreen == Screen.EVENT_STATS,
+                    onClick = {
+                        currentScreen = Screen.EVENT_STATS
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                )
+                NavigationDrawerItem(
                     label = { Text("Правила приложений") },
                     icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
                     selected = currentScreen == Screen.APP_RULES,
@@ -96,7 +106,7 @@ fun MainScreen(
                     },
                 )
                 NavigationDrawerItem(
-                    label = { Text("История оповещений") },
+                    label = { Text("История уведомлений") },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
                     selected = currentScreen == Screen.HISTORY,
                     onClick = {
@@ -121,6 +131,27 @@ fun MainScreen(
         },
     ) {
         when (currentScreen) {
+            Screen.EVENT_STATS -> {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text("Статистика по событиям") },
+                            navigationIcon = {
+                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                }
+                            },
+                        )
+                    },
+                ) { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                        Text(
+                            text = "Экран в разработке",
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            }
             Screen.APP_RULES -> {
                 Scaffold(
                     topBar = {
@@ -147,7 +178,7 @@ fun MainScreen(
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text("История оповещений") },
+                            title = { Text("История уведомлений") },
                             navigationIcon = {
                                 IconButton(onClick = { currentScreen = Screen.MAIN }) {
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
