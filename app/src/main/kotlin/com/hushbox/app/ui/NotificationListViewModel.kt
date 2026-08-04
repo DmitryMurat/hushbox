@@ -73,15 +73,18 @@ class NotificationListViewModel @Inject constructor(
         }
 
         val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority, dismissals, correctedPriority)
-        val reasons = if (correctedPriority != null) {
-            listOf("категория изменена пользователем")
-        } else if (pinnedPriority != null) {
+        val originalReasons = if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
         } else {
             val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
             Explainability.topReasons(vector, weights)
+        }
+        val reasons = if (correctedPriority != null) {
+            originalReasons + "категория изменена пользователем"
+        } else {
+            originalReasons
         }
         return NotificationListItem(
             notification = this,
