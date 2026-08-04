@@ -18,10 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
@@ -228,24 +228,24 @@ private fun ReclassifyDialog(item: NotificationListItem, onSelect: (Priority?) -
                     }
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
                 ) {
                     ReclassifyOption(
-                        Icons.Filled.Notifications,
+                        Icons.Filled.Inbox,
                         label = "Важное",
                         selected = currentPriority == Priority.IMPORTANT,
                         onClick = { onSelect(Priority.IMPORTANT) },
                     )
                     ReclassifyOption(
-                        Icons.Filled.Inbox,
+                        Icons.Filled.Archive,
                         label = "Общее",
                         selected = currentPriority == Priority.LOW,
                         onClick = { onSelect(Priority.LOW) },
                     )
                     ReclassifyOption(
                         Icons.Filled.Adjust,
-                        label = "Автоматически",
+                        label = "Авто",
                         selected = currentPriority == null,
                         onClick = { onSelect(null) },
                     )
