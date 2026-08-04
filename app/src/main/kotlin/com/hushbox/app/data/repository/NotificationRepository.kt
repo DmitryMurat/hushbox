@@ -99,12 +99,12 @@ class NotificationRepositoryImpl @Inject constructor(
         }
 
         val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
-
-        // Онлайн-обучение (Фаза 3): один шаг SGD на признаках этого уведомления.
-        val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        val features = notificationFeatureDao.findFor(notificationId)
+        val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         if (label == 1) appAffinityDao.incrementOpen(packageName, channelId, timestamp) else appAffinityDao.incrementDismiss(packageName, channelId, timestamp)
 
+        // Онлайн-обучение (Фаза 3): один шаг SGD на признаках этого уведомления — только если они есть.
+        if (features == null) return
         val affinity = appAffinityDao.find(packageName, channelId)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)

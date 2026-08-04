@@ -2,6 +2,7 @@ package com.hushbox.app.data.repository
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
@@ -73,7 +74,7 @@ class NotificationRepositoryImplTest {
 
         repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
 
-        val affinity = database.appAffinityDao().find("com.example.app")
+        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(1, affinity?.opens)
         assertEquals(0, affinity?.dismissals)
     }
@@ -84,7 +85,7 @@ class NotificationRepositoryImplTest {
 
         repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 4_000)
 
-        val affinity = database.appAffinityDao().find("com.example.app")
+        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0, affinity?.opens)
         assertEquals(1, affinity?.dismissals)
     }
@@ -95,7 +96,7 @@ class NotificationRepositoryImplTest {
 
         repository.recordEventForKey("key-1", NotificationEventType.POSTED, timestamp = 4_000)
 
-        assertEquals(null, database.appAffinityDao().find("com.example.app"))
+        assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
     }
 
     @Test

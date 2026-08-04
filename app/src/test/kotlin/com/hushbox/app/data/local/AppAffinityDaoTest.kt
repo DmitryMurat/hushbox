@@ -33,14 +33,14 @@ class AppAffinityDaoTest {
 
     @Test
     fun `find returns null for a package with no recorded affinity`() = runTest {
-        assertNull(dao.find("com.example.unknown"))
+        assertNull(dao.find("com.example.unknown", "messages"))
     }
 
     @Test
     fun `incrementOpen creates a row with score 1 for a first open`() = runTest {
-        dao.incrementOpen("com.example.app", timestamp = 1_000)
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
 
-        val stored = dao.find("com.example.app")
+        val stored = dao.find("com.example.app", "messages")
         assertEquals(1, stored?.opens)
         assertEquals(0, stored?.dismissals)
         assertEquals(1.0, stored?.score ?: -1.0, 0.0001)
@@ -48,9 +48,9 @@ class AppAffinityDaoTest {
 
     @Test
     fun `incrementDismiss creates a row with score 0 for a first dismissal`() = runTest {
-        dao.incrementDismiss("com.example.app", timestamp = 1_000)
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
 
-        val stored = dao.find("com.example.app")
+        val stored = dao.find("com.example.app", "messages")
         assertEquals(0, stored?.opens)
         assertEquals(1, stored?.dismissals)
         assertEquals(0.0, stored?.score ?: -1.0, 0.0001)
@@ -58,11 +58,11 @@ class AppAffinityDaoTest {
 
     @Test
     fun `mixed opens and dismissals accumulate into the running score`() = runTest {
-        dao.incrementOpen("com.example.app", timestamp = 1_000)
-        dao.incrementOpen("com.example.app", timestamp = 2_000)
-        dao.incrementDismiss("com.example.app", timestamp = 3_000)
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+        dao.incrementOpen("com.example.app", "messages", timestamp = 2_000)
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 3_000)
 
-        val stored = dao.find("com.example.app")
+        val stored = dao.find("com.example.app", "messages")
         assertEquals(2, stored?.opens)
         assertEquals(1, stored?.dismissals)
         assertEquals(2.0 / 3.0, stored?.score ?: -1.0, 0.0001)
@@ -71,10 +71,19 @@ class AppAffinityDaoTest {
 
     @Test
     fun `affinity is tracked independently per package`() = runTest {
-        dao.incrementOpen("com.example.a", timestamp = 1_000)
-        dao.incrementDismiss("com.example.b", timestamp = 1_000)
+        dao.incrementOpen("com.example.a", "messages", timestamp = 1_000)
+        dao.incrementDismiss("com.example.b", "messages", timestamp = 1_000)
 
-        assertEquals(1.0, dao.find("com.example.a")?.score ?: -1.0, 0.0001)
-        assertEquals(0.0, dao.find("com.example.b")?.score ?: -1.0, 0.0001)
+        assertEquals(1.0, dao.find("com.example.a", "messages")?.score ?: -1.0, 0.0001)
+        assertEquals(0.0, dao.find("com.example.b", "messages")?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `affinity is tracked independently per channel within the same package`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+        dao.incrementDismiss("com.example.app", "promotions", timestamp = 1_000)
+
+        assertEquals(1.0, dao.find("com.example.app", "messages")?.score ?: -1.0, 0.0001)
+        assertEquals(0.0, dao.find("com.example.app", "promotions")?.score ?: -1.0, 0.0001)
     }
 }

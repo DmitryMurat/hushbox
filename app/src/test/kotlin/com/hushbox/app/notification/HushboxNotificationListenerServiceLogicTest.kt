@@ -77,6 +77,7 @@ class HushboxNotificationListenerServiceLogicTest {
         val features = feature(channelImportance = null, appCategory = android.content.pm.ApplicationInfo.CATEGORY_SOCIAL)
         val affinity = AppAffinityEntity(
             packageName = "com.example.social",
+            channelId = AppAffinityEntity.UNKNOWN_CHANNEL_ID,
             opens = 0,
             dismissals = 5,
             score = -0.9,
