@@ -81,7 +81,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
             val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
-            val affinity = repository.getAffinity(sbn.packageName)
+            val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
             val decision = decidePostedNotification(features, weights, affinity, pinnedPriority)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом

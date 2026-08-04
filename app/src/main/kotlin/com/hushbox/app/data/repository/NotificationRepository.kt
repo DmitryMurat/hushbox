@@ -33,7 +33,7 @@ interface NotificationRepository {
 
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
-    suspend fun getAffinity(packageName: String): AppAffinityEntity?
+    suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity?
     fun observeAffinities(): Flow<List<AppAffinityEntity>>
     suspend fun getWeights(): ClassifierWeightsEntity
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
@@ -99,11 +99,13 @@ class NotificationRepositoryImpl @Inject constructor(
         }
 
         val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
-        if (label == 1) appAffinityDao.incrementOpen(packageName, timestamp) else appAffinityDao.incrementDismiss(packageName, timestamp)
 
         // Онлайн-обучение (Фаза 3): один шаг SGD на признаках этого уведомления.
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val affinity = appAffinityDao.find(packageName)
+        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        if (label == 1) appAffinityDao.incrementOpen(packageName, channelId, timestamp) else appAffinityDao.incrementDismiss(packageName, channelId, timestamp)
+
+        val affinity = appAffinityDao.find(packageName, channelId)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)
@@ -114,7 +116,8 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity? =
         notificationFeatureDao.findFor(notificationId)
 
-    override suspend fun getAffinity(packageName: String): AppAffinityEntity? = appAffinityDao.find(packageName)
+    override suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity? =
+        appAffinityDao.find(packageName, channelId)
 
     override fun observeAffinities(): Flow<List<AppAffinityEntity>> = appAffinityDao.observeAll()
 
@@ -149,7 +152,7 @@ class NotificationRepositoryImpl @Inject constructor(
         // тоже должна влиять на классификацию похожих будущих оповещений, а не только этого одного.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val affinity = appAffinityDao.find(packageName)
+        val affinity = appAffinityDao.find(packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)
@@ -164,7 +167,7 @@ class NotificationRepositoryImpl @Inject constructor(
         // Обратный шаг SGD с противоположным label на текущих весах — см. комментарий к интерфейсному методу.
         val label = if (correctedPriority == Priority.IMPORTANT) 0 else 1
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val affinity = appAffinityDao.find(packageName)
+        val affinity = appAffinityDao.find(packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)

@@ -28,5 +28,40 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5)
+    /**
+     * `app_affinity`: ключ был только `packageName` — одно приложение усредняло в один score
+     * все свои уведомления, даже когда часть каналов (например, "Сообщения") важна, а часть
+     * ("Промо") — нет. Составной ключ (packageName, channelId) разделяет их. Старые агрегаты
+     * переносим под sentinel channelId '' (пустая строка не встречается как реальный
+     * NotificationChannel.getId()) — история не теряется, но по конкретным каналам счётчики
+     * стартуют заново с нуля, так как ретроактивно неизвестно, к какому каналу относилось каждое
+     * прошлое событие.
+     */
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS app_affinity_new (
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    opens INTEGER NOT NULL,
+                    dismissals INTEGER NOT NULL,
+                    score REAL NOT NULL,
+                    updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(packageName, channelId)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO app_affinity_new (packageName, channelId, opens, dismissals, score, updatedAt)
+                SELECT packageName, '', opens, dismissals, score, updatedAt FROM app_affinity
+                """.trimIndent(),
+            )
+            db.execSQL("DROP TABLE app_affinity")
+            db.execSQL("ALTER TABLE app_affinity_new RENAME TO app_affinity")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }

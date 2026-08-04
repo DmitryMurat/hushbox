@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
@@ -59,7 +60,7 @@ class HushboxStatusNotifier @Inject constructor(
                 }
                 continue
             }
-            val affinity = repository.getAffinity(notification.packageName)
+            val affinity = repository.getAffinity(notification.packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
             when (NotificationClassifier.classify(features, weights, affinity?.score, pinnedPriority, affinity?.dismissals ?: 0)) {
                 Priority.CRITICAL -> critical++
                 Priority.IMPORTANT -> important++

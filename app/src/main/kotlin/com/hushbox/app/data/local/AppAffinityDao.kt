@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AppAffinityDao {
 
-    @Query("SELECT * FROM app_affinity WHERE packageName = :packageName")
-    suspend fun find(packageName: String): AppAffinityEntity?
+    @Query("SELECT * FROM app_affinity WHERE packageName = :packageName AND channelId = :channelId")
+    suspend fun find(packageName: String, channelId: String): AppAffinityEntity?
 
     @Query("SELECT * FROM app_affinity")
     fun observeAll(): Flow<List<AppAffinityEntity>>
@@ -20,13 +20,14 @@ interface AppAffinityDao {
     suspend fun upsert(entity: AppAffinityEntity)
 
     @Transaction
-    suspend fun incrementOpen(packageName: String, timestamp: Long) {
-        val current = find(packageName)
+    suspend fun incrementOpen(packageName: String, channelId: String, timestamp: Long) {
+        val current = find(packageName, channelId)
         val opens = (current?.opens ?: 0) + 1
         val dismissals = current?.dismissals ?: 0
         upsert(
             AppAffinityEntity(
                 packageName = packageName,
+                channelId = channelId,
                 opens = opens,
                 dismissals = dismissals,
                 score = opens.toDouble() / (opens + dismissals),
@@ -36,13 +37,14 @@ interface AppAffinityDao {
     }
 
     @Transaction
-    suspend fun incrementDismiss(packageName: String, timestamp: Long) {
-        val current = find(packageName)
+    suspend fun incrementDismiss(packageName: String, channelId: String, timestamp: Long) {
+        val current = find(packageName, channelId)
         val opens = current?.opens ?: 0
         val dismissals = (current?.dismissals ?: 0) + 1
         upsert(
             AppAffinityEntity(
                 packageName = packageName,
+                channelId = channelId,
                 opens = opens,
                 dismissals = dismissals,
                 score = opens.toDouble() / (opens + dismissals),

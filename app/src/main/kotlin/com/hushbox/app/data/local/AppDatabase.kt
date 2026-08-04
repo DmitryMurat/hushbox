@@ -13,7 +13,7 @@ import androidx.room.TypeConverters
         ClassifierWeightsEntity::class,
         AppSettingsEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

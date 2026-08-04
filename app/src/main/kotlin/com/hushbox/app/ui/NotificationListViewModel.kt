@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
@@ -44,7 +45,7 @@ class NotificationListViewModel @Inject constructor(
         repository.observeAppSettings(),
         repository.observeEvents(),
     ) { list, affinities, appSettings, events ->
-        val affinityByPackage = affinities.associateBy { it.packageName }
+        val affinityByKey = affinities.associateBy { it.packageName to it.channelId }
         val pinnedByPackage = appSettings.associateBy { it.packageName }
         val lastReasonByNotificationId = events
             .filter { it.reasonCode != null }
@@ -54,11 +55,9 @@ class NotificationListViewModel @Inject constructor(
         list
             .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
             .map {
-                val affinity = affinityByPackage[it.packageName]
                 it.toListItem(
                     weights,
-                    affinity?.score,
-                    affinity?.dismissals ?: 0,
+                    affinityByKey,
                     pinnedByPackage[it.packageName]?.pinnedPriority,
                     removalReasonName(lastReasonByNotificationId[it.id]),
                 )
@@ -68,13 +67,16 @@ class NotificationListViewModel @Inject constructor(
 
     private suspend fun NotificationEntity.toListItem(
         weights: ClassifierWeightsEntity,
-        affinityScore: Double?,
-        dismissals: Int,
+        affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
         pinnedPriority: Priority?,
         removalReasonLabel: String?,
     ): NotificationListItem {
         val features = repository.getFeatures(id)
         val appCategory = AppCategoryResolver.resolve(context, packageName)
+        val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        val affinity = affinityByKey[packageName to channelId]
+        val affinityScore = affinity?.score
+        val dismissals = affinity?.dismissals ?: 0
 
         if (features == null) {
             return NotificationListItem(
