@@ -157,6 +157,28 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `a second message on the same conversation key is kept as a separate notification`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1").copy(text = "First message"))
+        repository.upsert(sampleNotification(key = "key-1").copy(text = "Second message", postedAt = 2_000))
+
+        val all = repository.observeAll().first()
+        assertEquals(2, all.size)
+        assertEquals(setOf("First message", "Second message"), all.map { it.text }.toSet())
+    }
+
+    @Test
+    fun `recordEventForKey targets the most recent message when a key has several`() = runTest {
+        repository.upsert(sampleNotification(key = "key-1").copy(text = "First message"))
+        val latestId = repository.upsert(sampleNotification(key = "key-1").copy(text = "Second message", postedAt = 2_000))
+
+        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
+
+        val events = database.notificationEventDao().observeFor(latestId).first()
+        assertEquals(1, events.size)
+        assertEquals(NotificationEventType.OPENED, events.single().eventType)
+    }
+
+    @Test
     fun `getPinnedPriority returns null before any override was set`() = runTest {
         assertEquals(null, repository.getPinnedPriority("com.example.app"))
     }

@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "notifications",
-    indices = [Index(value = ["notificationKey"], unique = true)],
+    indices = [Index(value = ["notificationKey"])],
 )
 data class NotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

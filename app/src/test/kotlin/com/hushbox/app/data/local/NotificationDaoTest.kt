@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -43,25 +44,44 @@ class NotificationDaoTest {
     }
 
     @Test
-    fun `upsert updates the existing row instead of duplicating it for the same key`() = runTest {
+    fun `upsert inserts a new row for the same key when the content differs`() = runTest {
         val firstId = dao.upsert(sampleNotification(key = "key-1", title = "Original title"))
         val secondId = dao.upsert(sampleNotification(key = "key-1", title = "Updated title", postedAt = 2_000))
+
+        assertNotEquals(firstId, secondId)
+        val all = dao.observeAll().first()
+        assertEquals(2, all.size)
+        assertEquals(setOf("Original title", "Updated title"), all.map { it.title }.toSet())
+    }
+
+    @Test
+    fun `upsert updates the existing row in place when the content is unchanged`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", title = "Same title"))
+        val secondId = dao.upsert(sampleNotification(key = "key-1", title = "Same title", postedAt = 2_000))
 
         assertEquals(firstId, secondId)
         val all = dao.observeAll().first()
         assertEquals(1, all.size)
-        assertEquals("Updated title", all.single().title)
         assertEquals(2_000L, all.single().postedAt)
     }
 
     @Test
-    fun `upsert resets isRead when the content actually changed`() = runTest {
+    fun `findIdByKey returns the most recently inserted row for a key with multiple messages`() = runTest {
+        dao.upsert(sampleNotification(key = "key-1", title = "First message"))
+        val secondId = dao.upsert(sampleNotification(key = "key-1", title = "Second message", postedAt = 2_000))
+
+        assertEquals(secondId, dao.findIdByKey("key-1"))
+    }
+
+    @Test
+    fun `upsert leaves the previous row's isRead untouched when a new message is inserted`() = runTest {
         val id = dao.insert(sampleNotification(key = "key-1").copy(isRead = true))
 
-        dao.upsert(sampleNotification(key = "key-1", title = "Updated title", postedAt = 3_000))
+        val newId = dao.upsert(sampleNotification(key = "key-1", title = "Updated title", postedAt = 3_000))
 
-        val stored = dao.observeAll().first().single { it.id == id }
-        assertEquals(false, stored.isRead)
+        val all = dao.observeAll().first()
+        assertEquals(true, all.single { it.id == id }.isRead)
+        assertEquals(false, all.single { it.id == newId }.isRead)
     }
 
     @Test

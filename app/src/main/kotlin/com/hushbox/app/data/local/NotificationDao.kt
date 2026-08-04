@@ -12,29 +12,37 @@ data class NotificationContent(val title: String?, val text: String?)
 @Dao
 interface NotificationDao {
 
-    @Query("SELECT id FROM notifications WHERE notificationKey = :key LIMIT 1")
+    /**
+     * Android переиспользует один и тот же [NotificationEntity.notificationKey] для всех
+     * сообщений одного чата (каждое новое сообщение — это `notify()` с тем же id/tag), поэтому
+     * по ключу может существовать несколько строк — берём самую свежую (текущий "активный слот"
+     * этого ключа в системной шторке).
+     */
+    @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     suspend fun findIdByKey(key: String): Long?
 
     @Query("SELECT title, text FROM notifications WHERE id = :id LIMIT 1")
     suspend fun findContentById(id: Long): NotificationContent?
 
-    @Query("SELECT packageName FROM notifications WHERE notificationKey = :key LIMIT 1")
+    @Query("SELECT packageName FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     suspend fun findPackageNameByKey(key: String): String?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: NotificationEntity): Long
 
-    @Query(
-        "UPDATE notifications SET title = :title, text = :text, postedAt = :postedAt, isRead = 0 " +
-            "WHERE id = :id",
-    )
-    suspend fun updateContent(id: Long, title: String?, text: String?, postedAt: Long)
+    @Query("UPDATE notifications SET postedAt = :postedAt WHERE id = :id")
+    suspend fun updatePostedAt(id: Long, postedAt: Long)
 
     /**
-     * Вставляет новое уведомление либо обновляет существующее по [NotificationEntity.notificationKey].
-     * Если заголовок и текст не изменились (приложение просто переотправило то же самое —
-     * прогресс-бар, счётчик и т.п.), не трогаем `isRead`/`postedAt` — иначе такое уведомление
-     * никогда не помечается прочитанным и постоянно всплывает в начало списка.
+     * Вставляет новое уведомление, либо, если по [NotificationEntity.notificationKey] уже есть
+     * самая свежая строка с точно таким же заголовком/текстом, обновляет у неё только `postedAt` —
+     * это повторная отправка того же самого уведомления (прогресс-бар, счётчик и т.п.), и `isRead`
+     * трогать не нужно, иначе такое уведомление никогда не помечается прочитанным.
+     *
+     * Если же текст/заголовок отличаются — это новое сообщение в том же чате (Android даёт ему
+     * тот же notificationKey, потому что приложение обновляет одно и то же системное
+     * уведомление), и его нужно вставить отдельной строкой, а не затереть предыдущее: иначе
+     * пользователь теряет предыдущие сообщения из истории.
      */
     @Transaction
     suspend fun upsert(entity: NotificationEntity): Long {
@@ -43,10 +51,11 @@ interface NotificationDao {
             return insert(entity)
         }
         val existingContent = findContentById(existingId)
-        if (existingContent == null || existingContent.title != entity.title || existingContent.text != entity.text) {
-            updateContent(existingId, entity.title, entity.text, entity.postedAt)
+        if (existingContent != null && existingContent.title == entity.title && existingContent.text == entity.text) {
+            updatePostedAt(existingId, entity.postedAt)
+            return existingId
         }
-        return existingId
+        return insert(entity)
     }
 
     @Query("SELECT * FROM notifications ORDER BY postedAt DESC")
@@ -55,6 +64,6 @@ interface NotificationDao {
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
 
-    @Query("SELECT id FROM notifications WHERE notificationKey = :key LIMIT 1")
+    @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
 }
