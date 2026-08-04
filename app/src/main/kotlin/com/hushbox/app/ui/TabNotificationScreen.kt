@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -279,17 +278,6 @@ private fun NotificationCard(
                         },
                     )
                 }
-            }
-            if (item.isPinned) {
-                Icon(
-                    Icons.Filled.TouchApp,
-                    contentDescription = "Классифицировано вручную",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(6.dp)
-                        .size(14.dp),
-                )
             }
         }
     }
