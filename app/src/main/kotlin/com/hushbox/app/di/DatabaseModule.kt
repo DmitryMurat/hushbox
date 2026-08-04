@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
+import com.hushbox.app.data.local.Migrations
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationFeatureDao
@@ -24,7 +25,12 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "hushbox.db")
-            .fallbackToDestructiveMigration()
+            // Версии 1-2 не имеют задокументированной истории схемы — для них
+            // допустим destructive fallback. Начиная с version = 3 любое
+            // изменение схемы обязано сопровождаться Migration в Migrations.kt,
+            // чтобы сохранённые оповещения переносились, а не терялись.
+            .fallbackToDestructiveMigrationFrom(1, 2)
+            .addMigrations(*Migrations.ALL)
             .build()
 
     @Provides

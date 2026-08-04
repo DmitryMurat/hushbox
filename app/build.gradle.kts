@@ -46,6 +46,15 @@ android {
         }
     }
 
+    sourceSets {
+        // Room-схемы нужны и Robolectric-юниттестам (androidTest.assets не виден им,
+        // а unit-тесты используют слитые assets основного варианта), и
+        // инструментальным тестам миграций.
+        getByName("main") {
+            assets.srcDirs("$projectDir/schemas")
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -89,4 +98,8 @@ dependencies {
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
