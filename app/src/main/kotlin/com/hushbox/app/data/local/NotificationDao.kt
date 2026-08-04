@@ -1,5 +1,6 @@
 package com.hushbox.app.data.local
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -79,4 +80,30 @@ interface NotificationDao {
 
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
+
+    /**
+     * Постраничный источник для экрана «История оповещений» ([com.hushbox.app.ui.NotificationHistoryScreen]).
+     * В отличие от [observeAll], фильтрует пустые уведомления и опционально — по пакету/тексту прямо
+     * в SQL, не в памяти: история копится бесконечно, грузить её целиком через Flow не масштабируется.
+     * Поиск по названию приложения (в отличие от старой in-memory реализации) не покрывает — оно не
+     * хранится в БД, а достаётся из PackageManager; для этого есть отдельный фильтр по пакету в UI.
+     */
+    @Query(
+        """
+        SELECT * FROM notifications
+        WHERE ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+          AND (:packageName IS NULL OR packageName = :packageName)
+          AND (:query IS NULL OR title LIKE '%' || :query || '%' OR text LIKE '%' || :query || '%')
+        ORDER BY postedAt DESC
+        """,
+    )
+    fun pagingSource(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
+
+    @Query(
+        """
+        SELECT DISTINCT packageName FROM notifications
+        WHERE (title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != '')
+        """,
+    )
+    fun observeDistinctPackages(): Flow<List<String>>
 }

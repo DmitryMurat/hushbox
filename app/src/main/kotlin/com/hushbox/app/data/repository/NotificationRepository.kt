@@ -1,5 +1,6 @@
 package com.hushbox.app.data.repository
 
+import androidx.paging.PagingSource
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppSettingsDao
@@ -22,6 +23,11 @@ import javax.inject.Singleton
 
 interface NotificationRepository {
     fun observeAll(): Flow<List<NotificationEntity>>
+
+    /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
+    fun pagingSource(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
+    fun observeDistinctPackages(): Flow<List<String>>
+
     suspend fun upsert(entity: NotificationEntity): Long
     suspend fun recordEvent(event: NotificationEventEntity)
 
@@ -74,6 +80,11 @@ class NotificationRepositoryImpl @Inject constructor(
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
+
+    override fun pagingSource(packageName: String?, query: String?): PagingSource<Int, NotificationEntity> =
+        notificationDao.pagingSource(packageName, query)
+
+    override fun observeDistinctPackages(): Flow<List<String>> = notificationDao.observeDistinctPackages()
 
     override suspend fun upsert(entity: NotificationEntity): Long = notificationDao.upsert(entity)
 
