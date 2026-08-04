@@ -21,15 +21,22 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,9 +79,12 @@ fun TabNotificationScreen(
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
+    onMarkRead: (NotificationListItem) -> Unit = {},
+    onDelete: (NotificationListItem) -> Unit = {},
 ) {
     val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
     var reclassifyDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
+    var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
         if (filtered.isEmpty()) {
@@ -89,7 +99,9 @@ fun TabNotificationScreen(
                     NotificationCard(
                         item,
                         onClick = { onCardClick(item) },
+                        onMarkReadClick = { onMarkRead(item) },
                         onReclassifyClick = { reclassifyDialogFor = item },
+                        onDeleteClick = { deleteDialogFor = item },
                     )
                 }
             }
@@ -106,10 +118,35 @@ fun TabNotificationScreen(
             onDismiss = { reclassifyDialogFor = null },
         )
     }
+
+    deleteDialogFor?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleteDialogFor = null },
+            title = { Text("Удалить оповещение?") },
+            text = { Text("Оповещение будет удалено из списка. Это действие нельзя отменить.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDelete(item)
+                        deleteDialogFor = null
+                    },
+                ) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteDialogFor = null }) { Text("Отмена") }
+            },
+        )
+    }
 }
 
 @Composable
-private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, onReclassifyClick: () -> Unit) {
+private fun NotificationCard(
+    item: NotificationListItem,
+    onClick: () -> Unit,
+    onMarkReadClick: () -> Unit,
+    onReclassifyClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+) {
     val notification = item.notification
     val context = LocalContext.current
     var iconBitmap by remember(notification.packageName) {
@@ -182,12 +219,43 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
                     )
                 }
             }
-            IconButton(onClick = onReclassifyClick, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(
-                    Icons.Filled.Tune,
-                    contentDescription = "Изменить важность",
-                    tint = Color.White,
-                )
+            var showMenu by remember { mutableStateOf(false) }
+            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "Действия с оповещением",
+                        tint = Color.White,
+                    )
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (!notification.isRead) {
+                        DropdownMenuItem(
+                            text = { Text("Пометить прочитанным") },
+                            leadingIcon = { Icon(Icons.Filled.DoneAll, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onMarkReadClick()
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Поменять классификацию") },
+                        leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onReclassifyClick()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Удалить из списка") },
+                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onDeleteClick()
+                        },
+                    )
+                }
             }
             if (item.isPinned) {
                 Icon(
