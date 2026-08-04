@@ -182,19 +182,22 @@ private fun NotificationCard(item: NotificationListItem, onClick: () -> Unit, on
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.TopEnd)) {
-                IconButton(onClick = onReclassifyClick) {
-                    Icon(
-                        Icons.Filled.Tune,
-                        contentDescription = "Изменить важность",
-                        tint = Color.White,
-                    )
-                }
+            IconButton(onClick = onReclassifyClick, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(
-                    if (item.isPinned) Icons.Filled.TouchApp else Icons.Filled.Adjust,
-                    contentDescription = if (item.isPinned) "Классифицировано вручную" else "Классифицировано автоматически",
+                    Icons.Filled.Tune,
+                    contentDescription = "Изменить важность",
+                    tint = Color.White,
+                )
+            }
+            if (item.isPinned) {
+                Icon(
+                    Icons.Filled.TouchApp,
+                    contentDescription = "Классифицировано вручную",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                        .size(14.dp),
                 )
             }
         }
