@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -84,7 +85,7 @@ fun MainScreen(
         modifier = modifier,
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.67f)) {
                 NavigationDrawerItem(
                     label = { Text("Правила приложений") },
                     icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
