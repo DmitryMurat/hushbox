@@ -48,9 +48,19 @@ class HushboxStatusNotifier @Inject constructor(
         var low = 0
         for (notification in notifications) {
             if (notification.isRead) continue
-            val features = repository.getFeatures(notification.id) ?: continue
+            if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) continue
+            val pinnedPriority = repository.getPinnedPriority(notification.packageName)
+            val features = repository.getFeatures(notification.id)
+            if (features == null) {
+                when (pinnedPriority ?: Priority.IMPORTANT) {
+                    Priority.CRITICAL -> critical++
+                    Priority.IMPORTANT -> important++
+                    Priority.LOW -> low++
+                }
+                continue
+            }
             val affinity = repository.getAffinity(notification.packageName)
-            when (NotificationClassifier.classify(features, weights, affinity?.score, dismissals = affinity?.dismissals ?: 0)) {
+            when (NotificationClassifier.classify(features, weights, affinity?.score, pinnedPriority, affinity?.dismissals ?: 0)) {
                 Priority.CRITICAL -> critical++
                 Priority.IMPORTANT -> important++
                 Priority.LOW -> low++

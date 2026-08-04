@@ -84,14 +84,36 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `notifications without saved features are skipped entirely`() = runTest {
+    fun `notifications without saved features default to important, matching the in-app list`() = runTest {
         val withFeatures = insertNotification(key = "with-features", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         val withoutFeaturesId = repository.upsert(sampleNotification(key = "no-features"))
         val withoutFeatures = sampleNotification(key = "no-features").copy(id = withoutFeaturesId)
 
         notifier.updateNotification(listOf(withFeatures, withoutFeatures))
 
-        assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+        assertEquals("🔴 0 · 🟡 2 · 🟢 0", statusNotificationText())
+    }
+
+    @Test
+    fun `manually pinned priority overrides the auto classifier, matching the in-app list`() = runTest {
+        val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        repository.setPinnedPriority(pinnedToLow.packageName, Priority.LOW, timestamp = 2_000)
+
+        notifier.updateNotification(listOf(pinnedToLow))
+
+        assertEquals("🔴 0 · 🟡 0 · 🟢 1", statusNotificationText())
+    }
+
+    @Test
+    fun `notifications without title or text are excluded, matching the in-app list`() = runTest {
+        val blankEntity = sampleNotification(key = "blank").copy(title = null, text = " ")
+        val blankId = repository.upsert(blankEntity)
+        repository.saveFeatures(sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_HIGH))
+        val blank = blankEntity.copy(id = blankId)
+
+        notifier.updateNotification(listOf(blank))
+
+        assertNull(activeStatusNotification())
     }
 
     @Test
