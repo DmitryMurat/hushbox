@@ -85,7 +85,7 @@ fun MainScreen(
         modifier = modifier,
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.67f)) {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.75f)) {
                 NavigationDrawerItem(
                     label = { Text("Правила приложений") },
                     icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
