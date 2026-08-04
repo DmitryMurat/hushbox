@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
@@ -20,8 +22,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -84,6 +89,7 @@ fun NotificationHistoryScreen(
                         }
                     }
                 },
+                contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
             )
             Box {
                 IconButton(onClick = { appMenuExpanded = true }) {
@@ -107,10 +113,28 @@ fun NotificationHistoryScreen(
                         },
                     )
                     availableApps.forEach { packageName ->
-                        val label = AppIconCache.peekLabel(packageName) ?: packageName
+                        val context = LocalContext.current
+                        var iconBitmap by remember(packageName) {
+                            mutableStateOf(AppIconCache.peekIcon(packageName))
+                        }
+                        var label by remember(packageName) {
+                            mutableStateOf(AppIconCache.peekLabel(packageName) ?: packageName)
+                        }
+                        LaunchedEffect(packageName) {
+                            iconBitmap = AppIconCache.icon(context, packageName)
+                            label = AppIconCache.label(context, packageName)
+                        }
                         DropdownMenuItem(
                             text = { Text(label) },
-                            leadingIcon = if (selectedPackage == packageName) {
+                            leadingIcon = {
+                                val icon = iconBitmap
+                                if (icon != null) {
+                                    Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                                } else {
+                                    Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
+                                }
+                            },
+                            trailingIcon = if (selectedPackage == packageName) {
                                 { Icon(Icons.Filled.Check, contentDescription = null) }
                             } else {
                                 null
