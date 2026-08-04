@@ -34,9 +34,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (isUnhideable(sbn.notification.flags)) return
 
         val extras = sbn.notification.extras
-        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-        val text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+        var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
         val channelId = sbn.notification.channelId
+
+        // publicVersion — урезанная версия для экрана блокировки, а не обход sensitive-редактирования,
+        // но иногда там остаётся хоть заголовок приложения/канала — подставляем как fallback, если есть.
+        if (NotificationRedaction.isHidden(title, text)) {
+            val publicExtras = sbn.notification.publicVersion?.extras
+            val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+            if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) title = publicTitle
+            if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
+        }
 
         applicationScope.launch {
             val id = repository.upsert(

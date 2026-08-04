@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import android.content.Intent
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.hushbox.app.notification.NotificationRedaction
 import com.hushbox.app.notification.Priority
 
 private fun emptyStateText(showAll: Boolean): String =
@@ -246,6 +250,20 @@ private fun NotificationCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (NotificationRedaction.isHidden(notification.title, notification.text)) {
+                        DropdownMenuItem(
+                            text = { Text("Запросить разрешение") },
+                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                // Начиная с Android 15 текст таких уведомлений подменяется системой ещё до
+                                // доставки в NotificationListenerService (защита OTP-кодов), а разрешение
+                                // RECEIVE_SENSITIVE_NOTIFICATIONS сторонним приложениям недоступно — ведём
+                                // на общий экран доступа к уведомлениям, это максимум, что можно предложить.
+                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Поменять классификацию") },
                         leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
