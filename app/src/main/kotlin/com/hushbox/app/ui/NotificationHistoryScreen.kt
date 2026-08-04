@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
@@ -145,10 +146,12 @@ fun NotificationHistoryScreen(
                 DropdownMenu(expanded = appMenuExpanded, onDismissRequest = { appMenuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text("Все приложения") },
-                        leadingIcon = if (selectedPackage == null) {
-                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                        } else {
-                            null
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.alpha(if (selectedPackage == null) 1f else 0f),
+                            )
                         },
                         onClick = {
                             selectedPackage = null
@@ -177,10 +180,12 @@ fun NotificationHistoryScreen(
                                     Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
                                 }
                             },
-                            trailingIcon = if (selectedPackage == packageName) {
-                                { Icon(Icons.Filled.Check, contentDescription = null) }
-                            } else {
-                                null
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.alpha(if (selectedPackage == packageName) 1f else 0f),
+                                )
                             },
                             onClick = {
                                 selectedPackage = packageName
