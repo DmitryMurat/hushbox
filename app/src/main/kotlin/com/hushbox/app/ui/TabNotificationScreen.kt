@@ -250,7 +250,7 @@ private fun NotificationCard(
                         .offset {
                             IntOffset(
                                 (iconCenterX - rootPosition.x - dotSizePx / 2f).roundToInt(),
-                                (bodyTextBottomY - rootPosition.y - dotSizePx / 2f).roundToInt(),
+                                (bodyTextBottomY - rootPosition.y - dotSizePx).roundToInt(),
                             )
                         }
                         .clip(CircleShape),

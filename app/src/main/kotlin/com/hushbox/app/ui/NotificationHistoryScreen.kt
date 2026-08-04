@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +61,7 @@ fun NotificationHistoryScreen(
     val items by viewModel.notifications.collectAsState()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
+    var checkedPackage by remember { mutableStateOf<String?>(null) }
     var appMenuExpanded by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -146,18 +148,13 @@ fun NotificationHistoryScreen(
                 DropdownMenu(expanded = appMenuExpanded, onDismissRequest = { appMenuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text("Все приложения") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.alpha(if (selectedPackage == null) 1f else 0f),
-                            )
-                        },
                         onClick = {
-                            selectedPackage = null
                             appMenuExpanded = false
+                            checkedPackage = null
+                            selectedPackage = null
                         },
                     )
+                    HorizontalDivider()
                     availableApps.forEach { packageName ->
                         val context = LocalContext.current
                         var iconBitmap by remember(packageName) {
@@ -184,12 +181,13 @@ fun NotificationHistoryScreen(
                                 Icon(
                                     Icons.Filled.Check,
                                     contentDescription = null,
-                                    modifier = Modifier.alpha(if (selectedPackage == packageName) 1f else 0f),
+                                    modifier = Modifier.alpha(if (checkedPackage == packageName) 1f else 0f),
                                 )
                             },
                             onClick = {
-                                selectedPackage = packageName
                                 appMenuExpanded = false
+                                checkedPackage = packageName
+                                selectedPackage = packageName
                             },
                         )
                     }
