@@ -11,6 +11,7 @@ import com.hushbox.app.notification.Explainability
 import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.removalReasonName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,8 @@ data class NotificationListItem(
     val reasons: List<String>,
     val isPinned: Boolean,
     val appCategory: Int?,
+    /** Имя последнего NotificationListenerService.REASON_* (см. [removalReasonName]) — только для экрана отладки. */
+    val removalReasonLabel: String?,
 )
 
 @HiltViewModel
@@ -39,15 +42,26 @@ class NotificationListViewModel @Inject constructor(
         repository.observeAll(),
         repository.observeAffinities(),
         repository.observeAppSettings(),
-    ) { list, affinities, appSettings ->
+        repository.observeEvents(),
+    ) { list, affinities, appSettings, events ->
         val affinityByPackage = affinities.associateBy { it.packageName }
         val pinnedByPackage = appSettings.associateBy { it.packageName }
+        val lastReasonByNotificationId = events
+            .filter { it.reasonCode != null }
+            .groupBy { it.notificationId }
+            .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode }
         val weights = repository.getWeights()
         list
             .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
             .map {
                 val affinity = affinityByPackage[it.packageName]
-                it.toListItem(weights, affinity?.score, affinity?.dismissals ?: 0, pinnedByPackage[it.packageName]?.pinnedPriority)
+                it.toListItem(
+                    weights,
+                    affinity?.score,
+                    affinity?.dismissals ?: 0,
+                    pinnedByPackage[it.packageName]?.pinnedPriority,
+                    removalReasonName(lastReasonByNotificationId[it.id]),
+                )
             }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -57,6 +71,7 @@ class NotificationListViewModel @Inject constructor(
         affinityScore: Double?,
         dismissals: Int,
         pinnedPriority: Priority?,
+        removalReasonLabel: String?,
     ): NotificationListItem {
         val features = repository.getFeatures(id)
         val appCategory = AppCategoryResolver.resolve(context, packageName)
@@ -69,6 +84,7 @@ class NotificationListViewModel @Inject constructor(
                 reasons = emptyList(),
                 isPinned = correctedPriority != null || pinnedPriority != null,
                 appCategory = appCategory,
+                removalReasonLabel = removalReasonLabel,
             )
         }
 
@@ -93,6 +109,7 @@ class NotificationListViewModel @Inject constructor(
             reasons = reasons,
             isPinned = correctedPriority != null || pinnedPriority != null,
             appCategory = appCategory,
+            removalReasonLabel = removalReasonLabel,
         )
     }
 

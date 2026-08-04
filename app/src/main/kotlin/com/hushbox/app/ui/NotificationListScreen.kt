@@ -60,6 +60,13 @@ private fun NotificationRow(item: NotificationListItem) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
+        if (item.removalReasonLabel != null) {
+            Text(
+                text = "Системное действие: ${item.removalReasonLabel}",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Normal,
+            )
+        }
         item.reasons.forEach { reason ->
             Text(text = reason, style = MaterialTheme.typography.bodySmall)
         }

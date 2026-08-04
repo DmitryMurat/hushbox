@@ -26,7 +26,10 @@ interface NotificationRepository {
     suspend fun recordEvent(event: NotificationEventEntity)
 
     /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна. */
-    suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long)
+    suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null)
+
+    /** Все события — источник для отображения системной причины удаления на экране отладки. */
+    fun observeEvents(): Flow<List<NotificationEventEntity>>
 
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
@@ -67,13 +70,16 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun recordEvent(event: NotificationEventEntity) = notificationEventDao.insert(event)
 
-    override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long) {
+    override fun observeEvents(): Flow<List<NotificationEventEntity>> = notificationEventDao.observeAll()
+
+    override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?) {
         val notificationId = notificationDao.findIdByKey(notificationKey) ?: return
         notificationEventDao.insert(
             NotificationEventEntity(
                 notificationId = notificationId,
                 eventType = eventType,
                 timestamp = timestamp,
+                reasonCode = reasonCode,
             ),
         )
 

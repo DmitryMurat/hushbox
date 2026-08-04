@@ -36,4 +36,6 @@ data class NotificationEventEntity(
     val notificationId: Long,
     val eventType: NotificationEventType,
     val timestamp: Long,
+    /** Сырой NotificationListenerService.REASON_* для событий удаления; null для POSTED/MARKED_*. */
+    val reasonCode: Int? = null,
 )

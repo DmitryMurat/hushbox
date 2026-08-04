@@ -13,4 +13,7 @@ interface NotificationEventDao {
 
     @Query("SELECT * FROM notification_events WHERE notificationId = :notificationId ORDER BY timestamp ASC")
     fun observeFor(notificationId: Long): Flow<List<NotificationEventEntity>>
+
+    @Query("SELECT * FROM notification_events ORDER BY timestamp ASC")
+    fun observeAll(): Flow<List<NotificationEventEntity>>
 }
