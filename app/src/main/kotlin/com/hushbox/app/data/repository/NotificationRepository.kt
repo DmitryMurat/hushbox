@@ -42,6 +42,13 @@ interface NotificationRepository {
     suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long)
     suspend fun clearPinnedPriority(packageName: String)
     fun observeAppSettings(): Flow<List<AppSettingsEntity>>
+
+    /**
+     * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
+     * В отличие от [setPinnedPriority] (весь пакет), действует только на это оповещение, но также
+     * делает один шаг SGD на его признаках — так похожие будущие оповещения классифицируются иначе.
+     */
+    suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long)
 }
 
 @Singleton
@@ -115,4 +122,21 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun clearPinnedPriority(packageName: String) = appSettingsDao.clear(packageName)
 
     override fun observeAppSettings(): Flow<List<AppSettingsEntity>> = appSettingsDao.observeAll()
+
+    override suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
+        notificationDao.updateCorrectedPriority(notificationId, priority)
+        val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
+        notificationEventDao.insert(
+            NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
+        )
+
+        // Тот же SGD-шаг, что и для реальных open/dismiss (см. recordEventForKey) — коррекция
+        // тоже должна влиять на классификацию похожих будущих оповещений, а не только этого одного.
+        val label = if (priority == Priority.IMPORTANT) 1 else 0
+        val features = notificationFeatureDao.findFor(notificationId) ?: return
+        val affinity = appAffinityDao.find(packageName)
+        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
+        val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
+        saveWeights(updatedWeights)
+    }
 }

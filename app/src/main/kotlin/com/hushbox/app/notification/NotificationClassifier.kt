@@ -4,8 +4,14 @@ import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 
 /**
+ * `correctedPriority` — ручная коррекция классификации для конкретного оповещения (см.
+ * `NotificationEntity.correctedPriority`), проверяется первой и перекрывает всё остальное:
+ * это самое явное и самое недавнее намерение пользователя. Помимо оверрайда вывода для этого
+ * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
+ * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
+ *
  * `pinnedPriority` — ручной оверрайд пользователя по пакету (см. `AppSettingsEntity`), проверяется
- * первым и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в
+ * следующим и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в
  * `NotificationRepository.recordEventForKey` продолжает обучаться на реальных open/dismiss как обычно.
  *
  * `hasSensitiveKeyword` — жёсткий оверрайд в CRITICAL **вне обучаемой модели**: продуктовое
@@ -24,7 +30,9 @@ object NotificationClassifier {
         affinityScore: Double?,
         pinnedPriority: Priority? = null,
         dismissals: Int = 0,
+        correctedPriority: Priority? = null,
     ): Priority {
+        if (correctedPriority != null) return correctedPriority
         if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
 

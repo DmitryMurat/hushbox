@@ -3,6 +3,7 @@ package com.hushbox.app.data.local
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,24 @@ class AppDatabaseMigrationTest {
         helper.createDatabase(TEST_DB, 3).close()
 
         helper.runMigrationsAndValidate(TEST_DB, 3, true, *Migrations.ALL)
+    }
+
+    @Test
+    fun `migration 3 to 4 preserves existing rows and adds correctedPriority column`() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            execSQL(
+                "INSERT INTO notifications (id, notificationKey, packageName, title, text, postedAt, isRead) " +
+                    "VALUES (1, 'key-1', 'com.example.app', 'Title', 'Text', 1000, 0)",
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(TEST_DB, 4, true, *Migrations.ALL)
+        val cursor = migrated.query("SELECT correctedPriority FROM notifications WHERE id = 1")
+        cursor.use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.isNull(0))
+        }
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package com.hushbox.app.data.local
 
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Явные миграции схемы БД начиная с version = 3. Версии 1 и 2 закрыты
@@ -13,5 +14,12 @@ import androidx.room.migration.Migration
  * в новую структуру — не полагаться на fallbackToDestructiveMigration.
  */
 object Migrations {
-    val ALL: Array<Migration> = arrayOf()
+    /** Ручная коррекция классификации для конкретного оповещения (см. [NotificationEntity.correctedPriority]). */
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN correctedPriority TEXT DEFAULT NULL")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4)
 }

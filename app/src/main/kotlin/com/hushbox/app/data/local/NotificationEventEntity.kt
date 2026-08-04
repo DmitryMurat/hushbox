@@ -11,6 +11,8 @@ enum class NotificationEventType {
     OPENED,
     DISMISSED,
     APP_MUTED,
+    MARKED_IMPORTANT,
+    MARKED_NORMAL,
 }
 
 /**

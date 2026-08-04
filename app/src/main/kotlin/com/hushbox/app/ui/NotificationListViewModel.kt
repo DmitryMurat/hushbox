@@ -64,16 +64,18 @@ class NotificationListViewModel @Inject constructor(
         if (features == null) {
             return NotificationListItem(
                 notification = this,
-                priority = pinnedPriority ?: Priority.IMPORTANT,
+                priority = correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT,
                 affinityScore = affinityScore,
                 reasons = emptyList(),
-                isPinned = pinnedPriority != null,
+                isPinned = correctedPriority != null || pinnedPriority != null,
                 appCategory = appCategory,
             )
         }
 
-        val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority, dismissals)
-        val reasons = if (pinnedPriority != null) {
+        val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority, dismissals, correctedPriority)
+        val reasons = if (correctedPriority != null) {
+            listOf("Изменено вручную")
+        } else if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
@@ -86,7 +88,7 @@ class NotificationListViewModel @Inject constructor(
             priority = priority,
             affinityScore = affinityScore,
             reasons = reasons,
-            isPinned = pinnedPriority != null,
+            isPinned = correctedPriority != null || pinnedPriority != null,
             appCategory = appCategory,
         )
     }
@@ -103,11 +105,9 @@ class NotificationListViewModel @Inject constructor(
         viewModelScope.launch { repository.delete(item.notification.id) }
     }
 
-    fun setPinnedPriority(packageName: String, priority: Priority) {
-        viewModelScope.launch { repository.setPinnedPriority(packageName, priority, System.currentTimeMillis()) }
-    }
-
-    fun clearPinnedPriority(packageName: String) {
-        viewModelScope.launch { repository.clearPinnedPriority(packageName) }
+    fun correctPriority(item: NotificationListItem, priority: Priority) {
+        viewModelScope.launch {
+            repository.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
+        }
     }
 }

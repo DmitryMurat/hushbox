@@ -232,13 +232,7 @@ fun MainScreen(
                             onCardClick = { item ->
                                 viewModel.markRead(item)
                             },
-                            onReclassify = { packageName, priority ->
-                                if (priority == null) {
-                                    viewModel.clearPinnedPriority(packageName)
-                                } else {
-                                    viewModel.setPinnedPriority(packageName, priority)
-                                }
-                            },
+                            onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                             onDelete = { item -> viewModel.delete(item) },
                             onCreateRule = { currentScreen = Screen.APP_RULES },
                         )

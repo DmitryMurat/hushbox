@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 
 data class NotificationContent(val title: String?, val text: String?)
@@ -69,6 +70,9 @@ interface NotificationDao {
 
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("UPDATE notifications SET correctedPriority = :priority WHERE id = :id")
+    suspend fun updateCorrectedPriority(id: Long, priority: Priority)
 
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
