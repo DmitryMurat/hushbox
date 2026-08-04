@@ -9,21 +9,27 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
@@ -49,6 +56,9 @@ private val TABS = listOf(
     MainTab(Priority.LOW, "Общие", Icons.Filled.Archive),
 )
 
+/** Экраны, доступные из выезжающего бокового меню. */
+private enum class Screen { MAIN, APP_RULES, HISTORY, DEBUG }
+
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,116 +69,184 @@ fun MainScreen(
     val pagerState = rememberPagerState(pageCount = { TABS.size })
     val coroutineScope = rememberCoroutineScope()
     val selectedTab = TABS[pagerState.currentPage]
-    var showDebugScreen by remember { mutableStateOf(false) }
-    var showSettingsMenu by remember { mutableStateOf(false) }
+    var currentScreen by remember { mutableStateOf(Screen.MAIN) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех трёх вкладок.
     var showAll by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
 
-    // Без этого системная кнопка "Назад" на debug-экране закрывает Activity целиком вместо
-    // возврата на главный экран — showDebugScreen не участвует в системном back stack сам по себе.
-    BackHandler(enabled = showDebugScreen) { showDebugScreen = false }
+    // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
+    // возврата на главный экран — currentScreen не участвует в системном back stack сам по себе.
+    BackHandler(enabled = currentScreen != Screen.MAIN) { currentScreen = Screen.MAIN }
 
-    if (showDebugScreen) {
-        Scaffold(
-            modifier = modifier,
-            topBar = {
-                TopAppBar(
-                    title = { Text("Экран отладки") },
-                    navigationIcon = {
-                        IconButton(onClick = { showDebugScreen = false }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-                        }
+    ModalNavigationDrawer(
+        modifier = modifier,
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                NavigationDrawerItem(
+                    label = { Text("Правила приложений") },
+                    icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
+                    selected = currentScreen == Screen.APP_RULES,
+                    onClick = {
+                        currentScreen = Screen.APP_RULES
+                        coroutineScope.launch { drawerState.close() }
                     },
                 )
-            },
-        ) { paddingValues ->
-            NotificationListScreen(modifier = Modifier.padding(paddingValues))
-        }
-        return
-    }
-
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    IconButton(onClick = { showAll = !showAll }) {
-                        Icon(
-                            if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
-                            contentDescription = if (showAll) "Показать только непрочитанные" else "Показать все",
-                        )
-                    }
-                    IconButton(onClick = { viewModel.markAllRead() }) {
-                        Icon(Icons.Filled.DoneAll, contentDescription = "Прочитать все уведомления")
-                    }
-                    // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
-                    // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
-                    if (BuildConfig.DEBUG) {
-                        Box {
-                            IconButton(onClick = { showSettingsMenu = true }) {
-                                Icon(Icons.Filled.Settings, contentDescription = "Настройки")
-                            }
-                            DropdownMenu(
-                                expanded = showSettingsMenu,
-                                onDismissRequest = { showSettingsMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Показать экран отладки") },
-                                    onClick = {
-                                        showSettingsMenu = false
-                                        showDebugScreen = true
-                                    },
-                                )
-                            }
-                        }
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                TABS.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = index == pagerState.currentPage,
+                NavigationDrawerItem(
+                    label = { Text("История оповещений") },
+                    icon = { Icon(Icons.Filled.History, contentDescription = null) },
+                    selected = currentScreen == Screen.HISTORY,
+                    onClick = {
+                        currentScreen = Screen.HISTORY
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                )
+                // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
+                // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
+                if (BuildConfig.DEBUG) {
+                    NavigationDrawerItem(
+                        label = { Text("Экран отладки") },
+                        icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
+                        selected = currentScreen == Screen.DEBUG,
                         onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                            currentScreen = Screen.DEBUG
+                            coroutineScope.launch { drawerState.close() }
                         },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) },
                     )
                 }
             }
         },
-    ) { paddingValues ->
-        HorizontalPager(
-            state = pagerState,
-            // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
-            // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
-            beyondViewportPageCount = 1,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-        ) { page ->
-            TabNotificationScreen(
-                priority = TABS[page].priority,
-                items = notifications,
-                showAll = showAll,
-                onCardClick = { item ->
-                    viewModel.markRead(item)
-                },
-                onReclassify = { packageName, priority ->
-                    if (priority == null) {
-                        viewModel.clearPinnedPriority(packageName)
-                    } else {
-                        viewModel.setPinnedPriority(packageName, priority)
+    ) {
+        when (currentScreen) {
+            Screen.APP_RULES -> {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text("Правила приложений") },
+                            navigationIcon = {
+                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                }
+                            },
+                        )
+                    },
+                ) { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                        // TODO: список приложений с закреплённым приоритетом (AppSettingsDao) и его редактирование.
+                        Text(
+                            text = "Экран в разработке",
+                            modifier = Modifier.padding(16.dp),
+                        )
                     }
-                },
-                onMarkRead = { item -> viewModel.markRead(item) },
-                onDelete = { item -> viewModel.delete(item) },
-            )
+                }
+            }
+            Screen.HISTORY -> {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text("История оповещений") },
+                            navigationIcon = {
+                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                }
+                            },
+                        )
+                    },
+                ) { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                        // TODO: полный список уведомлений с фильтром по приложению и поиском по тексту.
+                        Text(
+                            text = "Экран в разработке",
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            }
+            Screen.DEBUG -> {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text("Экран отладки") },
+                            navigationIcon = {
+                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                }
+                            },
+                        )
+                    },
+                ) { paddingValues ->
+                    NotificationListScreen(modifier = Modifier.padding(paddingValues))
+                }
+            }
+            Screen.MAIN -> {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text(stringResource(R.string.app_name)) },
+                            navigationIcon = {
+                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = { viewModel.markAllRead() }) {
+                                    Icon(Icons.Filled.DoneAll, contentDescription = "Прочитать все уведомления")
+                                }
+                                IconButton(onClick = { showAll = !showAll }) {
+                                    Icon(
+                                        if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
+                                        contentDescription = if (showAll) "Показать только непрочитанные" else "Показать все",
+                                    )
+                                }
+                            },
+                        )
+                    },
+                    bottomBar = {
+                        NavigationBar {
+                            TABS.forEachIndexed { index, tab ->
+                                NavigationBarItem(
+                                    selected = index == pagerState.currentPage,
+                                    onClick = {
+                                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                                    },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    label = { Text(tab.label) },
+                                )
+                            }
+                        }
+                    },
+                ) { paddingValues ->
+                    HorizontalPager(
+                        state = pagerState,
+                        // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
+                        // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
+                        beyondViewportPageCount = 1,
+                        modifier = Modifier
+                            .padding(paddingValues)
+                            .fillMaxSize(),
+                    ) { page ->
+                        TabNotificationScreen(
+                            priority = TABS[page].priority,
+                            items = notifications,
+                            showAll = showAll,
+                            onCardClick = { item ->
+                                viewModel.markRead(item)
+                            },
+                            onReclassify = { packageName, priority ->
+                                if (priority == null) {
+                                    viewModel.clearPinnedPriority(packageName)
+                                } else {
+                                    viewModel.setPinnedPriority(packageName, priority)
+                                }
+                            },
+                            onMarkRead = { item -> viewModel.markRead(item) },
+                            onDelete = { item -> viewModel.delete(item) },
+                        )
+                    }
+                }
+            }
         }
     }
 }
