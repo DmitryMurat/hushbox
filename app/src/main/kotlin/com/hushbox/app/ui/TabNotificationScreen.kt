@@ -56,14 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.hushbox.app.notification.Priority
 
-private fun emptyStateText(priority: Priority, showAll: Boolean): String = when {
-    showAll && priority == Priority.CRITICAL -> "Нет критичных уведомлений"
-    showAll && priority == Priority.IMPORTANT -> "Нет важных уведомлений"
-    showAll && priority == Priority.LOW -> "Нет общих уведомлений"
-    priority == Priority.CRITICAL -> "Нет непрочитанных критичных уведомлений"
-    priority == Priority.IMPORTANT -> "Нет непрочитанных важных уведомлений"
-    else -> "Нет непрочитанных общих уведомлений"
-}
+private fun emptyStateText(showAll: Boolean): String =
+    if (showAll) "Уведомления пока не получены" else "Непрочитанные уведомления отсутствуют"
 
 /**
  * Реальный экран вкладки — в отличие от debug-экрана ([NotificationListScreen], который
@@ -83,19 +77,48 @@ fun TabNotificationScreen(
     onDelete: (NotificationListItem) -> Unit = {},
 ) {
     val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
+    NotificationCardList(
+        cards = filtered,
+        emptyStateText = emptyStateText(showAll),
+        modifier = modifier,
+        onCardClick = onCardClick,
+        onReclassify = onReclassify,
+        onMarkRead = onMarkRead,
+        onDelete = onDelete,
+    )
+}
+
+/**
+ * Список карточек уведомлений с диалогами пометки/переклассификации/удаления — общая часть
+ * для [TabNotificationScreen] (отфильтровано по вкладке) и [NotificationHistoryScreen]
+ * (отфильтровано по приложению/тексту поиска).
+ */
+@Composable
+internal fun NotificationCardList(
+    cards: List<NotificationListItem>,
+    emptyStateText: String,
+    modifier: Modifier = Modifier,
+    onCardClick: (NotificationListItem) -> Unit = {},
+    onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
+    onMarkRead: (NotificationListItem) -> Unit = {},
+    onDelete: (NotificationListItem) -> Unit = {},
+) {
     var reclassifyDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
     var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
-        if (filtered.isEmpty()) {
-            Text(
-                text = emptyStateText(priority, showAll),
-                modifier = Modifier.padding(24.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+        if (cards.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = emptyStateText,
+                    modifier = Modifier.padding(24.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                )
+            }
         } else {
             LazyColumn(contentPadding = PaddingValues(all = 8.dp)) {
-                items(items = filtered, key = { item -> item.notification.id }) { item ->
+                items(items = cards, key = { item -> item.notification.id }) { item ->
                     NotificationCard(
                         item,
                         onClick = { onCardClick(item) },

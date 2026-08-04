@@ -155,13 +155,7 @@ fun MainScreen(
                         )
                     },
                 ) { paddingValues ->
-                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                        // TODO: полный список уведомлений с фильтром по приложению и поиском по тексту.
-                        Text(
-                            text = "Экран в разработке",
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
+                    NotificationHistoryScreen(modifier = Modifier.padding(paddingValues))
                 }
             }
             Screen.DEBUG -> {

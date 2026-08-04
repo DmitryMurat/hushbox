@@ -1,0 +1,147 @@
+package com.hushbox.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+
+/**
+ * Полный список уведомлений (все приоритеты, включая прочитанные) с фильтром по приложению
+ * и поиском по тексту — в отличие от вкладок MainScreen, не ограничен одним приоритетом.
+ */
+@Composable
+fun NotificationHistoryScreen(
+    modifier: Modifier = Modifier,
+    viewModel: NotificationListViewModel = hiltViewModel(),
+) {
+    val items by viewModel.notifications.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var selectedPackage by remember { mutableStateOf<String?>(null) }
+    var appMenuExpanded by remember { mutableStateOf(false) }
+
+    val availableApps = remember(items) {
+        items.map { it.notification.packageName }.distinct().sortedBy { AppIconCache.peekLabel(it) ?: it }
+    }
+
+    val filtered = remember(items, query, selectedPackage) {
+        items.filter { item ->
+            (selectedPackage == null || item.notification.packageName == selectedPackage) &&
+                matchesQuery(item, query)
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Поиск по тексту") },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Filled.Clear, contentDescription = "Очистить поиск")
+                        }
+                    }
+                },
+            )
+            Box {
+                IconButton(onClick = { appMenuExpanded = true }) {
+                    Icon(
+                        Icons.Filled.FilterList,
+                        contentDescription = "Фильтр по приложению",
+                        tint = if (selectedPackage != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    )
+                }
+                DropdownMenu(expanded = appMenuExpanded, onDismissRequest = { appMenuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Все приложения") },
+                        leadingIcon = if (selectedPackage == null) {
+                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            selectedPackage = null
+                            appMenuExpanded = false
+                        },
+                    )
+                    availableApps.forEach { packageName ->
+                        val label = AppIconCache.peekLabel(packageName) ?: packageName
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            leadingIcon = if (selectedPackage == packageName) {
+                                { Icon(Icons.Filled.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                selectedPackage = packageName
+                                appMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        NotificationCardList(
+            cards = filtered,
+            emptyStateText = if (query.isBlank() && selectedPackage == null) {
+                "История оповещений пуста"
+            } else {
+                "Ничего не найдено"
+            },
+            onCardClick = { viewModel.markRead(it) },
+            onReclassify = { packageName, priority ->
+                if (priority == null) {
+                    viewModel.clearPinnedPriority(packageName)
+                } else {
+                    viewModel.setPinnedPriority(packageName, priority)
+                }
+            },
+            onMarkRead = { viewModel.markRead(it) },
+            onDelete = { viewModel.delete(it) },
+        )
+    }
+}
+
+private fun matchesQuery(item: NotificationListItem, query: String): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+    val notification = item.notification
+    val appLabel = AppIconCache.peekLabel(notification.packageName) ?: notification.packageName
+    return notification.title?.contains(q, ignoreCase = true) == true ||
+        notification.text?.contains(q, ignoreCase = true) == true ||
+        appLabel.contains(q, ignoreCase = true)
+}
