@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -77,6 +78,7 @@ fun TabNotificationScreen(
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
     onDelete: (NotificationListItem) -> Unit = {},
+    onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
     val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
     NotificationCardList(
@@ -86,6 +88,7 @@ fun TabNotificationScreen(
         onCardClick = onCardClick,
         onReclassify = onReclassify,
         onDelete = onDelete,
+        onCreateRule = onCreateRule,
     )
 }
 
@@ -102,6 +105,7 @@ internal fun NotificationCardList(
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (packageName: String, priority: Priority?) -> Unit = { _, _ -> },
     onDelete: (NotificationListItem) -> Unit = {},
+    onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
     var reclassifyDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
     var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
@@ -124,6 +128,7 @@ internal fun NotificationCardList(
                         onClick = { onCardClick(item) },
                         onReclassifyClick = { reclassifyDialogFor = item },
                         onDeleteClick = { deleteDialogFor = item },
+                        onCreateRuleClick = { onCreateRule(item) },
                     )
                 }
             }
@@ -167,6 +172,7 @@ private fun NotificationCard(
     onClick: () -> Unit,
     onReclassifyClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onCreateRuleClick: () -> Unit,
 ) {
     val notification = item.notification
     val context = LocalContext.current
@@ -250,6 +256,14 @@ private fun NotificationCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Создать правило") },
+                        leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onCreateRuleClick()
+                        },
+                    )
                     if (NotificationRedaction.isHidden(notification.title, notification.text)) {
                         DropdownMenuItem(
                             text = { Text("Запросить разрешение") },

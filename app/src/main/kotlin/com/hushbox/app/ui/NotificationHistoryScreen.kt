@@ -40,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 fun NotificationHistoryScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationListViewModel = hiltViewModel(),
+    onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
     val items by viewModel.notifications.collectAsState()
     var query by remember { mutableStateOf("") }
@@ -65,9 +66,9 @@ fun NotificationHistoryScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.weight(1f).height(48.dp),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                placeholder = { Text("Поиск по тексту", style = MaterialTheme.typography.bodyMedium) },
+                modifier = Modifier.weight(1f).height(40.dp),
+                textStyle = MaterialTheme.typography.bodyLarge,
+                placeholder = { Text("Поиск по тексту", style = MaterialTheme.typography.bodyLarge) },
                 singleLine = true,
                 leadingIcon = {
                     Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -140,6 +141,7 @@ fun NotificationHistoryScreen(
                 }
             },
             onDelete = { viewModel.delete(it) },
+            onCreateRule = onCreateRule,
         )
     }
 }

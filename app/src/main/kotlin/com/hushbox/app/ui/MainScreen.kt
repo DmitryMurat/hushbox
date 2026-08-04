@@ -156,7 +156,10 @@ fun MainScreen(
                         )
                     },
                 ) { paddingValues ->
-                    NotificationHistoryScreen(modifier = Modifier.padding(paddingValues))
+                    NotificationHistoryScreen(
+                        modifier = Modifier.padding(paddingValues),
+                        onCreateRule = { currentScreen = Screen.APP_RULES },
+                    )
                 }
             }
             Screen.DEBUG -> {
@@ -237,6 +240,7 @@ fun MainScreen(
                                 }
                             },
                             onDelete = { item -> viewModel.delete(item) },
+                            onCreateRule = { currentScreen = Screen.APP_RULES },
                         )
                     }
                 }
