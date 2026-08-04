@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
@@ -24,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
@@ -60,6 +61,15 @@ private val TABS = listOf(
 
 /** Экраны, доступные из выезжающего бокового меню. */
 private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, DEBUG }
+
+/** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
+private fun screenLabel(screen: Screen): String = when (screen) {
+    Screen.MAIN -> "Список уведомлений"
+    Screen.EVENT_STATS -> "Статистика по событиям"
+    Screen.APP_RULES -> "Правила приложений"
+    Screen.HISTORY -> "История уведомлений"
+    Screen.DEBUG -> "Экран отладки"
+}
 
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,8 +97,23 @@ fun MainScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.75f)) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(16.dp),
+                )
                 NavigationDrawerItem(
-                    label = { Text("Статистика по событиям") },
+                    label = { Text(screenLabel(Screen.MAIN)) },
+                    icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
+                    selected = currentScreen == Screen.MAIN,
+                    onClick = {
+                        currentScreen = Screen.MAIN
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                )
+                NavigationDrawerItem(
+                    label = { Text(screenLabel(Screen.EVENT_STATS)) },
                     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
                     selected = currentScreen == Screen.EVENT_STATS,
                     onClick = {
@@ -97,7 +122,7 @@ fun MainScreen(
                     },
                 )
                 NavigationDrawerItem(
-                    label = { Text("Правила приложений") },
+                    label = { Text(screenLabel(Screen.APP_RULES)) },
                     icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
                     selected = currentScreen == Screen.APP_RULES,
                     onClick = {
@@ -106,7 +131,7 @@ fun MainScreen(
                     },
                 )
                 NavigationDrawerItem(
-                    label = { Text("История уведомлений") },
+                    label = { Text(screenLabel(Screen.HISTORY)) },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
                     selected = currentScreen == Screen.HISTORY,
                     onClick = {
@@ -118,7 +143,7 @@ fun MainScreen(
                 // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
                 if (BuildConfig.DEBUG) {
                     NavigationDrawerItem(
-                        label = { Text("Экран отладки") },
+                        label = { Text(screenLabel(Screen.DEBUG)) },
                         icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
                         selected = currentScreen == Screen.DEBUG,
                         onClick = {
@@ -135,10 +160,10 @@ fun MainScreen(
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text("Статистика по событиям") },
+                            title = { Text(screenLabel(Screen.EVENT_STATS)) },
                             navigationIcon = {
-                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
                                 }
                             },
                         )
@@ -156,10 +181,10 @@ fun MainScreen(
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text("Правила приложений") },
+                            title = { Text(screenLabel(Screen.APP_RULES)) },
                             navigationIcon = {
-                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
                                 }
                             },
                         )
@@ -178,10 +203,10 @@ fun MainScreen(
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text("История уведомлений") },
+                            title = { Text(screenLabel(Screen.HISTORY)) },
                             navigationIcon = {
-                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
                                 }
                             },
                         )
@@ -197,10 +222,10 @@ fun MainScreen(
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text("Экран отладки") },
+                            title = { Text(screenLabel(Screen.DEBUG)) },
                             navigationIcon = {
-                                IconButton(onClick = { currentScreen = Screen.MAIN }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
                                 }
                             },
                         )
@@ -213,7 +238,7 @@ fun MainScreen(
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text(stringResource(R.string.app_name)) },
+                            title = { Text(screenLabel(Screen.MAIN)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
                                     Icon(Icons.Filled.Menu, contentDescription = "Меню")
