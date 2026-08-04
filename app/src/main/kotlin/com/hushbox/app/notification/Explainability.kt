@@ -17,7 +17,7 @@ object Explainability {
         listOf(
             FeatureContribution("важность канала", weights.wChannelImportance * vector.channelImportanceNorm),
             FeatureContribution("категория приложения", weights.wCategoryPrior * vector.categoryPrior),
-            FeatureContribution("ваша обычная реакция на уведомления этого приложения", weights.wAffinity * vector.affinityNorm),
+            FeatureContribution("обычная реакция", weights.wAffinity * vector.affinityNorm),
         ).sortedByDescending { abs(it.contribution) }
 
     fun topReasons(vector: FeatureVector, weights: ClassifierWeightsEntity, limit: Int = 2): List<String> =
