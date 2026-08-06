@@ -76,9 +76,13 @@ private fun screenLabel(screen: Screen): String = when (screen) {
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
+    initialPriority: Priority? = null,
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
-    val pagerState = rememberPagerState(pageCount = { TABS.size })
+    val initialPage = remember(initialPriority) {
+        initialPriority?.let { priority -> TABS.indexOfFirst { it.priority == priority } }?.takeIf { it >= 0 } ?: 0
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
     val coroutineScope = rememberCoroutineScope()
     val selectedTab = TABS[pagerState.currentPage]
     var currentScreen by remember { mutableStateOf(Screen.MAIN) }

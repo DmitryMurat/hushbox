@@ -10,6 +10,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.runTest
@@ -130,12 +131,55 @@ class HushboxStatusNotifierTest {
         assertNull(activeStatusNotification())
     }
 
+    @Test
+    fun `content intent targets the critical tab when a critical notification is unread`() = runTest {
+        val critical = insertNotification(key = "c1", channelImportance = null, hasSensitiveKeyword = true)
+        val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifier.updateNotification(listOf(critical, important, low))
+
+        assertEquals(Priority.CRITICAL.name, targetPriorityExtra())
+    }
+
+    @Test
+    fun `content intent targets the important tab when there is no unread critical notification`() = runTest {
+        val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifier.updateNotification(listOf(important, low))
+
+        assertEquals(Priority.IMPORTANT.name, targetPriorityExtra())
+    }
+
+    @Test
+    fun `content intent targets the low tab when only low-priority notifications are unread`() = runTest {
+        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifier.updateNotification(listOf(low))
+
+        assertEquals(Priority.LOW.name, targetPriorityExtra())
+    }
+
+    @Test
+    fun `content intent defaults to the critical tab when nothing is unread`() = runTest {
+        notifier.updateNotification(emptyList())
+
+        assertEquals(Priority.CRITICAL.name, targetPriorityExtra())
+    }
+
     private fun statusNotificationText(): String {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
     }
 
     private fun activeStatusNotification(): Notification? = shadowNotificationManager.getNotification(STATUS_NOTIFICATION_ID)
+
+    private fun targetPriorityExtra(): String? {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        val pendingIntent = notification.contentIntent ?: error("no content intent set")
+        return shadowOf(pendingIntent).savedIntent.getStringExtra(EXTRA_TARGET_PRIORITY)
+    }
 
     private var nextId = 1L
 

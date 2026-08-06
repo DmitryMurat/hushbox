@@ -14,8 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.hushbox.app.notification.NotificationAccessChecker
+import com.hushbox.app.notification.Priority
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.AndroidEntryPoint
+
+/** Extra на Intent клика по статус-уведомлению — какую вкладку открыть (см. HushboxStatusNotifier). */
+const val EXTRA_TARGET_PRIORITY = "com.hushbox.app.EXTRA_TARGET_PRIORITY"
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -26,10 +30,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val initialPriority = intent.getStringExtra(EXTRA_TARGET_PRIORITY)
+            ?.let { runCatching { Priority.valueOf(it) }.getOrNull() }
         setContent {
             HushboxTheme {
                 if (isAccessGranted) {
-                    MainScreen()
+                    MainScreen(initialPriority = initialPriority)
                 } else {
                     PermissionScreen(
                         isAccessGranted = isAccessGranted,
