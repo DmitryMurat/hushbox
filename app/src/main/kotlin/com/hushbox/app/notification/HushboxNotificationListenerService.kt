@@ -82,7 +82,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority)
+            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, sbn.packageName)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
             // Hushbox (вкладка "Общие"). cancelNotification() здесь приходит в onNotificationRemoved
@@ -191,6 +191,7 @@ internal fun decidePostedNotification(
     weights: ClassifierWeightsEntity,
     affinity: AppAffinityEntity?,
     pinnedPriority: Priority?,
+    packageName: String? = null,
 ): PostedNotificationDecision {
     val priority = NotificationClassifier.classify(
         features,
@@ -198,6 +199,7 @@ internal fun decidePostedNotification(
         affinity?.score,
         pinnedPriority,
         affinity?.dismissals ?: 0,
+        packageName = packageName,
     )
     return PostedNotificationDecision(priority, shouldHide = priority == Priority.LOW)
 }

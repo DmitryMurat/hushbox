@@ -101,6 +101,93 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `critical packages always classify as CRITICAL regardless of weights`() {
+        val features = feature(
+            appCategory = ApplicationInfo.CATEGORY_GAME,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+        )
+
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                packageName = "com.google.android.calendar",
+            ),
+        )
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                packageName = "com.coloros.alarmclock",
+            ),
+        )
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                packageName = "com.google.android.deskclock",
+            ),
+        )
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                packageName = "com.android.deskclock",
+            ),
+        )
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                packageName = "com.sec.android.app.clockpackage",
+            ),
+        )
+    }
+
+    @Test
+    fun `critical package override does not apply to unrelated packages`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                packageName = "com.example.other",
+            ),
+        )
+    }
+
+    @Test
+    fun `pinned priority wins even over the critical package override`() {
+        // Как и с sensitive keyword — если пользователь явно закрепил приложение как "Общее",
+        // жёсткий пакетный оверрайд не должен продолжать переклассифицировать в CRITICAL.
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = null,
+                pinnedPriority = Priority.LOW,
+                packageName = "com.google.android.calendar",
+            ),
+        )
+    }
+
+    @Test
     fun `pinned priority wins even over the sensitive keyword override`() {
         // Осознанное решение: если пользователь явно закрепил приложение как "Общее", даже
         // похожие на OTP уведомления этого приложения не должны продолжать всплывать как CRITICAL.

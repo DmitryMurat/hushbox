@@ -61,7 +61,16 @@ class HushboxStatusNotifier @Inject constructor(
                 continue
             }
             val affinity = repository.getAffinity(notification.packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            when (NotificationClassifier.classify(features, weights, affinity?.score, pinnedPriority, affinity?.dismissals ?: 0)) {
+            when (
+                NotificationClassifier.classify(
+                    features,
+                    weights,
+                    affinity?.score,
+                    pinnedPriority,
+                    affinity?.dismissals ?: 0,
+                    packageName = notification.packageName,
+                )
+            ) {
                 Priority.CRITICAL -> critical++
                 Priority.IMPORTANT -> important++
                 Priority.LOW -> low++
