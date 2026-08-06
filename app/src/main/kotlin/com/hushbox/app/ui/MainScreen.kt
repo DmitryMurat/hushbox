@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BarChart
@@ -48,8 +46,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -60,9 +56,6 @@ import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.launch
-
-private val ProcessingEnabledColor = Color(0xFF4CAF50)
-private val ProcessingDisabledColor = Color(0xFFF44336)
 
 private data class MainTab(val priority: Priority, val label: String, val icon: ImageVector)
 
@@ -120,17 +113,15 @@ fun MainScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(16.dp),
                 ) {
-                    // Зелёный/красный шарик — состояние перехвата уведомлений; тап выключения требует
+                    // Зелёный/красный шарик — состояние перехвата уведомлений, тот же эмодзи-стиль,
+                    // что и в системном уведомлении статуса (🔴/🟡/🟢). Тап выключения требует
                     // подтверждения (необратимо теряет входящие, пока пользователь не включит обратно),
                     // тап включения применяется сразу.
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(if (processingEnabled) ProcessingEnabledColor else ProcessingDisabledColor)
-                            .clickable {
-                                if (processingEnabled) showDisableConfirm = true else viewModel.setProcessingEnabled(true)
-                            },
+                    Text(
+                        text = if (processingEnabled) "🟢" else "🔴",
+                        modifier = Modifier.clickable {
+                            if (processingEnabled) showDisableConfirm = true else viewModel.setProcessingEnabled(true)
+                        },
                     )
                     Text(
                         text = stringResource(R.string.app_name),
