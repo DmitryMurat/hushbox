@@ -185,12 +185,17 @@ class NotificationListViewModel @Inject constructor(
             )
         }
 
-        val priority = NotificationClassifier.classify(features, weights, affinityScore, pinnedPriority, dismissals, correctedPriority)
+        // Приоритет — по скору, сохранённому на момент постановки уведомления (см.
+        // NotificationClassifier.classifyFromScore), а не пересчитан заново по текущим весам:
+        // иначе обучение модели на одной ручной коррекции задним числом меняло бы видимый тип
+        // у других уже показанных уведомлений, включая уведомления других приложений.
+        val priority = NotificationClassifier.classifyFromScore(features, score, pinnedPriority, correctedPriority, packageName)
         val originalReasons = if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
         } else {
+            // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
             val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
             Explainability.topReasons(vector, weights)
         }
