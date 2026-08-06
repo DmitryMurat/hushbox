@@ -124,11 +124,8 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `all counts at zero still posts the status notification while processing is enabled`() = runTest {
-        val id = repository.upsert(sampleNotification(key = "posted-then-read"))
-        repository.saveFeatures(
-            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
-        )
-        notifier.updateNotification(listOf(sampleNotification(key = "posted-then-read").copy(id = id)))
+        val entity = insertNotification(key = "posted-then-read", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        notifier.updateNotification(listOf(entity))
         assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
 
         notifier.updateNotification(emptyList())
@@ -138,12 +135,9 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `disabled processing cancels the status notification regardless of counts`() = runTest {
-        val id = repository.upsert(sampleNotification(key = "unread"))
-        repository.saveFeatures(
-            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
-        )
+        val entity = insertNotification(key = "unread", channelImportance = NotificationManager.IMPORTANCE_HIGH)
 
-        notifier.updateNotification(listOf(sampleNotification(key = "unread").copy(id = id)), enabled = false)
+        notifier.updateNotification(listOf(entity), enabled = false)
 
         assertNull(activeStatusNotification())
     }
@@ -187,10 +181,7 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `refresh reposts the current snapshot using the persisted processing flag`() = runTest {
-        val id = repository.upsert(sampleNotification(key = "unread"))
-        repository.saveFeatures(
-            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
-        )
+        insertNotification(key = "unread", channelImportance = NotificationManager.IMPORTANCE_HIGH)
 
         notifier.refresh()
 
@@ -199,10 +190,7 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `refresh cancels the status notification when processing is disabled`() = runTest {
-        val id = repository.upsert(sampleNotification(key = "unread"))
-        repository.saveFeatures(
-            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
-        )
+        insertNotification(key = "unread", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         processingStateStore.setEnabled(false)
 
         notifier.refresh()
@@ -225,6 +213,13 @@ class HushboxStatusNotifierTest {
 
     private var nextId = 1L
 
+    /**
+     * Помимо upsert+saveFeatures, считает и сохраняет score — как это делает боевой пайплайн
+     * постановки уведомления ([HushboxNotificationListenerService.onNotificationPosted]) — иначе
+     * [HushboxStatusNotifier] (который теперь читает [NotificationEntity.score], а не
+     * пересчитывает приоритет заново по live-весам) видел бы score = null для всех тестовых
+     * уведомлений и не мог бы отличить important/low по channelImportance.
+     */
     private suspend fun insertNotification(
         key: String,
         channelImportance: Int?,
@@ -232,20 +227,24 @@ class HushboxStatusNotifierTest {
     ): NotificationEntity {
         val entity = sampleNotification(key = key)
         val id = repository.upsert(entity)
-        repository.saveFeatures(
-            sampleFeatures(
-                notificationId = id,
-                channelImportance = channelImportance,
-                hasSensitiveKeyword = hasSensitiveKeyword,
-            ),
+        val features = sampleFeatures(
+            notificationId = id,
+            channelImportance = channelImportance,
+            hasSensitiveKeyword = hasSensitiveKeyword,
         )
-        return entity.copy(id = id)
+        repository.saveFeatures(features)
+        val score = NotificationClassifier.score(features, repository.getWeights(), affinityScore = null, dismissals = 0)
+        repository.updateScore(id, score)
+        return entity.copy(id = id, score = score)
     }
 
+    // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
+    // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
+    // DUPLICATE_CONTENT_WINDOW_MS), и они начинают делить один и тот же id/features/score.
     private fun sampleNotification(key: String) = NotificationEntity(
         notificationKey = key,
         packageName = "com.example.app",
-        title = "Title",
+        title = "Title $key",
         text = "Text",
         postedAt = 1_000,
     )

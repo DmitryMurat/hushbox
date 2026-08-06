@@ -9,7 +9,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
@@ -59,7 +58,6 @@ class HushboxStatusNotifier @Inject constructor(
             return
         }
 
-        val weights = repository.getWeights()
         var critical = 0
         var important = 0
         var low = 0
@@ -69,21 +67,22 @@ class HushboxStatusNotifier @Inject constructor(
             val pinnedPriority = repository.getPinnedPriority(notification.packageName)
             val features = repository.getFeatures(notification.id)
             if (features == null) {
-                when (pinnedPriority ?: Priority.IMPORTANT) {
+                when (notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT) {
                     Priority.CRITICAL -> critical++
                     Priority.IMPORTANT -> important++
                     Priority.LOW -> low++
                 }
                 continue
             }
-            val affinity = repository.getAffinity(notification.packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+            // Тот же classifyFromScore, что и в NotificationListViewModel.toListItem — счётчик в
+            // шторке должен всегда совпадать с тем, что видно во вкладках, а не считаться заново
+            // по live-весам: иначе одна ручная коррекция могла бы задним числом сдвинуть и эти цифры.
             when (
-                NotificationClassifier.classify(
+                NotificationClassifier.classifyFromScore(
                     features,
-                    weights,
-                    affinity?.score,
+                    notification.score,
                     pinnedPriority,
-                    affinity?.dismissals ?: 0,
+                    notification.correctedPriority,
                     packageName = notification.packageName,
                 )
             ) {

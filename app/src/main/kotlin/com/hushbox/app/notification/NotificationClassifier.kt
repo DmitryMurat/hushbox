@@ -22,9 +22,20 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
  * подобраны так, чтобы это приближённо соответствовало rule-based классификатору Фазы 2 (это
  * линейное приближение, не точная копия ветвлений — например, очень низкая важность канала
  * теперь может быть перекрыта важной категорией, чего не было в чисто ветвящихся правилах).
+ *
+ * Это описание для [classify] — функции, которая единственный раз вычисляет модельный скор
+ * при постановке уведомления. Для отображения уже поставленных уведомлений используется
+ * [classifyFromScore], которая читает сохранённый скор вместо live-весов — см. её комментарий.
  */
 object NotificationClassifier {
 
+    /**
+     * Используется только в момент постановки уведомления ([HushboxNotificationListenerService]) —
+     * тогда веса берутся "живыми", потому что для этого уведомления модельный скор ещё нигде не
+     * сохранён. Результат ([score]) сохраняется в [NotificationEntity.score] и дальше для
+     * отображения уже не пересчитывается — см. [classifyFromScore] и его комментарий про то,
+     * почему live-веса нельзя использовать повторно при каждом рендере списка.
+     */
     fun classify(
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
@@ -41,6 +52,40 @@ object NotificationClassifier {
 
         val score = score(features, weights, affinityScore, dismissals)
         return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
+    }
+
+    /**
+     * Приоритет для отображения в списке — в отличие от [classify], не пересчитывает модельный
+     * скор из текущих (живых) весов, а берёт [score], уже вычисленный и сохранённый в
+     * [NotificationEntity.score] на момент постановки уведомления ([classify] выше).
+     *
+     * Это принципиально: веса классификатора — общий на всё приложение singleton
+     * ([ClassifierWeightsEntity]), и каждая ручная коррекция ("Пометить как важное/обычное")
+     * делает шаг SGD, сдвигающий его. Если бы приоритет пересчитывался заново на каждый рендер
+     * списка по live-весам (как раньше), один клик по одному уведомлению мог задним числом
+     * сдвинуть видимый тип у других уже показанных уведомлений — в том числе от других
+     * приложений — просто потому, что их скор оказывался близко к порогу 0.5. Заморозка на
+     * сохранённом скоре гарантирует, что тип уже показанного уведомления меняется только явным
+     * действием пользователя: коррекцией/отменой коррекции (пишут `correctedPriority` напрямую)
+     * или изменением pinned-приоритета пакета в Настройках (тоже читается динамически — это
+     * осознанный оверрайд на уровне пакета, а не следствие обучения модели).
+     */
+    fun classifyFromScore(
+        features: NotificationFeatureEntity,
+        score: Double?,
+        pinnedPriority: Priority? = null,
+        correctedPriority: Priority? = null,
+        packageName: String? = null,
+    ): Priority {
+        if (correctedPriority != null) return correctedPriority
+        if (pinnedPriority != null) return pinnedPriority
+        if (features.hasSensitiveKeyword) return Priority.CRITICAL
+        if (CriticalPackages.contains(packageName)) return Priority.CRITICAL
+
+        // score == null — переходное состояние сразу после upsert/saveFeatures, до того как
+        // decidePostedNotification успел посчитать и сохранить скор; IMPORTANT — тот же
+        // безопасный дефолт, что и при полностью отсутствующих features (см. NotificationListViewModel.toListItem).
+        return if ((score ?: 1.0) >= 0.5) Priority.IMPORTANT else Priority.LOW
     }
 
     /**
