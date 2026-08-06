@@ -30,6 +30,7 @@ class HushboxStatusNotifierTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var notifier: HushboxStatusNotifier
     private lateinit var shadowNotificationManager: ShadowNotificationManager
 
@@ -47,7 +48,11 @@ class HushboxStatusNotifierTest {
             database.classifierWeightsDao(),
             database.appSettingsDao(),
         )
-        notifier = HushboxStatusNotifier(context, repository, CoroutineScope(SupervisorJob()))
+        // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
+        // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
+        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        processingStateStore = ProcessingStateStore(context)
+        notifier = HushboxStatusNotifier(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
@@ -114,11 +119,11 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(blank))
 
-        assertNull(activeStatusNotification())
+        assertEquals("🔴 0 · 🟡 0 · 🟢 0", statusNotificationText())
     }
 
     @Test
-    fun `all counts at zero cancels the status notification instead of posting an empty one`() = runTest {
+    fun `all counts at zero still posts the status notification while processing is enabled`() = runTest {
         val id = repository.upsert(sampleNotification(key = "posted-then-read"))
         repository.saveFeatures(
             sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
@@ -127,6 +132,18 @@ class HushboxStatusNotifierTest {
         assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
 
         notifier.updateNotification(emptyList())
+
+        assertEquals("🔴 0 · 🟡 0 · 🟢 0", statusNotificationText())
+    }
+
+    @Test
+    fun `disabled processing cancels the status notification regardless of counts`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "unread"))
+        repository.saveFeatures(
+            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
+        )
+
+        notifier.updateNotification(listOf(sampleNotification(key = "unread").copy(id = id)), enabled = false)
 
         assertNull(activeStatusNotification())
     }
@@ -166,6 +183,31 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(emptyList())
 
         assertEquals(Priority.CRITICAL.name, targetPriorityExtra())
+    }
+
+    @Test
+    fun `refresh reposts the current snapshot using the persisted processing flag`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "unread"))
+        repository.saveFeatures(
+            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
+        )
+
+        notifier.refresh()
+
+        assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+    }
+
+    @Test
+    fun `refresh cancels the status notification when processing is disabled`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "unread"))
+        repository.saveFeatures(
+            sampleFeatures(notificationId = id, channelImportance = NotificationManager.IMPORTANCE_HIGH),
+        )
+        processingStateStore.setEnabled(false)
+
+        notifier.refresh()
+
+        assertNull(activeStatusNotification())
     }
 
     private fun statusNotificationText(): String {

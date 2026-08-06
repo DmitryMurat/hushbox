@@ -1,12 +1,17 @@
 package com.hushbox.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BarChart
@@ -18,6 +23,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,6 +36,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -39,7 +46,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -50,6 +60,9 @@ import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.launch
+
+private val ProcessingEnabledColor = Color(0xFF4CAF50)
+private val ProcessingDisabledColor = Color(0xFFF44336)
 
 private data class MainTab(val priority: Priority, val label: String, val icon: ImageVector)
 
@@ -91,6 +104,8 @@ fun MainScreen(
     // полный список, включая уже прочитанные — общий для всех трёх вкладок.
     var showAll by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
+    val processingEnabled by viewModel.processingEnabled.collectAsState()
+    var showDisableConfirm by remember { mutableStateOf(false) }
 
     // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
     // возврата на главный экран — currentScreen не участвует в системном back stack сам по себе.
@@ -101,12 +116,29 @@ fun MainScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.75f)) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(16.dp),
-                )
+                ) {
+                    // Зелёный/красный шарик — состояние перехвата уведомлений; тап выключения требует
+                    // подтверждения (необратимо теряет входящие, пока пользователь не включит обратно),
+                    // тап включения применяется сразу.
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(if (processingEnabled) ProcessingEnabledColor else ProcessingDisabledColor)
+                            .clickable {
+                                if (processingEnabled) showDisableConfirm = true else viewModel.setProcessingEnabled(true)
+                            },
+                    )
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
                 NavigationDrawerItem(
                     label = { Text(screenLabel(Screen.MAIN)) },
                     icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
@@ -301,5 +333,33 @@ fun MainScreen(
                 }
             }
         }
+    }
+
+    if (showDisableConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDisableConfirm = false },
+            title = { Text("Отключить обработку уведомлений?") },
+            text = {
+                Text(
+                    "Новые уведомления от других приложений перестанут перехватываться, " +
+                        "а сводка Hushbox исчезнет из шторки, пока обработка не будет включена снова.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setProcessingEnabled(false)
+                        showDisableConfirm = false
+                    },
+                ) {
+                    Text("Отключить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisableConfirm = false }) {
+                    Text("Отмена")
+                }
+            },
+        )
     }
 }

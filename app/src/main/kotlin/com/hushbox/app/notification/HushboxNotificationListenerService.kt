@@ -20,6 +20,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var repository: NotificationRepository
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
+    private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var statusNotifier: HushboxStatusNotifier
 
     override fun onCreate() {
         super.onCreate()
@@ -27,10 +29,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         repository = entryPoint.notificationRepository()
         applicationScope = entryPoint.applicationScope()
         timeProvider = entryPoint.timeProvider()
+        processingStateStore = entryPoint.processingStateStore()
+        statusNotifier = entryPoint.statusNotifier()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (isOwnNotification(sbn.packageName, packageName)) return
+        if (!processingStateStore.enabled.value) return
         if (isUnhideable(sbn.notification.flags)) return
 
         val extras = sbn.notification.extras
@@ -101,7 +106,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         rankingMap: RankingMap,
         reason: Int,
     ) {
-        if (isOwnNotification(sbn.packageName, packageName)) return
+        if (isOwnNotification(sbn.packageName, packageName)) {
+            if (shouldRefreshOwnNotification(sbn.id, reason)) {
+                applicationScope.launch { statusNotifier.refresh() }
+            }
+            return
+        }
 
         applicationScope.launch {
             repository.recordEventForKey(
@@ -168,6 +178,18 @@ fun removalReasonName(reason: Int?): String? = when (reason) {
  */
 internal fun isOwnNotification(notificationPackageName: String, ownPackageName: String): Boolean =
     notificationPackageName == ownPackageName
+
+/**
+ * Отличает пользовательский свайп собственной сводки Hushbox (STATUS_NOTIFICATION_ID,
+ * REASON_CANCEL/REASON_GROUP_SUMMARY_CANCELED) от прочих причин снятия своих уведомлений — только
+ * для свайпа нужно восстанавливать сводку через [HushboxStatusNotifier.refresh].
+ */
+internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boolean =
+    notificationId == STATUS_NOTIFICATION_ID &&
+        (
+            reason == NotificationListenerService.REASON_CANCEL ||
+                reason == NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED
+            )
 
 /**
  * Android документирует, что [NotificationListenerService.cancelNotification] не действует на

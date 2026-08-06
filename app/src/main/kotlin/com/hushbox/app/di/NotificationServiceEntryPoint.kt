@@ -1,6 +1,8 @@
 package com.hushbox.app.di
 
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
@@ -21,6 +23,10 @@ interface NotificationServiceEntryPoint {
     fun applicationScope(): CoroutineScope
 
     fun timeProvider(): TimeProvider
+
+    fun processingStateStore(): ProcessingStateStore
+
+    fun statusNotifier(): HushboxStatusNotifier
 
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =

@@ -8,6 +8,7 @@ import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.ProcessingStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -48,7 +49,11 @@ class NotificationListViewModelTest {
             database.classifierWeightsDao(),
             database.appSettingsDao(),
         )
-        viewModel = NotificationListViewModel(repository, ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
+        // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
+        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        viewModel = NotificationListViewModel(repository, ProcessingStateStore(context), context)
     }
 
     @After
@@ -120,6 +125,19 @@ class NotificationListViewModelTest {
         }
         val critical = updated.single { it.notification.notificationKey == "critical-1" }
         assertEquals(false, critical.notification.isRead)
+    }
+
+    @Test
+    fun `processingEnabled defaults to true before any value was ever saved`() = runTest {
+        assertEquals(true, viewModel.processingEnabled.first())
+    }
+
+    @Test
+    fun `setProcessingEnabled false flips processingEnabled to false`() = runTest {
+        viewModel.setProcessingEnabled(false)
+
+        val updated = viewModel.processingEnabled.first { !it }
+        assertEquals(false, updated)
     }
 
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(

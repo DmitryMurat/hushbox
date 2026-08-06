@@ -18,6 +18,8 @@ import com.hushbox.app.ui.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,17 +35,30 @@ internal const val STATUS_NOTIFICATION_ID = 1
 class HushboxStatusNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
         applicationScope.launch {
-            repository.observeAll().collect { notifications -> updateNotification(notifications) }
+            combine(repository.observeAll(), processingStateStore.enabled) { notifications, enabled -> notifications to enabled }
+                .collect { (notifications, enabled) -> updateNotification(notifications, enabled) }
         }
+    }
+
+    /** Принудительный repost текущего снимка — например, если пользователь смахнул собственное уведомление вручную. */
+    suspend fun refresh() {
+        updateNotification(repository.observeAll().first(), processingStateStore.enabled.value)
     }
 
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
-    internal suspend fun updateNotification(notifications: List<NotificationEntity>) {
+    internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!enabled) {
+            manager.cancel(STATUS_NOTIFICATION_ID)
+            return
+        }
+
         val weights = repository.getWeights()
         var critical = 0
         var important = 0
@@ -76,12 +91,6 @@ class HushboxStatusNotifier @Inject constructor(
                 Priority.IMPORTANT -> important++
                 Priority.LOW -> low++
             }
-        }
-
-        val manager = NotificationManagerCompat.from(context)
-        if (critical == 0 && important == 0 && low == 0) {
-            manager.cancel(STATUS_NOTIFICATION_ID)
-            return
         }
 
         // Открываем первую вкладку, где есть непрочитанные, в порядке CRITICAL - IMPORTANT - LOW,

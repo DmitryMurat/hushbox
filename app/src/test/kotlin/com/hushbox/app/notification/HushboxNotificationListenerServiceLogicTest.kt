@@ -2,6 +2,7 @@ package com.hushbox.app.notification
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.service.notification.NotificationListenerService
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
@@ -92,6 +93,19 @@ class HushboxNotificationListenerServiceLogicTest {
         )
 
         assertTrue(decision.shouldHide)
+    }
+
+    @Test
+    fun `own status notification swiped by the user should be restored`() {
+        assertTrue(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_CANCEL))
+        assertTrue(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED))
+    }
+
+    @Test
+    fun `other removal reasons or a different notification id do not trigger a restore`() {
+        assertFalse(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_APP_CANCEL))
+        assertFalse(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_CLICK))
+        assertFalse(shouldRefreshOwnNotification(42, NotificationListenerService.REASON_CANCEL))
     }
 
     private fun feature(

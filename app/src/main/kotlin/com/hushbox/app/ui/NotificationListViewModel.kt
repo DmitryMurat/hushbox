@@ -17,6 +17,7 @@ import com.hushbox.app.notification.Explainability
 import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.removalReasonName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -63,6 +64,7 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 @HiltViewModel
 class NotificationListViewModel @Inject constructor(
     private val repository: NotificationRepository,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -111,6 +113,13 @@ class NotificationListViewModel @Inject constructor(
 
     val availableHistoryPackages: StateFlow<List<String>> = repository.observeDistinctPackages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Глобальный флаг перехвата уведомлений — шарик у названия приложения в боковом меню. */
+    val processingEnabled: StateFlow<Boolean> = processingStateStore.enabled
+
+    fun setProcessingEnabled(enabled: Boolean) {
+        processingStateStore.setEnabled(enabled)
+    }
 
     fun setHistoryQuery(query: String) {
         historyFilter.value = historyFilter.value.copy(query = query)
