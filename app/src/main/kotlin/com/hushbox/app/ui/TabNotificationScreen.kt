@@ -64,7 +64,7 @@ import com.hushbox.app.notification.Priority
 import kotlin.math.roundToInt
 
 private fun emptyStateText(showAll: Boolean): String =
-    if (showAll) "Уведомления пока не получены" else "Непрочитанные уведомления отсутствуют"
+    if (showAll) "Уведомлены пока отсутствуют" else "Непрочитанные уведомления отсутствуют"
 
 /**
  * Реальный экран вкладки — в отличие от debug-экрана ([NotificationListScreen], который
