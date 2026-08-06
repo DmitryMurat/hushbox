@@ -1,15 +1,21 @@
 package com.hushbox.app.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -18,17 +24,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,7 +45,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
@@ -138,68 +143,91 @@ fun NotificationHistoryScreen(
                     )
                 },
             )
-            Box {
-                IconButton(onClick = { appMenuExpanded = true }) {
-                    Icon(
-                        Icons.Filled.FilterList,
-                        contentDescription = "Фильтр по приложению",
-                        tint = if (selectedPackage != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                    )
-                }
-                DropdownMenu(expanded = appMenuExpanded, onDismissRequest = { appMenuExpanded = false }) {
-                    if (selectedPackage != null) {
-                        DropdownMenuItem(
-                            text = { Text("Все приложения") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Filled.Apps,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp).alpha(0f),
-                                )
-                            },
-                            onClick = {
-                                appMenuExpanded = false
-                                checkedPackage = null
-                                selectedPackage = null
-                            },
-                        )
-                        HorizontalDivider()
+            IconButton(onClick = { appMenuExpanded = true }) {
+                Icon(
+                    Icons.Filled.FilterList,
+                    contentDescription = "Фильтр по приложению",
+                    tint = if (selectedPackage != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
+            if (appMenuExpanded) {
+                val sheetState = rememberModalBottomSheetState()
+                var appSearchQuery by remember { mutableStateOf("") }
+                val filteredApps = remember(availableApps, appSearchQuery) {
+                    if (appSearchQuery.isBlank()) {
+                        availableApps
+                    } else {
+                        availableApps.filter { (AppIconCache.peekLabel(it) ?: it).contains(appSearchQuery, ignoreCase = true) }
                     }
-                    availableApps.forEach { packageName ->
-                        val context = LocalContext.current
-                        var iconBitmap by remember(packageName) {
-                            mutableStateOf(AppIconCache.peekIcon(packageName))
-                        }
-                        var label by remember(packageName) {
-                            mutableStateOf(AppIconCache.peekLabel(packageName) ?: packageName)
-                        }
-                        LaunchedEffect(packageName) {
-                            iconBitmap = AppIconCache.icon(context, packageName)
-                            label = AppIconCache.label(context, packageName)
-                        }
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            leadingIcon = {
-                                val icon = iconBitmap
-                                if (icon != null) {
-                                    Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(24.dp))
-                                } else {
-                                    Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+
+                fun closeSheet() {
+                    coroutineScope.launch { sheetState.hide() }.invokeOnCompletion {
+                        if (!sheetState.isVisible) appMenuExpanded = false
+                    }
+                }
+
+                ModalBottomSheet(onDismissRequest = { appMenuExpanded = false }, sheetState = sheetState) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Text(
+                            "Фильтр по приложению",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                        OutlinedTextField(
+                            value = appSearchQuery,
+                            onValueChange = { appSearchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Поиск приложения") },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (appSearchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { appSearchQuery = "" }) {
+                                        Icon(Icons.Filled.Clear, contentDescription = "Очистить поиск")
+                                    }
                                 }
                             },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.alpha(if (checkedPackage == packageName) 1f else 0f),
-                                )
-                            },
-                            onClick = {
-                                appMenuExpanded = false
-                                checkedPackage = packageName
-                                selectedPackage = packageName
-                            },
                         )
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(vertical = 8.dp)) {
+                            if (selectedPackage != null) {
+                                item(key = "all-apps") {
+                                    AppFilterRow(
+                                        label = "Все приложения",
+                                        packageName = null,
+                                        checked = false,
+                                        onClick = {
+                                            checkedPackage = null
+                                            selectedPackage = null
+                                            closeSheet()
+                                        },
+                                    )
+                                }
+                                item(key = "all-apps-divider") { HorizontalDivider() }
+                            }
+                            items(filteredApps, key = { it }) { packageName ->
+                                AppFilterRow(
+                                    label = AppIconCache.peekLabel(packageName) ?: packageName,
+                                    packageName = packageName,
+                                    checked = checkedPackage == packageName,
+                                    onClick = {
+                                        checkedPackage = packageName
+                                        selectedPackage = packageName
+                                        closeSheet()
+                                    },
+                                )
+                            }
+                            if (filteredApps.isEmpty()) {
+                                item(key = "empty") {
+                                    Text(
+                                        "Ничего не найдено",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = LocalContentColor.current,
+                                        modifier = Modifier.padding(vertical = 24.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -219,5 +247,45 @@ fun NotificationHistoryScreen(
             onDelete = { viewModel.delete(it) },
             onCreateRule = onCreateRule,
         )
+    }
+}
+
+/** Строка выбора приложения в шторке фильтра [NotificationHistoryScreen]: иконка и лейбл
+ * подгружаются асинхронно из [AppIconCache], пока показывается кэшированное значение (если есть). */
+@Composable
+private fun AppFilterRow(
+    label: String,
+    packageName: String?,
+    checked: Boolean,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    var iconBitmap by remember(packageName) { mutableStateOf(packageName?.let(AppIconCache::peekIcon)) }
+    var resolvedLabel by remember(packageName) { mutableStateOf(label) }
+    if (packageName != null) {
+        LaunchedEffect(packageName) {
+            iconBitmap = AppIconCache.icon(context, packageName)
+            resolvedLabel = AppIconCache.label(context, packageName)
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(24.dp)) {
+            val icon = iconBitmap
+            when {
+                icon != null -> Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                packageName != null -> Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
+            }
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(resolvedLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (checked) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }
