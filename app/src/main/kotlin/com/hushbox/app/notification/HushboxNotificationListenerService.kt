@@ -83,6 +83,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
             val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, sbn.packageName)
+            repository.updateScore(id, decision.score)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
             // Hushbox (вкладка "Общие"). cancelNotification() здесь приходит в onNotificationRemoved
@@ -178,7 +179,7 @@ internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
 
-internal data class PostedNotificationDecision(val priority: Priority, val shouldHide: Boolean)
+internal data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
 
 /**
  * Скрываем из системной шторки только "Общие" (LOW) — оригинал остаётся доступен в самом
@@ -201,5 +202,6 @@ internal fun decidePostedNotification(
         affinity?.dismissals ?: 0,
         packageName = packageName,
     )
-    return PostedNotificationDecision(priority, shouldHide = priority == Priority.LOW)
+    val score = NotificationClassifier.score(features, weights, affinity?.score, affinity?.dismissals ?: 0)
+    return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
 }

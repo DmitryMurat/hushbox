@@ -78,6 +78,9 @@ interface NotificationDao {
     @Query("UPDATE notifications SET correctedPriority = NULL WHERE id = :id")
     suspend fun clearCorrectedPriority(id: Long)
 
+    @Query("UPDATE notifications SET score = :score WHERE id = :id")
+    suspend fun updateScore(id: Long, score: Double?)
+
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
 

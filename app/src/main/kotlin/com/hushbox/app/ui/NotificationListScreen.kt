@@ -65,6 +65,11 @@ private fun NotificationRow(item: NotificationListItem) {
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Normal,
         )
+        Text(
+            text = "вес на момент появления: " + notification.score.format(),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Normal,
+        )
         if (item.removalReasonLabel != null) {
             Text(
                 text = "действие: ${item.removalReasonLabel}",

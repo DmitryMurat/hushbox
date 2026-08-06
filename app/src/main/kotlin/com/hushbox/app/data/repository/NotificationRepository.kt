@@ -29,6 +29,9 @@ interface NotificationRepository {
     fun observeDistinctPackages(): Flow<List<String>>
 
     suspend fun upsert(entity: NotificationEntity): Long
+
+    /** Сохраняет вес классификатора на момент постановки уведомления (см. [NotificationEntity.score]). */
+    suspend fun updateScore(notificationId: Long, score: Double?)
     suspend fun recordEvent(event: NotificationEventEntity)
 
     /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна. */
@@ -87,6 +90,8 @@ class NotificationRepositoryImpl @Inject constructor(
     override fun observeDistinctPackages(): Flow<List<String>> = notificationDao.observeDistinctPackages()
 
     override suspend fun upsert(entity: NotificationEntity): Long = notificationDao.upsert(entity)
+
+    override suspend fun updateScore(notificationId: Long, score: Double?) = notificationDao.updateScore(notificationId, score)
 
     override suspend fun recordEvent(event: NotificationEventEntity) = notificationEventDao.insert(event)
 

@@ -39,8 +39,23 @@ object NotificationClassifier {
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (CriticalPackages.contains(packageName)) return Priority.CRITICAL
 
-        val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
-        val score = OnlineLogisticRegression.predict(vector, weights)
+        val score = score(features, weights, affinityScore, dismissals)
         return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
+    }
+
+    /**
+     * Вес классификатора (вероятность "важно" по [OnlineLogisticRegression]) — в отличие от
+     * [classify], всегда считается по модели, независимо от жёстких оверрайдов (ручная коррекция,
+     * pinned, sensitive keyword, CriticalPackages). Используется, когда нужно именно число, а не
+     * итоговый Priority — например, для отображения "веса" на экране отладки.
+     */
+    fun score(
+        features: NotificationFeatureEntity,
+        weights: ClassifierWeightsEntity,
+        affinityScore: Double?,
+        dismissals: Int = 0,
+    ): Double {
+        val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
+        return OnlineLogisticRegression.predict(vector, weights)
     }
 }

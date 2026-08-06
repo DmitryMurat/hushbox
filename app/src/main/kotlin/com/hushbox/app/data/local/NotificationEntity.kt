@@ -19,4 +19,6 @@ data class NotificationEntity(
     val isRead: Boolean = false,
     /** Ручная коррекция классификации для этого конкретного оповещения, перекрывает классификатор. */
     val correctedPriority: Priority? = null,
+    /** Вес (вероятность "важно" от [com.hushbox.app.notification.OnlineLogisticRegression]) на момент постановки уведомления — для экрана отладки. */
+    val score: Double? = null,
 )
