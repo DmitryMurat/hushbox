@@ -281,14 +281,18 @@ fun MainScreen(
                                 .fillMaxWidth()
                                 .padding(16.dp),
                         ) {
-                            Column(modifier = Modifier.padding(end = 16.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp),
+                            ) {
                                 Text(
                                     text = "Обрабатывать уведомления от приложений часов и календарей",
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
-                                    text = "Если выключено, уведомления от таких приложений (будильники, календари) " +
-                                        "не попадают в Hushbox.",
+                                    text = "Если выключено, уведомления от приложений календарей и часов " +
+                                        "не будут обрабатываться",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
