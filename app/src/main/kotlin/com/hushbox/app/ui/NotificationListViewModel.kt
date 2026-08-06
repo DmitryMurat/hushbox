@@ -132,6 +132,13 @@ class NotificationListViewModel @Inject constructor(
         processingStateStore.setEnabled(enabled)
     }
 
+    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления из [com.hushbox.app.notification.CriticalPackages] (часы, календари). */
+    val criticalAppsProcessingEnabled: StateFlow<Boolean> = processingStateStore.criticalAppsProcessingEnabled
+
+    fun setCriticalAppsProcessingEnabled(enabled: Boolean) {
+        processingStateStore.setCriticalAppsProcessingEnabled(enabled)
+    }
+
     fun setHistoryQuery(query: String) {
         historyFilter.value = historyFilter.value.copy(query = query)
     }

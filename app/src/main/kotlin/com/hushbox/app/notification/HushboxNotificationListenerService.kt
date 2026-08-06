@@ -36,6 +36,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (!processingStateStore.enabled.value) return
+        if (shouldSkipCriticalAppNotification(sbn.packageName, processingStateStore.criticalAppsProcessingEnabled.value)) return
         if (isUnhideable(sbn.notification.flags)) return
 
         val extras = sbn.notification.extras
@@ -200,6 +201,14 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
+
+/**
+ * Пока пользователь явно не включит переключатель в Настройках, уведомления от часов/календарей
+ * ([CriticalPackages]) не должны попадать в Hushbox вообще — не просто скрываться из шторки, как
+ * LOW-приоритет, а не сохраняться в БД (см. [decidePostedNotification]).
+ */
+internal fun shouldSkipCriticalAppNotification(packageName: String?, criticalAppsProcessingEnabled: Boolean): Boolean =
+    CriticalPackages.contains(packageName) && !criticalAppsProcessingEnabled
 
 internal data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
 

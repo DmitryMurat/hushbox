@@ -43,4 +43,30 @@ class ProcessingStateStoreTest {
 
         assertEquals(false, recreated.enabled.value)
     }
+
+    @Test
+    fun `criticalAppsProcessingEnabled defaults to false before anything was ever saved`() {
+        val store = ProcessingStateStore(context)
+
+        assertEquals(false, store.criticalAppsProcessingEnabled.value)
+    }
+
+    @Test
+    fun `setCriticalAppsProcessingEnabled updates the in-memory flow`() {
+        val store = ProcessingStateStore(context)
+
+        store.setCriticalAppsProcessingEnabled(true)
+
+        assertEquals(true, store.criticalAppsProcessingEnabled.value)
+    }
+
+    @Test
+    fun `the saved critical-apps value survives recreating the store, simulating a process restart`() {
+        val store = ProcessingStateStore(context)
+        store.setCriticalAppsProcessingEnabled(true)
+
+        val recreated = ProcessingStateStore(context)
+
+        assertEquals(true, recreated.criticalAppsProcessingEnabled.value)
+    }
 }

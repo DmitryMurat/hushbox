@@ -2,7 +2,9 @@ package com.hushbox.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -100,6 +103,7 @@ fun MainScreen(
     var showAll by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
     val processingEnabled by viewModel.processingEnabled.collectAsState()
+    val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
     var showDisableConfirm by remember { mutableStateOf(false) }
 
     // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
@@ -269,11 +273,31 @@ fun MainScreen(
                         )
                     },
                 ) { paddingValues ->
-                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                        Text(
-                            text = "Экран в разработке",
-                            modifier = Modifier.padding(16.dp),
-                        )
+                    Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                        ) {
+                            Column(modifier = Modifier.padding(end = 16.dp)) {
+                                Text(
+                                    text = "Обрабатывать уведомления от приложений часов и календарей",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = "Если выключено, уведомления от таких приложений (будильники, календари) " +
+                                        "не попадают в Hushbox.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Switch(
+                                checked = criticalAppsProcessingEnabled,
+                                onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
+                            )
+                        }
                     }
                 }
             }
