@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.Flow
 
 data class NotificationContent(val title: String?, val text: String?)
 
+/** Насколько близко по времени два поста с одинаковым содержимым, но разным notificationKey,
+ * ещё считаются одним и тем же уведомлением (см. [NotificationDao.upsert]), а не совпадением
+ * текста двух разных сообщений. */
+private const val DUPLICATE_CONTENT_WINDOW_MS = 15_000L
+
 @Dao
 interface NotificationDao {
 
@@ -29,6 +34,21 @@ interface NotificationDao {
     @Query("SELECT packageName FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     suspend fun findPackageNameByKey(key: String): String?
 
+    /**
+     * Иногда приложение перевыпускает уведомление с новым `tag`/`id` (а значит и новым
+     * [NotificationEntity.notificationKey]) просто чтобы добавить/поменять action-кнопки —
+     * содержимое (заголовок/текст) при этом не меняется. [findIdByKey] такое не находит, поэтому
+     * ищем недавнюю (см. [DUPLICATE_CONTENT_WINDOW_MS]) строку с тем же пакетом и содержимым.
+     */
+    @Query(
+        """
+        SELECT id FROM notifications
+        WHERE packageName = :packageName AND title IS :title AND text IS :text AND postedAt >= :since
+        ORDER BY id DESC LIMIT 1
+        """,
+    )
+    suspend fun findRecentDuplicateByContent(packageName: String, title: String?, text: String?, since: Long): Long?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: NotificationEntity): Long
 
@@ -45,17 +65,30 @@ interface NotificationDao {
      * тот же notificationKey, потому что приложение обновляет одно и то же системное
      * уведомление), и его нужно вставить отдельной строкой, а не затереть предыдущее: иначе
      * пользователь теряет предыдущие сообщения из истории.
+     *
+     * Если по notificationKey совпадения нет вовсе — прежде чем вставлять новую строку, проверяем
+     * [findRecentDuplicateByContent]: то же самое уведомление могло прийти под другим key (см. его
+     * комментарий) — иначе получаем в списке дубль, отличающийся только набором action-кнопок.
      */
     @Transaction
     suspend fun upsert(entity: NotificationEntity): Long {
         val existingId = findIdByKey(entity.notificationKey)
-        if (existingId == null) {
-            return insert(entity)
+        if (existingId != null) {
+            val existingContent = findContentById(existingId)
+            if (existingContent != null && existingContent.title == entity.title && existingContent.text == entity.text) {
+                updatePostedAt(existingId, entity.postedAt)
+                return existingId
+            }
         }
-        val existingContent = findContentById(existingId)
-        if (existingContent != null && existingContent.title == entity.title && existingContent.text == entity.text) {
-            updatePostedAt(existingId, entity.postedAt)
-            return existingId
+        val duplicateId = findRecentDuplicateByContent(
+            entity.packageName,
+            entity.title,
+            entity.text,
+            entity.postedAt - DUPLICATE_CONTENT_WINDOW_MS,
+        )
+        if (duplicateId != null) {
+            updatePostedAt(duplicateId, entity.postedAt)
+            return duplicateId
         }
         return insert(entity)
     }

@@ -95,9 +95,41 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `upsert merges into a recent row with matching content under a different key`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", postedAt = 1_000))
+        val secondId = dao.upsert(sampleNotification(key = "key-2", postedAt = 2_000))
+
+        assertEquals(firstId, secondId)
+        val all = dao.observeAll().first()
+        assertEquals(1, all.size)
+        assertEquals(2_000L, all.single().postedAt)
+        assertEquals("key-1", all.single().notificationKey)
+    }
+
+    @Test
+    fun `upsert does not merge across different packages even with matching content`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", postedAt = 1_000))
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-2", postedAt = 2_000).copy(packageName = "com.example.other"),
+        )
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `upsert does not merge into a matching row outside the duplicate window`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", postedAt = 1_000))
+        val secondId = dao.upsert(sampleNotification(key = "key-2", postedAt = 1_000 + 15_001))
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
     fun `observeAll orders by postedAt descending`() = runTest {
-        dao.upsert(sampleNotification(key = "key-old", postedAt = 1_000))
-        dao.upsert(sampleNotification(key = "key-new", postedAt = 5_000))
+        dao.upsert(sampleNotification(key = "key-old", title = "Old title", postedAt = 1_000))
+        dao.upsert(sampleNotification(key = "key-new", title = "New title", postedAt = 5_000))
 
         val all = dao.observeAll().first()
         assertEquals(listOf("key-new", "key-old"), all.map { it.notificationKey })
