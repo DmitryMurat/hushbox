@@ -7,9 +7,12 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -53,7 +56,9 @@ class NotificationListViewModelTest {
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        viewModel = NotificationListViewModel(repository, ProcessingStateStore(context), context)
+        val processingStateStore = ProcessingStateStore(context)
+        val statusNotifier = HushboxStatusNotifier(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
+        viewModel = NotificationListViewModel(repository, processingStateStore, statusNotifier, context)
     }
 
     @After

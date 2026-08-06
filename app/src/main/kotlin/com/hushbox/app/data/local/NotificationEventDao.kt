@@ -16,4 +16,7 @@ interface NotificationEventDao {
 
     @Query("SELECT * FROM notification_events ORDER BY timestamp ASC")
     fun observeAll(): Flow<List<NotificationEventEntity>>
+
+    @Query("DELETE FROM notification_events")
+    suspend fun deleteAll()
 }

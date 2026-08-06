@@ -35,6 +35,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -101,10 +102,10 @@ fun MainScreen(
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех трёх вкладок.
     var showAll by remember { mutableStateOf(false) }
-    val notifications by viewModel.notifications.collectAsState()
     val processingEnabled by viewModel.processingEnabled.collectAsState()
     val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
     var showDisableConfirm by remember { mutableStateOf(false) }
+    var showClearDataConfirm by remember { mutableStateOf(false) }
 
     // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
     // возврата на главный экран — currentScreen не участвует в системном back stack сам по себе.
@@ -302,6 +303,33 @@ fun MainScreen(
                                 onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
                             )
                         }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp),
+                            ) {
+                                Text(
+                                    text = "Очистить все обработанные уведомления",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = "Удаляет все уведомления и сводку в шторке, а также сбрасывает " +
+                                        "накопленные веса приложений — классификация начнётся заново",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Button(onClick = { showClearDataConfirm = true }) {
+                                Text("Очистить")
+                            }
+                        }
                     }
                 }
             }
@@ -322,6 +350,11 @@ fun MainScreen(
                 }
             }
             Screen.MAIN -> {
+                // Читаем здесь, а не в начале MainScreen: поток обновляется на каждое входящее
+                // уведомление, и чтение на верхнем уровне перезапускало бы рекомпозицию всего
+                // экрана целиком (включая боковое меню), из-за чего тап по пункту меню иногда
+                // не срабатывал с первого раза.
+                val notifications by viewModel.notifications.collectAsState()
                 Scaffold(
                     topBar = {
                         TopAppBar(
@@ -408,6 +441,34 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDisableConfirm = false }) {
+                    Text("Отмена")
+                }
+            },
+        )
+    }
+
+    if (showClearDataConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearDataConfirm = false },
+            title = { Text("Очистить все данные?") },
+            text = {
+                Text(
+                    "Все обработанные уведомления и сводка в шторке будут удалены безвозвратно, " +
+                        "а веса приложений сброшены к значениям по умолчанию. Это действие необратимо.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearAllData()
+                        showClearDataConfirm = false
+                    },
+                ) {
+                    Text("Очистить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDataConfirm = false }) {
                     Text("Отмена")
                 }
             },

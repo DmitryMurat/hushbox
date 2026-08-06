@@ -70,6 +70,14 @@ interface NotificationRepository {
      * а не восстановление весов "как будто коррекции не было".
      */
     suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long)
+
+    /**
+     * Полная очистка экрана «Настройки»: удаляет все обработанные уведомления вместе с их
+     * признаками/историей событий и сбрасывает персонализацию классификатора (affinity по
+     * приложениям, веса) к дефолтным значениям Фазы 2. Не трогает [AppSettingsEntity] — закреплённые
+     * пользователем приоритеты приложений это ручные правила, а не выученное состояние.
+     */
+    suspend fun clearAllData()
 }
 
 @Singleton
@@ -186,5 +194,13 @@ class NotificationRepositoryImpl @Inject constructor(
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)
+    }
+
+    override suspend fun clearAllData() {
+        notificationDao.deleteAll()
+        notificationFeatureDao.deleteAll()
+        notificationEventDao.deleteAll()
+        appAffinityDao.deleteAll()
+        classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
     }
 }

@@ -13,4 +13,7 @@ interface NotificationFeatureDao {
 
     @Query("SELECT * FROM notification_features WHERE notificationId = :notificationId")
     suspend fun findFor(notificationId: Long): NotificationFeatureEntity?
+
+    @Query("DELETE FROM notification_features")
+    suspend fun deleteAll()
 }

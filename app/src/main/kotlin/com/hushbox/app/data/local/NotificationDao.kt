@@ -105,6 +105,9 @@ interface NotificationDao {
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM notifications")
+    suspend fun deleteAll()
+
     @Query("UPDATE notifications SET correctedPriority = :priority, isRead = 1 WHERE id = :id")
     suspend fun updateCorrectedPriority(id: Long, priority: Priority)
 

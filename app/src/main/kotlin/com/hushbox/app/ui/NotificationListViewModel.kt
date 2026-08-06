@@ -14,6 +14,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
+import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
@@ -65,6 +66,7 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 class NotificationListViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val processingStateStore: ProcessingStateStore,
+    private val statusNotifier: HushboxStatusNotifier,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -137,6 +139,19 @@ class NotificationListViewModel @Inject constructor(
 
     fun setCriticalAppsProcessingEnabled(enabled: Boolean) {
         processingStateStore.setCriticalAppsProcessingEnabled(enabled)
+    }
+
+    /**
+     * Кнопка «Очистить все данные» на экране «Настройки»: стирает все обработанные уведомления
+     * (и их признаки/историю) и сбрасывает выученную персонализацию (affinity, веса классификатора).
+     * После очистки принудительно перестраивает сводку в шторке — иначе она показывала бы старые
+     * счётчики до следующего изменения в [repository.observeAll], на которое подписан [statusNotifier].
+     */
+    fun clearAllData() {
+        viewModelScope.launch {
+            repository.clearAllData()
+            statusNotifier.refresh()
+        }
     }
 
     fun setHistoryQuery(query: String) {

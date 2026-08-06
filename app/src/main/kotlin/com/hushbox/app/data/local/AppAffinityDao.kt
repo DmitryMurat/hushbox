@@ -19,6 +19,9 @@ interface AppAffinityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: AppAffinityEntity)
 
+    @Query("DELETE FROM app_affinity")
+    suspend fun deleteAll()
+
     @Transaction
     suspend fun incrementOpen(packageName: String, channelId: String, timestamp: Long) {
         val current = find(packageName, channelId)
