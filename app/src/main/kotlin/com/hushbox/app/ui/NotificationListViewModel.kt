@@ -172,8 +172,12 @@ class NotificationListViewModel @Inject constructor(
         viewModelScope.launch { repository.markRead(item.notification.id) }
     }
 
-    fun markAllRead() {
-        viewModelScope.launch { repository.markAllRead() }
+    fun markAllRead(priority: Priority) {
+        val ids = notifications.value
+            .filter { it.priority == priority && !it.notification.isRead }
+            .map { it.notification.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch { repository.markRead(ids) }
     }
 
     fun delete(item: NotificationListItem) {

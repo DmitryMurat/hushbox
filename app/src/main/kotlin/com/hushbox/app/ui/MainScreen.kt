@@ -245,7 +245,7 @@ fun MainScreen(
                                 }
                             },
                             actions = {
-                                IconButton(onClick = { viewModel.markAllRead() }) {
+                                IconButton(onClick = { viewModel.markAllRead(selectedTab.priority) }) {
                                     Icon(Icons.Filled.DoneAll, contentDescription = "Прочитать все уведомления")
                                 }
                                 IconButton(onClick = { showAll = !showAll }) {

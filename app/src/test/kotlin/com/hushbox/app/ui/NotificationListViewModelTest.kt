@@ -7,6 +7,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -102,6 +103,23 @@ class NotificationListViewModelTest {
 
         val list = viewModel.notifications.first { it.isNotEmpty() }
         assertEquals(listOf("recent"), list.map { it.notification.notificationKey })
+    }
+
+    @Test
+    fun `markAllRead only affects notifications with the given priority`() = runTest {
+        repository.setPinnedPriority("com.example.critical", Priority.CRITICAL, timestamp = 0)
+        repository.upsert(sampleNotification(key = "critical-1", packageName = "com.example.critical"))
+        repository.upsert(sampleNotification(key = "important-1", packageName = "com.example.important"))
+
+        viewModel.notifications.first { it.size == 2 }
+
+        viewModel.markAllRead(Priority.IMPORTANT)
+
+        val updated = viewModel.notifications.first { list ->
+            list.single { it.notification.notificationKey == "important-1" }.notification.isRead
+        }
+        val critical = updated.single { it.notification.notificationKey == "critical-1" }
+        assertEquals(false, critical.notification.isRead)
     }
 
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(
