@@ -95,6 +95,17 @@ class NotificationListViewModel @Inject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Экран «Отладка» — в отличие от [notifications], без ограничения по времени (24 часа). */
+    val debugNotifications: StateFlow<List<NotificationListItem>> = combine(
+        repository.observeAll(),
+        enrichmentContext,
+    ) { list, ctx ->
+        list
+            .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+            .map { it.toListItem(ctx) }
+    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val historyFilter = MutableStateFlow(HistoryFilter())
 
     /**

@@ -1,6 +1,8 @@
 package com.hushbox.app.ui
 
 import android.content.pm.ApplicationInfo
+import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,8 +15,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -24,15 +29,18 @@ fun NotificationListScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
-    val notifications by viewModel.notifications.collectAsState()
+    val notifications by viewModel.debugNotifications.collectAsState()
 
     Surface(modifier = modifier.fillMaxSize()) {
         if (notifications.isEmpty()) {
-            Text(
-                text = "Уведомлений пока нет — они появятся здесь по мере поступления.",
-                modifier = Modifier.padding(24.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "Уведомления пока отсутствуют",
+                    modifier = Modifier.padding(24.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                )
+            }
         } else {
             LazyColumn {
                 items(items = notifications, key = { item -> item.notification.id }) { item ->
@@ -47,9 +55,17 @@ fun NotificationListScreen(
 @Composable
 private fun NotificationRow(item: NotificationListItem) {
     val notification = item.notification
+    val postedAtText = remember(notification.postedAt) {
+        DateFormat.format("dd.MM.yyyy HH:mm:ss", notification.postedAt).toString()
+    }
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
             text = "${notification.packageName} · ${item.appCategory.categoryLabel()}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
+        )
+        Text(
+            text = "время появления: $postedAtText",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
