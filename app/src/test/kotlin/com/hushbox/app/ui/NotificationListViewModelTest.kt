@@ -88,11 +88,27 @@ class NotificationListViewModelTest {
         assertEquals(0.5, affinities.getValue("key-2")!!, 0.0)
     }
 
-    private fun sampleNotification(key: String, packageName: String) = NotificationEntity(
+    @Test
+    fun `notifications older than 24 hours are filtered out of the main list`() = runTest {
+        val now = System.currentTimeMillis()
+        repository.upsert(sampleNotification(key = "recent", packageName = "com.example.app", postedAt = now))
+        repository.upsert(
+            sampleNotification(
+                key = "stale",
+                packageName = "com.example.app",
+                postedAt = now - 25 * 60 * 60 * 1000L,
+            ),
+        )
+
+        val list = viewModel.notifications.first { it.isNotEmpty() }
+        assertEquals(listOf("recent"), list.map { it.notification.notificationKey })
+    }
+
+    private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(
         notificationKey = key,
         packageName = packageName,
         title = "Title",
         text = "Text",
-        postedAt = 1_000,
+        postedAt = postedAt,
     )
 }

@@ -56,6 +56,9 @@ private data class EnrichmentContext(
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
 
+/** Экран «Уведомления» (Screen.MAIN) показывает только свежие уведомления — за последние сутки. */
+private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NotificationListViewModel @Inject constructor(
@@ -83,8 +86,9 @@ class NotificationListViewModel @Inject constructor(
         repository.observeAll(),
         enrichmentContext,
     ) { list, ctx ->
+        val since = System.currentTimeMillis() - RECENT_WINDOW_MS
         list
-            .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+            .filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
             .map { it.toListItem(ctx) }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
