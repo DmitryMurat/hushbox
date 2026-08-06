@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Rule
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -66,15 +67,16 @@ private val TABS = listOf(
 )
 
 /** Экраны, доступные из выезжающего бокового меню. */
-private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, DEBUG }
+private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, SETTINGS, DEBUG }
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 private fun screenLabel(screen: Screen): String = when (screen) {
     Screen.MAIN -> "Уведомления"
     Screen.EVENT_STATS -> "Статистика"
-    Screen.APP_RULES -> "Правила приложений"
-    Screen.HISTORY -> "История уведомлений"
-    Screen.DEBUG -> "Экран отладки"
+    Screen.APP_RULES -> "Правила"
+    Screen.HISTORY -> "История"
+    Screen.SETTINGS -> "Настройки"
+    Screen.DEBUG -> "Отладка"
 }
 
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
@@ -166,6 +168,15 @@ fun MainScreen(
                         coroutineScope.launch { drawerState.close() }
                     },
                 )
+                NavigationDrawerItem(
+                    label = { Text(screenLabel(Screen.SETTINGS)) },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    selected = currentScreen == Screen.SETTINGS,
+                    onClick = {
+                        currentScreen = Screen.SETTINGS
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                )
                 // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
                 // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
                 if (BuildConfig.DEBUG) {
@@ -243,6 +254,27 @@ fun MainScreen(
                         modifier = Modifier.padding(paddingValues),
                         onCreateRule = { currentScreen = Screen.APP_RULES },
                     )
+                }
+            }
+            Screen.SETTINGS -> {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text(screenLabel(Screen.SETTINGS)) },
+                            navigationIcon = {
+                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                }
+                            },
+                        )
+                    },
+                ) { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                        Text(
+                            text = "Экран в разработке",
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                 }
             }
             Screen.DEBUG -> {
