@@ -37,7 +37,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (!processingStateStore.enabled.value) return
         if (shouldSkipCriticalAppNotification(sbn.packageName, processingStateStore.criticalAppsProcessingEnabled.value)) return
-        val isSystemNotification = isUnhideable(sbn.notification.flags)
+        val isUnhideableNotification = isUnhideable(sbn.notification.flags)
+        // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
+        // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
+        // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
+        if (isUnhideableNotification && !SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)) return
+        val isSystemNotification = isUnhideableNotification
 
         val extras = sbn.notification.extras
         var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
@@ -199,10 +204,13 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
 
 /**
  * Android документирует, что [NotificationListenerService.cancelNotification] не действует на
- * уведомления с FLAG_ONGOING_EVENT/FLAG_NO_CLEAR (VPN-статус, USB-debugging, foreground-service
- * и т.п.) — вызов молча ничего не делает. Раз скрыть их из шторки в принципе нельзя и с ними
- * ничего нельзя сделать, они не проходят обычную классификацию, а попадают во вкладку "Системные"
- * ([Priority.SYSTEM], см. [NotificationEntity.isSystem]).
+ * уведомления с FLAG_ONGOING_EVENT/FLAG_NO_CLEAR (USB-debugging, VPN-статус, foreground-service
+ * и т.п.) — вызов молча ничего не делает. Сам по себе этот флаг не отличает системный компонент ОС
+ * от стороннего приложения с постоянным foreground-статусом (VPN, плеер, навигация) — для этого
+ * в [HushboxNotificationListenerService.onNotificationPosted] результат комбинируется с
+ * [SystemPackageResolver.isSystemPackage]: только недискардируемые уведомления системных пакетов
+ * попадают во вкладку "Системные" ([Priority.SYSTEM], см. [NotificationEntity.isSystem]), а
+ * недискардируемые уведомления сторонних пакетов пропускаются целиком.
  */
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
