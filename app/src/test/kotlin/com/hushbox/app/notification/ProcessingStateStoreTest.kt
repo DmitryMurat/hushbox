@@ -1,7 +1,10 @@
 package com.hushbox.app.notification
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.boot.BootCompletedReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -68,5 +71,74 @@ class ProcessingStateStoreTest {
         val recreated = ProcessingStateStore(context)
 
         assertEquals(true, recreated.criticalAppsProcessingEnabled.value)
+    }
+
+    private fun receiverEnabledState(): Int {
+        val receiver = ComponentName(context, BootCompletedReceiver::class.java)
+        return context.packageManager.getComponentEnabledSetting(receiver)
+    }
+
+    @Test
+    fun `autostartEnabled defaults to false before anything was ever saved`() {
+        val store = ProcessingStateStore(context)
+
+        assertEquals(false, store.autostartEnabled.value)
+    }
+
+    @Test
+    fun `setAutostartEnabled updates the in-memory flow`() {
+        val store = ProcessingStateStore(context)
+
+        store.setAutostartEnabled(true)
+
+        assertEquals(true, store.autostartEnabled.value)
+    }
+
+    @Test
+    fun `the saved autostart value survives recreating the store, simulating a process restart`() {
+        val store = ProcessingStateStore(context)
+        store.setAutostartEnabled(true)
+
+        val recreated = ProcessingStateStore(context)
+
+        assertEquals(true, recreated.autostartEnabled.value)
+    }
+
+    @Test
+    fun `setAutostartEnabled true enables the boot receiver component`() {
+        val store = ProcessingStateStore(context)
+
+        store.setAutostartEnabled(true)
+
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverEnabledState())
+    }
+
+    @Test
+    fun `setAutostartEnabled false disables the boot receiver component`() {
+        val store = ProcessingStateStore(context)
+        store.setAutostartEnabled(true)
+
+        store.setAutostartEnabled(false)
+
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, receiverEnabledState())
+    }
+
+    @Test
+    fun `constructing the store syncs the receiver component to the saved preference`() {
+        val store = ProcessingStateStore(context)
+        store.setAutostartEnabled(true)
+
+        // Симулирует переустановку приложения: android:enabled компонента сбрасывается
+        // системой к значению из манифеста (выключено), а SharedPreferences остаются как есть.
+        val receiver = ComponentName(context, BootCompletedReceiver::class.java)
+        context.packageManager.setComponentEnabledSetting(
+            receiver,
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            PackageManager.DONT_KILL_APP,
+        )
+
+        ProcessingStateStore(context)
+
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverEnabledState())
     }
 }

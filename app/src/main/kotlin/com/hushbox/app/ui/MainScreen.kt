@@ -103,6 +103,7 @@ fun MainScreen(
     var showAll by remember { mutableStateOf(false) }
     val processingEnabled by viewModel.processingEnabled.collectAsState()
     val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
+    val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     var showDisableConfirm by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
 
@@ -276,6 +277,34 @@ fun MainScreen(
                     },
                 ) { paddingValues ->
                     Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp),
+                            ) {
+                                Text(
+                                    text = "Автозапуск при включении телефона",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = "Если включено, Hushbox будет автоматически запускаться " +
+                                        "после перезагрузки телефона",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Switch(
+                                checked = autostartEnabled,
+                                onCheckedChange = { viewModel.setAutostartEnabled(it) },
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,

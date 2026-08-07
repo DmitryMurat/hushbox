@@ -141,6 +141,13 @@ class NotificationListViewModel @Inject constructor(
         processingStateStore.setCriticalAppsProcessingEnabled(enabled)
     }
 
+    /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */
+    val autostartEnabled: StateFlow<Boolean> = processingStateStore.autostartEnabled
+
+    fun setAutostartEnabled(enabled: Boolean) {
+        processingStateStore.setAutostartEnabled(enabled)
+    }
+
     /**
      * Кнопка «Очистить все данные» на экране «Настройки»: стирает все обработанные уведомления
      * (и их признаки/историю) и сбрасывает выученную персонализацию (affinity, веса классификатора).

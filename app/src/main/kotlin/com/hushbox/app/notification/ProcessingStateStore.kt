@@ -1,7 +1,10 @@
 package com.hushbox.app.notification
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.core.content.edit
+import com.hushbox.app.boot.BootCompletedReceiver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +15,7 @@ import javax.inject.Singleton
 private const val PREFS_NAME = "hushbox_settings"
 private const val KEY_PROCESSING_ENABLED = "processing_enabled"
 private const val KEY_CRITICAL_APPS_PROCESSING_ENABLED = "critical_apps_processing_enabled"
+private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 
 /**
  * Глобальный флаг перехвата уведомлений (боковое меню, шарик у названия) — обычный
@@ -19,7 +23,7 @@ private const val KEY_CRITICAL_APPS_PROCESSING_ENABLED = "critical_apps_processi
  * читается синхронно на каждое системное уведомление в NotificationListenerService.
  */
 @Singleton
-class ProcessingStateStore @Inject constructor(@ApplicationContext context: Context) {
+class ProcessingStateStore @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_PROCESSING_ENABLED, true))
@@ -39,5 +43,35 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext context: Cont
     fun setCriticalAppsProcessingEnabled(value: Boolean) {
         prefs.edit { putBoolean(KEY_CRITICAL_APPS_PROCESSING_ENABLED, value) }
         _criticalAppsProcessingEnabled.value = value
+    }
+
+    // Тумблер "Автозапуск" на экране Настроек. По умолчанию выключено, как и сам BootCompletedReceiver
+    // в манифесте — состояние компонента синхронизируется при каждом запуске (см. init), т.к.
+    // переустановка приложения сбрасывает android:enabled компонента к значению из манифеста,
+    // даже если SharedPreferences были восстановлены через backup.
+    private val _autostartEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTOSTART_ENABLED, false))
+    val autostartEnabled: StateFlow<Boolean> = _autostartEnabled.asStateFlow()
+
+    init {
+        applyAutostartComponentState(_autostartEnabled.value)
+    }
+
+    fun setAutostartEnabled(value: Boolean) {
+        prefs.edit { putBoolean(KEY_AUTOSTART_ENABLED, value) }
+        _autostartEnabled.value = value
+        applyAutostartComponentState(value)
+    }
+
+    private fun applyAutostartComponentState(enabled: Boolean) {
+        val receiver = ComponentName(context, BootCompletedReceiver::class.java)
+        context.packageManager.setComponentEnabledSetting(
+            receiver,
+            if (enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            },
+            PackageManager.DONT_KILL_APP,
+        )
     }
 }

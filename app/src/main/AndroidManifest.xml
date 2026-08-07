@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
       Package visibility (Android 11+, API 30): без этого PackageManager видит чужие пакеты
@@ -49,6 +50,17 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Компонент по умолчанию выключен: включается/выключается через PackageManager
+             из ProcessingStateStore.setAutostartEnabled при переключении тумблера в Настройках. -->
+        <receiver
+            android:name=".boot.BootCompletedReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 
