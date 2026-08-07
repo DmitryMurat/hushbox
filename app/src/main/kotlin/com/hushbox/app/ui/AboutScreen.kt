@@ -63,20 +63,20 @@ fun AboutScreen(paddingValues: PaddingValues, modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.about_body_1),
             modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Justify,
         )
         Text(
             text = stringResource(R.string.about_body_2),
             modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Justify,
         )
         Text(
             text = stringResource(R.string.about_body_3),
             modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Justify,
         )
     }
 }
