@@ -71,7 +71,7 @@ private data class MainTab(val priority: Priority, val label: String, val icon: 
 private val TABS = listOf(
     MainTab(Priority.CRITICAL, "Критичные", Icons.Filled.Star),
     MainTab(Priority.IMPORTANT, "Важные", Icons.Filled.Inbox),
-    MainTab(Priority.LOW, "Общие", Icons.Filled.Archive),
+    MainTab(Priority.LOW, "Скрытые", Icons.Filled.Archive),
     MainTab(Priority.SYSTEM, "Системные", Icons.Filled.Shield),
 )
 

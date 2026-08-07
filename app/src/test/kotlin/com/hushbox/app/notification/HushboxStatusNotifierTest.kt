@@ -153,40 +153,21 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `content intent targets the critical tab when a critical notification is unread`() = runTest {
+    fun `content intent always targets the hidden (LOW) tab`() = runTest {
         val critical = insertNotification(key = "c1", channelImportance = null, hasSensitiveKeyword = true)
         val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
 
         notifier.updateNotification(listOf(critical, important, low))
 
-        assertEquals(Priority.CRITICAL.name, targetPriorityExtra())
-    }
-
-    @Test
-    fun `content intent targets the important tab when there is no unread critical notification`() = runTest {
-        val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
-        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
-
-        notifier.updateNotification(listOf(important, low))
-
-        assertEquals(Priority.IMPORTANT.name, targetPriorityExtra())
-    }
-
-    @Test
-    fun `content intent targets the low tab when only low-priority notifications are unread`() = runTest {
-        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
-
-        notifier.updateNotification(listOf(low))
-
         assertEquals(Priority.LOW.name, targetPriorityExtra())
     }
 
     @Test
-    fun `content intent defaults to the critical tab when nothing is unread`() = runTest {
+    fun `content intent targets the hidden (LOW) tab even when nothing is unread`() = runTest {
         notifier.updateNotification(emptyList())
 
-        assertEquals(Priority.CRITICAL.name, targetPriorityExtra())
+        assertEquals(Priority.LOW.name, targetPriorityExtra())
     }
 
     @Test

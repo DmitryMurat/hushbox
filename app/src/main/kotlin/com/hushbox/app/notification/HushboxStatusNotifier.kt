@@ -98,19 +98,10 @@ class HushboxStatusNotifier @Inject constructor(
             }
         }
 
-        // Открываем первую вкладку, где есть непрочитанные, в порядке CRITICAL - IMPORTANT - LOW,
-        // а не всегда CRITICAL — иначе если непрочитанное только в LOW, пользователь попадал бы
-        // на пустую вкладку CRITICAL и не понимал, куда идти дальше.
-        val targetPriority = when {
-            critical > 0 -> Priority.CRITICAL
-            important > 0 -> Priority.IMPORTANT
-            low > 0 -> Priority.LOW
-            else -> Priority.CRITICAL
-        }
         val contentIntent = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java).putExtra(EXTRA_TARGET_PRIORITY, targetPriority.name),
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_TARGET_PRIORITY, Priority.LOW.name),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
