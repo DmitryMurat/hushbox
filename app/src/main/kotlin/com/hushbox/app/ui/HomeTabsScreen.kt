@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,17 @@ fun HomeTabsScreen(
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
     val coroutineScope = rememberCoroutineScope()
+    // Повторный тап по статус-уведомлению (onNewIntent, экран уже открыт) меняет initialPriority
+    // на уже существующем composable — rememberPagerState берёт initialPage только при первом
+    // создании, поэтому переключаем страницу явно.
+    LaunchedEffect(initialPriority) {
+        val targetPage = initialPriority
+            ?.let { priority -> TABS.indexOfFirst { it.priority == priority } }
+            ?.takeIf { it >= 0 }
+        if (targetPage != null) {
+            pagerState.scrollToPage(targetPage)
+        }
+    }
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
     var showAll by remember { mutableStateOf(false) }

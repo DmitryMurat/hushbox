@@ -27,6 +27,7 @@ const val EXTRA_TARGET_PRIORITY = "com.hushbox.app.EXTRA_TARGET_PRIORITY"
 class MainActivity : ComponentActivity() {
 
     private var isAccessGranted by mutableStateOf(false)
+    private var targetPriority by mutableStateOf<Priority?>(null)
 
     private val requestPostNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -36,12 +37,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val initialPriority = intent.getStringExtra(EXTRA_TARGET_PRIORITY)
-            ?.let { runCatching { Priority.valueOf(it) }.getOrNull() }
+        targetPriority = extractTargetPriority(intent)
         setContent {
             HushboxTheme {
                 if (isAccessGranted) {
-                    MainScreen(initialPriority = initialPriority)
+                    MainScreen(initialPriority = targetPriority)
                 } else {
                     PermissionScreen(
                         isAccessGranted = isAccessGranted,
@@ -51,6 +51,17 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // launchMode="singleTop" — тап по ongoing статус-уведомлению, пока MainActivity уже в стеке,
+    // приходит сюда вместо нового onCreate; без этого при каждом тапе создавался новый инстанс.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        targetPriority = extractTargetPriority(intent)
+    }
+
+    private fun extractTargetPriority(intent: Intent): Priority? =
+        intent.getStringExtra(EXTRA_TARGET_PRIORITY)?.let { runCatching { Priority.valueOf(it) }.getOrNull() }
 
     override fun onResume() {
         super.onResume()

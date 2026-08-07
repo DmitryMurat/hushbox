@@ -103,7 +103,9 @@ class HushboxStatusNotifier @Inject constructor(
         val contentIntent = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java).putExtra(EXTRA_TARGET_PRIORITY, Priority.LOW.name),
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_TARGET_PRIORITY, Priority.LOW.name)
+                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
