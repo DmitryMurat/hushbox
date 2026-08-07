@@ -41,10 +41,8 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,7 +110,7 @@ fun MainScreen(
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
     val coroutineScope = rememberCoroutineScope()
     val selectedTab = TABS[pagerState.currentPage]
-    var currentScreen by remember { mutableStateOf(Screen.MAIN) }
+    var currentScreen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех трёх вкладок.
@@ -124,6 +123,7 @@ fun MainScreen(
     val activity = LocalContext.current as? Activity
     var showDisableConfirm by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
 
     // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
@@ -299,40 +299,25 @@ fun MainScreen(
                     },
                 ) { paddingValues ->
                     Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { showLanguageDialog = true }
                                 .padding(16.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.settings_language_title),
                                 style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(end = 16.dp),
                             )
-                            SingleChoiceSegmentedButtonRow {
-                                SegmentedButton(
-                                    selected = appLanguage == LANGUAGE_RU,
-                                    onClick = {
-                                        viewModel.setAppLanguage(LANGUAGE_RU)
-                                        activity?.recreate()
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                ) {
-                                    Text(stringResource(R.string.language_russian))
-                                }
-                                SegmentedButton(
-                                    selected = appLanguage == LANGUAGE_EN,
-                                    onClick = {
-                                        viewModel.setAppLanguage(LANGUAGE_EN)
-                                        activity?.recreate()
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                ) {
-                                    Text(stringResource(R.string.language_english))
-                                }
-                            }
+                            Text(
+                                text = if (appLanguage == LANGUAGE_RU) {
+                                    stringResource(R.string.language_russian)
+                                } else {
+                                    stringResource(R.string.language_english)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -588,6 +573,51 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearDataConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(stringResource(R.string.settings_language_title)) },
+            text = {
+                Column {
+                    listOf(
+                        LANGUAGE_EN to R.string.language_english,
+                        LANGUAGE_RU to R.string.language_russian,
+                    ).forEach { (language, labelRes) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showLanguageDialog = false
+                                    if (language != appLanguage) {
+                                        viewModel.setAppLanguage(language)
+                                        activity?.recreate()
+                                    }
+                                },
+                        ) {
+                            RadioButton(
+                                selected = appLanguage == language,
+                                onClick = {
+                                    showLanguageDialog = false
+                                    if (language != appLanguage) {
+                                        viewModel.setAppLanguage(language)
+                                        activity?.recreate()
+                                    }
+                                },
+                            )
+                            Text(stringResource(labelRes))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
