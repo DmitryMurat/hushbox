@@ -53,15 +53,18 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
 import kotlin.math.roundToInt
 
+@Composable
 private fun emptyStateText(showAll: Boolean): String =
-    if (showAll) "Уведомлены пока отсутствуют" else "Непрочитанные уведомления отсутствуют"
+    if (showAll) stringResource(R.string.tab_empty_all) else stringResource(R.string.tab_empty_unread)
 
 /**
  * Реальный экран вкладки — в отличие от debug-экрана ([NotificationListScreen], который
@@ -207,18 +210,18 @@ private fun NotificationCardListScaffold(
     deleteDialogFor?.let { item ->
         AlertDialog(
             onDismissRequest = { deleteDialogFor = null },
-            title = { Text("Удалить оповещение?") },
-            text = { Text("Оповещение будет удалено из списка. Это действие нельзя отменить.") },
+            title = { Text(stringResource(R.string.dialog_delete_notification_title)) },
+            text = { Text(stringResource(R.string.dialog_delete_notification_text)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         onDelete(item)
                         deleteDialogFor = null
                     },
-                ) { Text("Удалить") }
+                ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteDialogFor = null }) { Text("Отмена") }
+                TextButton(onClick = { deleteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -287,7 +290,7 @@ private fun NotificationCard(
                         modifier = Modifier.padding(end = 32.dp),
                     )
                     Text(
-                        text = notification.title ?: "(без заголовка)",
+                        text = notification.title ?: stringResource(R.string.notification_no_title),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -299,7 +302,7 @@ private fun NotificationCard(
                         modifier = Modifier.padding(end = 32.dp),
                     )
                     Text(
-                        text = notification.text ?: "(без текста)",
+                        text = notification.text ?: stringResource(R.string.notification_no_text),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -313,7 +316,7 @@ private fun NotificationCard(
             if (!notification.isRead) {
                 Icon(
                     Icons.Filled.Circle,
-                    contentDescription = "Непрочитано",
+                    contentDescription = stringResource(R.string.cd_unread),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .size(12.dp)
@@ -331,7 +334,7 @@ private fun NotificationCard(
                 IconButton(onClick = { showMenu = true }) {
                     Icon(
                         Icons.Filled.MoreVert,
-                        contentDescription = "Действия с оповещением",
+                        contentDescription = stringResource(R.string.cd_notification_actions),
                         tint = Color.White,
                     )
                 }
@@ -344,7 +347,7 @@ private fun NotificationCard(
                         // продолжало бы форсировать IMPORTANT при следующей постановке уведомления.
                         if (!item.matchesRule) {
                             DropdownMenuItem(
-                                text = { Text("Создать правило") },
+                                text = { Text(stringResource(R.string.action_create_rule)) },
                                 leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
@@ -355,10 +358,10 @@ private fun NotificationCard(
                         val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
                         val wasManuallyMoved = notification.correctedPriority != null
                         val reclassifyText = when {
-                            wasManuallyMoved && isCurrentlyImportant -> "Вернуть в скрытые"
-                            wasManuallyMoved -> "Вернуть в важные"
-                            isCurrentlyImportant -> "Пометить как скрытое"
-                            else -> "Пометить как важное"
+                            wasManuallyMoved && isCurrentlyImportant -> stringResource(R.string.action_revert_to_low)
+                            wasManuallyMoved -> stringResource(R.string.action_revert_to_important)
+                            isCurrentlyImportant -> stringResource(R.string.action_mark_low)
+                            else -> stringResource(R.string.action_mark_important)
                         }
                         if (!(item.matchesRule && !wasManuallyMoved)) {
                             DropdownMenuItem(
@@ -376,7 +379,7 @@ private fun NotificationCard(
                         }
                     }
                     DropdownMenuItem(
-                        text = { Text("Удалить из списка") },
+                        text = { Text(stringResource(R.string.action_delete_from_list)) },
                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                         onClick = {
                             showMenu = false

@@ -18,11 +18,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hushbox.app.R
 
 @Composable
 fun NotificationListScreen(
@@ -35,7 +38,7 @@ fun NotificationListScreen(
         if (notifications.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "Уведомления пока отсутствуют",
+                    text = stringResource(R.string.debug_no_notifications),
                     modifier = Modifier.padding(24.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
@@ -58,42 +61,43 @@ private fun NotificationRow(item: NotificationListItem) {
     val postedAtText = remember(notification.postedAt) {
         DateFormat.format("dd.MM.yyyy HH:mm:ss", notification.postedAt).toString()
     }
+    val context = LocalContext.current
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "${notification.packageName} · ${item.appCategory.categoryLabel()}",
+            text = "${notification.packageName} · ${item.appCategory.categoryLabel(context)}",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
         Text(
-            text = "время появления: $postedAtText",
+            text = stringResource(R.string.debug_posted_at, postedAtText),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
         Text(
-            text = "канал: ${item.channelId ?: "неизвестен"}",
+            text = stringResource(R.string.debug_channel, item.channelId ?: stringResource(R.string.debug_channel_unknown)),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
         Text(
-            text = notification.title ?: "(без заголовка)",
+            text = notification.title ?: stringResource(R.string.notification_no_title),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(text = notification.text ?: "(без текста)", style = MaterialTheme.typography.bodyMedium)
+        Text(text = notification.text ?: stringResource(R.string.notification_no_text), style = MaterialTheme.typography.bodyMedium)
         Text(
-            text = "близость значения: " + item.affinityScore.format(),
+            text = stringResource(R.string.debug_affinity_score, item.affinityScore.format()),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Normal,
         )
         Text(
-            text = "вес на момент появления: " + notification.score.format(),
+            text = stringResource(R.string.debug_score_at_post, notification.score.format()),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Normal,
         )
         if (item.removalReasonLabel != null) {
             Text(
-                text = "действие: ${item.removalReasonLabel}",
+                text = stringResource(R.string.debug_action, item.removalReasonLabel),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Normal,
             )
@@ -104,19 +108,19 @@ private fun NotificationRow(item: NotificationListItem) {
     }
 }
 
-private fun Int?.categoryLabel(): String = when (this) {
-    null -> "неизвестно (приложение удалено)"
-    ApplicationInfo.CATEGORY_UNDEFINED -> "не задана"
-    ApplicationInfo.CATEGORY_GAME -> "игра"
-    ApplicationInfo.CATEGORY_AUDIO -> "аудио"
-    ApplicationInfo.CATEGORY_VIDEO -> "видео"
-    ApplicationInfo.CATEGORY_IMAGE -> "изображения"
-    ApplicationInfo.CATEGORY_SOCIAL -> "соцсеть"
-    ApplicationInfo.CATEGORY_NEWS -> "новости"
-    ApplicationInfo.CATEGORY_MAPS -> "карты"
-    ApplicationInfo.CATEGORY_PRODUCTIVITY -> "продуктивность"
-    ApplicationInfo.CATEGORY_ACCESSIBILITY -> "доступность"
-    else -> "категория #$this"
+private fun Int?.categoryLabel(context: android.content.Context): String = when (this) {
+    null -> context.getString(R.string.debug_category_unknown)
+    ApplicationInfo.CATEGORY_UNDEFINED -> context.getString(R.string.debug_category_undefined)
+    ApplicationInfo.CATEGORY_GAME -> context.getString(R.string.debug_category_game)
+    ApplicationInfo.CATEGORY_AUDIO -> context.getString(R.string.debug_category_audio)
+    ApplicationInfo.CATEGORY_VIDEO -> context.getString(R.string.debug_category_video)
+    ApplicationInfo.CATEGORY_IMAGE -> context.getString(R.string.debug_category_image)
+    ApplicationInfo.CATEGORY_SOCIAL -> context.getString(R.string.debug_category_social)
+    ApplicationInfo.CATEGORY_NEWS -> context.getString(R.string.debug_category_news)
+    ApplicationInfo.CATEGORY_MAPS -> context.getString(R.string.debug_category_maps)
+    ApplicationInfo.CATEGORY_PRODUCTIVITY -> context.getString(R.string.debug_category_productivity)
+    ApplicationInfo.CATEGORY_ACCESSIBILITY -> context.getString(R.string.debug_category_accessibility)
+    else -> context.getString(R.string.debug_category_other, this)
 }
 
 private fun Double?.format(): String = if (this == null) "—" else "%.2f".format(this)

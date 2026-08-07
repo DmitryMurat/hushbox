@@ -198,6 +198,13 @@ class NotificationListViewModel @Inject constructor(
         processingStateStore.setAutostartEnabled(enabled)
     }
 
+    /** Переключатель языка на экране «Настройки» — см. [ProcessingStateStore.setAppLanguage]. */
+    val appLanguage: StateFlow<String> = processingStateStore.appLanguage
+
+    fun setAppLanguage(language: String) {
+        processingStateStore.setAppLanguage(language)
+    }
+
     /**
      * Кнопка «Очистить все данные» на экране «Настройки»: стирает все обработанные уведомления
      * (и их признаки/историю) и сбрасывает выученную персонализацию (affinity, веса классификатора).

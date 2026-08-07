@@ -12,10 +12,10 @@ const val STATUS_CHANNEL_ID = "hushbox_status"
 fun ensureStatusChannel(context: Context) {
     val channel = NotificationChannel(
         STATUS_CHANNEL_ID,
-        "Сводка ${context.getString(R.string.app_name)}",
+        context.getString(R.string.channel_status_name, context.getString(R.string.app_name)),
         NotificationManager.IMPORTANCE_LOW,
     ).apply {
-        description = "Постоянная сводка по количеству непрочитанных уведомлений"
+        description = context.getString(R.string.channel_status_description)
         setShowBadge(false)
     }
     context.getSystemService<NotificationManager>()?.createNotificationChannel(channel)

@@ -12,7 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.hushbox.app.R
 
 @Composable
 fun PermissionScreen(
@@ -30,19 +32,17 @@ fun PermissionScreen(
         ) {
             if (isAccessGranted) {
                 Text(
-                    text = "Доступ к уведомлениям выдан. Hushbox фильтрует уведомления в фоне.",
+                    text = stringResource(R.string.permission_granted_text),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             } else {
                 Text(
-                    text = "Hushbox нужен доступ к уведомлениям, чтобы сортировать их по важности. " +
-                        "Мы не отправляем содержимое уведомлений на серверы — вся обработка " +
-                        "происходит на устройстве.",
+                    text = stringResource(R.string.permission_rationale_text),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(modifier = Modifier.padding(top = 16.dp))
                 Button(onClick = onRequestAccess) {
-                    Text("Открыть настройки доступа")
+                    Text(stringResource(R.string.action_open_access_settings))
                 }
             }
         }

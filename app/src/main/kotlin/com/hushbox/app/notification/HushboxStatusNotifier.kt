@@ -103,15 +103,15 @@ class HushboxStatusNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        val summaryLine = "Сегодня скрыто $lowToday уведомлений"
+        val summaryLine = context.getString(R.string.status_hidden_today, lowToday)
         val style = NotificationCompat.InboxStyle().addLine(summaryLine)
         if (lowTodayUnread > 0) {
-            style.addLine("Нажмите, чтобы увидеть $lowTodayUnread новых")
+            style.addLine(context.getString(R.string.status_tap_to_see_new, lowTodayUnread))
         }
 
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Hushbox activated")
+            .setContentTitle(context.getString(R.string.status_notification_title))
             .setContentText(summaryLine)
             .setStyle(style)
             .setOngoing(true)

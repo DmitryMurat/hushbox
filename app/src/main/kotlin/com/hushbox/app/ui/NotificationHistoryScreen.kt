@@ -46,10 +46,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.hushbox.app.R
 import kotlinx.coroutines.launch
 
 /**
@@ -109,7 +111,7 @@ fun NotificationHistoryScreen(
                         singleLine = true,
                         visualTransformation = VisualTransformation.None,
                         interactionSource = searchInteractionSource,
-                        placeholder = { Text("Поиск по тексту", style = MaterialTheme.typography.bodyLarge) },
+                        placeholder = { Text(stringResource(R.string.search_by_text_placeholder), style = MaterialTheme.typography.bodyLarge) },
                         leadingIcon = {
                             Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                         },
@@ -124,7 +126,7 @@ fun NotificationHistoryScreen(
                                 ) {
                                     Icon(
                                         Icons.Filled.Clear,
-                                        contentDescription = "Очистить поиск",
+                                        contentDescription = stringResource(R.string.cd_clear_search),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -145,7 +147,7 @@ fun NotificationHistoryScreen(
             IconButton(onClick = { appMenuExpanded = true }) {
                 Icon(
                     Icons.Filled.FilterList,
-                    contentDescription = "Фильтр по приложению",
+                    contentDescription = stringResource(R.string.cd_filter_by_app),
                     tint = if (selectedPackage != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }
@@ -169,7 +171,7 @@ fun NotificationHistoryScreen(
                 ModalBottomSheet(onDismissRequest = { appMenuExpanded = false }, sheetState = sheetState) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         Text(
-                            "Фильтр по приложению",
+                            stringResource(R.string.cd_filter_by_app),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(bottom = 12.dp),
                         )
@@ -191,7 +193,7 @@ fun NotificationHistoryScreen(
                                         singleLine = true,
                                         visualTransformation = VisualTransformation.None,
                                         interactionSource = appSearchInteractionSource,
-                                        placeholder = { Text("Поиск приложения", style = MaterialTheme.typography.bodyLarge) },
+                                        placeholder = { Text(stringResource(R.string.search_app_placeholder), style = MaterialTheme.typography.bodyLarge) },
                                         leadingIcon = {
                                             Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                         },
@@ -203,7 +205,7 @@ fun NotificationHistoryScreen(
                                                 ) {
                                                     Icon(
                                                         Icons.Filled.Clear,
-                                                        contentDescription = "Очистить поиск",
+                                                        contentDescription = stringResource(R.string.cd_clear_search),
                                                         modifier = Modifier.size(18.dp),
                                                     )
                                                 }
@@ -230,7 +232,7 @@ fun NotificationHistoryScreen(
                                         closeSheet()
                                     },
                                 ) {
-                                    Icon(Icons.Filled.FilterListOff, contentDescription = "Сбросить фильтр")
+                                    Icon(Icons.Filled.FilterListOff, contentDescription = stringResource(R.string.cd_reset_filter))
                                 }
                             }
                         }
@@ -250,7 +252,7 @@ fun NotificationHistoryScreen(
                             if (filteredApps.isEmpty()) {
                                 item(key = "empty") {
                                     Text(
-                                        "Ничего не найдено",
+                                        stringResource(R.string.nothing_found),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = LocalContentColor.current,
                                         modifier = Modifier.padding(vertical = 24.dp),
@@ -266,9 +268,9 @@ fun NotificationHistoryScreen(
         NotificationCardPagingList(
             items = pagedItems,
             emptyStateText = if (query.isBlank() && selectedPackage == null) {
-                "История оповещений пуста"
+                stringResource(R.string.history_empty)
             } else {
-                "Ничего не найдено"
+                stringResource(R.string.nothing_found)
             },
             listState = listState,
             onCardClick = { viewModel.markRead(it) },

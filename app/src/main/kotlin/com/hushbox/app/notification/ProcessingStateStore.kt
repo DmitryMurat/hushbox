@@ -3,7 +3,10 @@ package com.hushbox.app.notification
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Resources
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
+import androidx.core.os.LocaleListCompat
 import com.hushbox.app.boot.BootCompletedReceiver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +20,20 @@ private const val KEY_PROCESSING_ENABLED = "processing_enabled"
 private const val KEY_CRITICAL_APPS_PROCESSING_ENABLED = "critical_apps_processing_enabled"
 private const val KEY_WHITELIST_PROCESSING_ENABLED = "whitelist_processing_enabled"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
+private const val KEY_APP_LANGUAGE = "app_language"
+
+/** Языки, доступные в переключателе на экране Настроек. */
+const val LANGUAGE_RU = "ru"
+const val LANGUAGE_EN = "en"
+
+/**
+ * `stored` — явный выбор пользователя ("ru"/"en") или null, если он ни разу не менял язык.
+ * В последнем случае язык выводится из системной локали: только "ru" даёт русский, любая другая
+ * системная локаль — английский (а не resource-fallback на русский, см. HushboxApp.onCreate —
+ * default-бакет res/values хранит именно русский текст).
+ */
+fun resolveEffectiveLanguage(stored: String?): String =
+    stored ?: if (Resources.getSystem().configuration.locales[0].language == LANGUAGE_RU) LANGUAGE_RU else LANGUAGE_EN
 
 /**
  * Глобальный флаг перехвата уведомлений (боковое меню, шарик у названия) — обычный
@@ -74,6 +91,30 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
         prefs.edit { putBoolean(KEY_AUTOSTART_ENABLED, value) }
         _autostartEnabled.value = value
         applyAutostartComponentState(value)
+    }
+
+    // Хранимое значение — null, пока пользователь ни разу не выбрал язык явно (тогда язык
+    // выводится из системной локали, см. resolveEffectiveLanguage). "ru"/"en" — явный выбор
+    // пользователя в Настройках, с этого момента всегда побеждает системную локаль.
+    private val _appLanguage = MutableStateFlow(resolveEffectiveLanguage(prefs.getString(KEY_APP_LANGUAGE, null)))
+    val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
+
+    /** Вызывается один раз при старте приложения (см. HushboxApp.onCreate) — применяет либо
+     * ранее сохранённый пользователем язык, либо язык, выведенный из системной локали. */
+    fun resolveAndApplyLanguage() {
+        applyLanguage(_appLanguage.value)
+    }
+
+    /** Явный выбор языка на экране Настроек — применяется немедленно (пересоздаёт Activity) и
+     * запоминается, с этого момента всегда побеждает системную локаль. */
+    fun setAppLanguage(language: String) {
+        prefs.edit { putString(KEY_APP_LANGUAGE, language) }
+        _appLanguage.value = language
+        applyLanguage(language)
+    }
+
+    private fun applyLanguage(language: String) {
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
     }
 
     private fun applyAutostartComponentState(enabled: Boolean) {

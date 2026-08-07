@@ -57,11 +57,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
 
 /** Приложение+канал, с которых нужно предзаполнить форму добавления — пришедшие из пункта
@@ -106,14 +108,14 @@ fun RulesScreen(
                     showForm = true
                 },
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Добавить правило")
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_add_rule))
             }
         },
     ) { paddingValues ->
         if (rules.isEmpty()) {
             Box(modifier = Modifier.padding(paddingValues).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "Правил пока нет — добавьте первое кнопкой ниже",
+                    text = stringResource(R.string.rules_empty),
                     modifier = Modifier.padding(24.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
@@ -156,18 +158,18 @@ fun RulesScreen(
     deleteDialogFor?.let { rule ->
         AlertDialog(
             onDismissRequest = { deleteDialogFor = null },
-            title = { Text("Удалить правило?") },
-            text = { Text("Правило будет удалено. Это действие нельзя отменить.") },
+            title = { Text(stringResource(R.string.dialog_delete_rule_title)) },
+            text = { Text(stringResource(R.string.dialog_delete_rule_text)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.delete(rule)
                         deleteDialogFor = null
                     },
-                ) { Text("Удалить") }
+                ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteDialogFor = null }) { Text("Отмена") }
+                TextButton(onClick = { deleteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -194,7 +196,7 @@ private fun RuleRow(
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Filled.Circle,
-                contentDescription = if (rule.enabled) "Включено" else "Выключено",
+                contentDescription = if (rule.enabled) stringResource(R.string.cd_rule_enabled) else stringResource(R.string.cd_rule_disabled),
                 tint = if (rule.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(12.dp).clickable(onClick = onToggleEnabled),
             )
@@ -212,11 +214,11 @@ private fun RuleRow(
             }
             Box {
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Действия с правилом")
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_rule_actions))
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Изменить правило") },
+                        text = { Text(stringResource(R.string.action_edit_rule)) },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         onClick = {
                             showMenu = false
@@ -224,7 +226,7 @@ private fun RuleRow(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text(if (rule.enabled) "Отключить правило" else "Включить правило") },
+                        text = { Text(if (rule.enabled) stringResource(R.string.action_disable_rule) else stringResource(R.string.action_enable_rule)) },
                         leadingIcon = { Icon(Icons.Filled.PowerSettingsNew, contentDescription = null) },
                         onClick = {
                             showMenu = false
@@ -232,7 +234,7 @@ private fun RuleRow(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Удалить правило") },
+                        text = { Text(stringResource(R.string.action_delete_rule)) },
                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                         onClick = {
                             showMenu = false
@@ -245,8 +247,9 @@ private fun RuleRow(
     }
 }
 
+@Composable
 private fun channelDisplayLabel(channelId: String): String =
-    if (channelId == AppRuleEntity.ALL_CHANNELS_ID) "Все каналы" else channelId
+    if (channelId == AppRuleEntity.ALL_CHANNELS_ID) stringResource(R.string.all_channels) else channelId
 
 /**
  * Форма добавления/редактирования правила. `original` — редактируемая запись (`null` при
@@ -279,12 +282,12 @@ private fun RuleFormSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                text = if (original != null) "Изменить правило" else "Новое правило",
+                text = if (original != null) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
 
-            Text("Наименование", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.label_naming), style = MaterialTheme.typography.labelLarge)
             val currentPackage = selectedPackage
             if (currentPackage == null) {
                 AppPicker(
@@ -309,7 +312,7 @@ private fun RuleFormSheet(
             }
 
             if (currentPackage != null) {
-                Text("Канал", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+                Text(stringResource(R.string.label_channel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
                 val currentChannel = selectedChannel
                 if (currentChannel == null) {
                     ChannelPicker(
@@ -322,7 +325,7 @@ private fun RuleFormSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(channelDisplayLabel(currentChannel), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { selectedChannel = null }) { Text("Изменить") }
+                        TextButton(onClick = { selectedChannel = null }) { Text(stringResource(R.string.action_change)) }
                     }
                 }
             }
@@ -332,7 +335,7 @@ private fun RuleFormSheet(
                 enabled = selectedPackage != null && selectedChannel != null,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {
-                Text("Сохранить")
+                Text(stringResource(R.string.action_save))
             }
         }
     }
@@ -358,7 +361,7 @@ private fun SelectedRow(label: String, packageName: String, onChangeClick: () ->
         }
         Spacer(modifier = Modifier.width(12.dp))
         Text(resolvedLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        TextButton(onClick = onChangeClick) { Text("Изменить") }
+        TextButton(onClick = onChangeClick) { Text(stringResource(R.string.action_change)) }
     }
 }
 
@@ -394,12 +397,12 @@ private fun AppPicker(
                 singleLine = true,
                 visualTransformation = VisualTransformation.None,
                 interactionSource = searchInteractionSource,
-                placeholder = { Text("Поиск приложения", style = MaterialTheme.typography.bodyLarge) },
+                placeholder = { Text(stringResource(R.string.search_app_placeholder), style = MaterialTheme.typography.bodyLarge) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Очистить поиск", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.cd_clear_search), modifier = Modifier.size(18.dp))
                         }
                     }
                 },
@@ -422,7 +425,7 @@ private fun AppPicker(
         if (filteredApps.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    "Ничего не найдено",
+                    stringResource(R.string.nothing_found),
                     style = MaterialTheme.typography.bodyMedium,
                     color = LocalContentColor.current,
                     modifier = Modifier.padding(vertical = 24.dp),
@@ -465,7 +468,7 @@ private fun ChannelPicker(channels: List<String>, onSelect: (String) -> Unit) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable { onSelect(AppRuleEntity.ALL_CHANNELS_ID) }.padding(vertical = 12.dp),
             ) {
-                Text("Все каналы", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.all_channels), style = MaterialTheme.typography.bodyLarge)
             }
         }
         items(channels, key = { it }) { channelId ->

@@ -41,6 +41,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,29 +67,32 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.notification.LANGUAGE_EN
+import com.hushbox.app.notification.LANGUAGE_RU
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.launch
 
-private data class MainTab(val priority: Priority, val label: String, val icon: ImageVector)
+private data class MainTab(val priority: Priority, val labelRes: Int, val icon: ImageVector)
 
 private val TABS = listOf(
-    MainTab(Priority.CRITICAL, "Критичные", Icons.Filled.Star),
-    MainTab(Priority.IMPORTANT, "Важные", Icons.Filled.Inbox),
-    MainTab(Priority.LOW, "Скрытые", Icons.Filled.Archive),
-    MainTab(Priority.SYSTEM, "Системные", Icons.Filled.Shield),
+    MainTab(Priority.CRITICAL, R.string.tab_critical, Icons.Filled.Star),
+    MainTab(Priority.IMPORTANT, R.string.tab_important, Icons.Filled.Inbox),
+    MainTab(Priority.LOW, R.string.tab_low, Icons.Filled.Archive),
+    MainTab(Priority.SYSTEM, R.string.tab_system, Icons.Filled.Shield),
 )
 
 /** Экраны, доступные из выезжающего бокового меню. */
 private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, SETTINGS, DEBUG }
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
+@Composable
 private fun screenLabel(screen: Screen): String = when (screen) {
-    Screen.MAIN -> "Уведомления"
-    Screen.EVENT_STATS -> "Статистика"
-    Screen.APP_RULES -> "Правила"
-    Screen.HISTORY -> "История"
-    Screen.SETTINGS -> "Настройки"
-    Screen.DEBUG -> "Отладка"
+    Screen.MAIN -> stringResource(R.string.screen_main)
+    Screen.EVENT_STATS -> stringResource(R.string.screen_event_stats)
+    Screen.APP_RULES -> stringResource(R.string.screen_app_rules)
+    Screen.HISTORY -> stringResource(R.string.screen_history)
+    Screen.SETTINGS -> stringResource(R.string.screen_settings)
+    Screen.DEBUG -> stringResource(R.string.screen_debug)
 }
 
 /** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
@@ -112,6 +118,7 @@ fun MainScreen(
     val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
     val whitelistProcessingEnabled by viewModel.whitelistProcessingEnabled.collectAsState()
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
     var showDisableConfirm by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
@@ -219,7 +226,7 @@ fun MainScreen(
                             title = { Text(screenLabel(Screen.EVENT_STATS)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                                 }
                             },
                         )
@@ -227,7 +234,7 @@ fun MainScreen(
                 ) { paddingValues ->
                     Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                         Text(
-                            text = "Экран в разработке",
+                            text = stringResource(R.string.screen_in_development),
                             modifier = Modifier.padding(16.dp),
                         )
                     }
@@ -240,7 +247,7 @@ fun MainScreen(
                             title = { Text(screenLabel(Screen.APP_RULES)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                                 }
                             },
                         )
@@ -260,7 +267,7 @@ fun MainScreen(
                             title = { Text(screenLabel(Screen.HISTORY)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                                 }
                             },
                         )
@@ -282,7 +289,7 @@ fun MainScreen(
                             title = { Text(screenLabel(Screen.SETTINGS)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                                 }
                             },
                         )
@@ -296,18 +303,46 @@ fun MainScreen(
                                 .fillMaxWidth()
                                 .padding(16.dp),
                         ) {
+                            Text(
+                                text = stringResource(R.string.settings_language_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(end = 16.dp),
+                            )
+                            SingleChoiceSegmentedButtonRow {
+                                SegmentedButton(
+                                    selected = appLanguage == LANGUAGE_RU,
+                                    onClick = { viewModel.setAppLanguage(LANGUAGE_RU) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                                ) {
+                                    Text(stringResource(R.string.language_russian))
+                                }
+                                SegmentedButton(
+                                    selected = appLanguage == LANGUAGE_EN,
+                                    onClick = { viewModel.setAppLanguage(LANGUAGE_EN) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                ) {
+                                    Text(stringResource(R.string.language_english))
+                                }
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                        ) {
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = 16.dp),
                             ) {
                                 Text(
-                                    text = "Автозапуск при включении телефона",
+                                    text = stringResource(R.string.settings_autostart_title),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
-                                    text = "Если включено, Hushbox будет автоматически запускаться " +
-                                        "после перезагрузки телефона",
+                                    text = stringResource(R.string.settings_autostart_description),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
@@ -330,12 +365,11 @@ fun MainScreen(
                                     .padding(end = 16.dp),
                             ) {
                                 Text(
-                                    text = "Обрабатывать уведомления от приложений часов, календарей и СМС",
+                                    text = stringResource(R.string.settings_critical_apps_title),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
-                                    text = "Если выключено, уведомления от приложений календарей, часов " +
-                                        "и СМС не будут обрабатываться",
+                                    text = stringResource(R.string.settings_critical_apps_description),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
@@ -358,12 +392,11 @@ fun MainScreen(
                                     .padding(end = 16.dp),
                             ) {
                                 Text(
-                                    text = "Обрабатывать уведомления от приложений из белого списка",
+                                    text = stringResource(R.string.settings_whitelist_title),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
-                                    text = "Если включено, уведомления, попадающие под правила, показываются " +
-                                        "на вкладке «Важные». Если выключено — пропускаются приложением",
+                                    text = stringResource(R.string.settings_whitelist_description),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
@@ -380,12 +413,11 @@ fun MainScreen(
                                 .padding(16.dp),
                         ) {
                             Text(
-                                text = "Очистить все обработанные уведомления",
+                                text = stringResource(R.string.settings_clear_data_title),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                             Text(
-                                text = "Удаляет все уведомления и сводку в шторке, а также сбрасывает " +
-                                    "накопленные веса приложений — классификация начнётся заново",
+                                text = stringResource(R.string.settings_clear_data_description),
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = 4.dp),
                             )
@@ -400,7 +432,7 @@ fun MainScreen(
                             title = { Text(screenLabel(Screen.DEBUG)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                                 }
                             },
                         )
@@ -421,17 +453,17 @@ fun MainScreen(
                             title = { Text(screenLabel(Screen.MAIN)) },
                             navigationIcon = {
                                 IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Меню")
+                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { viewModel.markAllRead(selectedTab.priority) }) {
-                                    Icon(Icons.Filled.DoneAll, contentDescription = "Прочитать все уведомления")
+                                    Icon(Icons.Filled.DoneAll, contentDescription = stringResource(R.string.cd_mark_all_read))
                                 }
                                 IconButton(onClick = { showAll = !showAll }) {
                                     Icon(
                                         if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
-                                        contentDescription = if (showAll) "Показать только непрочитанные" else "Показать все",
+                                        contentDescription = if (showAll) stringResource(R.string.cd_show_unread_only) else stringResource(R.string.cd_show_all),
                                     )
                                 }
                             },
@@ -445,8 +477,8 @@ fun MainScreen(
                                     onClick = {
                                         coroutineScope.launch { pagerState.animateScrollToPage(index) }
                                     },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label) },
+                                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                                    label = { Text(stringResource(tab.labelRes)) },
                                 )
                             }
                         }
@@ -506,12 +538,9 @@ fun MainScreen(
     if (showDisableConfirm) {
         AlertDialog(
             onDismissRequest = { showDisableConfirm = false },
-            title = { Text("Отключить обработку уведомлений?") },
+            title = { Text(stringResource(R.string.dialog_disable_processing_title)) },
             text = {
-                Text(
-                    "Новые уведомления от других приложений перестанут перехватываться, " +
-                        "а сводка Hushbox исчезнет из шторки, пока обработка не будет включена снова.",
-                )
+                Text(stringResource(R.string.dialog_disable_processing_text))
             },
             confirmButton = {
                 TextButton(
@@ -520,12 +549,12 @@ fun MainScreen(
                         showDisableConfirm = false
                     },
                 ) {
-                    Text("Отключить")
+                    Text(stringResource(R.string.action_disable))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDisableConfirm = false }) {
-                    Text("Отмена")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -534,12 +563,9 @@ fun MainScreen(
     if (showClearDataConfirm) {
         AlertDialog(
             onDismissRequest = { showClearDataConfirm = false },
-            title = { Text("Очистить все данные?") },
+            title = { Text(stringResource(R.string.dialog_clear_data_title)) },
             text = {
-                Text(
-                    "Все обработанные уведомления и сводка в шторке будут удалены безвозвратно, " +
-                        "а веса приложений сброшены к значениям по умолчанию. Это действие необратимо.",
-                )
+                Text(stringResource(R.string.dialog_clear_data_text))
             },
             confirmButton = {
                 TextButton(
@@ -548,12 +574,12 @@ fun MainScreen(
                         showClearDataConfirm = false
                     },
                 ) {
-                    Text("Очистить")
+                    Text(stringResource(R.string.action_clear))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDataConfirm = false }) {
-                    Text("Отмена")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
