@@ -160,12 +160,6 @@ fun MainScreen(
                     selected = currentRoute == HushboxDestinations.SETTINGS,
                     onClick = { navigateFromDrawer(HushboxDestinations.SETTINGS) },
                 )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.ABOUT)) },
-                    icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.ABOUT,
-                    onClick = { navigateFromDrawer(HushboxDestinations.ABOUT) },
-                )
                 // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
                 // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
                 if (BuildConfig.DEBUG) {
@@ -176,6 +170,12 @@ fun MainScreen(
                         onClick = { navigateFromDrawer(HushboxDestinations.DEBUG) },
                     )
                 }
+                NavigationDrawerItem(
+                    label = { Text(screenLabel(HushboxDestinations.ABOUT)) },
+                    icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                    selected = currentRoute == HushboxDestinations.ABOUT,
+                    onClick = { navigateFromDrawer(HushboxDestinations.ABOUT) },
+                )
             }
         },
     ) {
