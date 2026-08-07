@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -202,6 +203,7 @@ fun MainScreen(
             }
         },
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         when (currentScreen) {
             Screen.EVENT_STATS -> {
                 Scaffold(
@@ -438,6 +440,21 @@ fun MainScreen(
                     }
                 }
             }
+        }
+        // gesturesEnabled = false у ModalNavigationDrawer отключает не только жест свайпа
+        // (конфликтующий со свайпом HorizontalPager), но заодно и штатное закрытие по тапу
+        // на затемнённую область — эти два поведения у Material3 завязаны на один флаг.
+        // Поэтому закрытие по тапу вне меню реализовано здесь вручную.
+        if (drawerState.isOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { coroutineScope.launch { drawerState.close() } },
+            )
+        }
         }
     }
 
