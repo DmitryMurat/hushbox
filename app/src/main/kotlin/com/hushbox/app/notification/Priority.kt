@@ -4,4 +4,5 @@ enum class Priority {
     CRITICAL,
     IMPORTANT,
     LOW,
+    SYSTEM,
 }

@@ -21,4 +21,8 @@ data class NotificationEntity(
     val correctedPriority: Priority? = null,
     /** Вес (вероятность "важно" от [com.hushbox.app.notification.OnlineLogisticRegression]) на момент постановки уведомления — для экрана отладки. */
     val score: Double? = null,
+    /** Системное уведомление, которое Android не позволяет скрыть (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR,
+     * см. [com.hushbox.app.notification.isUnhideable]) — не проходит классификацию, всегда показывается
+     * во вкладке "Системные" с [com.hushbox.app.notification.Priority.SYSTEM]. */
+    val isSystem: Boolean = false,
 )

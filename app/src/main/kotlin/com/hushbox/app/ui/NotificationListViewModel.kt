@@ -180,6 +180,18 @@ class NotificationListViewModel @Inject constructor(
         val affinityScore = affinity?.score
         val dismissals = affinity?.dismissals ?: 0
 
+        if (isSystem) {
+            return NotificationListItem(
+                notification = this,
+                priority = Priority.SYSTEM,
+                affinityScore = affinityScore,
+                reasons = emptyList(),
+                isPinned = false,
+                appCategory = appCategory,
+                removalReasonLabel = removalReasonLabel,
+            )
+        }
+
         if (features == null) {
             return NotificationListItem(
                 notification = this,

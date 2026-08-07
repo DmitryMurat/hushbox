@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -67,6 +68,7 @@ private val TABS = listOf(
     MainTab(Priority.CRITICAL, "Критичные", Icons.Filled.Star),
     MainTab(Priority.IMPORTANT, "Важные", Icons.Filled.Inbox),
     MainTab(Priority.LOW, "Общие", Icons.Filled.Archive),
+    MainTab(Priority.SYSTEM, "Системные", Icons.Filled.Shield),
 )
 
 /** Экраны, доступные из выезжающего бокового меню. */

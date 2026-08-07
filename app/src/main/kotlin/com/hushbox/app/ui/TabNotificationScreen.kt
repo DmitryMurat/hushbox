@@ -339,48 +339,52 @@ private fun NotificationCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Создать правило") },
-                        leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
-                        onClick = {
-                            showMenu = false
-                            onCreateRuleClick()
-                        },
-                    )
-                    if (NotificationRedaction.isHidden(notification.title, notification.text)) {
+                    // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
+                    // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
+                    if (item.priority != Priority.SYSTEM) {
                         DropdownMenuItem(
-                            text = { Text("Запросить разрешение") },
-                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                            text = { Text("Создать правило") },
+                            leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
                             onClick = {
                                 showMenu = false
-                                // Начиная с Android 15 текст таких уведомлений подменяется системой ещё до
-                                // доставки в NotificationListenerService (защита OTP-кодов), а разрешение
-                                // RECEIVE_SENSITIVE_NOTIFICATIONS сторонним приложениям недоступно — ведём
-                                // на общий экран доступа к уведомлениям, это максимум, что можно предложить.
-                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                onCreateRuleClick()
+                            },
+                        )
+                        if (NotificationRedaction.isHidden(notification.title, notification.text)) {
+                            DropdownMenuItem(
+                                text = { Text("Запросить разрешение") },
+                                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    // Начиная с Android 15 текст таких уведомлений подменяется системой ещё до
+                                    // доставки в NotificationListenerService (защита OTP-кодов), а разрешение
+                                    // RECEIVE_SENSITIVE_NOTIFICATIONS сторонним приложениям недоступно — ведём
+                                    // на общий экран доступа к уведомлениям, это максимум, что можно предложить.
+                                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                },
+                            )
+                        }
+                        val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
+                        val wasManuallyMoved = notification.correctedPriority != null
+                        val reclassifyText = when {
+                            wasManuallyMoved && isCurrentlyImportant -> "Вернуть в обычные"
+                            wasManuallyMoved -> "Вернуть в важные"
+                            isCurrentlyImportant -> "Пометить как обычное"
+                            else -> "Пометить как важное"
+                        }
+                        DropdownMenuItem(
+                            text = { Text(reclassifyText) },
+                            leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                if (wasManuallyMoved) {
+                                    onRevertClick()
+                                } else {
+                                    onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
+                                }
                             },
                         )
                     }
-                    val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
-                    val wasManuallyMoved = notification.correctedPriority != null
-                    val reclassifyText = when {
-                        wasManuallyMoved && isCurrentlyImportant -> "Вернуть в обычные"
-                        wasManuallyMoved -> "Вернуть в важные"
-                        isCurrentlyImportant -> "Пометить как обычное"
-                        else -> "Пометить как важное"
-                    }
-                    DropdownMenuItem(
-                        text = { Text(reclassifyText) },
-                        leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                        onClick = {
-                            showMenu = false
-                            if (wasManuallyMoved) {
-                                onRevertClick()
-                            } else {
-                                onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
-                            }
-                        },
-                    )
                     DropdownMenuItem(
                         text = { Text("Удалить из списка") },
                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },

@@ -37,7 +37,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (!processingStateStore.enabled.value) return
         if (shouldSkipCriticalAppNotification(sbn.packageName, processingStateStore.criticalAppsProcessingEnabled.value)) return
-        if (isUnhideable(sbn.notification.flags)) return
+        val isSystemNotification = isUnhideable(sbn.notification.flags)
 
         val extras = sbn.notification.extras
         var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
@@ -62,6 +62,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     title = title,
                     text = text,
                     postedAt = sbn.postTime,
+                    isSystem = isSystemNotification,
                 ),
             )
             repository.recordEvent(
@@ -71,6 +72,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     timestamp = sbn.postTime,
                 ),
             )
+
+            // Системные (isUnhideable) не классифицируем и не пытаемся скрыть — cancelNotification()
+            // для них молча ничего не делает (см. isUnhideable), поэтому дальше в пайплайн не идём.
+            if (isSystemNotification) return@launch
 
             val appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName)
             val channelImportance = resolveChannel(rankingMap, sbn.key)?.importance
@@ -195,8 +200,9 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
 /**
  * Android документирует, что [NotificationListenerService.cancelNotification] не действует на
  * уведомления с FLAG_ONGOING_EVENT/FLAG_NO_CLEAR (VPN-статус, USB-debugging, foreground-service
- * и т.п.) — вызов молча ничего не делает. Раз скрыть их из шторки в принципе нельзя, не показываем
- * их и в самом Hushbox, чтобы не создавать видимость управляемости там, где её нет.
+ * и т.п.) — вызов молча ничего не делает. Раз скрыть их из шторки в принципе нельзя и с ними
+ * ничего нельзя сделать, они не проходят обычную классификацию, а попадают во вкладку "Системные"
+ * ([Priority.SYSTEM], см. [NotificationEntity.isSystem]).
  */
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||

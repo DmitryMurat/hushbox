@@ -64,6 +64,9 @@ class HushboxStatusNotifier @Inject constructor(
         for (notification in notifications) {
             if (notification.isRead) continue
             if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) continue
+            // Системные (isUnhideable) не участвуют в счётчике сводки — с ними всё равно ничего
+            // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
+            if (notification.isSystem) continue
             val pinnedPriority = repository.getPinnedPriority(notification.packageName)
             val features = repository.getFeatures(notification.id)
             if (features == null) {
@@ -71,6 +74,7 @@ class HushboxStatusNotifier @Inject constructor(
                     Priority.CRITICAL -> critical++
                     Priority.IMPORTANT -> important++
                     Priority.LOW -> low++
+                    Priority.SYSTEM -> Unit
                 }
                 continue
             }
@@ -89,6 +93,7 @@ class HushboxStatusNotifier @Inject constructor(
                 Priority.CRITICAL -> critical++
                 Priority.IMPORTANT -> important++
                 Priority.LOW -> low++
+                Priority.SYSTEM -> Unit
             }
         }
 
