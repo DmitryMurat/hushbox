@@ -29,7 +29,7 @@ class HushboxNotificationListenerServiceLogicTest {
 
     @Test
     fun `LOW priority notifications are hidden from the shade`() {
-        val decision = decidePostedNotification(
+        val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
@@ -42,7 +42,7 @@ class HushboxNotificationListenerServiceLogicTest {
 
     @Test
     fun `IMPORTANT and CRITICAL notifications stay in the shade`() {
-        val important = decidePostedNotification(
+        val important = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
@@ -51,7 +51,7 @@ class HushboxNotificationListenerServiceLogicTest {
         assertEquals(Priority.IMPORTANT, important.priority)
         assertFalse(important.shouldHide)
 
-        val critical = decidePostedNotification(
+        val critical = NotificationClassifier.decidePostedNotification(
             features = feature(hasSensitiveKeyword = true),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
@@ -63,7 +63,7 @@ class HushboxNotificationListenerServiceLogicTest {
 
     @Test
     fun `pinning an app as LOW hides its notifications even when the raw classifier would not`() {
-        val decision = decidePostedNotification(
+        val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
@@ -75,7 +75,7 @@ class HushboxNotificationListenerServiceLogicTest {
 
     @Test
     fun `a matching rule keeps a notification that would otherwise be hidden`() {
-        val decision = decidePostedNotification(
+        val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
@@ -99,7 +99,7 @@ class HushboxNotificationListenerServiceLogicTest {
             updatedAt = 0,
         )
 
-        val decision = decidePostedNotification(
+        val decision = NotificationClassifier.decidePostedNotification(
             features = features,
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = affinity,

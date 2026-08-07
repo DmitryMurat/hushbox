@@ -14,6 +14,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -73,6 +74,7 @@ class NotificationListViewModelTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
         )
         appSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())

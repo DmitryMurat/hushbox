@@ -4,7 +4,6 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -112,7 +111,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val pinnedPriority = appSettingsRepository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage, matchesRule)
+            val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage, matchesRule)
             repository.updateScore(id, decision.score)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
@@ -233,7 +232,7 @@ internal fun isUnhideable(flags: Int): Boolean =
 /**
  * Пока пользователь явно не включит переключатель в Настройках, уведомления от часов/календарей/SMS
  * (см. [com.hushbox.app.data.local.CriticalPackageEntity]) не должны попадать в Hushbox вообще — не
- * просто скрываться из шторки, как LOW-приоритет, а не сохраняться в БД (см. [decidePostedNotification]).
+ * просто скрываться из шторки, как LOW-приоритет, а не сохраняться в БД (см. [NotificationClassifier.decidePostedNotification]).
  */
 internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criticalAppsProcessingEnabled: Boolean): Boolean =
     isCriticalPackage && !criticalAppsProcessingEnabled
@@ -248,31 +247,3 @@ internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criti
 internal fun shouldSkipWhitelistNotification(matchesRule: Boolean, whitelistProcessingEnabled: Boolean): Boolean =
     matchesRule && !whitelistProcessingEnabled
 
-internal data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
-
-/**
- * Скрываем из системной шторки только "Общие" (LOW) — оригинал остаётся доступен в самом
- * Hushbox (вкладка "Общие"). Вынесено отдельно от [HushboxNotificationListenerService], так как
- * `StatusBarNotification`/`RankingMap` не собрать в юнит-тесте без Robolectric-специфичных
- * трюков, а сама решающая логика (классификация -> прятать ли) в этом не нуждается.
- */
-internal fun decidePostedNotification(
-    features: NotificationFeatureEntity,
-    weights: ClassifierWeightsEntity,
-    affinity: AppAffinityEntity?,
-    pinnedPriority: Priority?,
-    isCriticalPackage: Boolean = false,
-    matchesRule: Boolean = false,
-): PostedNotificationDecision {
-    val priority = NotificationClassifier.classify(
-        features,
-        weights,
-        affinity?.score,
-        pinnedPriority,
-        affinity?.dismissals ?: 0,
-        isCriticalPackage = isCriticalPackage,
-        matchesRule = matchesRule,
-    )
-    val score = NotificationClassifier.score(features, weights, affinity?.score, affinity?.dismissals ?: 0)
-    return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
-}

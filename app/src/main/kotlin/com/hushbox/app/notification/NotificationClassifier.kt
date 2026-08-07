@@ -1,7 +1,10 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+
+data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
 
 /**
  * `correctedPriority` — ручная коррекция классификации для конкретного оповещения (см.
@@ -112,5 +115,33 @@ object NotificationClassifier {
     ): Double {
         val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
         return OnlineLogisticRegression.predict(vector, weights)
+    }
+
+    /**
+     * Скрываем из системной шторки только "Общие" (LOW) — оригинал остаётся доступен в самом
+     * Hushbox (вкладка "Общие"). Единственная точка входа для классификации только что
+     * поставленного уведомления ([HushboxNotificationListenerService.onNotificationPosted]) —
+     * объединяет [classify] (итоговый приоритет) и [score] (число, сохраняемое в
+     * [NotificationEntity.score] для последующего [classifyFromScore]).
+     */
+    fun decidePostedNotification(
+        features: NotificationFeatureEntity,
+        weights: ClassifierWeightsEntity,
+        affinity: AppAffinityEntity?,
+        pinnedPriority: Priority?,
+        isCriticalPackage: Boolean = false,
+        matchesRule: Boolean = false,
+    ): PostedNotificationDecision {
+        val priority = classify(
+            features,
+            weights,
+            affinity?.score,
+            pinnedPriority,
+            affinity?.dismissals ?: 0,
+            isCriticalPackage = isCriticalPackage,
+            matchesRule = matchesRule,
+        )
+        val score = score(features, weights, affinity?.score, affinity?.dismissals ?: 0)
+        return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
     }
 }

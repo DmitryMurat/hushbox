@@ -74,6 +74,7 @@ class HushboxStatusNotifierTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
         )
         appSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())

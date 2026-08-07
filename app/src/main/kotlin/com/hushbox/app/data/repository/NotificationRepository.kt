@@ -13,8 +13,7 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
-import com.hushbox.app.notification.NotificationFeatureVector
-import com.hushbox.app.notification.OnlineLogisticRegression
+import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -95,6 +94,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationFeatureDao: NotificationFeatureDao,
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
+    private val classifierFeedback: ClassifierFeedbackUseCase,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -131,15 +131,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
         val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
         val features = notificationFeatureDao.findFor(notificationId)
-        val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        if (label == 1) appAffinityDao.incrementOpen(packageName, channelId, timestamp) else appAffinityDao.incrementDismiss(packageName, channelId, timestamp)
-
-        // Онлайн-обучение (Фаза 3): один шаг SGD на признаках этого уведомления — только если они есть.
-        if (features == null) return
-        val affinity = appAffinityDao.find(packageName, channelId)
-        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
-        val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
-        saveWeights(updatedWeights)
+        classifierFeedback.apply(packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
     }
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
@@ -175,13 +167,7 @@ class NotificationRepositoryImpl @Inject constructor(
         // тоже должна влиять на классификацию похожих будущих оповещений, а не только этого одного.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        // Affinity связки приложение+канал обновляем тем же путём, что и реальные open/dismiss.
-        if (label == 1) appAffinityDao.incrementOpen(packageName, channelId, timestamp) else appAffinityDao.incrementDismiss(packageName, channelId, timestamp)
-        val affinity = appAffinityDao.find(packageName, channelId)
-        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
-        val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
-        saveWeights(updatedWeights)
+        classifierFeedback.apply(packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
     }
 
     override suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long) {
@@ -191,15 +177,11 @@ class NotificationRepositoryImpl @Inject constructor(
         )
 
         // Обратный шаг SGD с противоположным label на текущих весах — см. комментарий к интерфейсному методу.
-        val label = if (correctedPriority == Priority.IMPORTANT) 0 else 1
+        val originalLabel = if (correctedPriority == Priority.IMPORTANT) 1 else 0
+        val sgdLabel = 1 - originalLabel
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         // Компенсируем increment, сделанный в correctPriority, — той же связкой, но в обратную сторону.
-        if (correctedPriority == Priority.IMPORTANT) appAffinityDao.decrementOpen(packageName, channelId, timestamp) else appAffinityDao.decrementDismiss(packageName, channelId, timestamp)
-        val affinity = appAffinityDao.find(packageName, channelId)
-        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
-        val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
-        saveWeights(updatedWeights)
+        classifierFeedback.apply(packageName, features, affinityLabel = originalLabel, sgdLabel = sgdLabel, timestamp = timestamp, revert = true)
     }
 
     override suspend fun clearAllData() {

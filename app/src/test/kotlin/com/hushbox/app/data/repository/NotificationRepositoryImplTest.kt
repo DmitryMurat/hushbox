@@ -8,6 +8,7 @@ import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -43,6 +44,7 @@ class NotificationRepositoryImplTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
         )
     }
 
