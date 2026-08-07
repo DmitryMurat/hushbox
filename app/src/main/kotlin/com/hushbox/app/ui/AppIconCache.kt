@@ -16,7 +16,11 @@ import kotlinx.coroutines.withContext
  * отсюда подтормаживание при свайпе. Кэш живёт дольше composable и переживает пересоздание страниц.
  */
 object AppIconCache {
-    private val icons = ConcurrentHashMap<String, ImageBitmap?>()
+    private val icons = ConcurrentHashMap<String, ImageBitmap>()
+    // ConcurrentHashMap не допускает null-значения (несмотря на nullable тип параметра в Kotlin —
+    // это ограничение самого java.util.concurrent.ConcurrentHashMap), поэтому пакеты без иконки
+    // (например, уже удалённые) кэшируются отдельным сетом, а не значением null в icons.
+    private val missingIcons = ConcurrentHashMap.newKeySet<String>()
     private val labels = ConcurrentHashMap<String, String>()
 
     fun peekIcon(packageName: String): ImageBitmap? = icons[packageName]
@@ -25,12 +29,12 @@ object AppIconCache {
 
     suspend fun icon(context: Context, packageName: String): ImageBitmap? {
         icons[packageName]?.let { return it }
-        if (icons.containsKey(packageName)) return null
+        if (missingIcons.contains(packageName)) return null
         return withContext(Dispatchers.IO) {
             val bitmap = runCatching {
                 context.packageManager.getApplicationIcon(packageName).toBitmap().asImageBitmap()
             }.getOrNull()
-            icons[packageName] = bitmap
+            if (bitmap != null) icons[packageName] = bitmap else missingIcons.add(packageName)
             bitmap
         }
     }
