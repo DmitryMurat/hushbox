@@ -59,6 +59,8 @@ interface NotificationRepository {
      * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
      * В отличие от [setPinnedPriority] (весь пакет), действует только на это оповещение, но также
      * делает один шаг SGD на его признаках — так похожие будущие оповещения классифицируются иначе.
+     * Заодно обновляет affinity связки приложение+канал ([AppAffinityDao.incrementOpen]/[incrementDismiss]) —
+     * тем же путём, что и реальные open/dismiss (см. [recordEventForKey]), так что ручной перенос учится наравне с ними.
      */
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long)
 
@@ -67,7 +69,8 @@ interface NotificationRepository {
      * (оповещение возвращается в панель, куда его определил бы классификатор без коррекции) и делает обратный
      * шаг SGD — с той же величиной, но противоположным знаком ошибки, — на текущих весах, чтобы компенсировать
      * влияние коррекции на будущую классификацию. Так как SGD не обратим точно, это приближённая компенсация,
-     * а не восстановление весов "как будто коррекции не было".
+     * а не восстановление весов "как будто коррекции не было". Аналогично откатывает и affinity связки
+     * приложение+канал через [AppAffinityDao.decrementOpen]/[decrementDismiss].
      */
     suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long)
 
@@ -175,7 +178,10 @@ class NotificationRepositoryImpl @Inject constructor(
         // тоже должна влиять на классификацию похожих будущих оповещений, а не только этого одного.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val affinity = appAffinityDao.find(packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        // Affinity связки приложение+канал обновляем тем же путём, что и реальные open/dismiss.
+        if (label == 1) appAffinityDao.incrementOpen(packageName, channelId, timestamp) else appAffinityDao.incrementDismiss(packageName, channelId, timestamp)
+        val affinity = appAffinityDao.find(packageName, channelId)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)
@@ -190,7 +196,10 @@ class NotificationRepositoryImpl @Inject constructor(
         // Обратный шаг SGD с противоположным label на текущих весах — см. комментарий к интерфейсному методу.
         val label = if (correctedPriority == Priority.IMPORTANT) 0 else 1
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        val affinity = appAffinityDao.find(packageName, features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        // Компенсируем increment, сделанный в correctPriority, — той же связкой, но в обратную сторону.
+        if (correctedPriority == Priority.IMPORTANT) appAffinityDao.decrementOpen(packageName, channelId, timestamp) else appAffinityDao.decrementDismiss(packageName, channelId, timestamp)
+        val affinity = appAffinityDao.find(packageName, channelId)
         val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
         val updatedWeights = OnlineLogisticRegression.update(vector, getWeights(), label, timestamp)
         saveWeights(updatedWeights)

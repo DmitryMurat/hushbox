@@ -55,4 +55,39 @@ interface AppAffinityDao {
             ),
         )
     }
+
+    /** Компенсирует [incrementOpen], сделанный при ручном переносе в "важное" (см. [correctPriority]),
+     *  когда пользователь отменяет эту коррекцию ([revertCorrection]). Не уходит в минус, если записи
+     *  уже нет или она обнулена другим путём. */
+    @Transaction
+    suspend fun decrementOpen(packageName: String, channelId: String, timestamp: Long) {
+        val current = find(packageName, channelId) ?: return
+        val opens = (current.opens - 1).coerceAtLeast(0)
+        val dismissals = current.dismissals
+        val total = opens + dismissals
+        upsert(
+            current.copy(
+                opens = opens,
+                score = if (total == 0) 0.5 else opens.toDouble() / total,
+                updatedAt = timestamp,
+            ),
+        )
+    }
+
+    /** Компенсирует [incrementDismiss], сделанный при ручном переносе в "обычное" (см. [correctPriority]),
+     *  когда пользователь отменяет эту коррекцию ([revertCorrection]). */
+    @Transaction
+    suspend fun decrementDismiss(packageName: String, channelId: String, timestamp: Long) {
+        val current = find(packageName, channelId) ?: return
+        val dismissals = (current.dismissals - 1).coerceAtLeast(0)
+        val opens = current.opens
+        val total = opens + dismissals
+        upsert(
+            current.copy(
+                dismissals = dismissals,
+                score = if (total == 0) 0.5 else opens.toDouble() / total,
+                updatedAt = timestamp,
+            ),
+        )
+    }
 }

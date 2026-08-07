@@ -91,4 +91,67 @@ class AppAffinityDaoTest {
         assertEquals(1.0, dao.find("com.example.app", "messages")?.score ?: -1.0, 0.0001)
         assertEquals(0.0, dao.find("com.example.app", "promotions")?.score ?: -1.0, 0.0001)
     }
+
+    @Test
+    fun `decrementOpen undoes a matching incrementOpen`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+
+        dao.decrementOpen("com.example.app", "messages", timestamp = 2_000)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0, stored?.opens)
+        assertEquals(0, stored?.dismissals)
+        assertEquals(0.5, stored?.score ?: -1.0, 0.0001)
+        assertEquals(2_000L, stored?.updatedAt)
+    }
+
+    @Test
+    fun `decrementDismiss undoes a matching incrementDismiss`() = runTest {
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
+
+        dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0, stored?.opens)
+        assertEquals(0, stored?.dismissals)
+        assertEquals(0.5, stored?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `decrementOpen does not go below zero or touch dismissals`() = runTest {
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
+
+        dao.decrementOpen("com.example.app", "messages", timestamp = 2_000)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0, stored?.opens)
+        assertEquals(1, stored?.dismissals)
+        assertEquals(0.0, stored?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `decrementDismiss does not go below zero or touch opens`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+
+        dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(1, stored?.opens)
+        assertEquals(0, stored?.dismissals)
+        assertEquals(1.0, stored?.score ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `decrementOpen is a no-op when there is no recorded affinity`() = runTest {
+        dao.decrementOpen("com.example.app", "messages", timestamp = 1_000)
+
+        assertNull(dao.find("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `decrementDismiss is a no-op when there is no recorded affinity`() = runTest {
+        dao.decrementDismiss("com.example.app", "messages", timestamp = 1_000)
+
+        assertNull(dao.find("com.example.app", "messages"))
+    }
 }

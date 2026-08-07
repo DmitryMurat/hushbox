@@ -296,6 +296,83 @@ class NotificationRepositoryImplTest {
         assertEquals(before, repository.getWeights())
     }
 
+    @Test
+    fun `correctPriority to IMPORTANT increments app_affinity opens for the notification's channel`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(1, affinity?.opens)
+        assertEquals(0, affinity?.dismissals)
+    }
+
+    @Test
+    fun `correctPriority to a non-important priority increments app_affinity dismissals for the notification's channel`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0, affinity?.opens)
+        assertEquals(1, affinity?.dismissals)
+    }
+
+    @Test
+    fun `correctPriority leaves app_affinity untouched when no features were saved`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        assertEquals(null, repository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+    }
+
+    @Test
+    fun `revertCorrection after correcting to IMPORTANT decrements app_affinity opens back`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        repository.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0, affinity?.opens)
+        assertEquals(0, affinity?.dismissals)
+    }
+
+    @Test
+    fun `revertCorrection after correcting to a non-important priority decrements app_affinity dismissals back`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0, affinity?.opens)
+        assertEquals(0, affinity?.dismissals)
+    }
+
+    @Test
+    fun `correctPriority and revertCorrection keep app_affinity scoped to the notification's own channel`() = runTest {
+        val messageId = repository.upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        val promoId = repository.upsert(sampleNotification(key = "promo-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
+
+        repository.correctPriority(messageId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        repository.correctPriority(promoId, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val messagesAffinity = repository.getAffinity("com.example.app", "messages")
+        val promoAffinity = repository.getAffinity("com.example.app", "promo")
+        assertEquals(1, messagesAffinity?.opens)
+        assertEquals(0, messagesAffinity?.dismissals)
+        assertEquals(0, promoAffinity?.opens)
+        assertEquals(1, promoAffinity?.dismissals)
+    }
+
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // с одним packageName в одну строку по findRecentDuplicateByContent (совпадение
     // packageName+title+text в пределах DUPLICATE_CONTENT_WINDOW_MS), ломая тесты, ожидающие
