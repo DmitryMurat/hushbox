@@ -327,12 +327,12 @@ fun MainScreen(
                                     .padding(end = 16.dp),
                             ) {
                                 Text(
-                                    text = "Обрабатывать уведомления от приложений часов и календарей",
+                                    text = "Обрабатывать уведомления от приложений часов, календарей и СМС",
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
-                                    text = "Если выключено, уведомления от приложений календарей и часов " +
-                                        "не будут обрабатываться",
+                                    text = "Если выключено, уведомления от приложений календарей, часов " +
+                                        "и СМС не будут обрабатываться",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
