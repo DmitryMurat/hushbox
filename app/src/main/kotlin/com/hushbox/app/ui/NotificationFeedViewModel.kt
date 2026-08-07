@@ -293,4 +293,25 @@ class NotificationFeedViewModel @Inject constructor(
             repository.revertCorrection(item.notification.id, item.notification.packageName, correctedPriority, System.currentTimeMillis())
         }
     }
+
+    companion object {
+        /**
+         * Фильтр по пакету/тексту для экрана отладки ([NotificationListScreen]) — в отличие от
+         * [historyItems], применяется в памяти к уже загруженному [debugNotifications], а не в SQL:
+         * тот же критерий, что и в [com.hushbox.app.data.local.NotificationDao.pagingSource]
+         * (совпадение пакета + вхождение подстроки в title/text без учёта регистра).
+         */
+        fun filterDebugNotifications(
+            items: List<NotificationListItem>,
+            query: String,
+            packageName: String?,
+        ): List<NotificationListItem> = items.filter { item ->
+            (packageName == null || item.notification.packageName == packageName) &&
+                (
+                    query.isBlank() ||
+                        item.notification.title?.contains(query, ignoreCase = true) == true ||
+                        item.notification.text?.contains(query, ignoreCase = true) == true
+                    )
+        }
+    }
 }

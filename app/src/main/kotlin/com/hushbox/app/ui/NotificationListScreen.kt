@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,28 +31,51 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationListScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationFeedViewModel = hiltViewModel(),
 ) {
     val notifications by viewModel.debugNotifications.collectAsState()
+    val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var selectedPackage by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
 
-    Surface(modifier = modifier.fillMaxSize()) {
-        if (notifications.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.debug_no_notifications),
-                    modifier = Modifier.padding(24.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } else {
-            LazyColumn {
-                items(items = notifications, key = { item -> item.notification.id }) { item ->
-                    NotificationRow(item)
-                    HorizontalDivider()
+    val availableApps = remember(distinctPackages) {
+        distinctPackages.sortedBy { AppIconCache.peekLabel(it) ?: it }
+    }
+    val filteredNotifications = remember(notifications, query, selectedPackage) {
+        NotificationFeedViewModel.filterDebugNotifications(notifications, query, selectedPackage)
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        NotificationFilterBar(
+            query = query,
+            onQueryChange = { query = it },
+            availableApps = availableApps,
+            selectedPackage = selectedPackage,
+            onPackageSelected = { selectedPackage = it },
+            listState = listState,
+        )
+
+        Surface(modifier = Modifier.fillMaxSize()) {
+            if (filteredNotifications.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.debug_no_notifications),
+                        modifier = Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                LazyColumn(state = listState) {
+                    items(items = filteredNotifications, key = { item -> item.notification.id }) { item ->
+                        NotificationRow(item)
+                        HorizontalDivider()
+                    }
                 }
             }
         }
