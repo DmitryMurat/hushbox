@@ -68,6 +68,7 @@ class HushboxStatusNotifier @Inject constructor(
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
             if (notification.isSystem) continue
             val pinnedPriority = repository.getPinnedPriority(notification.packageName)
+            val isCriticalPackage = repository.isCriticalPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
             if (features == null) {
                 when (notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT) {
@@ -87,7 +88,7 @@ class HushboxStatusNotifier @Inject constructor(
                     notification.score,
                     pinnedPriority,
                     notification.correctedPriority,
-                    packageName = notification.packageName,
+                    isCriticalPackage = isCriticalPackage,
                 )
             ) {
                 Priority.CRITICAL -> critical++

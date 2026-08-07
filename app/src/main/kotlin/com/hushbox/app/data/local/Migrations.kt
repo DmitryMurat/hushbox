@@ -77,5 +77,63 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+    /**
+     * Новая таблица `critical_packages` — раньше был захардкоженный набор пакетов в объекте
+     * CriticalPackages (см. [CriticalPackageEntity]). [seedDefaultCriticalPackages] наполняет её
+     * тем же дефолтным набором, что был захардкожен, чтобы апгрейд не терял жёсткий оверрайд.
+     */
+    val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS critical_packages (
+                    packageName TEXT NOT NULL PRIMARY KEY,
+                    appType TEXT NOT NULL
+                )
+                """.trimIndent(),
+            )
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+
+    /**
+     * Дефолтные строки `critical_packages`. Используется дважды: из [MIGRATION_8_9] (апгрейд с
+     * version 8) и из `RoomDatabase.Callback.onCreate` в [com.hushbox.app.di.DatabaseModule] (свежая
+     * установка — Room создаёт таблицу сразу по Entity, минуя миграции, так что её тоже нужно
+     * наполнить). `INSERT OR IGNORE` делает вызов идемпотентным на случай повторного срабатывания.
+     */
+    fun seedDefaultCriticalPackages(db: SupportSQLiteDatabase) {
+        val defaults = listOf(
+            "com.google.android.calendar" to "CALENDAR",
+            "com.samsung.android.calendar" to "CALENDAR",
+            "com.oneplus.calendar" to "CALENDAR",
+            "com.android.calendar" to "CALENDAR",
+            "com.miui.calendar" to "CALENDAR",
+            "com.coloros.calendar" to "CALENDAR",
+            "com.sonymobile.calendar" to "CALENDAR",
+            "com.xiaomi.calendar" to "CALENDAR",
+            "com.bbk.calendar" to "CALENDAR",
+            "com.coloros.alarmclock" to "CLOCK",
+            "com.google.android.deskclock" to "CLOCK",
+            "com.android.deskclock" to "CLOCK",
+            "com.sec.android.app.clockpackage" to "CLOCK",
+            "com.oneplus.deskclock" to "CLOCK",
+            "com.android.BBKClock" to "CLOCK",
+            "com.lge.clock" to "CLOCK",
+            "com.google.android.apps.messaging" to "SMS",
+            "com.samsung.android.messaging" to "SMS",
+            "com.oneplus.mms" to "SMS",
+            "com.sonyericsson.conversations" to "SMS",
+            "com.android.mms" to "SMS",
+            "com.huawei.ohos.mms" to "SMS",
+        )
+        for ((packageName, appType) in defaults) {
+            db.execSQL(
+                "INSERT OR IGNORE INTO critical_packages (packageName, appType) VALUES (?, ?)",
+                arrayOf(packageName, appType),
+            )
+        }
+    }
 }

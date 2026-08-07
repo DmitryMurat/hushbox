@@ -12,8 +12,9 @@ import androidx.room.TypeConverters
         AppAffinityEntity::class,
         ClassifierWeightsEntity::class,
         AppSettingsEntity::class,
+        CriticalPackageEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -24,4 +25,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun appAffinityDao(): AppAffinityDao
     abstract fun classifierWeightsDao(): ClassifierWeightsDao
     abstract fun appSettingsDao(): AppSettingsDao
+    abstract fun criticalPackageDao(): CriticalPackageDao
 }

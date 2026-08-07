@@ -7,6 +7,8 @@ import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.CriticalPackageDao
+import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -55,6 +57,10 @@ interface NotificationRepository {
     suspend fun clearPinnedPriority(packageName: String)
     fun observeAppSettings(): Flow<List<AppSettingsEntity>>
 
+    /** Жёсткий CRITICAL-оверрайд по пакету (часы/календари/SMS) — см. [CriticalPackageEntity]. */
+    suspend fun isCriticalPackage(packageName: String?): Boolean
+    fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>>
+
     /**
      * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
      * В отличие от [setPinnedPriority] (весь пакет), действует только на это оповещение, но также
@@ -91,6 +97,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val appSettingsDao: AppSettingsDao,
+    private val criticalPackageDao: CriticalPackageDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -166,6 +173,11 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun clearPinnedPriority(packageName: String) = appSettingsDao.clear(packageName)
 
     override fun observeAppSettings(): Flow<List<AppSettingsEntity>> = appSettingsDao.observeAll()
+
+    override suspend fun isCriticalPackage(packageName: String?): Boolean =
+        packageName != null && criticalPackageDao.contains(packageName)
+
+    override fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>> = criticalPackageDao.observeAll()
 
     override suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
         notificationDao.updateCorrectedPriority(notificationId, priority)

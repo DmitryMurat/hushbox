@@ -44,6 +44,7 @@ class NotificationRepositoryImplTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.appSettingsDao(),
+            database.criticalPackageDao(),
         )
     }
 

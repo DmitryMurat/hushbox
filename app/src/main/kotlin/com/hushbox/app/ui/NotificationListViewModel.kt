@@ -55,6 +55,7 @@ private data class EnrichmentContext(
     val weights: ClassifierWeightsEntity,
     val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
     val pinnedByPackage: Map<String, Priority>,
+    val criticalPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
 )
 
@@ -76,11 +77,13 @@ class NotificationListViewModel @Inject constructor(
         repository.observeAffinities(),
         repository.observeAppSettings(),
         repository.observeEvents(),
-    ) { affinities, appSettings, events ->
+        repository.observeCriticalPackages(),
+    ) { affinities, appSettings, events, criticalPackages ->
         EnrichmentContext(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             pinnedByPackage = appSettings.associateBy({ it.packageName }, { it.pinnedPriority }),
+            criticalPackages = criticalPackages.map { it.packageName }.toSet(),
             lastReasonByNotificationId = events
                 .filter { it.reasonCode != null }
                 .groupBy { it.notificationId }
@@ -136,7 +139,7 @@ class NotificationListViewModel @Inject constructor(
         processingStateStore.setEnabled(enabled)
     }
 
-    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления из [com.hushbox.app.notification.CriticalPackages] (часы, календари). */
+    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления из [com.hushbox.app.data.local.CriticalPackageEntity] (часы, календари, SMS). */
     val criticalAppsProcessingEnabled: StateFlow<Boolean> = processingStateStore.criticalAppsProcessingEnabled
 
     fun setCriticalAppsProcessingEnabled(enabled: Boolean) {
@@ -212,7 +215,8 @@ class NotificationListViewModel @Inject constructor(
         // NotificationClassifier.classifyFromScore), а не пересчитан заново по текущим весам:
         // иначе обучение модели на одной ручной коррекции задним числом меняло бы видимый тип
         // у других уже показанных уведомлений, включая уведомления других приложений.
-        val priority = NotificationClassifier.classifyFromScore(features, score, pinnedPriority, correctedPriority, packageName)
+        val isCriticalPackage = packageName in ctx.criticalPackages
+        val priority = NotificationClassifier.classifyFromScore(features, score, pinnedPriority, correctedPriority, isCriticalPackage)
         val originalReasons = if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {

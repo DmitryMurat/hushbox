@@ -54,6 +54,7 @@ class HushboxStatusNotifierTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.appSettingsDao(),
+            database.criticalPackageDao(),
         )
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.

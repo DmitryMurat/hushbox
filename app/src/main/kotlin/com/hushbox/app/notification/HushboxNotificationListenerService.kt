@@ -36,7 +36,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (!processingStateStore.enabled.value) return
-        if (shouldSkipCriticalAppNotification(sbn.packageName, processingStateStore.criticalAppsProcessingEnabled.value)) return
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
         // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
         // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
@@ -60,6 +59,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         applicationScope.launch {
+            val isCriticalPackage = repository.isCriticalPackage(sbn.packageName)
+            if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
+
             val id = repository.upsert(
                 NotificationEntity(
                     notificationKey = sbn.key,
@@ -98,7 +100,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, sbn.packageName)
+            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage)
             repository.updateScore(id, decision.score)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
@@ -217,12 +219,12 @@ internal fun isUnhideable(flags: Int): Boolean =
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
 
 /**
- * Пока пользователь явно не включит переключатель в Настройках, уведомления от часов/календарей
- * ([CriticalPackages]) не должны попадать в Hushbox вообще — не просто скрываться из шторки, как
- * LOW-приоритет, а не сохраняться в БД (см. [decidePostedNotification]).
+ * Пока пользователь явно не включит переключатель в Настройках, уведомления от часов/календарей/SMS
+ * (см. [com.hushbox.app.data.local.CriticalPackageEntity]) не должны попадать в Hushbox вообще — не
+ * просто скрываться из шторки, как LOW-приоритет, а не сохраняться в БД (см. [decidePostedNotification]).
  */
-internal fun shouldSkipCriticalAppNotification(packageName: String?, criticalAppsProcessingEnabled: Boolean): Boolean =
-    CriticalPackages.contains(packageName) && !criticalAppsProcessingEnabled
+internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criticalAppsProcessingEnabled: Boolean): Boolean =
+    isCriticalPackage && !criticalAppsProcessingEnabled
 
 internal data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
 
@@ -237,7 +239,7 @@ internal fun decidePostedNotification(
     weights: ClassifierWeightsEntity,
     affinity: AppAffinityEntity?,
     pinnedPriority: Priority?,
-    packageName: String? = null,
+    isCriticalPackage: Boolean = false,
 ): PostedNotificationDecision {
     val priority = NotificationClassifier.classify(
         features,
@@ -245,7 +247,7 @@ internal fun decidePostedNotification(
         affinity?.score,
         pinnedPriority,
         affinity?.dismissals ?: 0,
-        packageName = packageName,
+        isCriticalPackage = isCriticalPackage,
     )
     val score = NotificationClassifier.score(features, weights, affinity?.score, affinity?.dismissals ?: 0)
     return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)

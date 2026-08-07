@@ -64,6 +64,7 @@ class NotificationListViewModelTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.appSettingsDao(),
+            database.criticalPackageDao(),
         )
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми

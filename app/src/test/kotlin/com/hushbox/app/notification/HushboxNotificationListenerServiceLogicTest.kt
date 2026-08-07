@@ -97,19 +97,18 @@ class HushboxNotificationListenerServiceLogicTest {
 
     @Test
     fun `a critical app's notification is skipped while the switch is off`() {
-        assertTrue(shouldSkipCriticalAppNotification("com.google.android.calendar", criticalAppsProcessingEnabled = false))
-        assertTrue(shouldSkipCriticalAppNotification("com.google.android.deskclock", criticalAppsProcessingEnabled = false))
+        assertTrue(shouldSkipCriticalAppNotification(isCriticalPackage = true, criticalAppsProcessingEnabled = false))
     }
 
     @Test
     fun `a critical app's notification is not skipped once the switch is on`() {
-        assertFalse(shouldSkipCriticalAppNotification("com.google.android.calendar", criticalAppsProcessingEnabled = true))
+        assertFalse(shouldSkipCriticalAppNotification(isCriticalPackage = true, criticalAppsProcessingEnabled = true))
     }
 
     @Test
     fun `a non-critical app's notification is never skipped by this check, regardless of the switch`() {
-        assertFalse(shouldSkipCriticalAppNotification("com.example.other", criticalAppsProcessingEnabled = false))
-        assertFalse(shouldSkipCriticalAppNotification("com.example.other", criticalAppsProcessingEnabled = true))
+        assertFalse(shouldSkipCriticalAppNotification(isCriticalPackage = false, criticalAppsProcessingEnabled = false))
+        assertFalse(shouldSkipCriticalAppNotification(isCriticalPackage = false, criticalAppsProcessingEnabled = true))
     }
 
     @Test

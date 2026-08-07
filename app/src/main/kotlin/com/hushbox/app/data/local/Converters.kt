@@ -1,6 +1,7 @@
 package com.hushbox.app.data.local
 
 import androidx.room.TypeConverter
+import com.hushbox.app.notification.CriticalAppType
 import com.hushbox.app.notification.Priority
 
 class Converters {
@@ -15,4 +16,10 @@ class Converters {
 
     @TypeConverter
     fun toPriority(value: String): Priority = Priority.valueOf(value)
+
+    @TypeConverter
+    fun fromCriticalAppType(value: CriticalAppType): String = value.name
+
+    @TypeConverter
+    fun toCriticalAppType(value: String): CriticalAppType = CriticalAppType.valueOf(value)
 }

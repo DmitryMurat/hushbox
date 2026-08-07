@@ -34,8 +34,9 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
         _enabled.value = value
     }
 
-    // По умолчанию выключено: пока пользователь явно не включит, уведомления от приложений из
-    // CriticalPackages (часы/календари) вообще не должны попадать в Hushbox.
+    // По умолчанию выключено: пока пользователь явно не включит, уведомления от критичных
+    // приложений (часы/календари/SMS, см. data.local.CriticalPackageEntity) вообще не должны
+    // попадать в Hushbox.
     private val _criticalAppsProcessingEnabled =
         MutableStateFlow(prefs.getBoolean(KEY_CRITICAL_APPS_PROCESSING_ENABLED, false))
     val criticalAppsProcessingEnabled: StateFlow<Boolean> = _criticalAppsProcessingEnabled.asStateFlow()

@@ -2,10 +2,13 @@ package com.hushbox.app.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
+import com.hushbox.app.data.local.CriticalPackageDao
 import com.hushbox.app.data.local.Migrations
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
@@ -31,6 +34,16 @@ object DatabaseModule {
             // чтобы сохранённые оповещения переносились, а не терялись.
             .fallbackToDestructiveMigrationFrom(1, 2)
             .addMigrations(*Migrations.ALL)
+            // На свежей установке Room создаёт таблицы сразу по Entity, минуя миграции — поэтому
+            // дефолтные строки critical_packages (см. MIGRATION_8_9) нужно досеять и здесь.
+            .addCallback(
+                object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        Migrations.seedDefaultCriticalPackages(db)
+                    }
+                },
+            )
             .build()
 
     @Provides
@@ -50,4 +63,7 @@ object DatabaseModule {
 
     @Provides
     fun provideAppSettingsDao(db: AppDatabase): AppSettingsDao = db.appSettingsDao()
+
+    @Provides
+    fun provideCriticalPackageDao(db: AppDatabase): CriticalPackageDao = db.criticalPackageDao()
 }

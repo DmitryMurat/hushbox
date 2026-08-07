@@ -113,49 +113,13 @@ class NotificationClassifierTest {
                 features,
                 defaultWeights,
                 affinityScore = 0.0,
-                packageName = "com.google.android.calendar",
-            ),
-        )
-        assertEquals(
-            Priority.CRITICAL,
-            NotificationClassifier.classify(
-                features,
-                defaultWeights,
-                affinityScore = 0.0,
-                packageName = "com.coloros.alarmclock",
-            ),
-        )
-        assertEquals(
-            Priority.CRITICAL,
-            NotificationClassifier.classify(
-                features,
-                defaultWeights,
-                affinityScore = 0.0,
-                packageName = "com.google.android.deskclock",
-            ),
-        )
-        assertEquals(
-            Priority.CRITICAL,
-            NotificationClassifier.classify(
-                features,
-                defaultWeights,
-                affinityScore = 0.0,
-                packageName = "com.android.deskclock",
-            ),
-        )
-        assertEquals(
-            Priority.CRITICAL,
-            NotificationClassifier.classify(
-                features,
-                defaultWeights,
-                affinityScore = 0.0,
-                packageName = "com.sec.android.app.clockpackage",
+                isCriticalPackage = true,
             ),
         )
     }
 
     @Test
-    fun `critical package override does not apply to unrelated packages`() {
+    fun `critical package override does not apply when the flag is false`() {
         val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
 
         assertEquals(
@@ -164,7 +128,7 @@ class NotificationClassifierTest {
                 features,
                 defaultWeights,
                 affinityScore = 0.0,
-                packageName = "com.example.other",
+                isCriticalPackage = false,
             ),
         )
     }
@@ -182,7 +146,7 @@ class NotificationClassifierTest {
                 defaultWeights,
                 affinityScore = null,
                 pinnedPriority = Priority.LOW,
-                packageName = "com.google.android.calendar",
+                isCriticalPackage = true,
             ),
         )
     }

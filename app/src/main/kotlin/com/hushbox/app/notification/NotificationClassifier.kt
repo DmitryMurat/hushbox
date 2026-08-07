@@ -14,8 +14,9 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
  * следующим и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в
  * `NotificationRepository.recordEventForKey` продолжает обучаться на реальных open/dismiss как обычно.
  *
- * `hasSensitiveKeyword` / [CriticalPackages] — жёсткие оверрайды в CRITICAL **вне обучаемой
- * модели**: коды подтверждения и события календаря/будильника не должны пропадать из-за
+ * `hasSensitiveKeyword` / `isCriticalPackage` (см. [com.hushbox.app.data.local.CriticalPackageEntity])
+ * — жёсткие оверрайды в CRITICAL **вне обучаемой модели**: коды подтверждения и события
+ * календаря/будильника/SMS не должны пропадать из-за
  * персонализации, даже если пользователь массово смахивает уведомления этого приложения. Иначе —
  * [OnlineLogisticRegression.predict]
  * по текущим весам, порог 0.5 → IMPORTANT/LOW. Дефолтные веса ([ClassifierWeightsEntity.DEFAULT])
@@ -43,12 +44,12 @@ object NotificationClassifier {
         pinnedPriority: Priority? = null,
         dismissals: Int = 0,
         correctedPriority: Priority? = null,
-        packageName: String? = null,
+        isCriticalPackage: Boolean = false,
     ): Priority {
         if (correctedPriority != null) return correctedPriority
         if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
-        if (CriticalPackages.contains(packageName)) return Priority.CRITICAL
+        if (isCriticalPackage) return Priority.CRITICAL
 
         val score = score(features, weights, affinityScore, dismissals)
         return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
@@ -75,12 +76,12 @@ object NotificationClassifier {
         score: Double?,
         pinnedPriority: Priority? = null,
         correctedPriority: Priority? = null,
-        packageName: String? = null,
+        isCriticalPackage: Boolean = false,
     ): Priority {
         if (correctedPriority != null) return correctedPriority
         if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
-        if (CriticalPackages.contains(packageName)) return Priority.CRITICAL
+        if (isCriticalPackage) return Priority.CRITICAL
 
         // score == null — переходное состояние сразу после upsert/saveFeatures, до того как
         // decidePostedNotification успел посчитать и сохранить скор; IMPORTANT — тот же
@@ -91,7 +92,7 @@ object NotificationClassifier {
     /**
      * Вес классификатора (вероятность "важно" по [OnlineLogisticRegression]) — в отличие от
      * [classify], всегда считается по модели, независимо от жёстких оверрайдов (ручная коррекция,
-     * pinned, sensitive keyword, CriticalPackages). Используется, когда нужно именно число, а не
+     * pinned, sensitive keyword, isCriticalPackage). Используется, когда нужно именно число, а не
      * итоговый Priority — например, для отображения "веса" на экране отладки.
      */
     fun score(
