@@ -46,6 +46,9 @@ interface NotificationRepository {
 
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
+
+    /** Batch-версия [getFeatures] — избегает N+1 запросов при обогащении списка уведомлений. */
+    suspend fun getFeatures(notificationIds: List<Long>): Map<Long, NotificationFeatureEntity>
     suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity?
     fun observeAffinities(): Flow<List<AppAffinityEntity>>
     suspend fun getWeights(): ClassifierWeightsEntity
@@ -167,6 +170,9 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity? =
         notificationFeatureDao.findFor(notificationId)
+
+    override suspend fun getFeatures(notificationIds: List<Long>): Map<Long, NotificationFeatureEntity> =
+        notificationFeatureDao.findFor(notificationIds).associateBy { it.notificationId }
 
     override suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity? =
         appAffinityDao.find(packageName, channelId)

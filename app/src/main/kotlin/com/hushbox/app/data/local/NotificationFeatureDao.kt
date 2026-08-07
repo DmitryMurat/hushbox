@@ -14,6 +14,10 @@ interface NotificationFeatureDao {
     @Query("SELECT * FROM notification_features WHERE notificationId = :notificationId")
     suspend fun findFor(notificationId: Long): NotificationFeatureEntity?
 
+    /** Batch-версия [findFor] — избегает N+1 запросов при обогащении списка уведомлений признаками. */
+    @Query("SELECT * FROM notification_features WHERE notificationId IN (:notificationIds)")
+    suspend fun findFor(notificationIds: List<Long>): List<NotificationFeatureEntity>
+
     @Query("DELETE FROM notification_features")
     suspend fun deleteAll()
 

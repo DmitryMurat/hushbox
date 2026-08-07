@@ -15,6 +15,7 @@ import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
@@ -133,9 +134,9 @@ class NotificationListViewModel @Inject constructor(
         enrichmentContext,
     ) { list, ctx ->
         val since = System.currentTimeMillis() - RECENT_WINDOW_MS
-        list
-            .filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
-            .map { it.toListItem(ctx) }
+        val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
+        val featuresById = repository.getFeatures(filtered.map { it.id })
+        filtered.map { it.toListItem(ctx, featuresById[it.id]) }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -144,9 +145,9 @@ class NotificationListViewModel @Inject constructor(
         repository.observeAll(),
         enrichmentContext,
     ) { list, ctx ->
-        list
-            .filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
-            .map { it.toListItem(ctx) }
+        val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+        val featuresById = repository.getFeatures(filtered.map { it.id })
+        filtered.map { it.toListItem(ctx, featuresById[it.id]) }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -226,11 +227,15 @@ class NotificationListViewModel @Inject constructor(
         historyFilter.value = historyFilter.value.copy(packageName = packageName)
     }
 
-    private suspend fun NotificationEntity.toListItem(ctx: EnrichmentContext): NotificationListItem {
+    /** Версия для постраничной [historyItems] — Paging грузит и мапит элементы по одному, поэтому
+     * batch-запрос признаков (см. основной [toListItem]) здесь недоступен. */
+    private suspend fun NotificationEntity.toListItem(ctx: EnrichmentContext): NotificationListItem =
+        toListItem(ctx, repository.getFeatures(id))
+
+    private fun NotificationEntity.toListItem(ctx: EnrichmentContext, features: NotificationFeatureEntity?): NotificationListItem {
         val weights = ctx.weights
         val pinnedPriority = ctx.pinnedByPackage[packageName]
         val removalReasonLabel = removalReasonName(ctx.lastReasonByNotificationId[id])
-        val features = repository.getFeatures(id)
         val appCategory = AppCategoryResolver.resolve(context, packageName)
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val affinity = ctx.affinityByKey[packageName to channelId]
