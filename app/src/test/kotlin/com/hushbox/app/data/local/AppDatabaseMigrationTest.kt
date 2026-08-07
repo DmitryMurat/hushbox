@@ -52,6 +52,41 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 10 to 11 pulls wChannelImportance halfway toward the default, leaves other weights untouched`() {
+        val dbV10 = helper.createDatabase(TEST_DB, 10)
+        // Смоделированный сильный дрейф от прошлых ручных коррекций под старой единой скоростью обучения.
+        dbV10.execSQL(
+            """
+            INSERT INTO classifier_weights (id, wBias, wChannelImportance, wCategoryPrior, wAffinity, updatedAt)
+            VALUES (0, -1.0, -6.0, 1.0, 0.3, 1000)
+            """.trimIndent(),
+        )
+        dbV10.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 11, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT wBias, wChannelImportance, wCategoryPrior, wAffinity FROM classifier_weights WHERE id = 0")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(-1.0, cursor.getDouble(0), 0.0001)
+            // wChannelImportance: -6.0 наполовину к дефолту 2.0 -> (-6.0 + 2.0) / 2 = -2.0
+            org.junit.Assert.assertEquals(-2.0, cursor.getDouble(1), 0.0001)
+            org.junit.Assert.assertEquals(1.0, cursor.getDouble(2), 0.0001)
+            org.junit.Assert.assertEquals(0.3, cursor.getDouble(3), 0.0001)
+        } finally {
+            cursor.close()
+        }
+    }
+
+    @Test
+    fun `migration 10 to 11 is a no-op when classifier_weights has no row yet`() {
+        helper.createDatabase(TEST_DB, 10).close()
+
+        // Не должно упасть на пустой синглтон-таблице (например, у пользователя без единой ручной коррекции).
+        helper.runMigrationsAndValidate(TEST_DB, 11, true, *Migrations.ALL)
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

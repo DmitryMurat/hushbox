@@ -115,7 +115,39 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+    /**
+     * Разовое сглаживание накопленного дрейфа `wChannelImportance` при апгрейде с version 10.
+     * До этой версии вес учился с той же скоростью (0.1), что и остальные, и мог сильно уехать от
+     * дефолта под влиянием прошлых ручных коррекций — начиная с этой версии он учится в 5 раз
+     * медленнее ([OnlineLogisticRegression]), поэтому такой унаследованный дрейф без разовой
+     * коррекции застревал бы надолго. Стягиваем ровно наполовину к дефолту, а не сбрасываем
+     * целиком — часть уже накопленной персонализации всё ещё имеет право быть услышанной.
+     * Таблица `classifier_weights` — синглтон (0 или 1 строка), UPDATE на пустой таблице безвреден.
+     */
+    val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                UPDATE classifier_weights
+                SET wChannelImportance = wChannelImportance * (1 - $WEIGHT_DECAY_TOWARD_DEFAULT)
+                    + ${ClassifierWeightsEntity.DEFAULT.wChannelImportance} * $WEIGHT_DECAY_TOWARD_DEFAULT
+                """.trimIndent(),
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+        MIGRATION_6_7,
+        MIGRATION_7_8,
+        MIGRATION_8_9,
+        MIGRATION_9_10,
+        MIGRATION_10_11,
+    )
+
+    private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
 
     /**
      * Дефолтные строки `critical_packages`. Используется дважды: из [MIGRATION_8_9] (апгрейд с
