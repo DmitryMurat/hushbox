@@ -125,5 +125,5 @@
     <string name="channel_status_description">Постоянная сводка по количеству непрочитанных уведомлений</string>
     <string name="status_hidden_today">Сегодня скрыто %1$d уведомлений</string>
     <string name="status_tap_to_see_new">Нажмите, чтобы увидеть %1$d новых</string>
-    <string name="status_notification_title">Hushbox activated</string>
+    <string name="status_notification_title">Чёткий фокус активен</string>
 </resources>
