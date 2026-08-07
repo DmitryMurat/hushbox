@@ -1,0 +1,237 @@
+package com.hushbox.app.ui
+
+import android.app.Activity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.hushbox.app.R
+import com.hushbox.app.notification.LANGUAGE_EN
+import com.hushbox.app.notification.LANGUAGE_RU
+
+/** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.SETTINGS]). */
+@Composable
+fun SettingsScreen(
+    viewModel: NotificationListViewModel,
+    onMenuClick: () -> Unit,
+) {
+    val autostartEnabled by viewModel.autostartEnabled.collectAsState()
+    val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
+    val whitelistProcessingEnabled by viewModel.whitelistProcessingEnabled.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val activity = LocalContext.current as? Activity
+    var showClearDataConfirm by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+
+    ScreenScaffold(title = stringResource(R.string.screen_settings), onMenuClick = onMenuClick) { paddingValues ->
+        Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showLanguageDialog = true }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_language_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = if (appLanguage == LANGUAGE_RU) {
+                        stringResource(R.string.language_russian)
+                    } else {
+                        stringResource(R.string.language_english)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_autostart_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_autostart_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Switch(
+                    checked = autostartEnabled,
+                    onCheckedChange = { viewModel.setAutostartEnabled(it) },
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_critical_apps_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_critical_apps_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Switch(
+                    checked = criticalAppsProcessingEnabled,
+                    onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_whitelist_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_whitelist_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Switch(
+                    checked = whitelistProcessingEnabled,
+                    onCheckedChange = { viewModel.setWhitelistProcessingEnabled(it) },
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showClearDataConfirm = true }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_clear_data_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.settings_clear_data_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+    }
+
+    if (showClearDataConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearDataConfirm = false },
+            title = { Text(stringResource(R.string.dialog_clear_data_title)) },
+            text = {
+                Text(stringResource(R.string.dialog_clear_data_text))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearAllData()
+                        showClearDataConfirm = false
+                    },
+                ) {
+                    Text(stringResource(R.string.action_clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDataConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(stringResource(R.string.settings_language_title)) },
+            text = {
+                Column {
+                    listOf(
+                        LANGUAGE_EN to R.string.language_english,
+                        LANGUAGE_RU to R.string.language_russian,
+                    ).forEach { (language, labelRes) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showLanguageDialog = false
+                                    if (language != appLanguage) {
+                                        viewModel.setAppLanguage(language)
+                                        activity?.recreate()
+                                    }
+                                },
+                        ) {
+                            RadioButton(
+                                selected = appLanguage == language,
+                                onClick = {
+                                    showLanguageDialog = false
+                                    if (language != appLanguage) {
+                                        viewModel.setAppLanguage(language)
+                                        activity?.recreate()
+                                    }
+                                },
+                            )
+                            Text(stringResource(labelRes))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}

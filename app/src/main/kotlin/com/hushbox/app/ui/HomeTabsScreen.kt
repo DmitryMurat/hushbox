@@ -1,0 +1,127 @@
+package com.hushbox.app.ui
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import com.hushbox.app.R
+import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.launch
+
+private data class MainTab(val priority: Priority, val labelRes: Int, val icon: ImageVector)
+
+private val TABS = listOf(
+    MainTab(Priority.CRITICAL, R.string.tab_critical, Icons.Filled.Star),
+    MainTab(Priority.IMPORTANT, R.string.tab_important, Icons.Filled.Inbox),
+    MainTab(Priority.LOW, R.string.tab_low, Icons.Filled.Archive),
+    MainTab(Priority.SYSTEM, R.string.tab_system, Icons.Filled.Shield),
+)
+
+/**
+ * Экран «Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.MAIN]): 4 вкладки,
+ * каждая показывает уведомления, отфильтрованные по приоритету.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeTabsScreen(
+    viewModel: NotificationListViewModel,
+    initialPriority: Priority?,
+    onMenuClick: () -> Unit,
+    onCreateRule: (NotificationListItem) -> Unit,
+) {
+    val initialPage = remember(initialPriority) {
+        initialPriority?.let { priority -> TABS.indexOfFirst { it.priority == priority } }?.takeIf { it >= 0 } ?: 0
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
+    val coroutineScope = rememberCoroutineScope()
+    // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
+    // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
+    var showAll by remember { mutableStateOf(false) }
+    val notifications by viewModel.notifications.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.screen_main)) },
+                navigationIcon = {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.markAllRead(TABS[pagerState.currentPage].priority) }) {
+                        Icon(Icons.Filled.DoneAll, contentDescription = stringResource(R.string.cd_mark_all_read))
+                    }
+                    IconButton(onClick = { showAll = !showAll }) {
+                        Icon(
+                            if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
+                            contentDescription = if (showAll) stringResource(R.string.cd_show_unread_only) else stringResource(R.string.cd_show_all),
+                        )
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                TABS.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        selected = index == pagerState.currentPage,
+                        onClick = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                        },
+                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                        label = { Text(stringResource(tab.labelRes)) },
+                    )
+                }
+            }
+        },
+    ) { paddingValues ->
+        HorizontalPager(
+            state = pagerState,
+            // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
+            // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
+            beyondViewportPageCount = 1,
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize(),
+        ) { page ->
+            TabNotificationScreen(
+                priority = TABS[page].priority,
+                items = notifications,
+                showAll = showAll,
+                onCardClick = { item -> viewModel.markRead(item) },
+                onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
+                onRevert = { item -> viewModel.revertCorrection(item) },
+                onDelete = { item -> viewModel.delete(item) },
+                onCreateRule = onCreateRule,
+            )
+        }
+    }
+}

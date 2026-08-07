@@ -91,6 +91,8 @@ dependencies {
 
     implementation(libs.androidx.work.runtime.ktx)
 
+    implementation(libs.androidx.navigation.compose)
+
     implementation(libs.vico.compose.m3)
 
     testImplementation(libs.junit)

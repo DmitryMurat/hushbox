@@ -1,52 +1,30 @@
 package com.hushbox.app.ui
 
-import android.app.Activity
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -58,77 +36,67 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.notification.LANGUAGE_EN
-import com.hushbox.app.notification.LANGUAGE_RU
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.ui.nav.HushboxDestinations
 import kotlinx.coroutines.launch
-
-private data class MainTab(val priority: Priority, val labelRes: Int, val icon: ImageVector)
-
-private val TABS = listOf(
-    MainTab(Priority.CRITICAL, R.string.tab_critical, Icons.Filled.Star),
-    MainTab(Priority.IMPORTANT, R.string.tab_important, Icons.Filled.Inbox),
-    MainTab(Priority.LOW, R.string.tab_low, Icons.Filled.Archive),
-    MainTab(Priority.SYSTEM, R.string.tab_system, Icons.Filled.Shield),
-)
-
-/** Экраны, доступные из выезжающего бокового меню. */
-private enum class Screen { MAIN, EVENT_STATS, APP_RULES, HISTORY, SETTINGS, DEBUG }
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 @Composable
-private fun screenLabel(screen: Screen): String = when (screen) {
-    Screen.MAIN -> stringResource(R.string.screen_main)
-    Screen.EVENT_STATS -> stringResource(R.string.screen_event_stats)
-    Screen.APP_RULES -> stringResource(R.string.screen_app_rules)
-    Screen.HISTORY -> stringResource(R.string.screen_history)
-    Screen.SETTINGS -> stringResource(R.string.screen_settings)
-    Screen.DEBUG -> stringResource(R.string.screen_debug)
+private fun screenLabel(route: String): String = when (route) {
+    HushboxDestinations.MAIN -> stringResource(R.string.screen_main)
+    HushboxDestinations.EVENT_STATS -> stringResource(R.string.screen_event_stats)
+    HushboxDestinations.APP_RULES -> stringResource(R.string.screen_app_rules)
+    HushboxDestinations.HISTORY -> stringResource(R.string.screen_history)
+    HushboxDestinations.SETTINGS -> stringResource(R.string.screen_settings)
+    HushboxDestinations.DEBUG -> stringResource(R.string.screen_debug)
+    else -> ""
 }
 
-/** Навигационный каркас Фазы 4: 3 вкладки, каждая показывает уведомления, отфильтрованные по приоритету. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Навигационный каркас Фазы 4: боковое меню + Navigation-Compose поверх экранов, каждый из
+ * которых — либо главный список с вкладками по приоритету, либо один из вспомогательных экранов. */
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
     initialPriority: Priority? = null,
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
-    val initialPage = remember(initialPriority) {
-        initialPriority?.let { priority -> TABS.indexOfFirst { it.priority == priority } }?.takeIf { it >= 0 } ?: 0
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
+    val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
-    val selectedTab = TABS[pagerState.currentPage]
-    var currentScreen by rememberSaveable { mutableStateOf(Screen.MAIN) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
-    // полный список, включая уже прочитанные — общий для всех трёх вкладок.
-    var showAll by remember { mutableStateOf(false) }
     val processingEnabled by viewModel.processingEnabled.collectAsState()
-    val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
-    val whitelistProcessingEnabled by viewModel.whitelistProcessingEnabled.collectAsState()
-    val autostartEnabled by viewModel.autostartEnabled.collectAsState()
-    val appLanguage by viewModel.appLanguage.collectAsState()
-    val activity = LocalContext.current as? Activity
-    var showDisableConfirm by remember { mutableStateOf(false) }
-    var showClearDataConfirm by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showDisableConfirm by rememberSaveable { mutableStateOf(false) }
     var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
 
-    // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
-    // возврата на главный экран — currentScreen не участвует в системном back stack сам по себе.
-    BackHandler(enabled = currentScreen != Screen.MAIN) { currentScreen = Screen.MAIN }
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentBackStackEntry?.destination?.route
+
+    fun navigateFromDrawer(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+            launchSingleTop = true
+        }
+        coroutineScope.launch { drawerState.close() }
+    }
+
+    fun openRuleFor(item: NotificationListItem) {
+        rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+        navController.navigate(HushboxDestinations.APP_RULES) {
+            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
 
     // BoxWithConstraints — чтобы знать ширину экрана и положить оверлей закрытия по тапу
     // (см. ниже) точно в область справа от бокового меню, а не поверх него самого.
@@ -160,80 +128,62 @@ fun MainScreen(
                     )
                 }
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(Screen.MAIN)) },
+                    label = { Text(screenLabel(HushboxDestinations.MAIN)) },
                     icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
-                    selected = currentScreen == Screen.MAIN,
-                    onClick = {
-                        currentScreen = Screen.MAIN
-                        coroutineScope.launch { drawerState.close() }
-                    },
+                    selected = currentRoute == HushboxDestinations.MAIN,
+                    onClick = { navigateFromDrawer(HushboxDestinations.MAIN) },
                 )
                 // Пункт "Статистика" скрыт из меню (экран и логика остаются нетронутыми).
                 // NavigationDrawerItem(
-                //     label = { Text(screenLabel(Screen.EVENT_STATS)) },
+                //     label = { Text(screenLabel(HushboxDestinations.EVENT_STATS)) },
                 //     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
-                //     selected = currentScreen == Screen.EVENT_STATS,
-                //     onClick = {
-                //         currentScreen = Screen.EVENT_STATS
-                //         coroutineScope.launch { drawerState.close() }
-                //     },
+                //     selected = currentRoute == HushboxDestinations.EVENT_STATS,
+                //     onClick = { navigateFromDrawer(HushboxDestinations.EVENT_STATS) },
                 // )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(Screen.APP_RULES)) },
+                    label = { Text(screenLabel(HushboxDestinations.APP_RULES)) },
                     icon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
-                    selected = currentScreen == Screen.APP_RULES,
-                    onClick = {
-                        currentScreen = Screen.APP_RULES
-                        coroutineScope.launch { drawerState.close() }
-                    },
+                    selected = currentRoute == HushboxDestinations.APP_RULES,
+                    onClick = { navigateFromDrawer(HushboxDestinations.APP_RULES) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(Screen.HISTORY)) },
+                    label = { Text(screenLabel(HushboxDestinations.HISTORY)) },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
-                    selected = currentScreen == Screen.HISTORY,
-                    onClick = {
-                        currentScreen = Screen.HISTORY
-                        coroutineScope.launch { drawerState.close() }
-                    },
+                    selected = currentRoute == HushboxDestinations.HISTORY,
+                    onClick = { navigateFromDrawer(HushboxDestinations.HISTORY) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(Screen.SETTINGS)) },
+                    label = { Text(screenLabel(HushboxDestinations.SETTINGS)) },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    selected = currentScreen == Screen.SETTINGS,
-                    onClick = {
-                        currentScreen = Screen.SETTINGS
-                        coroutineScope.launch { drawerState.close() }
-                    },
+                    selected = currentRoute == HushboxDestinations.SETTINGS,
+                    onClick = { navigateFromDrawer(HushboxDestinations.SETTINGS) },
                 )
                 // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
                 // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
                 if (BuildConfig.DEBUG) {
                     NavigationDrawerItem(
-                        label = { Text(screenLabel(Screen.DEBUG)) },
+                        label = { Text(screenLabel(HushboxDestinations.DEBUG)) },
                         icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
-                        selected = currentScreen == Screen.DEBUG,
-                        onClick = {
-                            currentScreen = Screen.DEBUG
-                            coroutineScope.launch { drawerState.close() }
-                        },
+                        selected = currentRoute == HushboxDestinations.DEBUG,
+                        onClick = { navigateFromDrawer(HushboxDestinations.DEBUG) },
                     )
                 }
             }
         },
     ) {
-        when (currentScreen) {
-            Screen.EVENT_STATS -> {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(screenLabel(Screen.EVENT_STATS)) },
-                            navigationIcon = {
-                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
-                                }
-                            },
-                        )
-                    },
+        NavHost(navController = navController, startDestination = HushboxDestinations.MAIN) {
+            composable(HushboxDestinations.MAIN) {
+                HomeTabsScreen(
+                    viewModel = viewModel,
+                    initialPriority = initialPriority,
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    onCreateRule = { item -> openRuleFor(item) },
+                )
+            }
+            composable(HushboxDestinations.EVENT_STATS) {
+                ScreenScaffold(
+                    title = screenLabel(HushboxDestinations.EVENT_STATS),
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
                     Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                         Text(
@@ -243,18 +193,10 @@ fun MainScreen(
                     }
                 }
             }
-            Screen.APP_RULES -> {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(screenLabel(Screen.APP_RULES)) },
-                            navigationIcon = {
-                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
-                                }
-                            },
-                        )
-                    },
+            composable(HushboxDestinations.APP_RULES) {
+                ScreenScaffold(
+                    title = screenLabel(HushboxDestinations.APP_RULES),
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
                     RulesScreen(
                         modifier = Modifier.padding(paddingValues),
@@ -263,246 +205,29 @@ fun MainScreen(
                     )
                 }
             }
-            Screen.HISTORY -> {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(screenLabel(Screen.HISTORY)) },
-                            navigationIcon = {
-                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
-                                }
-                            },
-                        )
-                    },
+            composable(HushboxDestinations.HISTORY) {
+                ScreenScaffold(
+                    title = screenLabel(HushboxDestinations.HISTORY),
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
                     NotificationHistoryScreen(
                         modifier = Modifier.padding(paddingValues),
-                        onCreateRule = { item ->
-                            rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-                            currentScreen = Screen.APP_RULES
-                        },
+                        onCreateRule = { item -> openRuleFor(item) },
                     )
                 }
             }
-            Screen.SETTINGS -> {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(screenLabel(Screen.SETTINGS)) },
-                            navigationIcon = {
-                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
-                                }
-                            },
-                        )
-                    },
-                ) { paddingValues ->
-                    Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showLanguageDialog = true }
-                                .padding(16.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_language_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = if (appLanguage == LANGUAGE_RU) {
-                                    stringResource(R.string.language_russian)
-                                } else {
-                                    stringResource(R.string.language_english)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 16.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_autostart_title),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_autostart_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                            Switch(
-                                checked = autostartEnabled,
-                                onCheckedChange = { viewModel.setAutostartEnabled(it) },
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 16.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_critical_apps_title),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_critical_apps_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                            Switch(
-                                checked = criticalAppsProcessingEnabled,
-                                onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 16.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_whitelist_title),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_whitelist_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                            Switch(
-                                checked = whitelistProcessingEnabled,
-                                onCheckedChange = { viewModel.setWhitelistProcessingEnabled(it) },
-                            )
-                        }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showClearDataConfirm = true }
-                                .padding(16.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_clear_data_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_clear_data_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
-                }
+            composable(HushboxDestinations.SETTINGS) {
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                )
             }
-            Screen.DEBUG -> {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(screenLabel(Screen.DEBUG)) },
-                            navigationIcon = {
-                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
-                                }
-                            },
-                        )
-                    },
+            composable(HushboxDestinations.DEBUG) {
+                ScreenScaffold(
+                    title = screenLabel(HushboxDestinations.DEBUG),
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
                     NotificationListScreen(modifier = Modifier.padding(paddingValues))
-                }
-            }
-            Screen.MAIN -> {
-                // Читаем здесь, а не в начале MainScreen: поток обновляется на каждое входящее
-                // уведомление, и чтение на верхнем уровне перезапускало бы рекомпозицию всего
-                // экрана целиком (включая боковое меню), из-за чего тап по пункту меню иногда
-                // не срабатывал с первого раза.
-                val notifications by viewModel.notifications.collectAsState()
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(screenLabel(Screen.MAIN)) },
-                            navigationIcon = {
-                                IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { viewModel.markAllRead(selectedTab.priority) }) {
-                                    Icon(Icons.Filled.DoneAll, contentDescription = stringResource(R.string.cd_mark_all_read))
-                                }
-                                IconButton(onClick = { showAll = !showAll }) {
-                                    Icon(
-                                        if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
-                                        contentDescription = if (showAll) stringResource(R.string.cd_show_unread_only) else stringResource(R.string.cd_show_all),
-                                    )
-                                }
-                            },
-                        )
-                    },
-                    bottomBar = {
-                        NavigationBar {
-                            TABS.forEachIndexed { index, tab ->
-                                NavigationBarItem(
-                                    selected = index == pagerState.currentPage,
-                                    onClick = {
-                                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                                    },
-                                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                    label = { Text(stringResource(tab.labelRes)) },
-                                )
-                            }
-                        }
-                    },
-                ) { paddingValues ->
-                    HorizontalPager(
-                        state = pagerState,
-                        // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
-                        // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
-                        beyondViewportPageCount = 1,
-                        modifier = Modifier
-                            .padding(paddingValues)
-                            .fillMaxSize(),
-                    ) { page ->
-                        TabNotificationScreen(
-                            priority = TABS[page].priority,
-                            items = notifications,
-                            showAll = showAll,
-                            onCardClick = { item ->
-                                viewModel.markRead(item)
-                            },
-                            onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
-                            onRevert = { item -> viewModel.revertCorrection(item) },
-                            onDelete = { item -> viewModel.delete(item) },
-                            onCreateRule = { item ->
-                                rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-                                currentScreen = Screen.APP_RULES
-                            },
-                        )
-                    }
                 }
             }
         }
@@ -548,76 +273,6 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDisableConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
-    if (showClearDataConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearDataConfirm = false },
-            title = { Text(stringResource(R.string.dialog_clear_data_title)) },
-            text = {
-                Text(stringResource(R.string.dialog_clear_data_text))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.clearAllData()
-                        showClearDataConfirm = false
-                    },
-                ) {
-                    Text(stringResource(R.string.action_clear))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDataConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
-    if (showLanguageDialog) {
-        AlertDialog(
-            onDismissRequest = { showLanguageDialog = false },
-            title = { Text(stringResource(R.string.settings_language_title)) },
-            text = {
-                Column {
-                    listOf(
-                        LANGUAGE_EN to R.string.language_english,
-                        LANGUAGE_RU to R.string.language_russian,
-                    ).forEach { (language, labelRes) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showLanguageDialog = false
-                                    if (language != appLanguage) {
-                                        viewModel.setAppLanguage(language)
-                                        activity?.recreate()
-                                    }
-                                },
-                        ) {
-                            RadioButton(
-                                selected = appLanguage == language,
-                                onClick = {
-                                    showLanguageDialog = false
-                                    if (language != appLanguage) {
-                                        viewModel.setAppLanguage(language)
-                                        activity?.recreate()
-                                    }
-                                },
-                            )
-                            Text(stringResource(labelRes))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLanguageDialog = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
