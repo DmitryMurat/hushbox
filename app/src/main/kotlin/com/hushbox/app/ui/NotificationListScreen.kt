@@ -47,6 +47,13 @@ fun NotificationListScreen(
         NotificationFeedViewModel.filterDebugNotifications(notifications, query, selectedPackage)
     }
 
+    rememberFilterScrollReset(
+        listState = listState,
+        query = query,
+        selectedPackage = selectedPackage,
+        itemCount = { filteredNotifications.size },
+    )
+
     Column(modifier = modifier.fillMaxSize()) {
         NotificationFilterBar(
             query = query,
@@ -54,7 +61,6 @@ fun NotificationListScreen(
             availableApps = distinctPackages,
             selectedPackage = selectedPackage,
             onPackageSelected = { selectedPackage = it },
-            listState = listState,
         )
 
         Surface(modifier = Modifier.fillMaxSize()) {

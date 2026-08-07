@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -64,7 +63,6 @@ internal fun NotificationFilterBar(
     availableApps: List<String>,
     selectedPackage: String?,
     onPackageSelected: (String?) -> Unit,
-    listState: LazyListState,
 ) {
     var checkedPackage by remember { mutableStateOf<String?>(selectedPackage) }
     var appMenuExpanded by remember { mutableStateOf(false) }
@@ -86,12 +84,7 @@ internal fun NotificationFilterBar(
         val searchInteractionSource = remember { MutableInteractionSource() }
         BasicTextField(
             value = query,
-            onValueChange = { newValue ->
-                if (newValue.isEmpty() && query.isNotEmpty()) {
-                    coroutineScope.launch { listState.scrollToItem(0) }
-                }
-                onQueryChange(newValue)
-            },
+            onValueChange = { newValue -> onQueryChange(newValue) },
             modifier = Modifier.weight(1f).height(40.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
             singleLine = true,
@@ -112,10 +105,7 @@ internal fun NotificationFilterBar(
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(
-                                onClick = {
-                                    onQueryChange("")
-                                    coroutineScope.launch { listState.scrollToItem(0) }
-                                },
+                                onClick = { onQueryChange("") },
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
@@ -224,7 +214,6 @@ internal fun NotificationFilterBar(
                                 onClick = {
                                     checkedPackage = null
                                     onPackageSelected(null)
-                                    coroutineScope.launch { listState.scrollToItem(0) }
                                     closeSheet()
                                 },
                             ) {
