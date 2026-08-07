@@ -296,10 +296,21 @@ private fun RuleFormSheet(
     var selectedChannel by remember { mutableStateOf(initial?.channelId) }
     var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
+    var isDuplicate by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedPackage) {
         val packageName = selectedPackage
         seenChannels = if (packageName != null) viewModel.channelsFor(packageName) else emptyList()
+    }
+
+    LaunchedEffect(selectedPackage, selectedChannel) {
+        val packageName = selectedPackage
+        val channelId = selectedChannel
+        isDuplicate = if (packageName != null && channelId != null) {
+            viewModel.isDuplicate(original, packageName, channelId)
+        } else {
+            false
+        }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -353,9 +364,18 @@ private fun RuleFormSheet(
                 }
             }
 
+            if (isDuplicate) {
+                Text(
+                    text = stringResource(R.string.rule_duplicate_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+
             Button(
                 onClick = { onSave(selectedPackage!!, selectedChannel!!) },
-                enabled = selectedPackage != null && selectedChannel != null,
+                enabled = selectedPackage != null && selectedChannel != null && !isDuplicate,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {
                 Text(stringResource(R.string.action_save))

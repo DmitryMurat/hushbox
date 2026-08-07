@@ -24,6 +24,12 @@ class RulesViewModel @Inject constructor(
 
     suspend fun channelsFor(packageName: String): List<String> = repository.getChannelsSeenFor(packageName)
 
+    /** Есть ли уже правило с такой парой приложение+канал, отличное от редактируемого (`original`). */
+    suspend fun isDuplicate(original: AppRuleEntity?, packageName: String, channelId: String): Boolean {
+        if (original != null && original.packageName == packageName && original.channelId == channelId) return false
+        return repository.ruleExists(packageName, channelId)
+    }
+
     /**
      * `original` — редактируемое правило (его ключ и `enabled` переносятся на новую запись), либо
      * `null` при создании нового. Если пользователь в форме сменил приложение/канал, старая запись

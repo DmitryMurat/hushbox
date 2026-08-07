@@ -88,6 +88,35 @@ class AppRuleDaoTest {
     }
 
     @Test
+    fun `exists is false when no rule matches the pair`() = runTest {
+        assertFalse(dao.exists("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `exists is true only for an exact packageName plus channelId pair`() = runTest {
+        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
+
+        assertTrue(dao.exists("com.example.app", "messages"))
+        assertFalse(dao.exists("com.example.app", "promo"))
+        assertFalse(dao.exists("com.example.other", "messages"))
+    }
+
+    @Test
+    fun `exists does not treat ALL_CHANNELS_ID as a wildcard`() = runTest {
+        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1L))
+
+        assertTrue(dao.exists("com.example.app", AppRuleEntity.ALL_CHANNELS_ID))
+        assertFalse(dao.exists("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `exists is true for a disabled rule too`() = runTest {
+        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = false, createdAt = 1L))
+
+        assertTrue(dao.exists("com.example.app", "messages"))
+    }
+
+    @Test
     fun `upsert replaces an existing rule for the same key`() = runTest {
         dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
         dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = false, createdAt = 2L))

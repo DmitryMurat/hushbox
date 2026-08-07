@@ -23,6 +23,9 @@ interface AppRuleDao {
     )
     suspend fun matchesEnabled(packageName: String, channelId: String): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM app_rules WHERE packageName = :packageName AND channelId = :channelId)")
+    suspend fun exists(packageName: String, channelId: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: AppRuleEntity)
 

@@ -18,6 +18,9 @@ interface AppRuleRepository {
     /** Совпадает ли (packageName, channelId) с включённым правилом — точным каналом либо «Все каналы». */
     suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean
 
+    /** Существует ли уже правило с точно такой парой (packageName, channelId). */
+    suspend fun ruleExists(packageName: String, channelId: String): Boolean
+
     /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
     fun observeDistinctPackagesForRules(): Flow<List<String>>
 
@@ -43,6 +46,9 @@ class AppRuleRepositoryImpl @Inject constructor(
 
     override suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean =
         packageName != null && appRuleDao.matchesEnabled(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+
+    override suspend fun ruleExists(packageName: String, channelId: String): Boolean =
+        appRuleDao.exists(packageName, channelId)
 
     override fun observeDistinctPackagesForRules(): Flow<List<String>> = notificationDao.observeDistinctPackages()
 

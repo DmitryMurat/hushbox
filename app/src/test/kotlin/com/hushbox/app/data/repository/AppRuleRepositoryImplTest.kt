@@ -83,6 +83,19 @@ class AppRuleRepositoryImplTest {
     }
 
     @Test
+    fun `ruleExists is false when no rule was created`() = runTest {
+        assertTrue(!repository.ruleExists("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `ruleExists is true only for the exact packageName plus channelId pair`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        assertTrue(repository.ruleExists("com.example.app", "messages"))
+        assertTrue(!repository.ruleExists("com.example.app", "promo"))
+    }
+
+    @Test
     fun `getChannelsSeenFor returns distinct channels seen for that package only`() = runTest {
         val messageId = database.notificationDao().upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
         database.notificationFeatureDao().upsert(sampleFeatures(notificationId = messageId, channelId = "messages"))
