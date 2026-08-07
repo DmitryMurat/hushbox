@@ -226,6 +226,7 @@ fun NotificationHistoryScreen(
                                     onClick = {
                                         checkedPackage = null
                                         selectedPackage = null
+                                        coroutineScope.launch { listState.scrollToItem(0) }
                                         closeSheet()
                                     },
                                 ) {
