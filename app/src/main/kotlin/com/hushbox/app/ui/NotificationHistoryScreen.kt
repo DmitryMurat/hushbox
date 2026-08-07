@@ -23,15 +23,14 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -174,37 +173,67 @@ fun NotificationHistoryScreen(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(bottom = 12.dp),
                         )
-                        OutlinedTextField(
-                            value = appSearchQuery,
-                            onValueChange = { appSearchQuery = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            placeholder = { Text("Поиск приложения") },
-                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (appSearchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { appSearchQuery = "" }) {
-                                        Icon(Icons.Filled.Clear, contentDescription = "Очистить поиск")
-                                    }
-                                }
-                            },
-                        )
-                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(vertical = 8.dp)) {
-                            if (selectedPackage != null) {
-                                item(key = "all-apps") {
-                                    AppFilterRow(
-                                        label = "Все приложения",
-                                        packageName = null,
-                                        checked = false,
-                                        onClick = {
-                                            checkedPackage = null
-                                            selectedPackage = null
-                                            closeSheet()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val appSearchInteractionSource = remember { MutableInteractionSource() }
+                            BasicTextField(
+                                value = appSearchQuery,
+                                onValueChange = { appSearchQuery = it },
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
+                                singleLine = true,
+                                interactionSource = appSearchInteractionSource,
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { innerTextField ->
+                                    OutlinedTextFieldDefaults.DecorationBox(
+                                        value = appSearchQuery,
+                                        innerTextField = innerTextField,
+                                        enabled = true,
+                                        singleLine = true,
+                                        visualTransformation = VisualTransformation.None,
+                                        interactionSource = appSearchInteractionSource,
+                                        placeholder = { Text("Поиск приложения", style = MaterialTheme.typography.bodyLarge) },
+                                        leadingIcon = {
+                                            Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        },
+                                        trailingIcon = {
+                                            if (appSearchQuery.isNotEmpty()) {
+                                                IconButton(
+                                                    onClick = { appSearchQuery = "" },
+                                                    modifier = Modifier.size(32.dp),
+                                                ) {
+                                                    Icon(
+                                                        Icons.Filled.Clear,
+                                                        contentDescription = "Очистить поиск",
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
+                                        container = {
+                                            OutlinedTextFieldDefaults.ContainerBox(
+                                                enabled = true,
+                                                isError = false,
+                                                interactionSource = appSearchInteractionSource,
+                                                colors = OutlinedTextFieldDefaults.colors(),
+                                            )
                                         },
                                     )
+                                },
+                            )
+                            if (selectedPackage != null) {
+                                IconButton(
+                                    onClick = {
+                                        checkedPackage = null
+                                        selectedPackage = null
+                                        closeSheet()
+                                    },
+                                ) {
+                                    Icon(Icons.Filled.FilterListOff, contentDescription = "Сбросить фильтр")
                                 }
-                                item(key = "all-apps-divider") { HorizontalDivider() }
                             }
+                        }
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(vertical = 8.dp)) {
                             items(filteredApps, key = { it }) { packageName ->
                                 AppFilterRow(
                                     label = AppIconCache.peekLabel(packageName) ?: packageName,
