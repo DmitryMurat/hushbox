@@ -33,7 +33,7 @@ object DatabaseModule {
             // допустим destructive fallback. Начиная с version = 3 любое
             // изменение схемы обязано сопровождаться Migration в Migrations.kt,
             // чтобы сохранённые оповещения переносились, а не терялись.
-            .fallbackToDestructiveMigrationFrom(1, 2)
+            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2)
             .addMigrations(*Migrations.ALL)
             // На свежей установке Room создаёт таблицы сразу по Entity, минуя миграции — поэтому
             // дефолтные строки critical_packages (см. MIGRATION_8_9) нужно досеять и здесь.

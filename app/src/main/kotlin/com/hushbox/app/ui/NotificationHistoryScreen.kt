@@ -134,7 +134,7 @@ fun NotificationHistoryScreen(
                         },
                         contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
                         container = {
-                            OutlinedTextFieldDefaults.ContainerBox(
+                            OutlinedTextFieldDefaults.Container(
                                 enabled = true,
                                 isError = false,
                                 interactionSource = searchInteractionSource,
@@ -213,7 +213,7 @@ fun NotificationHistoryScreen(
                                         },
                                         contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
                                         container = {
-                                            OutlinedTextFieldDefaults.ContainerBox(
+                                            OutlinedTextFieldDefaults.Container(
                                                 enabled = true,
                                                 isError = false,
                                                 interactionSource = appSearchInteractionSource,

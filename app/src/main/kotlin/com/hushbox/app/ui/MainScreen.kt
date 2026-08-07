@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
@@ -180,7 +180,7 @@ fun MainScreen(
                 // )
                 NavigationDrawerItem(
                     label = { Text(screenLabel(Screen.APP_RULES)) },
-                    icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
+                    icon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
                     selected = currentScreen == Screen.APP_RULES,
                     onClick = {
                         currentScreen = Screen.APP_RULES

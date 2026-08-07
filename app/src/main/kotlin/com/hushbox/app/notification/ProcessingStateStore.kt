@@ -53,7 +53,7 @@ fun wrapContextWithAppLocale(base: Context): Context {
 }
 
 private fun applyLocaleToContext(context: Context, language: String): Context {
-    val locale = Locale(language)
+    val locale = Locale.Builder().setLanguage(language).build()
     val config = Configuration(context.resources.configuration)
     config.setLocale(locale)
     return context.createConfigurationContext(config)

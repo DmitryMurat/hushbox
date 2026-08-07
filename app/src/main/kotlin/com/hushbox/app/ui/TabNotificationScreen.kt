@@ -21,12 +21,12 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -348,7 +348,7 @@ private fun NotificationCard(
                         if (!item.matchesRule) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_create_rule)) },
-                                leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
                                     onCreateRuleClick()
