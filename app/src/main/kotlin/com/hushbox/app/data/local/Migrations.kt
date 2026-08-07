@@ -4,9 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Явные миграции схемы БД начиная с version = 3. Версии 1 и 2 закрыты
- * fallbackToDestructiveMigrationFrom в [com.hushbox.app.di.DatabaseModule] —
- * для них исторические изменения схемы не задокументированы.
+ * Явные миграции схемы БД начиная с version = 3.
  *
  * При любом изменении сущностей в этой БД (добавление/удаление колонки,
  * новая таблица и т.п.) нужно поднять version в AppDatabase и добавить сюда

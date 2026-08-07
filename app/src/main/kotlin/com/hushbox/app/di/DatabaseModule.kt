@@ -29,11 +29,9 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "hushbox.db")
-            // Версии 1-2 не имеют задокументированной истории схемы — для них
-            // допустим destructive fallback. Начиная с version = 3 любое
-            // изменение схемы обязано сопровождаться Migration в Migrations.kt,
-            // чтобы сохранённые оповещения переносились, а не терялись.
-            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2)
+            // Начиная с version = 3 любое изменение схемы обязано сопровождаться
+            // Migration в Migrations.kt, чтобы сохранённые оповещения переносились,
+            // а не терялись.
             .addMigrations(*Migrations.ALL)
             // На свежей установке Room создаёт таблицы сразу по Entity, минуя миграции — поэтому
             // дефолтные строки critical_packages (см. MIGRATION_8_9) нужно досеять и здесь.
