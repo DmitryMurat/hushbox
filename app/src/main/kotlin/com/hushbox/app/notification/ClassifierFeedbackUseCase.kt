@@ -42,7 +42,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
 
         if (features == null) return
         val affinity = appAffinityDao.find(packageName, channelId)
-        val vector = NotificationFeatureVector.from(features, affinity?.score, affinity?.dismissals ?: 0)
+        val vector = NotificationFeatureVector.from(features, affinity?.opens ?: 0, affinity?.dismissals ?: 0)
         val weights = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
         val updatedWeights = OnlineLogisticRegression.update(vector, weights, sgdLabel, timestamp)
         classifierWeightsDao.upsert(updatedWeights)

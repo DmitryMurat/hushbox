@@ -10,25 +10,25 @@ class NotificationFeatureVectorTest {
 
     @Test
     fun `bias is always 1_0`() {
-        val vector = NotificationFeatureVector.from(feature(), affinityScore = null)
+        val vector = NotificationFeatureVector.from(feature())
         assertEquals(1.0, vector.bias, 0.0001)
     }
 
     @Test
     fun `channelImportanceNorm divides by 5, or defaults to 0_5 when unknown`() {
-        val known = NotificationFeatureVector.from(feature(channelImportance = NotificationManager.IMPORTANCE_HIGH), affinityScore = null)
+        val known = NotificationFeatureVector.from(feature(channelImportance = NotificationManager.IMPORTANCE_HIGH))
         assertEquals(0.8, known.channelImportanceNorm, 0.0001)
 
-        val unknown = NotificationFeatureVector.from(feature(channelImportance = null), affinityScore = null)
+        val unknown = NotificationFeatureVector.from(feature(channelImportance = null))
         assertEquals(0.5, unknown.channelImportanceNorm, 0.0001)
     }
 
     @Test
     fun `positive categoryPrior delegates to the shared categoryPrior bucket function`() {
-        val productivity = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY), affinityScore = null)
+        val productivity = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY))
         assertEquals(categoryPrior(ApplicationInfo.CATEGORY_PRODUCTIVITY), productivity.categoryPrior, 0.0001)
 
-        val undefined = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_UNDEFINED), affinityScore = null)
+        val undefined = NotificationFeatureVector.from(feature(appCategory = ApplicationInfo.CATEGORY_UNDEFINED))
         assertEquals(0.0, undefined.categoryPrior, 0.0001)
     }
 
@@ -38,25 +38,23 @@ class NotificationFeatureVectorTest {
         // прятаться из-за категории — нужно накопить несколько смахиваний этого приложения.
         val freshApp = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
-            affinityScore = null,
             dismissals = 0,
         )
         assertEquals(0.0, freshApp.categoryPrior, 0.0001)
 
         val repeatedlyDismissed = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
-            affinityScore = null,
             dismissals = 2,
         )
         assertEquals(categoryPrior(ApplicationInfo.CATEGORY_SOCIAL), repeatedlyDismissed.categoryPrior, 0.0001)
     }
 
     @Test
-    fun `affinityNorm passes through the provided score, or defaults to 0_5 when unknown`() {
-        val known = NotificationFeatureVector.from(feature(), affinityScore = 0.75)
-        assertEquals(0.75, known.affinityNorm, 0.0001)
+    fun `affinityNorm delegates to AffinitySmoothing given the opens+dismissals counts`() {
+        val withHistory = NotificationFeatureVector.from(feature(), opens = 3, dismissals = 1)
+        assertEquals(AffinitySmoothing.smoothedScore(3, 1), withHistory.affinityNorm, 0.0001)
 
-        val unknown = NotificationFeatureVector.from(feature(), affinityScore = null)
+        val unknown = NotificationFeatureVector.from(feature())
         assertEquals(0.5, unknown.affinityNorm, 0.0001)
     }
 

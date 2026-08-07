@@ -20,7 +20,7 @@ class NotificationClassifierTest {
         )
         assertEquals(
             Priority.CRITICAL,
-            NotificationClassifier.classify(features, defaultWeights, affinityScore = 0.0),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0),
         )
     }
 
@@ -88,15 +88,15 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = null),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = null),
         )
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = Priority.IMPORTANT),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = Priority.IMPORTANT),
         )
         assertEquals(
             Priority.CRITICAL,
-            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = Priority.CRITICAL),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = Priority.CRITICAL),
         )
     }
 
@@ -112,7 +112,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = 0.0,
+                opens = 0,
                 isCriticalPackage = true,
             ),
         )
@@ -127,7 +127,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = 0.0,
+                opens = 0,
                 isCriticalPackage = false,
             ),
         )
@@ -144,7 +144,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = null,
+                opens = 0,
                 pinnedPriority = Priority.LOW,
                 isCriticalPackage = true,
             ),
@@ -159,7 +159,7 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, affinityScore = null, pinnedPriority = Priority.LOW),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = Priority.LOW),
         )
     }
 
@@ -172,11 +172,11 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(features, defaultWeights, affinityScore = null),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0),
         )
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, personalizedWeights, affinityScore = null),
+            NotificationClassifier.classify(features, personalizedWeights, opens = 0),
         )
     }
 
@@ -192,7 +192,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = 0.0,
+                opens = 0,
                 matchesRule = true,
             ),
         )
@@ -209,7 +209,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = null,
+                opens = 0,
                 pinnedPriority = Priority.LOW,
                 matchesRule = true,
             ),
@@ -225,7 +225,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = null,
+                opens = 0,
                 correctedPriority = Priority.LOW,
                 matchesRule = true,
             ),
@@ -241,7 +241,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                affinityScore = 0.0,
+                opens = 0,
                 matchesRule = false,
             ),
         )
@@ -254,7 +254,7 @@ class NotificationClassifierTest {
     ): Priority = NotificationClassifier.classify(
         feature(appCategory = appCategory, channelImportance = channelImportance),
         defaultWeights,
-        affinityScore = null,
+        opens = 0,
         dismissals = dismissals,
     )
 

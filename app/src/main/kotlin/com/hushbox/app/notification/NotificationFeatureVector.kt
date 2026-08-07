@@ -21,7 +21,7 @@ data class FeatureVector(
 private const val MIN_DISMISSALS_FOR_NEGATIVE_CATEGORY_PRIOR = 2
 
 object NotificationFeatureVector {
-    fun from(features: NotificationFeatureEntity, affinityScore: Double?, dismissals: Int = 0): FeatureVector {
+    fun from(features: NotificationFeatureEntity, opens: Int = 0, dismissals: Int = 0): FeatureVector {
         val rawCategoryPrior = categoryPrior(features.appCategory)
         val gatedCategoryPrior = if (rawCategoryPrior < 0.0 && dismissals < MIN_DISMISSALS_FOR_NEGATIVE_CATEGORY_PRIOR) {
             0.0
@@ -32,7 +32,7 @@ object NotificationFeatureVector {
             bias = 1.0,
             channelImportanceNorm = features.channelImportance?.let { it / 5.0 } ?: 0.5,
             categoryPrior = gatedCategoryPrior,
-            affinityNorm = affinityScore ?: 0.5,
+            affinityNorm = AffinitySmoothing.smoothedScore(opens, dismissals),
         )
     }
 }

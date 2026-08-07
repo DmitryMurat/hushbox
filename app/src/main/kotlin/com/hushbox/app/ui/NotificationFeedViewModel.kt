@@ -200,6 +200,7 @@ class NotificationFeedViewModel @Inject constructor(
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val affinity = ctx.affinityByKey[packageName to channelId]
         val affinityScore = affinity?.score
+        val opens = affinity?.opens ?: 0
         val dismissals = affinity?.dismissals ?: 0
 
         if (isSystem) {
@@ -244,7 +245,7 @@ class NotificationFeedViewModel @Inject constructor(
             listOf("похоже на код подтверждения/OTP")
         } else {
             // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
-            val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
+            val vector = NotificationFeatureVector.from(features, opens, dismissals)
             Explainability.topReasons(vector, weights)
         }
         val reasons = if (correctedPriority != null) {

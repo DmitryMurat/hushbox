@@ -48,7 +48,7 @@ object NotificationClassifier {
     fun classify(
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
-        affinityScore: Double?,
+        opens: Int = 0,
         pinnedPriority: Priority? = null,
         dismissals: Int = 0,
         correctedPriority: Priority? = null,
@@ -61,7 +61,7 @@ object NotificationClassifier {
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
-        val score = score(features, weights, affinityScore, dismissals)
+        val score = score(features, weights, opens, dismissals)
         return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
     }
 
@@ -110,10 +110,10 @@ object NotificationClassifier {
     fun score(
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
-        affinityScore: Double?,
+        opens: Int = 0,
         dismissals: Int = 0,
     ): Double {
-        val vector = NotificationFeatureVector.from(features, affinityScore, dismissals)
+        val vector = NotificationFeatureVector.from(features, opens, dismissals)
         return OnlineLogisticRegression.predict(vector, weights)
     }
 
@@ -135,13 +135,13 @@ object NotificationClassifier {
         val priority = classify(
             features,
             weights,
-            affinity?.score,
+            affinity?.opens ?: 0,
             pinnedPriority,
             affinity?.dismissals ?: 0,
             isCriticalPackage = isCriticalPackage,
             matchesRule = matchesRule,
         )
-        val score = score(features, weights, affinity?.score, affinity?.dismissals ?: 0)
+        val score = score(features, weights, affinity?.opens ?: 0, affinity?.dismissals ?: 0)
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
     }
 }
