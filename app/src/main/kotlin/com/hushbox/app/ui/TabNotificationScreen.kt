@@ -1,7 +1,5 @@
 package com.hushbox.app.ui
 
-import android.content.Intent
-import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -59,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.hushbox.app.notification.NotificationRedaction
 import com.hushbox.app.notification.Priority
 import kotlin.math.roundToInt
 
@@ -350,20 +347,6 @@ private fun NotificationCard(
                                 onCreateRuleClick()
                             },
                         )
-                        if (NotificationRedaction.isHidden(notification.title, notification.text)) {
-                            DropdownMenuItem(
-                                text = { Text("Запросить разрешение") },
-                                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    // Начиная с Android 15 текст таких уведомлений подменяется системой ещё до
-                                    // доставки в NotificationListenerService (защита OTP-кодов), а разрешение
-                                    // RECEIVE_SENSITIVE_NOTIFICATIONS сторонним приложениям недоступно — ведём
-                                    // на общий экран доступа к уведомлениям, это максимум, что можно предложить.
-                                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                },
-                            )
-                        }
                         val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
                         val wasManuallyMoved = notification.correctedPriority != null
                         val reclassifyText = when {
