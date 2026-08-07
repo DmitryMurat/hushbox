@@ -35,7 +35,6 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -304,32 +303,22 @@ fun MainScreen(
                                 onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { showClearDataConfirm = true }
                                 .padding(16.dp),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 16.dp),
-                            ) {
-                                Text(
-                                    text = "Очистить все обработанные уведомления",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = "Удаляет все уведомления и сводку в шторке, а также сбрасывает " +
-                                        "накопленные веса приложений — классификация начнётся заново",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                            Button(onClick = { showClearDataConfirm = true }) {
-                                Text("Очистить")
-                            }
+                            Text(
+                                text = "Очистить все обработанные уведомления",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = "Удаляет все уведомления и сводку в шторке, а также сбрасывает " +
+                                    "накопленные веса приложений — классификация начнётся заново",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
                         }
                     }
                 }
