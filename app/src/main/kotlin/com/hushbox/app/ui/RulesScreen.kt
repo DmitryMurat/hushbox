@@ -88,6 +88,26 @@ fun RulesScreen(
     var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
     var deleteDialogFor by remember { mutableStateOf<AppRuleEntity?>(null) }
 
+    // Сортировка по названию приложения (сначала) и канала (потом) — оба резолвятся асинхронно
+    // через AppIconCache, поэтому список пересчитывается ещё раз, когда лейблы подгрузятся.
+    val context = LocalContext.current
+    var labelsVersion by remember { mutableStateOf(0) }
+    LaunchedEffect(rules) {
+        rules.map { it.packageName }.distinct().forEach { packageName ->
+            if (AppIconCache.peekLabel(packageName) == null) {
+                AppIconCache.label(context, packageName)
+            }
+        }
+        labelsVersion++
+    }
+    val allChannelsLabel = stringResource(R.string.all_channels)
+    val sortedRules = remember(rules, labelsVersion) {
+        rules.sortedWith(
+            compareBy<AppRuleEntity, String>(String.CASE_INSENSITIVE_ORDER) { AppIconCache.peekLabel(it.packageName) ?: it.packageName }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { channelSortKey(it.channelId, allChannelsLabel) },
+        )
+    }
+
     LaunchedEffect(prefill) {
         if (prefill != null) {
             formTarget = null
@@ -112,7 +132,7 @@ fun RulesScreen(
             }
         },
     ) { paddingValues ->
-        if (rules.isEmpty()) {
+        if (sortedRules.isEmpty()) {
             Box(modifier = Modifier.padding(paddingValues).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(R.string.rules_empty),
@@ -126,7 +146,7 @@ fun RulesScreen(
                 modifier = Modifier.padding(paddingValues).fillMaxSize(),
                 contentPadding = PaddingValues(all = 8.dp),
             ) {
-                items(rules, key = { it.packageName to it.channelId }) { rule ->
+                items(sortedRules, key = { it.packageName to it.channelId }) { rule ->
                     RuleRow(
                         rule = rule,
                         onEdit = {
@@ -250,6 +270,9 @@ private fun RuleRow(
 @Composable
 private fun channelDisplayLabel(channelId: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) stringResource(R.string.all_channels) else channelId
+
+private fun channelSortKey(channelId: String, allChannelsLabel: String): String =
+    if (channelId == AppRuleEntity.ALL_CHANNELS_ID) allChannelsLabel else channelId
 
 /**
  * Форма добавления/редактирования правила. `original` — редактируемая запись (`null` при
