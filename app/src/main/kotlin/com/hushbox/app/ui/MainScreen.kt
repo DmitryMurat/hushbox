@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -61,6 +62,7 @@ private fun screenLabel(route: String): String = when (route) {
     HushboxDestinations.HISTORY -> stringResource(R.string.screen_history)
     HushboxDestinations.SETTINGS -> stringResource(R.string.screen_settings)
     HushboxDestinations.DEBUG -> stringResource(R.string.screen_debug)
+    HushboxDestinations.ABOUT -> stringResource(R.string.screen_about)
     else -> ""
 }
 
@@ -158,6 +160,12 @@ fun MainScreen(
                     selected = currentRoute == HushboxDestinations.SETTINGS,
                     onClick = { navigateFromDrawer(HushboxDestinations.SETTINGS) },
                 )
+                NavigationDrawerItem(
+                    label = { Text(screenLabel(HushboxDestinations.ABOUT)) },
+                    icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                    selected = currentRoute == HushboxDestinations.ABOUT,
+                    onClick = { navigateFromDrawer(HushboxDestinations.ABOUT) },
+                )
                 // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
                 // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
                 if (BuildConfig.DEBUG) {
@@ -228,6 +236,14 @@ fun MainScreen(
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
                     NotificationListScreen(modifier = Modifier.padding(paddingValues))
+                }
+            }
+            composable(HushboxDestinations.ABOUT) {
+                ScreenScaffold(
+                    title = screenLabel(HushboxDestinations.ABOUT),
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                ) { paddingValues ->
+                    AboutScreen(paddingValues = paddingValues)
                 }
             }
         }

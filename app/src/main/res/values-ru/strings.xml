@@ -14,7 +14,14 @@
     <string name="screen_history">История</string>
     <string name="screen_settings">Настройки</string>
     <string name="screen_debug">Отладка</string>
+    <string name="screen_about">О приложении</string>
     <string name="screen_in_development">Экран в разработке</string>
+
+    <!-- Экран "О приложении" -->
+    <string name="about_title">Чёткий фокус v0.1</string>
+    <string name="about_body_1">Чёткий фокус помогает сохранять концентрацию, которая порой теряется из-за большого количества лишних уведомлений.</string>
+    <string name="about_body_2">Приложение автоматически сортирует уведомления по важности, скрывая рекламный и второстепенный шум, но оставляя на виду сообщения, звонки и другие действительно важные события.</string>
+    <string name="about_body_3">Вы сами решаете, какие категории приложений считать важными, а какие — можно отложить, чтобы телефон не отвлекал вас от текущей задачи.</string>
 
     <string name="cd_menu">Меню</string>
 
@@ -30,7 +37,7 @@
     <string name="settings_critical_apps_description">Если включено, системные уведомления попадают в «Критичные»</string>
 
     <string name="settings_whitelist_title">Приложения из белого списка</string>
-    <string name="settings_whitelist_description">Если включено, уведомления по правилам попадают в «Важные»</string>
+    <string name="settings_whitelist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
 
     <string name="settings_clear_data_title">Очистить историю уведомлений</string>
     <string name="settings_clear_data_description">Удаляет уведомления и сбрасывает веса приложений — классификация начнётся заново</string>

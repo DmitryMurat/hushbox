@@ -8,4 +8,5 @@ object HushboxDestinations {
     const val HISTORY = "history"
     const val SETTINGS = "settings"
     const val DEBUG = "debug"
+    const val ABOUT = "about"
 }

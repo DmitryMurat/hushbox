@@ -1,129 +1,136 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Чёткий фокус</string>
+    <string name="app_name">Hushbox</string>
 
-    <!-- Навигация: вкладки, экраны бокового меню -->
-    <string name="tab_critical">Критичные</string>
-    <string name="tab_important">Важные</string>
-    <string name="tab_low">Скрытые</string>
-    <string name="tab_system">Системные</string>
+    <!-- Navigation: tabs, side menu screens -->
+    <string name="tab_critical">Critical</string>
+    <string name="tab_important">Important</string>
+    <string name="tab_low">Hidden</string>
+    <string name="tab_system">System</string>
 
-    <string name="screen_main">Уведомления</string>
-    <string name="screen_event_stats">Статистика</string>
-    <string name="screen_app_rules">Правила</string>
-    <string name="screen_history">История</string>
-    <string name="screen_settings">Настройки</string>
-    <string name="screen_debug">Отладка</string>
-    <string name="screen_in_development">Экран в разработке</string>
+    <string name="screen_main">Notifications</string>
+    <string name="screen_event_stats">Statistics</string>
+    <string name="screen_app_rules">Rules</string>
+    <string name="screen_history">History</string>
+    <string name="screen_settings">Settings</string>
+    <string name="screen_debug">Debug</string>
+    <string name="screen_about">About</string>
+    <string name="screen_in_development">Screen under construction</string>
 
-    <string name="cd_menu">Меню</string>
+    <!-- About screen -->
+    <string name="about_title">Hushbox v0.1</string>
+    <string name="about_body_1">Hushbox helps you stay focused when it\'s easy to lose concentration under a flood of notifications.</string>
+    <string name="about_body_2">The app automatically sorts notifications by importance, hiding ads and low-value noise while keeping messages, calls, and other truly important events in view.</string>
+    <string name="about_body_3">You decide which app categories matter and which can wait, so your phone stops pulling your attention away from what you\'re doing.</string>
 
-    <!-- Настройки -->
-    <string name="settings_language_title">Язык приложения</string>
+    <string name="cd_menu">Menu</string>
+
+    <!-- Settings -->
+    <string name="settings_language_title">App language</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
 
-    <string name="settings_autostart_title">Автозапуск при включении телефона</string>
-    <string name="settings_autostart_description">Если включено, Hushbox будет автоматически запускаться после перезагрузки телефона</string>
+    <string name="settings_autostart_title">Autostart on boot</string>
+    <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
-    <string name="settings_critical_apps_title">Обрабатывать уведомления от приложений часов, календарей и СМС</string>
-    <string name="settings_critical_apps_description">Если выключено, уведомления от приложений календарей, часов и СМС не будут обрабатываться</string>
+    <string name="settings_critical_apps_title">Clock, calendar &amp; SMS</string>
+    <string name="settings_critical_apps_description">Matching notifications go to Critical when enabled</string>
 
-    <string name="settings_whitelist_title">Обрабатывать уведомления от приложений из белого списка</string>
-    <string name="settings_whitelist_description">Если включено, уведомления, попадающие под правила, показываются на вкладке «Важные». Если выключено — пропускаются приложением</string>
+    <string name="settings_whitelist_title">Whitelisted apps</string>
+    <string name="settings_whitelist_description">Notifications from whitelisted apps go to "Important" when enabled</string>
 
-    <string name="settings_clear_data_title">Очистить все обработанные уведомления</string>
-    <string name="settings_clear_data_description">Удаляет все уведомления и сводку в шторке, а также сбрасывает накопленные веса приложений — классификация начнётся заново</string>
+    <string name="settings_clear_data_title">Clear notification history</string>
+    <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>
 
-    <string name="cd_mark_all_read">Прочитать все уведомления</string>
-    <string name="cd_show_unread_only">Показать только непрочитанные</string>
-    <string name="cd_show_all">Показать все</string>
+    <string name="cd_mark_all_read">Mark all notifications as read</string>
+    <string name="cd_show_unread_only">Show unread only</string>
+    <string name="cd_show_all">Show all</string>
 
-    <string name="dialog_disable_processing_title">Отключить обработку уведомлений?</string>
-    <string name="dialog_disable_processing_text">Новые уведомления от других приложений перестанут перехватываться, а сводка Hushbox исчезнет из шторки, пока обработка не будет включена снова.</string>
-    <string name="action_disable">Отключить</string>
-    <string name="action_cancel">Отмена</string>
+    <string name="dialog_disable_processing_title">Disable notification processing?</string>
+    <string name="dialog_disable_processing_text">New notifications from other apps will no longer be intercepted, and the Hushbox summary will disappear from the status bar until processing is turned back on.</string>
+    <string name="action_disable">Disable</string>
+    <string name="action_cancel">Cancel</string>
 
-    <string name="dialog_clear_data_title">Очистить все данные?</string>
-    <string name="dialog_clear_data_text">Все обработанные уведомления и сводка в шторке будут удалены безвозвратно, а веса приложений сброшены к значениям по умолчанию. Это действие необратимо.</string>
-    <string name="action_clear">Очистить</string>
+    <string name="dialog_clear_data_title">Clear all data?</string>
+    <string name="dialog_clear_data_text">All processed notifications and the status bar summary will be permanently deleted, and app weights will be reset to their defaults. This action cannot be undone.</string>
+    <string name="action_clear">Clear</string>
 
-    <!-- История оповещений -->
-    <string name="search_by_text_placeholder">Поиск по тексту</string>
-    <string name="cd_clear_search">Очистить поиск</string>
-    <string name="cd_filter_by_app">Фильтр по приложению</string>
-    <string name="cd_reset_filter">Сбросить фильтр</string>
-    <string name="search_app_placeholder">Поиск приложения</string>
-    <string name="nothing_found">Ничего не найдено</string>
-    <string name="history_empty">История оповещений пуста</string>
+    <!-- Notification history -->
+    <string name="search_by_text_placeholder">Search by text</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_filter_by_app">Filter by app</string>
+    <string name="cd_reset_filter">Reset filter</string>
+    <string name="search_app_placeholder">Search for an app</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="history_empty">Notification history is empty</string>
 
-    <!-- Экран отладки -->
-    <string name="debug_no_notifications">Уведомления пока отсутствуют</string>
-    <string name="debug_posted_at">время появления: %1$s</string>
-    <string name="debug_channel">канал: %1$s</string>
-    <string name="debug_channel_unknown">неизвестен</string>
-    <string name="notification_no_title">(без заголовка)</string>
-    <string name="notification_no_text">(без текста)</string>
-    <string name="debug_affinity_score">близость значения: %1$s</string>
-    <string name="debug_score_at_post">вес на момент появления: %1$s</string>
-    <string name="debug_action">действие: %1$s</string>
-    <string name="debug_category_unknown">неизвестно (приложение удалено)</string>
-    <string name="debug_category_undefined">не задана</string>
-    <string name="debug_category_game">игра</string>
-    <string name="debug_category_audio">аудио</string>
-    <string name="debug_category_video">видео</string>
-    <string name="debug_category_image">изображения</string>
-    <string name="debug_category_social">соцсеть</string>
-    <string name="debug_category_news">новости</string>
-    <string name="debug_category_maps">карты</string>
-    <string name="debug_category_productivity">продуктивность</string>
-    <string name="debug_category_accessibility">доступность</string>
-    <string name="debug_category_other">категория #%1$d</string>
+    <!-- Debug screen -->
+    <string name="debug_no_notifications">No notifications yet</string>
+    <string name="debug_posted_at">posted at: %1$s</string>
+    <string name="debug_channel">channel: %1$s</string>
+    <string name="debug_channel_unknown">unknown</string>
+    <string name="notification_no_title">(no title)</string>
+    <string name="notification_no_text">(no text)</string>
+    <string name="debug_affinity_score">affinity score: %1$s</string>
+    <string name="debug_score_at_post">score at post time: %1$s</string>
+    <string name="debug_action">action: %1$s</string>
+    <string name="debug_category_unknown">unknown (app removed)</string>
+    <string name="debug_category_undefined">not set</string>
+    <string name="debug_category_game">game</string>
+    <string name="debug_category_audio">audio</string>
+    <string name="debug_category_video">video</string>
+    <string name="debug_category_image">images</string>
+    <string name="debug_category_social">social</string>
+    <string name="debug_category_news">news</string>
+    <string name="debug_category_maps">maps</string>
+    <string name="debug_category_productivity">productivity</string>
+    <string name="debug_category_accessibility">accessibility</string>
+    <string name="debug_category_other">category #%1$d</string>
 
-    <!-- Правила -->
-    <string name="cd_add_rule">Добавить правило</string>
-    <string name="rules_empty">Правил пока нет — добавьте первое кнопкой ниже</string>
-    <string name="dialog_delete_rule_title">Удалить правило?</string>
-    <string name="dialog_delete_rule_text">Правило будет удалено. Это действие нельзя отменить.</string>
-    <string name="action_delete">Удалить</string>
-    <string name="cd_rule_enabled">Включено</string>
-    <string name="cd_rule_disabled">Выключено</string>
-    <string name="cd_rule_actions">Действия с правилом</string>
-    <string name="action_edit_rule">Изменить правило</string>
-    <string name="action_disable_rule">Отключить правило</string>
-    <string name="action_enable_rule">Включить правило</string>
-    <string name="action_delete_rule">Удалить правило</string>
-    <string name="all_channels">Все каналы</string>
-    <string name="rule_form_title_edit">Изменить правило</string>
-    <string name="rule_form_title_new">Новое правило</string>
-    <string name="label_naming">Наименование</string>
-    <string name="label_channel">Канал</string>
-    <string name="action_change">Изменить</string>
-    <string name="action_save">Сохранить</string>
+    <!-- Rules -->
+    <string name="cd_add_rule">Add rule</string>
+    <string name="rules_empty">No rules yet — add your first one with the button below</string>
+    <string name="dialog_delete_rule_title">Delete rule?</string>
+    <string name="dialog_delete_rule_text">The rule will be deleted. This action cannot be undone.</string>
+    <string name="action_delete">Delete</string>
+    <string name="cd_rule_enabled">Enabled</string>
+    <string name="cd_rule_disabled">Disabled</string>
+    <string name="cd_rule_actions">Rule actions</string>
+    <string name="action_edit_rule">Edit rule</string>
+    <string name="action_disable_rule">Disable rule</string>
+    <string name="action_enable_rule">Enable rule</string>
+    <string name="action_delete_rule">Delete rule</string>
+    <string name="all_channels">All channels</string>
+    <string name="rule_form_title_edit">Edit rule</string>
+    <string name="rule_form_title_new">New rule</string>
+    <string name="label_naming">Application</string>
+    <string name="label_channel">Channel</string>
+    <string name="action_change">Change</string>
+    <string name="action_save">Save</string>
 
-    <!-- Карточки уведомлений -->
-    <string name="tab_empty_all">Уведомлены пока отсутствуют</string>
-    <string name="tab_empty_unread">Непрочитанные уведомления отсутствуют</string>
-    <string name="dialog_delete_notification_title">Удалить оповещение?</string>
-    <string name="dialog_delete_notification_text">Оповещение будет удалено из списка. Это действие нельзя отменить.</string>
-    <string name="cd_unread">Непрочитано</string>
-    <string name="cd_notification_actions">Действия с оповещением</string>
-    <string name="action_create_rule">Создать правило</string>
-    <string name="action_revert_to_low">Вернуть в скрытые</string>
-    <string name="action_revert_to_important">Вернуть в важные</string>
-    <string name="action_mark_low">Пометить как скрытое</string>
-    <string name="action_mark_important">Пометить как важное</string>
-    <string name="action_delete_from_list">Удалить из списка</string>
+    <!-- Notification cards -->
+    <string name="tab_empty_all">No notifications yet</string>
+    <string name="tab_empty_unread">No unread notifications</string>
+    <string name="dialog_delete_notification_title">Delete notification?</string>
+    <string name="dialog_delete_notification_text">The notification will be removed from the list. This action cannot be undone.</string>
+    <string name="cd_unread">Unread</string>
+    <string name="cd_notification_actions">Notification actions</string>
+    <string name="action_create_rule">Create rule</string>
+    <string name="action_revert_to_low">Move back to hidden</string>
+    <string name="action_revert_to_important">Move back to important</string>
+    <string name="action_mark_low">Mark as hidden</string>
+    <string name="action_mark_important">Mark as important</string>
+    <string name="action_delete_from_list">Remove from list</string>
 
-    <!-- Разрешения -->
-    <string name="permission_granted_text">Доступ к уведомлениям выдан. Hushbox фильтрует уведомления в фоне.</string>
-    <string name="permission_rationale_text">Hushbox нужен доступ к уведомлениям, чтобы сортировать их по важности. Мы не отправляем содержимое уведомлений на серверы — вся обработка происходит на устройстве.</string>
-    <string name="action_open_access_settings">Открыть настройки доступа</string>
+    <!-- Permissions -->
+    <string name="permission_granted_text">Notification access granted. Hushbox is filtering notifications in the background.</string>
+    <string name="permission_rationale_text">Hushbox needs notification access to sort them by importance. We never send notification content to any server — all processing happens on-device.</string>
+    <string name="action_open_access_settings">Open access settings</string>
 
-    <!-- Уведомления системы (канал, сводка в статус-баре) -->
-    <string name="channel_status_name">Сводка %1$s</string>
-    <string name="channel_status_description">Постоянная сводка по количеству непрочитанных уведомлений</string>
-    <string name="status_hidden_today">Сегодня скрыто %1$d уведомлений</string>
-    <string name="status_tap_to_see_new">Нажмите, чтобы увидеть %1$d новых</string>
+    <!-- System notifications (channel, status bar summary) -->
+    <string name="channel_status_name">%1$s summary</string>
+    <string name="channel_status_description">Persistent summary of the number of unread notifications</string>
+    <string name="status_hidden_today">%1$d notifications hidden today</string>
+    <string name="status_tap_to_see_new">Tap to see %1$d new</string>
     <string name="status_notification_title">Hushbox activated</string>
 </resources>
