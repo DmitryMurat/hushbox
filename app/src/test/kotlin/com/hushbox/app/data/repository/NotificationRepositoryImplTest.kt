@@ -31,7 +31,12 @@ class NotificationRepositoryImplTest {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
-        ).allowMainThreadQueries().build()
+        ).allowMainThreadQueries()
+            // Room's default invalidation-tracker executor is a real background thread that can
+            // outlive the test's Robolectric sandbox; forcing it synchronous avoids that race.
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
@@ -291,10 +296,14 @@ class NotificationRepositoryImplTest {
         assertEquals(before, repository.getWeights())
     }
 
+    // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
+    // с одним packageName в одну строку по findRecentDuplicateByContent (совпадение
+    // packageName+title+text в пределах DUPLICATE_CONTENT_WINDOW_MS), ломая тесты, ожидающие
+    // несколько отдельных строк.
     private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(
         notificationKey = key,
         packageName = packageName,
-        title = "Title",
+        title = "Title $key",
         text = "Text",
         postedAt = 1_000,
     )

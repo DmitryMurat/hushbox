@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -13,6 +14,7 @@ import com.hushbox.app.notification.ProcessingStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -36,14 +38,25 @@ class NotificationListViewModelTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var viewModel: NotificationListViewModel
+    private lateinit var statusNotifierScope: CoroutineScope
+
+    // viewModelScope runs on Dispatchers.Main, so it must share its scheduler with runTest's
+    // virtual time — otherwise runTest's auto-advance never drives the ViewModel's coroutines
+    // and .first { ... } on its StateFlows hangs for real wall-clock time until the test timeout.
+    private val mainDispatcher = StandardTestDispatcher()
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(StandardTestDispatcher())
+        Dispatchers.setMain(mainDispatcher)
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
-        ).allowMainThreadQueries().build()
+        ).allowMainThreadQueries()
+            // Room's default invalidation-tracker executor is a real background thread that can
+            // outlive the test's Robolectric sandbox; forcing it synchronous avoids that race.
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
@@ -57,18 +70,28 @@ class NotificationListViewModelTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val processingStateStore = ProcessingStateStore(context)
-        val statusNotifier = HushboxStatusNotifier(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
+        statusNotifierScope = CoroutineScope(SupervisorJob())
+        val statusNotifier = HushboxStatusNotifier(context, repository, processingStateStore, statusNotifierScope)
         viewModel = NotificationListViewModel(repository, processingStateStore, statusNotifier, context)
     }
 
     @After
     fun tearDown() {
+        // viewModelScope переживает тест (stateIn с WhileSubscribed держит коллектор живым), и без
+        // явной отмены его корутины падают асинхронно уже во время выполнения последующих тестов —
+        // Robolectric-тесты этого модуля выполняются в одной JVM.
+        viewModel.viewModelScope.cancel()
+        statusNotifierScope.cancel()
+        // cancel() only marks the jobs; their suspended collectors resume (and finish unwinding)
+        // only once something drives mainDispatcher's scheduler. Without this, that resumption is
+        // never delivered and can surface later as an uncaught exception in an unrelated test.
+        mainDispatcher.scheduler.advanceUntilIdle()
         database.close()
         Dispatchers.resetMain()
     }
 
     @Test
-    fun `affinity update without a notifications table write is reflected in the list`() = runTest {
+    fun `affinity update without a notifications table write is reflected in the list`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         val initial = viewModel.notifications.first { it.isNotEmpty() }
         assertEquals(null, initial.single().affinityScore)
@@ -82,7 +105,7 @@ class NotificationListViewModelTest {
     }
 
     @Test
-    fun `multiple affinity updates for the same package keep refreshing the score`() = runTest {
+    fun `multiple affinity updates for the same package keep refreshing the score`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         viewModel.notifications.first { it.isNotEmpty() }
 
@@ -100,7 +123,7 @@ class NotificationListViewModelTest {
     }
 
     @Test
-    fun `notifications older than 24 hours are filtered out of the main list`() = runTest {
+    fun `notifications older than 24 hours are filtered out of the main list`() = runTest(mainDispatcher) {
         val now = System.currentTimeMillis()
         repository.upsert(sampleNotification(key = "recent", packageName = "com.example.app", postedAt = now))
         repository.upsert(
@@ -116,7 +139,7 @@ class NotificationListViewModelTest {
     }
 
     @Test
-    fun `markAllRead only affects notifications with the given priority`() = runTest {
+    fun `markAllRead only affects notifications with the given priority`() = runTest(mainDispatcher) {
         repository.setPinnedPriority("com.example.critical", Priority.CRITICAL, timestamp = 0)
         repository.upsert(sampleNotification(key = "critical-1", packageName = "com.example.critical"))
         repository.upsert(sampleNotification(key = "important-1", packageName = "com.example.important"))
@@ -133,22 +156,25 @@ class NotificationListViewModelTest {
     }
 
     @Test
-    fun `processingEnabled defaults to true before any value was ever saved`() = runTest {
+    fun `processingEnabled defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
         assertEquals(true, viewModel.processingEnabled.first())
     }
 
     @Test
-    fun `setProcessingEnabled false flips processingEnabled to false`() = runTest {
+    fun `setProcessingEnabled false flips processingEnabled to false`() = runTest(mainDispatcher) {
         viewModel.setProcessingEnabled(false)
 
         val updated = viewModel.processingEnabled.first { !it }
         assertEquals(false, updated)
     }
 
+    // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
+    // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
+    // DUPLICATE_CONTENT_WINDOW_MS), и тесты, ожидающие несколько отдельных строк, зависают.
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(
         notificationKey = key,
         packageName = packageName,
-        title = "Title",
+        title = "Title $key",
         text = "Text",
         postedAt = postedAt,
     )

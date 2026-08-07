@@ -22,7 +22,12 @@ class ClassifierWeightsDaoTest {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
-        ).allowMainThreadQueries().build()
+        ).allowMainThreadQueries()
+            // Room's default invalidation-tracker executor is a real background thread that can
+            // outlive the test's Robolectric sandbox; forcing it synchronous avoids that race.
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
         dao = database.classifierWeightsDao()
     }
 

@@ -13,6 +13,7 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,6 +33,7 @@ class HushboxStatusNotifierTest {
     private lateinit var repository: NotificationRepository
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var notifier: HushboxStatusNotifier
+    private lateinit var notifierScope: CoroutineScope
     private lateinit var shadowNotificationManager: ShadowNotificationManager
 
     @Before
@@ -39,7 +41,12 @@ class HushboxStatusNotifierTest {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
-        ).allowMainThreadQueries().build()
+        ).allowMainThreadQueries()
+            // Room's default invalidation-tracker executor is a real background thread that can
+            // outlive the test's Robolectric sandbox; forcing it synchronous avoids that race.
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
@@ -52,7 +59,8 @@ class HushboxStatusNotifierTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
-        notifier = HushboxStatusNotifier(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
+        notifierScope = CoroutineScope(SupervisorJob())
+        notifier = HushboxStatusNotifier(context, repository, processingStateStore, notifierScope)
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
@@ -61,6 +69,7 @@ class HushboxStatusNotifierTest {
 
     @After
     fun tearDown() {
+        notifierScope.cancel()
         database.close()
     }
 
