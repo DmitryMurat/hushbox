@@ -146,15 +146,16 @@ fun MainScreen(
                         coroutineScope.launch { drawerState.close() }
                     },
                 )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(Screen.EVENT_STATS)) },
-                    icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
-                    selected = currentScreen == Screen.EVENT_STATS,
-                    onClick = {
-                        currentScreen = Screen.EVENT_STATS
-                        coroutineScope.launch { drawerState.close() }
-                    },
-                )
+                // Пункт "Статистика" скрыт из меню (экран и логика остаются нетронутыми).
+                // NavigationDrawerItem(
+                //     label = { Text(screenLabel(Screen.EVENT_STATS)) },
+                //     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
+                //     selected = currentScreen == Screen.EVENT_STATS,
+                //     onClick = {
+                //         currentScreen = Screen.EVENT_STATS
+                //         coroutineScope.launch { drawerState.close() }
+                //     },
+                // )
                 NavigationDrawerItem(
                     label = { Text(screenLabel(Screen.APP_RULES)) },
                     icon = { Icon(Icons.Filled.Rule, contentDescription = null) },
