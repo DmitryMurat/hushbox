@@ -138,7 +138,7 @@ internal fun NotificationCardList(
 /**
  * Постраничная версия [NotificationCardList] для «Истории оповещений» (Фаза 5, P0.2) — история
  * копится бесконечно, поэтому вместо `List<NotificationListItem>` в памяти целиком берёт
- * [LazyPagingItems] из [NotificationListViewModel.historyItems].
+ * [LazyPagingItems] из [NotificationFeedViewModel.historyItems].
  */
 @Composable
 internal fun NotificationCardPagingList(

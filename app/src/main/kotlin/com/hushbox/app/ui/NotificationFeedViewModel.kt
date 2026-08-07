@@ -22,7 +22,6 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
-import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
@@ -61,7 +60,7 @@ data class NotificationListItem(
 /** Общий контекст обогащения (приоритет/explainability), собранный из ограниченных по размеру
  * таблиц (веса, affinity, ручные оверрайды, события) — в отличие от самих уведомлений, не растёт
  * бесконечно, поэтому безопасно держать целиком в памяти и переиспользовать как для обычного
- * списка ([notifications]), так и для постраничной [historyItems]. */
+ * списка ([NotificationFeedViewModel.notifications]), так и для постраничной [NotificationFeedViewModel.historyItems]. */
 private data class EnrichmentContext(
     val weights: ClassifierWeightsEntity,
     val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
@@ -74,7 +73,7 @@ private data class EnrichmentContext(
     val channelRuleKeys: Set<Pair<String, String>>,
 )
 
-/** Промежуточный результат первой пятёрки flow в [NotificationListViewModel.enrichmentContext] —
+/** Промежуточный результат первой пятёрки flow в [NotificationFeedViewModel.enrichmentContext] —
  * kotlinx.coroutines.flow.combine не имеет типизированной перегрузки на 6 flow сразу. */
 private data class EnrichmentInputs(
     val affinities: List<AppAffinityEntity>,
@@ -89,15 +88,19 @@ data class HistoryFilter(val packageName: String? = null, val query: String? = n
 /** Экран «Уведомления» (Screen.MAIN) показывает только свежие уведомления — за последние сутки. */
 private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 
+/**
+ * Список уведомлений (главный экран, отладка, история) — приоритет/explainability, чтение,
+ * ручная коррекция классификации, удаление. Настройки перехвата и параметры приложения — в
+ * [SettingsViewModel].
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class NotificationListViewModel @Inject constructor(
+class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val appSettingsRepository: AppSettingsRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appRuleRepository: AppRuleRepository,
     private val processingStateStore: ProcessingStateStore,
-    private val statusNotifier: HushboxStatusNotifier,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -175,55 +178,6 @@ class NotificationListViewModel @Inject constructor(
 
     val availableHistoryPackages: StateFlow<List<String>> = repository.observeDistinctPackages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Глобальный флаг перехвата уведомлений — шарик у названия приложения в боковом меню. */
-    val processingEnabled: StateFlow<Boolean> = processingStateStore.enabled
-
-    fun setProcessingEnabled(enabled: Boolean) {
-        processingStateStore.setEnabled(enabled)
-    }
-
-    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления из [com.hushbox.app.data.local.CriticalPackageEntity] (часы, календари, SMS). */
-    val criticalAppsProcessingEnabled: StateFlow<Boolean> = processingStateStore.criticalAppsProcessingEnabled
-
-    fun setCriticalAppsProcessingEnabled(enabled: Boolean) {
-        processingStateStore.setCriticalAppsProcessingEnabled(enabled)
-    }
-
-    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления от приложений из
-     * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
-    val allowlistProcessingEnabled: StateFlow<Boolean> = processingStateStore.allowlistProcessingEnabled
-
-    fun setAllowlistProcessingEnabled(enabled: Boolean) {
-        processingStateStore.setAllowlistProcessingEnabled(enabled)
-    }
-
-    /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */
-    val autostartEnabled: StateFlow<Boolean> = processingStateStore.autostartEnabled
-
-    fun setAutostartEnabled(enabled: Boolean) {
-        processingStateStore.setAutostartEnabled(enabled)
-    }
-
-    /** Переключатель языка на экране «Настройки» — см. [ProcessingStateStore.setAppLanguage]. */
-    val appLanguage: StateFlow<String> = processingStateStore.appLanguage
-
-    fun setAppLanguage(language: String) {
-        processingStateStore.setAppLanguage(language)
-    }
-
-    /**
-     * Кнопка «Очистить все данные» на экране «Настройки»: стирает все обработанные уведомления
-     * (и их признаки/историю) и сбрасывает выученную персонализацию (affinity, веса классификатора).
-     * После очистки принудительно перестраивает сводку в шторке — иначе она показывала бы старые
-     * счётчики до следующего изменения в [repository.observeAll], на которое подписан [statusNotifier].
-     */
-    fun clearAllData() {
-        viewModelScope.launch {
-            repository.clearAllData()
-            statusNotifier.refresh()
-        }
-    }
 
     fun setHistoryQuery(query: String) {
         historyFilter.value = historyFilter.value.copy(query = query)

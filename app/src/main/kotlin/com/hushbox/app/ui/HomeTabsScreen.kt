@@ -53,7 +53,7 @@ private val TABS = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTabsScreen(
-    viewModel: NotificationListViewModel,
+    viewModel: NotificationFeedViewModel,
     initialPriority: Priority?,
     onMenuClick: () -> Unit,
     onCreateRule: (NotificationListItem) -> Unit,

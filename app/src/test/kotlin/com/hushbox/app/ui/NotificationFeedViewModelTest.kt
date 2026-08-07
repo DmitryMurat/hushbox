@@ -15,12 +15,9 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
-import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -40,16 +37,15 @@ import org.robolectric.RobolectricTestRunner
  * только при переэмиссии Flow уведомлений, а дисмисс не трогает таблицу `notifications`.
  */
 @RunWith(RobolectricTestRunner::class)
-class NotificationListViewModelTest {
+class NotificationFeedViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var appSettingsRepository: AppSettingsRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
-    private lateinit var viewModel: NotificationListViewModel
+    private lateinit var viewModel: NotificationFeedViewModel
     private lateinit var processingStateStore: ProcessingStateStore
-    private lateinit var statusNotifierScope: CoroutineScope
 
     // viewModelScope runs on Dispatchers.Main, so it must share its scheduler with runTest's
     // virtual time — otherwise runTest's auto-advance never drives the ViewModel's coroutines
@@ -84,9 +80,7 @@ class NotificationListViewModelTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
-        statusNotifierScope = CoroutineScope(SupervisorJob())
-        val statusNotifier = HushboxStatusNotifier(context, repository, appSettingsRepository, criticalPackageRepository, processingStateStore, statusNotifierScope)
-        viewModel = NotificationListViewModel(repository, appSettingsRepository, criticalPackageRepository, appRuleRepository, processingStateStore, statusNotifier, context)
+        viewModel = NotificationFeedViewModel(repository, appSettingsRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context)
     }
 
     @After
@@ -95,7 +89,6 @@ class NotificationListViewModelTest {
         // явной отмены его корутины падают асинхронно уже во время выполнения последующих тестов —
         // Robolectric-тесты этого модуля выполняются в одной JVM.
         viewModel.viewModelScope.cancel()
-        statusNotifierScope.cancel()
         // cancel() only marks the jobs; their suspended collectors resume (and finish unwinding)
         // only once something drives mainDispatcher's scheduler. Without this, that resumption is
         // never delivered and can surface later as an uncaught exception in an unrelated test.
@@ -227,24 +220,6 @@ class NotificationListViewModelTest {
 
         val item = list.single()
         assertEquals(false, item.matchesRule)
-    }
-
-    @Test
-    fun `allowlistProcessingEnabled defaults to false before any value was ever saved`() = runTest(mainDispatcher) {
-        assertEquals(false, viewModel.allowlistProcessingEnabled.first())
-    }
-
-    @Test
-    fun `processingEnabled defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
-        assertEquals(true, viewModel.processingEnabled.first())
-    }
-
-    @Test
-    fun `setProcessingEnabled false flips processingEnabled to false`() = runTest(mainDispatcher) {
-        viewModel.setProcessingEnabled(false)
-
-        val updated = viewModel.processingEnabled.first { !it }
-        assertEquals(false, updated)
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

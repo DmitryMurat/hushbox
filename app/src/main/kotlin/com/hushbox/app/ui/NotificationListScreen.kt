@@ -30,7 +30,7 @@ import com.hushbox.app.R
 @Composable
 fun NotificationListScreen(
     modifier: Modifier = Modifier,
-    viewModel: NotificationListViewModel = hiltViewModel(),
+    viewModel: NotificationFeedViewModel = hiltViewModel(),
 ) {
     val notifications by viewModel.debugNotifications.collectAsState()
 

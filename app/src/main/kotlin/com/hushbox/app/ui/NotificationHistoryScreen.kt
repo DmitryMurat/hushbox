@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotificationHistoryScreen(
     modifier: Modifier = Modifier,
-    viewModel: NotificationListViewModel = hiltViewModel(),
+    viewModel: NotificationFeedViewModel = hiltViewModel(),
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
     val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()

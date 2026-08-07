@@ -1,0 +1,96 @@
+package com.hushbox.app.ui
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.AppSettingsRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.ProcessingStateStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsViewModelTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var viewModel: SettingsViewModel
+    private lateinit var statusNotifierScope: CoroutineScope
+
+    private val mainDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(mainDispatcher)
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        val repository: NotificationRepository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
+        )
+        val appSettingsRepository: AppSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
+        val criticalPackageRepository: CriticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
+        // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
+        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        processingStateStore = ProcessingStateStore(context)
+        statusNotifierScope = CoroutineScope(SupervisorJob())
+        val statusNotifier = HushboxStatusNotifier(context, repository, appSettingsRepository, criticalPackageRepository, processingStateStore, statusNotifierScope)
+        viewModel = SettingsViewModel(processingStateStore, repository, statusNotifier)
+    }
+
+    @After
+    fun tearDown() {
+        statusNotifierScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `allowlistProcessingEnabled defaults to false before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(false, viewModel.allowlistProcessingEnabled.first())
+    }
+
+    @Test
+    fun `processingEnabled defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(true, viewModel.processingEnabled.first())
+    }
+
+    @Test
+    fun `setProcessingEnabled false flips processingEnabled to false`() = runTest(mainDispatcher) {
+        viewModel.setProcessingEnabled(false)
+
+        val updated = viewModel.processingEnabled.first { !it }
+        assertEquals(false, updated)
+    }
+}

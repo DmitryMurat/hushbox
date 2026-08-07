@@ -72,12 +72,13 @@ private fun screenLabel(route: String): String = when (route) {
 fun MainScreen(
     modifier: Modifier = Modifier,
     initialPriority: Priority? = null,
-    viewModel: NotificationListViewModel = hiltViewModel(),
+    feedViewModel: NotificationFeedViewModel = hiltViewModel(),
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val processingEnabled by viewModel.processingEnabled.collectAsState()
+    val processingEnabled by settingsViewModel.processingEnabled.collectAsState()
     var showDisableConfirm by rememberSaveable { mutableStateOf(false) }
     var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
 
@@ -119,7 +120,7 @@ fun MainScreen(
                     Text(
                         text = if (processingEnabled) "🟢" else "🔴",
                         modifier = Modifier.clickable {
-                            if (processingEnabled) showDisableConfirm = true else viewModel.setProcessingEnabled(true)
+                            if (processingEnabled) showDisableConfirm = true else settingsViewModel.setProcessingEnabled(true)
                         },
                     )
                     Text(
@@ -182,7 +183,7 @@ fun MainScreen(
         NavHost(navController = navController, startDestination = HushboxDestinations.MAIN) {
             composable(HushboxDestinations.MAIN) {
                 HomeTabsScreen(
-                    viewModel = viewModel,
+                    viewModel = feedViewModel,
                     initialPriority = initialPriority,
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     onCreateRule = { item -> openRuleFor(item) },
@@ -226,7 +227,7 @@ fun MainScreen(
             }
             composable(HushboxDestinations.SETTINGS) {
                 SettingsScreen(
-                    viewModel = viewModel,
+                    viewModel = settingsViewModel,
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 )
             }
@@ -280,7 +281,7 @@ fun MainScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.setProcessingEnabled(false)
+                        settingsViewModel.setProcessingEnabled(false)
                         showDisableConfirm = false
                     },
                 ) {

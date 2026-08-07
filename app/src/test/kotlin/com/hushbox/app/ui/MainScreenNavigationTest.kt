@@ -158,7 +158,7 @@ class MainScreenNavigationTest {
         setContent()
 
         // Уведомление без сохранённых признаков (saveFeatures не вызывался) по умолчанию получает
-        // Priority.IMPORTANT — см. NotificationListViewModel.toListItem — поэтому оно на вкладке
+        // Priority.IMPORTANT — см. NotificationFeedViewModel.toListItem — поэтому оно на вкладке
         // "Important", а не на стартовой "Critical".
         composeRule.onNodeWithText("Important").performClick()
 

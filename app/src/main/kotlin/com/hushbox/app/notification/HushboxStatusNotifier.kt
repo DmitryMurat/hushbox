@@ -83,7 +83,7 @@ class HushboxStatusNotifier @Inject constructor(
             val priority = if (features == null) {
                 notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT
             } else {
-                // Тот же classifyFromScore, что и в NotificationListViewModel.toListItem — счётчик в
+                // Тот же classifyFromScore, что и в NotificationFeedViewModel.toListItem — счётчик в
                 // шторке должен всегда совпадать с тем, что видно во вкладках, а не считаться заново
                 // по live-весам: иначе одна ручная коррекция могла бы задним числом сдвинуть и эти цифры.
                 NotificationClassifier.classifyFromScore(

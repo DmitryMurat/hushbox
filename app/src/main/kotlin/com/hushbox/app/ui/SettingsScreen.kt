@@ -32,7 +32,7 @@ import com.hushbox.app.notification.LANGUAGE_RU
 /** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.SETTINGS]). */
 @Composable
 fun SettingsScreen(
-    viewModel: NotificationListViewModel,
+    viewModel: SettingsViewModel,
     onMenuClick: () -> Unit,
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()

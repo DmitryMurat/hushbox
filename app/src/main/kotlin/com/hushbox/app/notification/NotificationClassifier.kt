@@ -97,7 +97,7 @@ object NotificationClassifier {
 
         // score == null — переходное состояние сразу после upsert/saveFeatures, до того как
         // decidePostedNotification успел посчитать и сохранить скор; IMPORTANT — тот же
-        // безопасный дефолт, что и при полностью отсутствующих features (см. NotificationListViewModel.toListItem).
+        // безопасный дефолт, что и при полностью отсутствующих features (см. NotificationFeedViewModel.toListItem).
         return if ((score ?: 1.0) >= 0.5) Priority.IMPORTANT else Priority.LOW
     }
 
