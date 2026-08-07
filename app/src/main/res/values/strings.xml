@@ -103,7 +103,7 @@
     <string name="all_channels">All channels</string>
     <string name="rule_form_title_edit">Edit rule</string>
     <string name="rule_form_title_new">New rule</string>
-    <string name="rule_duplicate_error">A rule for this app and channel already exists</string>
+    <string name="rule_duplicate_error">This rule already exists</string>
     <string name="label_naming">Application</string>
     <string name="label_channel">Channel</string>
     <string name="action_change">Change</string>

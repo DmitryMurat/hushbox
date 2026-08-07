@@ -103,7 +103,7 @@
     <string name="all_channels">Все каналы</string>
     <string name="rule_form_title_edit">Изменить правило</string>
     <string name="rule_form_title_new">Новое правило</string>
-    <string name="rule_duplicate_error">Правило для этого приложения и канала уже существует</string>
+    <string name="rule_duplicate_error">Такое правило уже было создано</string>
     <string name="label_naming">Наименование</string>
     <string name="label_channel">Канал</string>
     <string name="action_change">Изменить</string>
