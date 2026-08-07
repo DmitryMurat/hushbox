@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Whitelist-правила «показывать всегда» по паре пакет+канал — см. [AppRuleEntity]. */
+/** Allowlist-правила «показывать всегда» по паре пакет+канал — см. [AppRuleEntity]. */
 interface AppRuleRepository {
     fun observeRules(): Flow<List<AppRuleEntity>>
     suspend fun upsertRule(entity: AppRuleEntity)

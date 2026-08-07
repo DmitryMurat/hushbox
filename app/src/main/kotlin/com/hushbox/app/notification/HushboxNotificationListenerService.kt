@@ -71,7 +71,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
 
             val matchesRule = appRuleRepository.matchesEnabledRule(sbn.packageName, channelId)
-            if (shouldSkipWhitelistNotification(matchesRule, processingStateStore.whitelistProcessingEnabled.value)) return@launch
+            if (shouldSkipAllowlistNotification(matchesRule, processingStateStore.allowlistProcessingEnabled.value)) return@launch
 
             val id = repository.upsert(
                 NotificationEntity(
@@ -244,6 +244,6 @@ internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criti
  * приложением целиком (не сохраняются в БД), как и критичные приложения выше (см.
  * [shouldSkipCriticalAppNotification]).
  */
-internal fun shouldSkipWhitelistNotification(matchesRule: Boolean, whitelistProcessingEnabled: Boolean): Boolean =
-    matchesRule && !whitelistProcessingEnabled
+internal fun shouldSkipAllowlistNotification(matchesRule: Boolean, allowlistProcessingEnabled: Boolean): Boolean =
+    matchesRule && !allowlistProcessingEnabled
 

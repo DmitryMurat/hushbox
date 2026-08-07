@@ -53,7 +53,7 @@ data class NotificationListItem(
     val removalReasonLabel: String?,
     /** Канал уведомлений приложения (Notification Channel) — только для экрана отладки. */
     val channelId: String?,
-    /** Совпадает ли с включённым whitelist-правилом (см. [com.hushbox.app.data.local.AppRuleEntity]) —
+    /** Совпадает ли с включённым allowlist-правилом (см. [com.hushbox.app.data.local.AppRuleEntity]) —
      * скрывает «Создать правило»/«Пометить как скрытое» в меню карточки: правило уже покрывает это оповещение. */
     val matchesRule: Boolean = false,
 )
@@ -111,10 +111,10 @@ class NotificationListViewModel @Inject constructor(
         ) { affinities, appSettings, events, criticalPackages, rules ->
             EnrichmentInputs(affinities, appSettings, events, criticalPackages, rules)
         },
-        processingStateStore.whitelistProcessingEnabled,
-    ) { inputs, whitelistProcessingEnabled ->
+        processingStateStore.allowlistProcessingEnabled,
+    ) { inputs, allowlistProcessingEnabled ->
         val (affinities, appSettings, events, criticalPackages, rules) = inputs
-        val enabledRules = if (whitelistProcessingEnabled) rules.filter { it.enabled } else emptyList()
+        val enabledRules = if (allowlistProcessingEnabled) rules.filter { it.enabled } else emptyList()
         EnrichmentContext(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
@@ -192,10 +192,10 @@ class NotificationListViewModel @Inject constructor(
 
     /** Переключатель на экране «Настройки» — обрабатывать ли уведомления от приложений из
      * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
-    val whitelistProcessingEnabled: StateFlow<Boolean> = processingStateStore.whitelistProcessingEnabled
+    val allowlistProcessingEnabled: StateFlow<Boolean> = processingStateStore.allowlistProcessingEnabled
 
-    fun setWhitelistProcessingEnabled(enabled: Boolean) {
-        processingStateStore.setWhitelistProcessingEnabled(enabled)
+    fun setAllowlistProcessingEnabled(enabled: Boolean) {
+        processingStateStore.setAllowlistProcessingEnabled(enabled)
     }
 
     /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */

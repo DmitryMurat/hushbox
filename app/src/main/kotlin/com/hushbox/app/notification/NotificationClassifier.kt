@@ -13,10 +13,10 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
  * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
  *
- * `matchesRule` — включённое whitelist-правило на паре пакет+канал (см. `AppRuleEntity`, экран
+ * `matchesRule` — включённое allowlist-правило на паре пакет+канал (см. `AppRuleEntity`, экран
  * «Правила»), проверяется следующим — раньше `pinnedPriority`, потому что оно более специфично
  * (конкретный канал, а не весь пакет). Форсирует IMPORTANT (не CRITICAL — это ручной пользовательский
- * whitelist, а не жёсткий продуктовый оверрайд вроде `hasSensitiveKeyword`/`isCriticalPackage`).
+ * allowlist, а не жёсткий продуктовый оверрайд вроде `hasSensitiveKeyword`/`isCriticalPackage`).
  *
  * `pinnedPriority` — ручной оверрайд пользователя по пакету (см. `AppSettingsEntity`), проверяется
  * следующим и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в

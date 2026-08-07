@@ -22,7 +22,7 @@ import javax.inject.Singleton
 /**
  * Данные о самих уведомлениях и пайплайне их классификации (признаки, affinity, веса
  * онлайн-классификатора). Прочие доменные области, которые раньше жили здесь же, вынесены в
- * отдельные репозитории — см. [com.hushbox.app.data.repository.AppRuleRepository] (whitelist-правила),
+ * отдельные репозитории — см. [com.hushbox.app.data.repository.AppRuleRepository] (allowlist-правила),
  * [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету) и
  * [com.hushbox.app.data.repository.AppSettingsRepository] (закреплённый пользователем приоритет пакета).
  */

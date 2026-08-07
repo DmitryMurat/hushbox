@@ -10,7 +10,7 @@
 
     <string name="screen_main">Notifications</string>
     <string name="screen_event_stats">Statistics</string>
-    <string name="screen_app_rules">Rules</string>
+    <string name="screen_app_rules">Allowlist</string>
     <string name="screen_history">History</string>
     <string name="screen_settings">Settings</string>
     <string name="screen_debug">Debug</string>
@@ -36,8 +36,8 @@
     <string name="settings_critical_apps_title">Clock, calendar &amp; SMS</string>
     <string name="settings_critical_apps_description">Matching notifications go to Critical when enabled</string>
 
-    <string name="settings_whitelist_title">Whitelisted apps</string>
-    <string name="settings_whitelist_description">Notifications from whitelisted apps go to "Important" when enabled</string>
+    <string name="settings_allowlist_title">Allowlisted apps</string>
+    <string name="settings_allowlist_description">Notifications from allowlisted apps go to "Important" when enabled</string>
 
     <string name="settings_clear_data_title">Clear notification history</string>
     <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>

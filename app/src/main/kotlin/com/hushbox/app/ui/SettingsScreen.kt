@@ -37,7 +37,7 @@ fun SettingsScreen(
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
-    val whitelistProcessingEnabled by viewModel.whitelistProcessingEnabled.collectAsState()
+    val allowlistProcessingEnabled by viewModel.allowlistProcessingEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val activity = LocalContext.current as? Activity
     var showClearDataConfirm by remember { mutableStateOf(false) }
@@ -132,18 +132,18 @@ fun SettingsScreen(
                         .padding(end = 16.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_whitelist_title),
+                        text = stringResource(R.string.settings_allowlist_title),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        text = stringResource(R.string.settings_whitelist_description),
+                        text = stringResource(R.string.settings_allowlist_description),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 Switch(
-                    checked = whitelistProcessingEnabled,
-                    onCheckedChange = { viewModel.setWhitelistProcessingEnabled(it) },
+                    checked = allowlistProcessingEnabled,
+                    onCheckedChange = { viewModel.setAllowlistProcessingEnabled(it) },
                 )
             }
             Column(

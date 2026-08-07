@@ -10,7 +10,7 @@
 
     <string name="screen_main">Уведомления</string>
     <string name="screen_event_stats">Статистика</string>
-    <string name="screen_app_rules">Правила</string>
+    <string name="screen_app_rules">Белый список</string>
     <string name="screen_history">История</string>
     <string name="screen_settings">Настройки</string>
     <string name="screen_debug">Отладка</string>
@@ -36,8 +36,8 @@
     <string name="settings_critical_apps_title">Часы, календарь, СМС</string>
     <string name="settings_critical_apps_description">Если включено, системные уведомления попадают в «Критичные»</string>
 
-    <string name="settings_whitelist_title">Приложения из белого списка</string>
-    <string name="settings_whitelist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
+    <string name="settings_allowlist_title">Приложения из белого списка</string>
+    <string name="settings_allowlist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
 
     <string name="settings_clear_data_title">Очистить историю уведомлений</string>
     <string name="settings_clear_data_description">Удаляет уведомления и сбрасывает веса приложений — классификация начнётся заново</string>

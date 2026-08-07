@@ -126,19 +126,19 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
-    fun `a rule-matching notification is skipped while the whitelist switch is off`() {
-        assertTrue(shouldSkipWhitelistNotification(matchesRule = true, whitelistProcessingEnabled = false))
+    fun `a rule-matching notification is skipped while the allowlist switch is off`() {
+        assertTrue(shouldSkipAllowlistNotification(matchesRule = true, allowlistProcessingEnabled = false))
     }
 
     @Test
-    fun `a rule-matching notification is not skipped once the whitelist switch is on`() {
-        assertFalse(shouldSkipWhitelistNotification(matchesRule = true, whitelistProcessingEnabled = true))
+    fun `a rule-matching notification is not skipped once the allowlist switch is on`() {
+        assertFalse(shouldSkipAllowlistNotification(matchesRule = true, allowlistProcessingEnabled = true))
     }
 
     @Test
-    fun `a non-matching notification is never skipped by the whitelist check, regardless of the switch`() {
-        assertFalse(shouldSkipWhitelistNotification(matchesRule = false, whitelistProcessingEnabled = false))
-        assertFalse(shouldSkipWhitelistNotification(matchesRule = false, whitelistProcessingEnabled = true))
+    fun `a non-matching notification is never skipped by the allowlist check, regardless of the switch`() {
+        assertFalse(shouldSkipAllowlistNotification(matchesRule = false, allowlistProcessingEnabled = false))
+        assertFalse(shouldSkipAllowlistNotification(matchesRule = false, allowlistProcessingEnabled = true))
     }
 
     @Test

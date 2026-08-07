@@ -71,7 +71,7 @@ import com.hushbox.app.data.local.AppRuleEntity
 data class RulePrefill(val packageName: String, val channelId: String)
 
 /**
- * Экран «Правила» (Screen.APP_RULES в [MainScreen]): whitelist-правила «показывать всегда» по
+ * Экран «Белый список» (Screen.APP_RULES в [MainScreen]): allowlist-правила «показывать всегда» по
  * паре пакет+канал (см. [AppRuleEntity], применение — [com.hushbox.app.notification.NotificationClassifier]).
  */
 @OptIn(ExperimentalMaterial3Api::class)

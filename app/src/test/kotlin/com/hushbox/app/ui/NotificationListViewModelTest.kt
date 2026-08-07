@@ -171,7 +171,7 @@ class NotificationListViewModelTest {
 
     @Test
     fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item`() = runTest(mainDispatcher) {
-        processingStateStore.setWhitelistProcessingEnabled(true)
+        processingStateStore.setAllowlistProcessingEnabled(true)
         appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
@@ -201,7 +201,7 @@ class NotificationListViewModelTest {
     }
 
     @Test
-    fun `an enabled rule is ignored while whitelistProcessingEnabled is off by default`() = runTest(mainDispatcher) {
+    fun `an enabled rule is ignored while allowlistProcessingEnabled is off by default`() = runTest(mainDispatcher) {
         appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
@@ -230,8 +230,8 @@ class NotificationListViewModelTest {
     }
 
     @Test
-    fun `whitelistProcessingEnabled defaults to false before any value was ever saved`() = runTest(mainDispatcher) {
-        assertEquals(false, viewModel.whitelistProcessingEnabled.first())
+    fun `allowlistProcessingEnabled defaults to false before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(false, viewModel.allowlistProcessingEnabled.first())
     }
 
     @Test
