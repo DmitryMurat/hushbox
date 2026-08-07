@@ -24,16 +24,16 @@
     <string name="language_english">English</string>
 
     <string name="settings_autostart_title">Autostart on boot</string>
-    <string name="settings_autostart_description">When enabled, Hushbox will automatically start after the phone reboots</string>
+    <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
-    <string name="settings_critical_apps_title">Process notifications from clock, calendar, and SMS apps</string>
-    <string name="settings_critical_apps_description">When disabled, notifications from calendar, clock, and SMS apps will not be processed</string>
+    <string name="settings_critical_apps_title">Clock, calendar &amp; SMS</string>
+    <string name="settings_critical_apps_description">Matching notifications go to Critical when enabled</string>
 
-    <string name="settings_whitelist_title">Process notifications from whitelisted apps</string>
-    <string name="settings_whitelist_description">When enabled, notifications matching your rules are shown in the “Important” tab. When disabled, they are skipped by the app</string>
+    <string name="settings_whitelist_title">Whitelisted apps</string>
+    <string name="settings_whitelist_description">Matching notifications go to "Important" when enabled</string>
 
-    <string name="settings_clear_data_title">Clear all processed notifications</string>
-    <string name="settings_clear_data_description">Deletes all notifications and the status bar summary, and resets accumulated app weights — classification will start over</string>
+    <string name="settings_clear_data_title">Clear notification history</string>
+    <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>
 
     <string name="cd_mark_all_read">Mark all notifications as read</string>
     <string name="cd_show_unread_only">Show unread only</string>

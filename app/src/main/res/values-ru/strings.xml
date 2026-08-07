@@ -23,17 +23,17 @@
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
 
-    <string name="settings_autostart_title">Автозапуск при включении телефона</string>
-    <string name="settings_autostart_description">Если включено, Hushbox будет автоматически запускаться после перезагрузки телефона</string>
+    <string name="settings_autostart_title">Автозапуск при загрузке</string>
+    <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки</string>
 
-    <string name="settings_critical_apps_title">Обрабатывать уведомления от приложений часов, календарей и СМС</string>
-    <string name="settings_critical_apps_description">Если выключено, уведомления от приложений календарей, часов и СМС не будут обрабатываться</string>
+    <string name="settings_critical_apps_title">Часы, календарь, СМС</string>
+    <string name="settings_critical_apps_description">Если включено, системные уведомления попадают в «Критичные»</string>
 
-    <string name="settings_whitelist_title">Обрабатывать уведомления от приложений из белого списка</string>
-    <string name="settings_whitelist_description">Если включено, уведомления, попадающие под правила, показываются на вкладке «Важные». Если выключено — пропускаются приложением</string>
+    <string name="settings_whitelist_title">Приложения из белого списка</string>
+    <string name="settings_whitelist_description">Если включено, уведомления по правилам попадают в «Важные»</string>
 
-    <string name="settings_clear_data_title">Очистить все обработанные уведомления</string>
-    <string name="settings_clear_data_description">Удаляет все уведомления и сводку в шторке, а также сбрасывает накопленные веса приложений — классификация начнётся заново</string>
+    <string name="settings_clear_data_title">Очистить историю уведомлений</string>
+    <string name="settings_clear_data_description">Удаляет уведомления и сбрасывает веса приложений — классификация начнётся заново</string>
 
     <string name="cd_mark_all_read">Прочитать все уведомления</string>
     <string name="cd_show_unread_only">Показать только непрочитанные</string>
