@@ -15,7 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 /**
  * NotificationListenerService создаётся системой напрямую, а не через Hilt-граф,
  * поэтому получает зависимости через EntryPoint вместо конструкторной инъекции.
- * Тот же паттерн переиспользуется для WorkManager-воркера дайджеста (Фаза 4).
  */
 @EntryPoint
 @InstallIn(SingletonComponent::class)

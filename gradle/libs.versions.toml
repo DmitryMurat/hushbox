@@ -16,7 +16,6 @@ espresso = "3.6.1"
 robolectric = "4.16.1"
 androidxTestCore = "1.6.1"
 paging = "3.5.0"
-workManager = "2.11.2"
 navigationCompose = "2.8.5"
 vico = "3.2.3"
 
@@ -46,8 +45,6 @@ room-paging = { group = "androidx.room", name = "room-paging", version.ref = "ro
 
 androidx-paging-runtime-ktx = { group = "androidx.paging", name = "paging-runtime-ktx", version.ref = "paging" }
 androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
-
-androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 androidx-navigation-testing = { group = "androidx.navigation", name = "navigation-testing", version.ref = "navigationCompose" }
