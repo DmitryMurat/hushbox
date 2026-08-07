@@ -350,9 +350,9 @@ private fun NotificationCard(
                         val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
                         val wasManuallyMoved = notification.correctedPriority != null
                         val reclassifyText = when {
-                            wasManuallyMoved && isCurrentlyImportant -> "Вернуть в обычные"
+                            wasManuallyMoved && isCurrentlyImportant -> "Вернуть в скрытые"
                             wasManuallyMoved -> "Вернуть в важные"
-                            isCurrentlyImportant -> "Пометить как обычное"
+                            isCurrentlyImportant -> "Пометить как скрытое"
                             else -> "Пометить как важное"
                         }
                         DropdownMenuItem(

@@ -64,6 +64,7 @@ class HushboxStatusNotifierTest {
             database.classifierWeightsDao(),
             database.appSettingsDao(),
             database.criticalPackageDao(),
+            database.appRuleDao(),
         )
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
@@ -92,7 +93,8 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(low1, low2, important))
 
         assertEquals("Hushbox activated", statusNotificationTitle())
-        assertEquals("Сегодня скрыто 2 (+2) уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 2 уведомлений", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
 
     @Test
@@ -102,6 +104,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(readLow))
 
         assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
+        assertNull(statusNotificationSecondLine())
     }
 
     @Test
@@ -112,7 +115,8 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(readLow, unreadLow1, unreadLow2))
 
-        assertEquals("Сегодня скрыто 3 (+2) уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 3 уведомлений", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
 
     @Test
@@ -126,7 +130,8 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(yesterdayLow, todayLow))
 
-        assertEquals("Сегодня скрыто 1 (+1) уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новых", statusNotificationSecondLine())
     }
 
     @Test
@@ -147,7 +152,8 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(pinnedToLow))
 
-        assertEquals("Сегодня скрыто 1 (+1) уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новых", statusNotificationSecondLine())
     }
 
     @Test
@@ -206,7 +212,8 @@ class HushboxStatusNotifierTest {
 
         notifier.refresh()
 
-        assertEquals("Сегодня скрыто 1 (+1) уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новых", statusNotificationSecondLine())
     }
 
     @Test
@@ -222,6 +229,12 @@ class HushboxStatusNotifierTest {
     private fun statusNotificationText(): String {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    }
+
+    private fun statusNotificationSecondLine(): String? {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        val lines = notification.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES) ?: return null
+        return if (lines.size > 1) lines[1].toString() else null
     }
 
     private fun statusNotificationTitle(): String {
