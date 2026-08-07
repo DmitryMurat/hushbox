@@ -339,14 +339,19 @@ private fun NotificationCard(
                     // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
                     // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
                     if (item.priority != Priority.SYSTEM) {
-                        DropdownMenuItem(
-                            text = { Text("Создать правило") },
-                            leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                onCreateRuleClick()
-                            },
-                        )
+                        // Уже покрыто включённым правилом (см. item.matchesRule) — "Создать правило"
+                        // избыточен, а "Пометить как скрытое" молча не сработал бы: правило
+                        // продолжало бы форсировать IMPORTANT при следующей постановке уведомления.
+                        if (!item.matchesRule) {
+                            DropdownMenuItem(
+                                text = { Text("Создать правило") },
+                                leadingIcon = { Icon(Icons.Filled.Rule, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onCreateRuleClick()
+                                },
+                            )
+                        }
                         val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
                         val wasManuallyMoved = notification.correctedPriority != null
                         val reclassifyText = when {
@@ -355,18 +360,20 @@ private fun NotificationCard(
                             isCurrentlyImportant -> "Пометить как скрытое"
                             else -> "Пометить как важное"
                         }
-                        DropdownMenuItem(
-                            text = { Text(reclassifyText) },
-                            leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                if (wasManuallyMoved) {
-                                    onRevertClick()
-                                } else {
-                                    onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
-                                }
-                            },
-                        )
+                        if (!(item.matchesRule && !wasManuallyMoved)) {
+                            DropdownMenuItem(
+                                text = { Text(reclassifyText) },
+                                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    if (wasManuallyMoved) {
+                                        onRevertClick()
+                                    } else {
+                                        onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
+                                    }
+                                },
+                            )
+                        }
                     }
                     DropdownMenuItem(
                         text = { Text("Удалить из списка") },

@@ -37,6 +37,21 @@ class AppDatabaseMigrationTest {
         helper.runMigrationsAndValidate(TEST_DB, 3, true, *Migrations.ALL)
     }
 
+    @Test
+    fun `migration 9 to 10 creates an empty app_rules table`() {
+        helper.createDatabase(TEST_DB, 9).close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 10, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT COUNT(*) FROM app_rules")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

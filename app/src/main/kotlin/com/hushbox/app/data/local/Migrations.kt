@@ -96,7 +96,28 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+    /**
+     * Новая таблица `app_rules` — whitelist-правила «показывать всегда» для пары пакет+канал,
+     * заводятся пользователем на экране «Правила» (см. [AppRuleEntity]). В отличие от
+     * `critical_packages` не имеет дефолтных строк — пустая на старте, пользователь наполняет сам.
+     */
+    val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS app_rules (
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL,
+                    PRIMARY KEY(packageName, channelId)
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
 
     /**
      * Дефолтные строки `critical_packages`. Используется дважды: из [MIGRATION_8_9] (апгрейд с

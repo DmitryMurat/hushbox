@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.launch
 
@@ -112,6 +113,7 @@ fun MainScreen(
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     var showDisableConfirm by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
+    var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
 
     // Без этого системная кнопка "Назад" на вложенном экране закрывает Activity целиком вместо
     // возврата на главный экран — currentScreen не участвует в системном back stack сам по себе.
@@ -243,13 +245,11 @@ fun MainScreen(
                         )
                     },
                 ) { paddingValues ->
-                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                        // TODO: список приложений с закреплённым приоритетом (AppSettingsDao) и его редактирование.
-                        Text(
-                            text = "Экран в разработке",
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
+                    RulesScreen(
+                        modifier = Modifier.padding(paddingValues),
+                        prefill = rulePrefill,
+                        onPrefillConsumed = { rulePrefill = null },
+                    )
                 }
             }
             Screen.HISTORY -> {
@@ -267,7 +267,10 @@ fun MainScreen(
                 ) { paddingValues ->
                     NotificationHistoryScreen(
                         modifier = Modifier.padding(paddingValues),
-                        onCreateRule = { currentScreen = Screen.APP_RULES },
+                        onCreateRule = { item ->
+                            rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+                            currentScreen = Screen.APP_RULES
+                        },
                     )
                 }
             }
@@ -439,7 +442,10 @@ fun MainScreen(
                             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                             onRevert = { item -> viewModel.revertCorrection(item) },
                             onDelete = { item -> viewModel.delete(item) },
-                            onCreateRule = { currentScreen = Screen.APP_RULES },
+                            onCreateRule = { item ->
+                                rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+                                currentScreen = Screen.APP_RULES
+                            },
                         )
                     }
                 }

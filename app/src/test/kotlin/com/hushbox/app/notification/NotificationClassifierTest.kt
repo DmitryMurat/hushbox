@@ -180,6 +180,73 @@ class NotificationClassifierTest {
         )
     }
 
+    @Test
+    fun `matching rule always classifies as IMPORTANT regardless of weights`() {
+        val features = feature(
+            appCategory = ApplicationInfo.CATEGORY_GAME,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+        )
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                matchesRule = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `matching rule wins even over a pinned priority set to LOW`() {
+        // Правило более специфично (конкретный канал), чем закреплённый приоритет всего пакета —
+        // см. комментарий к NotificationClassifier про порядок matchesRule/pinnedPriority.
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = null,
+                pinnedPriority = Priority.LOW,
+                matchesRule = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `corrected priority still wins over a matching rule`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = null,
+                correctedPriority = Priority.LOW,
+                matchesRule = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `matching rule override does not apply when the flag is false`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                affinityScore = 0.0,
+                matchesRule = false,
+            ),
+        )
+    }
+
     private fun classify(
         appCategory: Int? = null,
         channelImportance: Int? = null,

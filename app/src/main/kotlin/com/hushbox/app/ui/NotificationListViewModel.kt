@@ -9,6 +9,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
@@ -45,6 +46,9 @@ data class NotificationListItem(
     val removalReasonLabel: String?,
     /** Канал уведомлений приложения (Notification Channel) — только для экрана отладки. */
     val channelId: String?,
+    /** Совпадает ли с включённым whitelist-правилом (см. [com.hushbox.app.data.local.AppRuleEntity]) —
+     * скрывает «Создать правило»/«Пометить как скрытое» в меню карточки: правило уже покрывает это оповещение. */
+    val matchesRule: Boolean = false,
 )
 
 /** Общий контекст обогащения (приоритет/explainability), собранный из ограниченных по размеру
@@ -57,6 +61,10 @@ private data class EnrichmentContext(
     val pinnedByPackage: Map<String, Priority>,
     val criticalPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
+    /** Пакеты, у которых включено правило «Все каналы» (см. [com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID]). */
+    val allChannelsRulePackages: Set<String>,
+    /** Включённые правила на конкретный канал. */
+    val channelRuleKeys: Set<Pair<String, String>>,
 )
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
@@ -78,7 +86,9 @@ class NotificationListViewModel @Inject constructor(
         repository.observeAppSettings(),
         repository.observeEvents(),
         repository.observeCriticalPackages(),
-    ) { affinities, appSettings, events, criticalPackages ->
+        repository.observeRules(),
+    ) { affinities, appSettings, events, criticalPackages, rules ->
+        val enabledRules = rules.filter { it.enabled }
         EnrichmentContext(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
@@ -88,6 +98,14 @@ class NotificationListViewModel @Inject constructor(
                 .filter { it.reasonCode != null }
                 .groupBy { it.notificationId }
                 .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode },
+            allChannelsRulePackages = enabledRules
+                .filter { it.channelId == AppRuleEntity.ALL_CHANNELS_ID }
+                .map { it.packageName }
+                .toSet(),
+            channelRuleKeys = enabledRules
+                .filter { it.channelId != AppRuleEntity.ALL_CHANNELS_ID }
+                .map { it.packageName to it.channelId }
+                .toSet(),
         )
     }
 
@@ -208,6 +226,7 @@ class NotificationListViewModel @Inject constructor(
                 appCategory = appCategory,
                 removalReasonLabel = removalReasonLabel,
                 channelId = null,
+                matchesRule = packageName in ctx.allChannelsRulePackages,
             )
         }
 
@@ -216,8 +235,11 @@ class NotificationListViewModel @Inject constructor(
         // иначе обучение модели на одной ручной коррекции задним числом меняло бы видимый тип
         // у других уже показанных уведомлений, включая уведомления других приложений.
         val isCriticalPackage = packageName in ctx.criticalPackages
-        val priority = NotificationClassifier.classifyFromScore(features, score, pinnedPriority, correctedPriority, isCriticalPackage)
-        val originalReasons = if (pinnedPriority != null) {
+        val matchesRule = packageName in ctx.allChannelsRulePackages || (packageName to channelId) in ctx.channelRuleKeys
+        val priority = NotificationClassifier.classifyFromScore(features, score, pinnedPriority, correctedPriority, isCriticalPackage, matchesRule)
+        val originalReasons = if (matchesRule) {
+            listOf("Совпадает с правилом «Показывать всегда»")
+        } else if (pinnedPriority != null) {
             listOf("Задано вручную")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
@@ -240,6 +262,7 @@ class NotificationListViewModel @Inject constructor(
             appCategory = appCategory,
             removalReasonLabel = removalReasonLabel,
             channelId = features.channelId,
+            matchesRule = matchesRule,
         )
     }
 

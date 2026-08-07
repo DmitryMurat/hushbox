@@ -100,7 +100,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage)
+            val matchesRule = repository.matchesEnabledRule(sbn.packageName, channelId)
+            val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage, matchesRule)
             repository.updateScore(id, decision.score)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
@@ -240,6 +241,7 @@ internal fun decidePostedNotification(
     affinity: AppAffinityEntity?,
     pinnedPriority: Priority?,
     isCriticalPackage: Boolean = false,
+    matchesRule: Boolean = false,
 ): PostedNotificationDecision {
     val priority = NotificationClassifier.classify(
         features,
@@ -248,6 +250,7 @@ internal fun decidePostedNotification(
         pinnedPriority,
         affinity?.dismissals ?: 0,
         isCriticalPackage = isCriticalPackage,
+        matchesRule = matchesRule,
     )
     val score = NotificationClassifier.score(features, weights, affinity?.score, affinity?.dismissals ?: 0)
     return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)

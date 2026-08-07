@@ -65,6 +65,7 @@ class NotificationListViewModelTest {
             database.classifierWeightsDao(),
             database.appSettingsDao(),
             database.criticalPackageDao(),
+            database.appRuleDao(),
         )
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
@@ -154,6 +155,36 @@ class NotificationListViewModelTest {
         }
         val critical = updated.single { it.notification.notificationKey == "critical-1" }
         assertEquals(false, critical.notification.isRead)
+    }
+
+    @Test
+    fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item`() = runTest(mainDispatcher) {
+        repository.upsertRule(
+            com.hushbox.app.data.local.AppRuleEntity(
+                packageName = "com.example.app",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "promo",
+                channelImportance = android.app.NotificationManager.IMPORTANCE_MIN,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        repository.updateScore(id, 0.0)
+
+        val list = viewModel.notifications.first { it.isNotEmpty() }
+
+        val item = list.single()
+        assertEquals(Priority.IMPORTANT, item.priority)
+        assertEquals(true, item.matchesRule)
     }
 
     @Test

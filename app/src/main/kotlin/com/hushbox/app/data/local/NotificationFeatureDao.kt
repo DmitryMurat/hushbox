@@ -16,4 +16,18 @@ interface NotificationFeatureDao {
 
     @Query("DELETE FROM notification_features")
     suspend fun deleteAll()
+
+    /**
+     * Каналы данного пакета, уже встречавшиеся в истории оповещений — источник выбора канала
+     * в форме правила (см. [com.hushbox.app.data.local.AppRuleEntity]): полный список каналов
+     * чужого приложения через NotificationManager недоступен без привилегий.
+     */
+    @Query(
+        """
+        SELECT DISTINCT nf.channelId FROM notification_features nf
+        INNER JOIN notifications n ON n.id = nf.notificationId
+        WHERE n.packageName = :packageName AND nf.channelId IS NOT NULL
+        """,
+    )
+    suspend fun findDistinctChannelsForPackage(packageName: String): List<String>
 }

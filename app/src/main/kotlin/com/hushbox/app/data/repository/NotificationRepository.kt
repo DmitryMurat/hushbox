@@ -3,6 +3,8 @@ package com.hushbox.app.data.repository
 import androidx.paging.PagingSource
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppRuleDao
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
@@ -61,6 +63,21 @@ interface NotificationRepository {
     suspend fun isCriticalPackage(packageName: String?): Boolean
     fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>>
 
+    /** Whitelist-правила «показывать всегда» по паре пакет+канал — см. [AppRuleEntity]. */
+    fun observeRules(): Flow<List<AppRuleEntity>>
+    suspend fun upsertRule(entity: AppRuleEntity)
+    suspend fun deleteRule(packageName: String, channelId: String)
+    suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean)
+
+    /** Совпадает ли (packageName, channelId) с включённым правилом — точным каналом либо «Все каналы». */
+    suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean
+
+    /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
+    fun observeDistinctPackagesForRules(): Flow<List<String>>
+
+    /** Уникальные каналы данного пакета, уже встречавшиеся в истории оповещений — источник для выбора канала в форме правила. */
+    suspend fun getChannelsSeenFor(packageName: String): List<String>
+
     /**
      * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
      * В отличие от [setPinnedPriority] (весь пакет), действует только на это оповещение, но также
@@ -98,6 +115,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val appSettingsDao: AppSettingsDao,
     private val criticalPackageDao: CriticalPackageDao,
+    private val appRuleDao: AppRuleDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -178,6 +196,23 @@ class NotificationRepositoryImpl @Inject constructor(
         packageName != null && criticalPackageDao.contains(packageName)
 
     override fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>> = criticalPackageDao.observeAll()
+
+    override fun observeRules(): Flow<List<AppRuleEntity>> = appRuleDao.observeAll()
+
+    override suspend fun upsertRule(entity: AppRuleEntity) = appRuleDao.upsert(entity)
+
+    override suspend fun deleteRule(packageName: String, channelId: String) = appRuleDao.delete(packageName, channelId)
+
+    override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
+        appRuleDao.setEnabled(packageName, channelId, enabled)
+
+    override suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean =
+        packageName != null && appRuleDao.matchesEnabled(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+
+    override fun observeDistinctPackagesForRules(): Flow<List<String>> = notificationDao.observeDistinctPackages()
+
+    override suspend fun getChannelsSeenFor(packageName: String): List<String> =
+        notificationFeatureDao.findDistinctChannelsForPackage(packageName)
 
     override suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
         notificationDao.updateCorrectedPriority(notificationId, priority)

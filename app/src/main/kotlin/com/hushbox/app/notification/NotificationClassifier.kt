@@ -10,6 +10,11 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
  * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
  * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
  *
+ * `matchesRule` — включённое whitelist-правило на паре пакет+канал (см. `AppRuleEntity`, экран
+ * «Правила»), проверяется следующим — раньше `pinnedPriority`, потому что оно более специфично
+ * (конкретный канал, а не весь пакет). Форсирует IMPORTANT (не CRITICAL — это ручной пользовательский
+ * whitelist, а не жёсткий продуктовый оверрайд вроде `hasSensitiveKeyword`/`isCriticalPackage`).
+ *
  * `pinnedPriority` — ручной оверрайд пользователя по пакету (см. `AppSettingsEntity`), проверяется
  * следующим и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в
  * `NotificationRepository.recordEventForKey` продолжает обучаться на реальных open/dismiss как обычно.
@@ -45,8 +50,10 @@ object NotificationClassifier {
         dismissals: Int = 0,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
+        matchesRule: Boolean = false,
     ): Priority {
         if (correctedPriority != null) return correctedPriority
+        if (matchesRule) return Priority.IMPORTANT
         if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
@@ -77,8 +84,10 @@ object NotificationClassifier {
         pinnedPriority: Priority? = null,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
+        matchesRule: Boolean = false,
     ): Priority {
         if (correctedPriority != null) return correctedPriority
+        if (matchesRule) return Priority.IMPORTANT
         if (pinnedPriority != null) return pinnedPriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL

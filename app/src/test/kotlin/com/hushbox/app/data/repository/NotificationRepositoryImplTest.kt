@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -45,6 +46,7 @@ class NotificationRepositoryImplTest {
             database.classifierWeightsDao(),
             database.appSettingsDao(),
             database.criticalPackageDao(),
+            database.appRuleDao(),
         )
     }
 
@@ -372,6 +374,57 @@ class NotificationRepositoryImplTest {
         assertEquals(0, messagesAffinity?.dismissals)
         assertEquals(0, promoAffinity?.opens)
         assertEquals(1, promoAffinity?.dismissals)
+    }
+
+    @Test
+    fun `matchesEnabledRule is false when no rule was created`() = runTest {
+        assertTrue(!repository.matchesEnabledRule("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `matchesEnabledRule is true for an exact enabled channel rule`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        assertTrue(repository.matchesEnabledRule("com.example.app", "messages"))
+        assertTrue(!repository.matchesEnabledRule("com.example.app", "promo"))
+    }
+
+    @Test
+    fun `matchesEnabledRule falls back to a null channelId as ALL_CHANNELS_ID`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
+
+        assertTrue(repository.matchesEnabledRule("com.example.app", null))
+    }
+
+    @Test
+    fun `deleteRule removes it from observeRules`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        repository.deleteRule("com.example.app", "messages")
+
+        assertTrue(repository.observeRules().first().isEmpty())
+    }
+
+    @Test
+    fun `setRuleEnabled flips enabled without deleting the rule`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        repository.setRuleEnabled("com.example.app", "messages", false)
+
+        assertTrue(!repository.matchesEnabledRule("com.example.app", "messages"))
+        assertEquals(1, repository.observeRules().first().size)
+    }
+
+    @Test
+    fun `getChannelsSeenFor returns distinct channels seen for that package only`() = runTest {
+        val messageId = repository.upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        val otherAppId = repository.upsert(sampleNotification(key = "other-1", packageName = "com.example.other"))
+        repository.saveFeatures(sampleFeatures(notificationId = otherAppId, channelId = "promo"))
+
+        val channels = repository.getChannelsSeenFor("com.example.app")
+
+        assertEquals(listOf("messages"), channels)
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

@@ -74,6 +74,20 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `a matching rule keeps a notification that would otherwise be hidden`() {
+        val decision = decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            pinnedPriority = null,
+            matchesRule = true,
+        )
+
+        assertEquals(Priority.IMPORTANT, decision.priority)
+        assertFalse(decision.shouldHide)
+    }
+
+    @Test
     fun `a noisy app's high dismissal history can push it into being hidden`() {
         val features = feature(channelImportance = null, appCategory = android.content.pm.ApplicationInfo.CATEGORY_SOCIAL)
         val affinity = AppAffinityEntity(
