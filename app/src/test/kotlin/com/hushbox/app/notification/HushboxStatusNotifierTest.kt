@@ -24,6 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowNotificationManager
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 class HushboxStatusNotifierTest {
@@ -35,6 +37,13 @@ class HushboxStatusNotifierTest {
     private lateinit var notifier: HushboxStatusNotifier
     private lateinit var notifierScope: CoroutineScope
     private lateinit var shadowNotificationManager: ShadowNotificationManager
+
+    // "Сегодня" по мнению HushboxStatusNotifier — начало текущих суток в системной таймзоне.
+    private val todayMillis = LocalDate.now(ZoneId.systemDefault())
+        .atStartOfDay(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli() + 60_000
+    private val yesterdayMillis = todayMillis - 24 * 60 * 60 * 1000
 
     @Before
     fun setUp() {
@@ -75,28 +84,49 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `counts unread notifications into the matching priority bucket`() = runTest {
-        val critical = insertNotification(key = "c1", channelImportance = null, hasSensitiveKeyword = true)
-        val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+    fun `counts today's low notifications, all unread`() = runTest {
         val low1 = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
         val low2 = insertNotification(key = "l2", channelImportance = NotificationManager.IMPORTANCE_MIN)
+        val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
 
-        notifier.updateNotification(listOf(critical, important, low1, low2))
+        notifier.updateNotification(listOf(low1, low2, important))
 
-        assertEquals("🔴 1 · 🟡 1 · 🟢 2", statusNotificationText())
+        assertEquals("Hushbox activated", statusNotificationTitle())
+        assertEquals("Сегодня скрыто 2 (+2) уведомлений", statusNotificationText())
     }
 
     @Test
-    fun `read notifications are not counted`() {
-        runTest {
-            val unread = insertNotification(key = "unread", channelImportance = NotificationManager.IMPORTANCE_HIGH)
-            val readEntity = insertNotification(key = "read", channelImportance = NotificationManager.IMPORTANCE_HIGH)
-            val read = readEntity.copy(isRead = true)
+    fun `read low notifications are counted in the total but not in the unread suffix`() = runTest {
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
 
-            notifier.updateNotification(listOf(unread, read))
+        notifier.updateNotification(listOf(readLow))
 
-            assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
-        }
+        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
+    }
+
+    @Test
+    fun `unread suffix shows only when some of today's low notifications are unread`() = runTest {
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
+        val unreadLow1 = insertNotification(key = "unread-low-1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        val unreadLow2 = insertNotification(key = "unread-low-2", channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        notifier.updateNotification(listOf(readLow, unreadLow1, unreadLow2))
+
+        assertEquals("Сегодня скрыто 3 (+2) уведомлений", statusNotificationText())
+    }
+
+    @Test
+    fun `low notifications from before today are not counted`() = runTest {
+        val yesterdayLow = insertNotification(
+            key = "yesterday-low",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            postedAt = yesterdayMillis,
+        )
+        val todayLow = insertNotification(key = "today-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifier.updateNotification(listOf(yesterdayLow, todayLow))
+
+        assertEquals("Сегодня скрыто 1 (+1) уведомлений", statusNotificationText())
     }
 
     @Test
@@ -107,7 +137,7 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(withFeatures, withoutFeatures))
 
-        assertEquals("🔴 0 · 🟡 2 · 🟢 0", statusNotificationText())
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
     }
 
     @Test
@@ -117,30 +147,30 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(pinnedToLow))
 
-        assertEquals("🔴 0 · 🟡 0 · 🟢 1", statusNotificationText())
+        assertEquals("Сегодня скрыто 1 (+1) уведомлений", statusNotificationText())
     }
 
     @Test
     fun `notifications without title or text are excluded, matching the in-app list`() = runTest {
         val blankEntity = sampleNotification(key = "blank").copy(title = null, text = " ")
         val blankId = repository.upsert(blankEntity)
-        repository.saveFeatures(sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_HIGH))
+        repository.saveFeatures(sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_LOW))
         val blank = blankEntity.copy(id = blankId)
 
         notifier.updateNotification(listOf(blank))
 
-        assertEquals("🔴 0 · 🟡 0 · 🟢 0", statusNotificationText())
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
     }
 
     @Test
     fun `all counts at zero still posts the status notification while processing is enabled`() = runTest {
         val entity = insertNotification(key = "posted-then-read", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         notifier.updateNotification(listOf(entity))
-        assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
 
         notifier.updateNotification(emptyList())
 
-        assertEquals("🔴 0 · 🟡 0 · 🟢 0", statusNotificationText())
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
     }
 
     @Test
@@ -172,11 +202,11 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `refresh reposts the current snapshot using the persisted processing flag`() = runTest {
-        insertNotification(key = "unread", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        insertNotification(key = "low", channelImportance = NotificationManager.IMPORTANCE_LOW)
 
         notifier.refresh()
 
-        assertEquals("🔴 0 · 🟡 1 · 🟢 0", statusNotificationText())
+        assertEquals("Сегодня скрыто 1 (+1) уведомлений", statusNotificationText())
     }
 
     @Test
@@ -192,6 +222,11 @@ class HushboxStatusNotifierTest {
     private fun statusNotificationText(): String {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    }
+
+    private fun statusNotificationTitle(): String {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        return notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
     }
 
     private fun activeStatusNotification(): Notification? = shadowNotificationManager.getNotification(STATUS_NOTIFICATION_ID)
@@ -215,8 +250,9 @@ class HushboxStatusNotifierTest {
         key: String,
         channelImportance: Int?,
         hasSensitiveKeyword: Boolean = false,
+        postedAt: Long = todayMillis,
     ): NotificationEntity {
-        val entity = sampleNotification(key = key)
+        val entity = sampleNotification(key = key, postedAt = postedAt)
         val id = repository.upsert(entity)
         val features = sampleFeatures(
             notificationId = id,
@@ -232,12 +268,12 @@ class HushboxStatusNotifierTest {
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
     // DUPLICATE_CONTENT_WINDOW_MS), и они начинают делить один и тот же id/features/score.
-    private fun sampleNotification(key: String) = NotificationEntity(
+    private fun sampleNotification(key: String, postedAt: Long = todayMillis) = NotificationEntity(
         notificationKey = key,
         packageName = "com.example.app",
         title = "Title $key",
         text = "Text",
-        postedAt = 1_000,
+        postedAt = postedAt,
     )
 
     private fun sampleFeatures(

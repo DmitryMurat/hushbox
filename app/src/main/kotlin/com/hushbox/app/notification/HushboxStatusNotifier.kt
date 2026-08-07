@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,31 +60,28 @@ class HushboxStatusNotifier @Inject constructor(
             return
         }
 
-        var critical = 0
-        var important = 0
-        var low = 0
+        val startOfDayMillis = LocalDate.now(ZoneId.systemDefault())
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+        var lowToday = 0
+        var lowTodayUnread = 0
         for (notification in notifications) {
-            if (notification.isRead) continue
             if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) continue
             // Системные (isUnhideable) не участвуют в счётчике сводки — с ними всё равно ничего
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
             if (notification.isSystem) continue
+            if (notification.postedAt < startOfDayMillis) continue
             val pinnedPriority = repository.getPinnedPriority(notification.packageName)
             val isCriticalPackage = repository.isCriticalPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
-            if (features == null) {
-                when (notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT) {
-                    Priority.CRITICAL -> critical++
-                    Priority.IMPORTANT -> important++
-                    Priority.LOW -> low++
-                    Priority.SYSTEM -> Unit
-                }
-                continue
-            }
-            // Тот же classifyFromScore, что и в NotificationListViewModel.toListItem — счётчик в
-            // шторке должен всегда совпадать с тем, что видно во вкладках, а не считаться заново
-            // по live-весам: иначе одна ручная коррекция могла бы задним числом сдвинуть и эти цифры.
-            when (
+            val priority = if (features == null) {
+                notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT
+            } else {
+                // Тот же classifyFromScore, что и в NotificationListViewModel.toListItem — счётчик в
+                // шторке должен всегда совпадать с тем, что видно во вкладках, а не считаться заново
+                // по live-весам: иначе одна ручная коррекция могла бы задним числом сдвинуть и эти цифры.
                 NotificationClassifier.classifyFromScore(
                     features,
                     notification.score,
@@ -90,13 +89,14 @@ class HushboxStatusNotifier @Inject constructor(
                     notification.correctedPriority,
                     isCriticalPackage = isCriticalPackage,
                 )
-            ) {
-                Priority.CRITICAL -> critical++
-                Priority.IMPORTANT -> important++
-                Priority.LOW -> low++
-                Priority.SYSTEM -> Unit
+            }
+            if (priority == Priority.LOW) {
+                lowToday++
+                if (!notification.isRead) lowTodayUnread++
             }
         }
+
+        val lowTodayLabel = if (lowTodayUnread > 0) "$lowToday (+$lowTodayUnread)" else "$lowToday"
 
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -107,8 +107,8 @@ class HushboxStatusNotifier @Inject constructor(
 
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText("🔴 $critical · 🟡 $important · 🟢 $low")
+            .setContentTitle("Hushbox activated")
+            .setContentText("Сегодня скрыто $lowTodayLabel уведомлений")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
