@@ -43,6 +43,8 @@ data class NotificationListItem(
     val appCategory: Int?,
     /** Имя последнего NotificationListenerService.REASON_* (см. [removalReasonName]) — только для экрана отладки. */
     val removalReasonLabel: String?,
+    /** Канал уведомлений приложения (Notification Channel) — только для экрана отладки. */
+    val channelId: String?,
 )
 
 /** Общий контекст обогащения (приоритет/explainability), собранный из ограниченных по размеру
@@ -189,6 +191,7 @@ class NotificationListViewModel @Inject constructor(
                 isPinned = false,
                 appCategory = appCategory,
                 removalReasonLabel = removalReasonLabel,
+                channelId = features?.channelId,
             )
         }
 
@@ -201,6 +204,7 @@ class NotificationListViewModel @Inject constructor(
                 isPinned = correctedPriority != null || pinnedPriority != null,
                 appCategory = appCategory,
                 removalReasonLabel = removalReasonLabel,
+                channelId = null,
             )
         }
 
@@ -231,6 +235,7 @@ class NotificationListViewModel @Inject constructor(
             isPinned = correctedPriority != null || pinnedPriority != null,
             appCategory = appCategory,
             removalReasonLabel = removalReasonLabel,
+            channelId = features.channelId,
         )
     }
 

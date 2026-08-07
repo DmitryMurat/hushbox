@@ -70,6 +70,11 @@ private fun NotificationRow(item: NotificationListItem) {
             fontWeight = FontWeight.Normal,
         )
         Text(
+            text = "канал: ${item.channelId ?: "неизвестен"}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
+        )
+        Text(
             text = notification.title ?: "(без заголовка)",
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
