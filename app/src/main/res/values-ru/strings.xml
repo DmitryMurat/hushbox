@@ -24,7 +24,7 @@
     <string name="language_english">English</string>
 
     <string name="settings_autostart_title">Автозапуск при загрузке</string>
-    <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки</string>
+    <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки телефона</string>
 
     <string name="settings_critical_apps_title">Часы, календарь, СМС</string>
     <string name="settings_critical_apps_description">Если включено, системные уведомления попадают в «Критичные»</string>
