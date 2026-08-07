@@ -110,6 +110,7 @@ fun MainScreen(
     var showAll by remember { mutableStateOf(false) }
     val processingEnabled by viewModel.processingEnabled.collectAsState()
     val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
+    val whitelistProcessingEnabled by viewModel.whitelistProcessingEnabled.collectAsState()
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     var showDisableConfirm by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
@@ -342,6 +343,34 @@ fun MainScreen(
                             Switch(
                                 checked = criticalAppsProcessingEnabled,
                                 onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp),
+                            ) {
+                                Text(
+                                    text = "Обрабатывать уведомления от приложений из белого списка",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = "Если включено, уведомления, попадающие под правила, показываются " +
+                                        "на вкладке «Важные». Если выключено — пропускаются приложением",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Switch(
+                                checked = whitelistProcessingEnabled,
+                                onCheckedChange = { viewModel.setWhitelistProcessingEnabled(it) },
                             )
                         }
                         Column(

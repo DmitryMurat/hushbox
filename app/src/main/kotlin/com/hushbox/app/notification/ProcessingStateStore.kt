@@ -15,6 +15,7 @@ import javax.inject.Singleton
 private const val PREFS_NAME = "hushbox_settings"
 private const val KEY_PROCESSING_ENABLED = "processing_enabled"
 private const val KEY_CRITICAL_APPS_PROCESSING_ENABLED = "critical_apps_processing_enabled"
+private const val KEY_WHITELIST_PROCESSING_ENABLED = "whitelist_processing_enabled"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 
 /**
@@ -44,6 +45,18 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
     fun setCriticalAppsProcessingEnabled(value: Boolean) {
         prefs.edit { putBoolean(KEY_CRITICAL_APPS_PROCESSING_ENABLED, value) }
         _criticalAppsProcessingEnabled.value = value
+    }
+
+    // По умолчанию выключено: пока пользователь явно не включит, уведомления от приложений из
+    // белого списка (см. data.local.AppRuleEntity) не форсируются в IMPORTANT правилом, а
+    // пропускаются приложением целиком — как и для критичных приложений выше.
+    private val _whitelistProcessingEnabled =
+        MutableStateFlow(prefs.getBoolean(KEY_WHITELIST_PROCESSING_ENABLED, false))
+    val whitelistProcessingEnabled: StateFlow<Boolean> = _whitelistProcessingEnabled.asStateFlow()
+
+    fun setWhitelistProcessingEnabled(value: Boolean) {
+        prefs.edit { putBoolean(KEY_WHITELIST_PROCESSING_ENABLED, value) }
+        _whitelistProcessingEnabled.value = value
     }
 
     // Тумблер "Автозапуск" на экране Настроек. По умолчанию выключено, как и сам BootCompletedReceiver

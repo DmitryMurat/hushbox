@@ -10,8 +10,11 @@ import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
@@ -67,6 +70,16 @@ private data class EnrichmentContext(
     val channelRuleKeys: Set<Pair<String, String>>,
 )
 
+/** Промежуточный результат первой пятёрки flow в [NotificationListViewModel.enrichmentContext] —
+ * kotlinx.coroutines.flow.combine не имеет типизированной перегрузки на 6 flow сразу. */
+private data class EnrichmentInputs(
+    val affinities: List<AppAffinityEntity>,
+    val appSettings: List<AppSettingsEntity>,
+    val events: List<NotificationEventEntity>,
+    val criticalPackages: List<CriticalPackageEntity>,
+    val rules: List<AppRuleEntity>,
+)
+
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
 
 /** Экран «Уведомления» (Screen.MAIN) показывает только свежие уведомления — за последние сутки. */
@@ -82,13 +95,19 @@ class NotificationListViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val enrichmentContext: Flow<EnrichmentContext> = combine(
-        repository.observeAffinities(),
-        repository.observeAppSettings(),
-        repository.observeEvents(),
-        repository.observeCriticalPackages(),
-        repository.observeRules(),
-    ) { affinities, appSettings, events, criticalPackages, rules ->
-        val enabledRules = rules.filter { it.enabled }
+        combine(
+            repository.observeAffinities(),
+            repository.observeAppSettings(),
+            repository.observeEvents(),
+            repository.observeCriticalPackages(),
+            repository.observeRules(),
+        ) { affinities, appSettings, events, criticalPackages, rules ->
+            EnrichmentInputs(affinities, appSettings, events, criticalPackages, rules)
+        },
+        processingStateStore.whitelistProcessingEnabled,
+    ) { inputs, whitelistProcessingEnabled ->
+        val (affinities, appSettings, events, criticalPackages, rules) = inputs
+        val enabledRules = if (whitelistProcessingEnabled) rules.filter { it.enabled } else emptyList()
         EnrichmentContext(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
@@ -162,6 +181,14 @@ class NotificationListViewModel @Inject constructor(
 
     fun setCriticalAppsProcessingEnabled(enabled: Boolean) {
         processingStateStore.setCriticalAppsProcessingEnabled(enabled)
+    }
+
+    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления от приложений из
+     * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
+    val whitelistProcessingEnabled: StateFlow<Boolean> = processingStateStore.whitelistProcessingEnabled
+
+    fun setWhitelistProcessingEnabled(enabled: Boolean) {
+        processingStateStore.setWhitelistProcessingEnabled(enabled)
     }
 
     /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */

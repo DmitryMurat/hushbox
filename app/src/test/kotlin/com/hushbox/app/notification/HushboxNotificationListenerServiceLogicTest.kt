@@ -126,6 +126,22 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `a rule-matching notification is skipped while the whitelist switch is off`() {
+        assertTrue(shouldSkipWhitelistNotification(matchesRule = true, whitelistProcessingEnabled = false))
+    }
+
+    @Test
+    fun `a rule-matching notification is not skipped once the whitelist switch is on`() {
+        assertFalse(shouldSkipWhitelistNotification(matchesRule = true, whitelistProcessingEnabled = true))
+    }
+
+    @Test
+    fun `a non-matching notification is never skipped by the whitelist check, regardless of the switch`() {
+        assertFalse(shouldSkipWhitelistNotification(matchesRule = false, whitelistProcessingEnabled = false))
+        assertFalse(shouldSkipWhitelistNotification(matchesRule = false, whitelistProcessingEnabled = true))
+    }
+
+    @Test
     fun `own status notification swiped by the user should be restored`() {
         assertTrue(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_CANCEL))
         assertTrue(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED))

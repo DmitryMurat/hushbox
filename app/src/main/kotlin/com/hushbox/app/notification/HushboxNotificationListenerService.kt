@@ -62,6 +62,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val isCriticalPackage = repository.isCriticalPackage(sbn.packageName)
             if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
 
+            val matchesRule = repository.matchesEnabledRule(sbn.packageName, channelId)
+            if (shouldSkipWhitelistNotification(matchesRule, processingStateStore.whitelistProcessingEnabled.value)) return@launch
+
             val id = repository.upsert(
                 NotificationEntity(
                     notificationKey = sbn.key,
@@ -100,7 +103,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val matchesRule = repository.matchesEnabledRule(sbn.packageName, channelId)
             val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage, matchesRule)
             repository.updateScore(id, decision.score)
 
@@ -226,6 +228,16 @@ internal fun isUnhideable(flags: Int): Boolean =
  */
 internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criticalAppsProcessingEnabled: Boolean): Boolean =
     isCriticalPackage && !criticalAppsProcessingEnabled
+
+/**
+ * Пока пользователь явно не включит переключатель "Обрабатывать уведомления от приложений из
+ * белого списка" в Настройках, уведомления, совпадающие с включённым правилом (см.
+ * com.hushbox.app.data.local.AppRuleEntity), не форсируются в IMPORTANT — они пропускаются
+ * приложением целиком (не сохраняются в БД), как и критичные приложения выше (см.
+ * [shouldSkipCriticalAppNotification]).
+ */
+internal fun shouldSkipWhitelistNotification(matchesRule: Boolean, whitelistProcessingEnabled: Boolean): Boolean =
+    matchesRule && !whitelistProcessingEnabled
 
 internal data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
 

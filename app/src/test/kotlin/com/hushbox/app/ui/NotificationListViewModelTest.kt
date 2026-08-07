@@ -38,6 +38,7 @@ class NotificationListViewModelTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var viewModel: NotificationListViewModel
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var statusNotifierScope: CoroutineScope
 
     // viewModelScope runs on Dispatchers.Main, so it must share its scheduler with runTest's
@@ -71,7 +72,7 @@ class NotificationListViewModelTest {
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        val processingStateStore = ProcessingStateStore(context)
+        processingStateStore = ProcessingStateStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
         val statusNotifier = HushboxStatusNotifier(context, repository, processingStateStore, statusNotifierScope)
         viewModel = NotificationListViewModel(repository, processingStateStore, statusNotifier, context)
@@ -159,6 +160,7 @@ class NotificationListViewModelTest {
 
     @Test
     fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item`() = runTest(mainDispatcher) {
+        processingStateStore.setWhitelistProcessingEnabled(true)
         repository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
@@ -185,6 +187,40 @@ class NotificationListViewModelTest {
         val item = list.single()
         assertEquals(Priority.IMPORTANT, item.priority)
         assertEquals(true, item.matchesRule)
+    }
+
+    @Test
+    fun `an enabled rule is ignored while whitelistProcessingEnabled is off by default`() = runTest(mainDispatcher) {
+        repository.upsertRule(
+            com.hushbox.app.data.local.AppRuleEntity(
+                packageName = "com.example.app",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "promo",
+                channelImportance = android.app.NotificationManager.IMPORTANCE_MIN,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        repository.updateScore(id, 0.0)
+
+        val list = viewModel.notifications.first { it.isNotEmpty() }
+
+        val item = list.single()
+        assertEquals(false, item.matchesRule)
+    }
+
+    @Test
+    fun `whitelistProcessingEnabled defaults to false before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(false, viewModel.whitelistProcessingEnabled.first())
     }
 
     @Test
