@@ -14,25 +14,30 @@ data class FeatureVector(
     val affinityNorm: Double,
 )
 
-/** Сколько смахиваний конкретного приложения нужно накопить, прежде чем шумная категория
- *  (соцсети/игры/медиа/новости, см. [categoryPrior]) начнёт понижать его приоритет. До этого
- *  порога новое приложение получает нейтральный приор — первое же уведомление не должно
- *  сразу прятаться в "Общие" только из-за декларированной категории. */
-private const val MIN_DISMISSALS_FOR_NEGATIVE_CATEGORY_PRIOR = 2
-
 object NotificationFeatureVector {
+    /**
+     * `channelImportance` (важность канала) и `appCategory` (категория приложения) — это
+     * декларации самого приложения, их легко выставить так, чтобы обойти фильтрацию. Обеим даём
+     * полное доверие только пока для пары приложение+канал нет реальной статистики (`confidence`
+     * = 0 при opens=dismissals=0); по мере накопления open/dismiss [AffinitySmoothing.confidence]
+     * растёт, и вклад деклараций в вектор плавно уступает место тому, что пользователь реально
+     * делает с уведомлениями — см. [AffinitySmoothing].
+     */
     fun from(features: NotificationFeatureEntity, opens: Int = 0, dismissals: Int = 0): FeatureVector {
+        val confidence = AffinitySmoothing.confidence(opens, dismissals)
+        val smoothedAffinity = AffinitySmoothing.smoothedScore(opens, dismissals)
+
+        val declaredChannelImportanceNorm = features.channelImportance?.let { it / 5.0 } ?: 0.5
+        val effectiveChannelImportanceNorm = declaredChannelImportanceNorm * (1 - confidence) + smoothedAffinity * confidence
+
         val rawCategoryPrior = categoryPrior(features.appCategory)
-        val gatedCategoryPrior = if (rawCategoryPrior < 0.0 && dismissals < MIN_DISMISSALS_FOR_NEGATIVE_CATEGORY_PRIOR) {
-            0.0
-        } else {
-            rawCategoryPrior
-        }
+        val gatedCategoryPrior = if (rawCategoryPrior < 0.0) rawCategoryPrior * confidence else rawCategoryPrior
+
         return FeatureVector(
             bias = 1.0,
-            channelImportanceNorm = features.channelImportance?.let { it / 5.0 } ?: 0.5,
+            channelImportanceNorm = effectiveChannelImportanceNorm,
             categoryPrior = gatedCategoryPrior,
-            affinityNorm = AffinitySmoothing.smoothedScore(opens, dismissals),
+            affinityNorm = smoothedAffinity,
         )
     }
 }

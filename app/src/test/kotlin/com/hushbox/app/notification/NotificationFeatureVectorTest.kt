@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationFeatureVectorTest {
@@ -33,20 +34,53 @@ class NotificationFeatureVectorTest {
     }
 
     @Test
-    fun `negative categoryPrior is gated until the app has been dismissed a few times`() {
+    fun `negative categoryPrior fades in smoothly with confidence, not a binary threshold`() {
         // Первое уведомление шумной категории (соцсети/игры/медиа/новости) не должно сразу
-        // прятаться из-за категории — нужно накопить несколько смахиваний этого приложения.
+        // прятаться из-за категории — нужна накопленная статистика по этой паре приложение+канал.
         val freshApp = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
+            opens = 0,
             dismissals = 0,
         )
         assertEquals(0.0, freshApp.categoryPrior, 0.0001)
 
-        val repeatedlyDismissed = NotificationFeatureVector.from(
+        // По мере накопления событий (не только смахиваний — открытий тоже) декларируемая
+        // категория проявляется всё сильнее, но никогда резким скачком.
+        val someHistory = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
+            opens = 0,
             dismissals = 2,
         )
-        assertEquals(categoryPrior(ApplicationInfo.CATEGORY_SOCIAL), repeatedlyDismissed.categoryPrior, 0.0001)
+        val expectedConfidence = AffinitySmoothing.confidence(0, 2)
+        assertEquals(categoryPrior(ApplicationInfo.CATEGORY_SOCIAL) * expectedConfidence, someHistory.categoryPrior, 0.0001)
+        assertTrue(someHistory.categoryPrior < 0.0)
+        assertTrue(someHistory.categoryPrior > categoryPrior(ApplicationInfo.CATEGORY_SOCIAL))
+    }
+
+    @Test
+    fun `positive categoryPrior is never gated by confidence`() {
+        val withHistory = NotificationFeatureVector.from(
+            feature(appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY),
+            opens = 0,
+            dismissals = 5,
+        )
+        assertEquals(categoryPrior(ApplicationInfo.CATEGORY_PRODUCTIVITY), withHistory.categoryPrior, 0.0001)
+    }
+
+    @Test
+    fun `channelImportanceNorm blends toward smoothed affinity as confidence grows`() {
+        val fresh = NotificationFeatureVector.from(feature(channelImportance = NotificationManager.IMPORTANCE_HIGH))
+        assertEquals(0.8, fresh.channelImportanceNorm, 0.0001)
+
+        // Заявленный высокий приоритет канала, но пользователь стабильно его смахивает —
+        // эффективная важность канала должна сдвигаться в сторону низкого affinity, а не
+        // оставаться равной декларации.
+        val consistentlyDismissed = NotificationFeatureVector.from(
+            feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
+            opens = 0,
+            dismissals = 10,
+        )
+        assertTrue(consistentlyDismissed.channelImportanceNorm < 0.8)
     }
 
     @Test

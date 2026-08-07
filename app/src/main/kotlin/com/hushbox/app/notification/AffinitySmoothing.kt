@@ -20,8 +20,11 @@ object AffinitySmoothing {
     fun smoothedScore(opens: Int, dismissals: Int): Double =
         (opens + PRIOR_ALPHA) / (opens + dismissals + PRIOR_ALPHA + PRIOR_BETA)
 
-    /** 0 при отсутствии данных (декларируемым сигналам доверяем полностью), плавно растёт к 1
-     *  по мере накопления реальных open/dismiss для этой пары приложение+канал. */
+    /** 0 при отсутствии данных (декларируемым сигналам — важности канала, категории приложения —
+     *  доверяем полностью), плавно растёт к 1 по мере накопления реальных open/dismiss для этой
+     *  пары приложение+канал. Используется в [NotificationFeatureVector.from], чтобы декларации
+     *  (которые приложение может выставить произвольно) постепенно уступали место тому, что
+     *  пользователь реально делает с уведомлениями. */
     fun confidence(opens: Int, dismissals: Int): Double {
         val total = (opens + dismissals).toDouble()
         return total / (total + CONFIDENCE_HALF_LIFE_EVENTS)
