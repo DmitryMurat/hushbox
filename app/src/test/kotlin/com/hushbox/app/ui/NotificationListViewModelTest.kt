@@ -6,6 +6,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.AppSettingsRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.HushboxStatusNotifier
@@ -37,6 +43,9 @@ class NotificationListViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var appSettingsRepository: AppSettingsRepository
+    private lateinit var criticalPackageRepository: CriticalPackageRepository
+    private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var viewModel: NotificationListViewModel
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var statusNotifierScope: CoroutineScope
@@ -64,18 +73,18 @@ class NotificationListViewModelTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
-            database.appSettingsDao(),
-            database.criticalPackageDao(),
-            database.appRuleDao(),
         )
+        appSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
+        criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
+        appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
-        val statusNotifier = HushboxStatusNotifier(context, repository, processingStateStore, statusNotifierScope)
-        viewModel = NotificationListViewModel(repository, processingStateStore, statusNotifier, context)
+        val statusNotifier = HushboxStatusNotifier(context, repository, appSettingsRepository, criticalPackageRepository, processingStateStore, statusNotifierScope)
+        viewModel = NotificationListViewModel(repository, appSettingsRepository, criticalPackageRepository, appRuleRepository, processingStateStore, statusNotifier, context)
     }
 
     @After
@@ -143,7 +152,7 @@ class NotificationListViewModelTest {
 
     @Test
     fun `markAllRead only affects notifications with the given priority`() = runTest(mainDispatcher) {
-        repository.setPinnedPriority("com.example.critical", Priority.CRITICAL, timestamp = 0)
+        appSettingsRepository.setPinnedPriority("com.example.critical", Priority.CRITICAL, timestamp = 0)
         repository.upsert(sampleNotification(key = "critical-1", packageName = "com.example.critical"))
         repository.upsert(sampleNotification(key = "important-1", packageName = "com.example.important"))
 
@@ -161,7 +170,7 @@ class NotificationListViewModelTest {
     @Test
     fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item`() = runTest(mainDispatcher) {
         processingStateStore.setWhitelistProcessingEnabled(true)
-        repository.upsertRule(
+        appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
                 channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
@@ -191,7 +200,7 @@ class NotificationListViewModelTest {
 
     @Test
     fun `an enabled rule is ignored while whitelistProcessingEnabled is off by default`() = runTest(mainDispatcher) {
-        repository.upsertRule(
+        appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
                 channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,

@@ -8,6 +8,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.AppSettingsRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
@@ -39,6 +43,8 @@ class HushboxStatusNotifierTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var appSettingsRepository: AppSettingsRepository
+    private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var notifier: HushboxStatusNotifier
     private lateinit var notifierScope: CoroutineScope
@@ -68,16 +74,15 @@ class HushboxStatusNotifierTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
-            database.appSettingsDao(),
-            database.criticalPackageDao(),
-            database.appRuleDao(),
         )
+        appSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
+        criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
-        notifier = HushboxStatusNotifier(context, repository, processingStateStore, notifierScope)
+        notifier = HushboxStatusNotifier(context, repository, appSettingsRepository, criticalPackageRepository, processingStateStore, notifierScope)
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
@@ -154,7 +159,7 @@ class HushboxStatusNotifierTest {
     @Test
     fun `manually pinned priority overrides the auto classifier, matching the in-app list`() = runTest {
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
-        repository.setPinnedPriority(pinnedToLow.packageName, Priority.LOW, timestamp = 2_000)
+        appSettingsRepository.setPinnedPriority(pinnedToLow.packageName, Priority.LOW, timestamp = 2_000)
 
         notifier.updateNotification(listOf(pinnedToLow))
 

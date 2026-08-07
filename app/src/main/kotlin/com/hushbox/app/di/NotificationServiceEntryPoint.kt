@@ -1,5 +1,8 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
@@ -18,6 +21,9 @@ import kotlinx.coroutines.CoroutineScope
 @InstallIn(SingletonComponent::class)
 interface NotificationServiceEntryPoint {
     fun notificationRepository(): NotificationRepository
+    fun criticalPackageRepository(): CriticalPackageRepository
+    fun appRuleRepository(): AppRuleRepository
+    fun appSettingsRepository(): AppSettingsRepository
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope

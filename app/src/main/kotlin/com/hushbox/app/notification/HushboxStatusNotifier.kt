@@ -10,6 +10,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
@@ -36,6 +38,8 @@ internal const val STATUS_NOTIFICATION_ID = 1
 class HushboxStatusNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
+    private val appSettingsRepository: AppSettingsRepository,
+    private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
@@ -73,8 +77,8 @@ class HushboxStatusNotifier @Inject constructor(
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
             if (notification.isSystem) continue
             if (notification.postedAt < startOfDayMillis) continue
-            val pinnedPriority = repository.getPinnedPriority(notification.packageName)
-            val isCriticalPackage = repository.isCriticalPackage(notification.packageName)
+            val pinnedPriority = appSettingsRepository.getPinnedPriority(notification.packageName)
+            val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
             val priority = if (features == null) {
                 notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT

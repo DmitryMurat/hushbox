@@ -9,6 +9,9 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
@@ -18,6 +21,9 @@ import kotlinx.coroutines.launch
 class HushboxNotificationListenerService : NotificationListenerService() {
 
     private lateinit var repository: NotificationRepository
+    private lateinit var criticalPackageRepository: CriticalPackageRepository
+    private lateinit var appRuleRepository: AppRuleRepository
+    private lateinit var appSettingsRepository: AppSettingsRepository
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
     private lateinit var processingStateStore: ProcessingStateStore
@@ -27,6 +33,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         super.onCreate()
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
         repository = entryPoint.notificationRepository()
+        criticalPackageRepository = entryPoint.criticalPackageRepository()
+        appRuleRepository = entryPoint.appRuleRepository()
+        appSettingsRepository = entryPoint.appSettingsRepository()
         applicationScope = entryPoint.applicationScope()
         timeProvider = entryPoint.timeProvider()
         processingStateStore = entryPoint.processingStateStore()
@@ -59,10 +68,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         applicationScope.launch {
-            val isCriticalPackage = repository.isCriticalPackage(sbn.packageName)
+            val isCriticalPackage = criticalPackageRepository.isCriticalPackage(sbn.packageName)
             if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
 
-            val matchesRule = repository.matchesEnabledRule(sbn.packageName, channelId)
+            val matchesRule = appRuleRepository.matchesEnabledRule(sbn.packageName, channelId)
             if (shouldSkipWhitelistNotification(matchesRule, processingStateStore.whitelistProcessingEnabled.value)) return@launch
 
             val id = repository.upsert(
@@ -100,7 +109,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             )
             repository.saveFeatures(features)
 
-            val pinnedPriority = repository.getPinnedPriority(sbn.packageName)
+            val pinnedPriority = appSettingsRepository.getPinnedPriority(sbn.packageName)
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
             val decision = decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage, matchesRule)

@@ -3,14 +3,9 @@ package com.hushbox.app.data.repository
 import androidx.paging.PagingSource
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.data.local.AppRuleDao
-import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
-import com.hushbox.app.data.local.CriticalPackageDao
-import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -25,6 +20,13 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Данные о самих уведомлениях и пайплайне их классификации (признаки, affinity, веса
+ * онлайн-классификатора). Прочие доменные области, которые раньше жили здесь же, вынесены в
+ * отдельные репозитории — см. [com.hushbox.app.data.repository.AppRuleRepository] (whitelist-правила),
+ * [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету) и
+ * [com.hushbox.app.data.repository.AppSettingsRepository] (закреплённый пользователем приоритет пакета).
+ */
 interface NotificationRepository {
     fun observeAll(): Flow<List<NotificationEntity>>
 
@@ -57,36 +59,13 @@ interface NotificationRepository {
     suspend fun markRead(notificationIds: List<Long>)
     suspend fun delete(notificationId: Long)
 
-    suspend fun getPinnedPriority(packageName: String): Priority?
-    suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long)
-    suspend fun clearPinnedPriority(packageName: String)
-    fun observeAppSettings(): Flow<List<AppSettingsEntity>>
-
-    /** Жёсткий CRITICAL-оверрайд по пакету (часы/календари/SMS) — см. [CriticalPackageEntity]. */
-    suspend fun isCriticalPackage(packageName: String?): Boolean
-    fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>>
-
-    /** Whitelist-правила «показывать всегда» по паре пакет+канал — см. [AppRuleEntity]. */
-    fun observeRules(): Flow<List<AppRuleEntity>>
-    suspend fun upsertRule(entity: AppRuleEntity)
-    suspend fun deleteRule(packageName: String, channelId: String)
-    suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean)
-
-    /** Совпадает ли (packageName, channelId) с включённым правилом — точным каналом либо «Все каналы». */
-    suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean
-
-    /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
-    fun observeDistinctPackagesForRules(): Flow<List<String>>
-
-    /** Уникальные каналы данного пакета, уже встречавшиеся в истории оповещений — источник для выбора канала в форме правила. */
-    suspend fun getChannelsSeenFor(packageName: String): List<String>
-
     /**
      * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
-     * В отличие от [setPinnedPriority] (весь пакет), действует только на это оповещение, но также
-     * делает один шаг SGD на его признаках — так похожие будущие оповещения классифицируются иначе.
-     * Заодно обновляет affinity связки приложение+канал ([AppAffinityDao.incrementOpen]/[incrementDismiss]) —
-     * тем же путём, что и реальные open/dismiss (см. [recordEventForKey]), так что ручной перенос учится наравне с ними.
+     * В отличие от закреплённого приоритета пакета целиком (см. AppSettingsRepository), действует
+     * только на это оповещение, но также делает один шаг SGD на его признаках — так похожие будущие
+     * оповещения классифицируются иначе. Заодно обновляет affinity связки приложение+канал
+     * ([AppAffinityDao.incrementOpen]/[incrementDismiss]) — тем же путём, что и реальные open/dismiss
+     * (см. [recordEventForKey]), так что ручной перенос учится наравне с ними.
      */
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long)
 
@@ -116,9 +95,6 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationFeatureDao: NotificationFeatureDao,
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
-    private val appSettingsDao: AppSettingsDao,
-    private val criticalPackageDao: CriticalPackageDao,
-    private val appRuleDao: AppRuleDao,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -187,38 +163,6 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)
 
     override suspend fun delete(notificationId: Long) = notificationDao.delete(notificationId)
-
-    override suspend fun getPinnedPriority(packageName: String): Priority? =
-        appSettingsDao.find(packageName)?.pinnedPriority
-
-    override suspend fun setPinnedPriority(packageName: String, priority: Priority, timestamp: Long) =
-        appSettingsDao.upsert(AppSettingsEntity(packageName = packageName, pinnedPriority = priority, updatedAt = timestamp))
-
-    override suspend fun clearPinnedPriority(packageName: String) = appSettingsDao.clear(packageName)
-
-    override fun observeAppSettings(): Flow<List<AppSettingsEntity>> = appSettingsDao.observeAll()
-
-    override suspend fun isCriticalPackage(packageName: String?): Boolean =
-        packageName != null && criticalPackageDao.contains(packageName)
-
-    override fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>> = criticalPackageDao.observeAll()
-
-    override fun observeRules(): Flow<List<AppRuleEntity>> = appRuleDao.observeAll()
-
-    override suspend fun upsertRule(entity: AppRuleEntity) = appRuleDao.upsert(entity)
-
-    override suspend fun deleteRule(packageName: String, channelId: String) = appRuleDao.delete(packageName, channelId)
-
-    override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
-        appRuleDao.setEnabled(packageName, channelId, enabled)
-
-    override suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean =
-        packageName != null && appRuleDao.matchesEnabled(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-
-    override fun observeDistinctPackagesForRules(): Flow<List<String>> = notificationDao.observeDistinctPackages()
-
-    override suspend fun getChannelsSeenFor(packageName: String): List<String> =
-        notificationFeatureDao.findDistinctChannelsForPackage(packageName)
 
     override suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
         notificationDao.updateCorrectedPriority(notificationId, priority)

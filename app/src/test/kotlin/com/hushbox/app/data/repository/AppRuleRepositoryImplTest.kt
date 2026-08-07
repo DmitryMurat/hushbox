@@ -1,0 +1,113 @@
+package com.hushbox.app.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AppRuleRepositoryImplTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: AppRuleRepository
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        repository = AppRuleRepositoryImpl(
+            database.appRuleDao(),
+            database.notificationDao(),
+            database.notificationFeatureDao(),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `matchesEnabledRule is false when no rule was created`() = runTest {
+        assertTrue(!repository.matchesEnabledRule("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `matchesEnabledRule is true for an exact enabled channel rule`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        assertTrue(repository.matchesEnabledRule("com.example.app", "messages"))
+        assertTrue(!repository.matchesEnabledRule("com.example.app", "promo"))
+    }
+
+    @Test
+    fun `matchesEnabledRule falls back to a null channelId as ALL_CHANNELS_ID`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
+
+        assertTrue(repository.matchesEnabledRule("com.example.app", null))
+    }
+
+    @Test
+    fun `deleteRule removes it from observeRules`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        repository.deleteRule("com.example.app", "messages")
+
+        assertTrue(repository.observeRules().first().isEmpty())
+    }
+
+    @Test
+    fun `setRuleEnabled flips enabled without deleting the rule`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+
+        repository.setRuleEnabled("com.example.app", "messages", false)
+
+        assertTrue(!repository.matchesEnabledRule("com.example.app", "messages"))
+        assertEquals(1, repository.observeRules().first().size)
+    }
+
+    @Test
+    fun `getChannelsSeenFor returns distinct channels seen for that package only`() = runTest {
+        val messageId = database.notificationDao().upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        val otherAppId = database.notificationDao().upsert(sampleNotification(key = "other-1", packageName = "com.example.other"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = otherAppId, channelId = "promo"))
+
+        val channels = repository.getChannelsSeenFor("com.example.app")
+
+        assertEquals(listOf("messages"), channels)
+    }
+
+    private fun sampleNotification(key: String, packageName: String) = NotificationEntity(
+        notificationKey = key,
+        packageName = packageName,
+        title = "Title $key",
+        text = "Text",
+        postedAt = 1_000,
+    )
+
+    private fun sampleFeatures(notificationId: Long, channelId: String?) = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = null,
+        channelId = channelId,
+        channelImportance = null,
+        hasSensitiveKeyword = false,
+        hourOfDay = 10,
+    )
+}

@@ -3,7 +3,7 @@ package com.hushbox.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.AppRuleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +13,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RulesViewModel @Inject constructor(
-    private val repository: NotificationRepository,
+    private val repository: AppRuleRepository,
 ) : ViewModel() {
 
     val rules: StateFlow<List<AppRuleEntity>> = repository.observeRules()

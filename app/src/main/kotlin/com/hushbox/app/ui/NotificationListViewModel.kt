@@ -16,6 +16,9 @@ import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
@@ -90,6 +93,9 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 @HiltViewModel
 class NotificationListViewModel @Inject constructor(
     private val repository: NotificationRepository,
+    private val appSettingsRepository: AppSettingsRepository,
+    private val criticalPackageRepository: CriticalPackageRepository,
+    private val appRuleRepository: AppRuleRepository,
     private val processingStateStore: ProcessingStateStore,
     private val statusNotifier: HushboxStatusNotifier,
     @ApplicationContext private val context: Context,
@@ -98,10 +104,10 @@ class NotificationListViewModel @Inject constructor(
     private val enrichmentContext: Flow<EnrichmentContext> = combine(
         combine(
             repository.observeAffinities(),
-            repository.observeAppSettings(),
+            appSettingsRepository.observeAppSettings(),
             repository.observeEvents(),
-            repository.observeCriticalPackages(),
-            repository.observeRules(),
+            criticalPackageRepository.observeCriticalPackages(),
+            appRuleRepository.observeRules(),
         ) { affinities, appSettings, events, criticalPackages, rules ->
             EnrichmentInputs(affinities, appSettings, events, criticalPackages, rules)
         },
