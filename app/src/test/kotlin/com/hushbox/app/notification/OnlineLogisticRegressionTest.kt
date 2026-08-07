@@ -26,24 +26,44 @@ class OnlineLogisticRegressionTest {
     }
 
     @Test
-    fun `update moves the weight toward matching a positive label`() {
-        val vector = FeatureVector(bias = 1.0, channelImportanceNorm = 1.0, categoryPrior = 0.0, affinityNorm = 0.0)
+    fun `update moves wChannelImportance the least, wAffinity the most, for an equal-sized error`() {
+        // Один и тот же вклад признака (1.0) во всех четырёх слотах по очереди — сравниваем чистый
+        // эффект learning rate без интерференции от остальных весов.
+        val channelStep = OnlineLogisticRegression.update(
+            vector = FeatureVector(bias = 0.0, channelImportanceNorm = 1.0, categoryPrior = 0.0, affinityNorm = 0.0),
+            weights = zeroWeights,
+            label = 1,
+            timestamp = 1_000,
+        )
+        val categoryStep = OnlineLogisticRegression.update(
+            vector = FeatureVector(bias = 0.0, channelImportanceNorm = 0.0, categoryPrior = 1.0, affinityNorm = 0.0),
+            weights = zeroWeights,
+            label = 1,
+            timestamp = 1_000,
+        )
+        val affinityStep = OnlineLogisticRegression.update(
+            vector = FeatureVector(bias = 0.0, channelImportanceNorm = 0.0, categoryPrior = 0.0, affinityNorm = 1.0),
+            weights = zeroWeights,
+            label = 1,
+            timestamp = 1_000,
+        )
 
-        val updated = OnlineLogisticRegression.update(vector, zeroWeights, label = 1, timestamp = 1_000, learningRate = 0.1)
-
-        // predicted was 0.5, error = 1 - 0.5 = 0.5, wChannelImportance += 0.1 * 0.5 * 1.0 = 0.05
-        assertEquals(0.05, updated.wChannelImportance, 0.0001)
-        assertEquals(1_000L, updated.updatedAt)
+        // predicted (все веса 0) = 0.5, error = 1 - 0.5 = 0.5
+        assertEquals(0.01, channelStep.wChannelImportance, 0.0001) // 0.02 * 0.5
+        assertEquals(0.05, categoryStep.wCategoryPrior, 0.0001) // 0.1 * 0.5
+        assertEquals(0.1, affinityStep.wAffinity, 0.0001) // 0.2 * 0.5
+        assertTrue(affinityStep.wAffinity > categoryStep.wCategoryPrior)
+        assertTrue(categoryStep.wCategoryPrior > channelStep.wChannelImportance)
     }
 
     @Test
     fun `update moves the weight toward matching a negative label`() {
         val vector = FeatureVector(bias = 1.0, channelImportanceNorm = 1.0, categoryPrior = 0.0, affinityNorm = 0.0)
 
-        val updated = OnlineLogisticRegression.update(vector, zeroWeights, label = 0, timestamp = 1_000, learningRate = 0.1)
+        val updated = OnlineLogisticRegression.update(vector, zeroWeights, label = 0, timestamp = 1_000)
 
-        // error = 0 - 0.5 = -0.5, wChannelImportance += 0.1 * -0.5 * 1.0 = -0.05
-        assertEquals(-0.05, updated.wChannelImportance, 0.0001)
+        // error = 0 - 0.5 = -0.5, wChannelImportance += 0.02 * -0.5 * 1.0 = -0.01
+        assertEquals(-0.01, updated.wChannelImportance, 0.0001)
     }
 
     @Test
@@ -51,8 +71,8 @@ class OnlineLogisticRegressionTest {
         val vector = FeatureVector(bias = 1.0, channelImportanceNorm = 0.0, categoryPrior = 1.0, affinityNorm = 0.0)
         var weights = zeroWeights
 
-        repeat(200) {
-            weights = OnlineLogisticRegression.update(vector, weights, label = 1, timestamp = 0, learningRate = 0.5)
+        repeat(1_000) {
+            weights = OnlineLogisticRegression.update(vector, weights, label = 1, timestamp = 0)
         }
 
         val finalPrediction = OnlineLogisticRegression.predict(vector, weights)
