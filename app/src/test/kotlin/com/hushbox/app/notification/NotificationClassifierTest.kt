@@ -233,6 +233,23 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `a declared-important channel the user consistently dismisses eventually classifies as LOW`() {
+        // Приложение может выставить каналу IMPORTANCE_HIGH, чтобы обойти фильтрацию — но если
+        // пользователь стабильно смахивает эти уведомления, накопленное поведение должно в итоге
+        // перевесить декларацию (см. AffinitySmoothing confidence-блендинг в NotificationFeatureVector).
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, dismissals = 0),
+        )
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, dismissals = 20),
+        )
+    }
+
+    @Test
     fun `matching rule override does not apply when the flag is false`() {
         val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
 
