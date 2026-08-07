@@ -96,7 +96,7 @@
     <string name="all_channels">All channels</string>
     <string name="rule_form_title_edit">Edit rule</string>
     <string name="rule_form_title_new">New rule</string>
-    <string name="label_naming">App</string>
+    <string name="label_naming">Application</string>
     <string name="label_channel">Channel</string>
     <string name="action_change">Change</string>
     <string name="action_save">Save</string>
@@ -123,7 +123,7 @@
     <!-- System notifications (channel, status bar summary) -->
     <string name="channel_status_name">%1$s summary</string>
     <string name="channel_status_description">Persistent summary of the number of unread notifications</string>
-    <string name="status_hidden_today">%1$d hidden today</string>
+    <string name="status_hidden_today">%1$d notifications hidden today</string>
     <string name="status_tap_to_see_new">Tap to see %1$d new</string>
     <string name="status_notification_title">Hushbox activated</string>
 </resources>

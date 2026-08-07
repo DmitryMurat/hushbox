@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -58,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -119,6 +121,7 @@ fun MainScreen(
     val whitelistProcessingEnabled by viewModel.whitelistProcessingEnabled.collectAsState()
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val activity = LocalContext.current as? Activity
     var showDisableConfirm by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
@@ -311,14 +314,20 @@ fun MainScreen(
                             SingleChoiceSegmentedButtonRow {
                                 SegmentedButton(
                                     selected = appLanguage == LANGUAGE_RU,
-                                    onClick = { viewModel.setAppLanguage(LANGUAGE_RU) },
+                                    onClick = {
+                                        viewModel.setAppLanguage(LANGUAGE_RU)
+                                        activity?.recreate()
+                                    },
                                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                 ) {
                                     Text(stringResource(R.string.language_russian))
                                 }
                                 SegmentedButton(
                                     selected = appLanguage == LANGUAGE_EN,
-                                    onClick = { viewModel.setAppLanguage(LANGUAGE_EN) },
+                                    onClick = {
+                                        viewModel.setAppLanguage(LANGUAGE_EN)
+                                        activity?.recreate()
+                                    },
                                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                 ) {
                                     Text(stringResource(R.string.language_english))

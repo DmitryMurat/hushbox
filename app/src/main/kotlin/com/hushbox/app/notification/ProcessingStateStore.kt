@@ -1,17 +1,20 @@
 package com.hushbox.app.notification
 
+import android.app.LocaleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.res.Resources
-import androidx.appcompat.app.AppCompatDelegate
+import android.os.Build
+import android.os.LocaleList
 import androidx.core.content.edit
-import androidx.core.os.LocaleListCompat
 import com.hushbox.app.boot.BootCompletedReceiver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,6 +37,27 @@ const val LANGUAGE_EN = "en"
  */
 fun resolveEffectiveLanguage(stored: String?): String =
     stored ?: if (Resources.getSystem().configuration.locales[0].language == LANGUAGE_RU) LANGUAGE_RU else LANGUAGE_EN
+
+/**
+ * Оборачивает [base] в контекст с применённой локалью приложения — вызывается из
+ * attachBaseContext() и Application, и MainActivity, до готовности Hilt DI, поэтому читает
+ * SharedPreferences напрямую, а не через ProcessingStateStore. AppCompatDelegate здесь
+ * намеренно не используется: MainActivity — обычный ComponentActivity, и статический вызов
+ * AppCompatDelegate.setApplicationLocales() у него не находит контекста для применения —
+ * ни системный LocaleManager, ни ресурсы Activity фактически не обновлялись.
+ */
+fun wrapContextWithAppLocale(base: Context): Context {
+    val prefs = base.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val language = resolveEffectiveLanguage(prefs.getString(KEY_APP_LANGUAGE, null))
+    return applyLocaleToContext(base, language)
+}
+
+private fun applyLocaleToContext(context: Context, language: String): Context {
+    val locale = Locale(language)
+    val config = Configuration(context.resources.configuration)
+    config.setLocale(locale)
+    return context.createConfigurationContext(config)
+}
 
 /**
  * Глобальный флаг перехвата уведомлений (боковое меню, шарик у названия) — обычный
@@ -99,22 +123,19 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
     private val _appLanguage = MutableStateFlow(resolveEffectiveLanguage(prefs.getString(KEY_APP_LANGUAGE, null)))
     val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
 
-    /** Вызывается один раз при старте приложения (см. HushboxApp.onCreate) — применяет либо
-     * ранее сохранённый пользователем язык, либо язык, выведенный из системной локали. */
-    fun resolveAndApplyLanguage() {
-        applyLanguage(_appLanguage.value)
-    }
-
-    /** Явный выбор языка на экране Настроек — применяется немедленно (пересоздаёт Activity) и
-     * запоминается, с этого момента всегда побеждает системную локаль. */
+    /** Явный выбор языка на экране Настроек — запоминается (с этого момента всегда побеждает
+     * системную локаль) и синхронизируется с системным per-app language (API 33+), чтобы он
+     * совпадал с тем, что показывает «Настройки → Приложения → Язык». Визуально интерфейс
+     * обновляется после пересоздания Activity — вызывающая сторона (MainScreen) сама зовёт
+     * activity.recreate() сразу после этого вызова, а MainActivity.attachBaseContext подхватит
+     * новое значение через wrapContextWithAppLocale. */
     fun setAppLanguage(language: String) {
         prefs.edit { putString(KEY_APP_LANGUAGE, language) }
         _appLanguage.value = language
-        applyLanguage(language)
-    }
-
-    private fun applyLanguage(language: String) {
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.getSystemService(LocaleManager::class.java)?.applicationLocales =
+                LocaleList.forLanguageTags(language)
+        }
     }
 
     private fun applyAutostartComponentState(enabled: Boolean) {

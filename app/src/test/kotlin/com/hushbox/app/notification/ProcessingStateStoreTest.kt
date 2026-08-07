@@ -5,11 +5,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.boot.BootCompletedReceiver
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class ProcessingStateStoreTest {
@@ -140,5 +142,74 @@ class ProcessingStateStoreTest {
         ProcessingStateStore(context)
 
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverEnabledState())
+    }
+
+    @Test
+    fun `resolveEffectiveLanguage returns the explicit choice regardless of system locale`() {
+        RuntimeEnvironment.setQualifiers("+de")
+
+        assertEquals(LANGUAGE_RU, resolveEffectiveLanguage(LANGUAGE_RU))
+        assertEquals(LANGUAGE_EN, resolveEffectiveLanguage(LANGUAGE_EN))
+    }
+
+    @Test
+    fun `resolveEffectiveLanguage without a stored choice falls back to russian system locale`() {
+        RuntimeEnvironment.setQualifiers("+ru")
+
+        assertEquals(LANGUAGE_RU, resolveEffectiveLanguage(null))
+    }
+
+    @Test
+    fun `resolveEffectiveLanguage without a stored choice falls back to english for any non-russian system locale`() {
+        RuntimeEnvironment.setQualifiers("+de")
+
+        assertEquals(LANGUAGE_EN, resolveEffectiveLanguage(null))
+    }
+
+    @Test
+    fun `appLanguage defaults to the language resolved from system locale before anything was ever saved`() {
+        RuntimeEnvironment.setQualifiers("+ru")
+
+        val store = ProcessingStateStore(context)
+
+        assertEquals(LANGUAGE_RU, store.appLanguage.value)
+    }
+
+    @Test
+    fun `setAppLanguage updates the in-memory flow`() {
+        val store = ProcessingStateStore(context)
+
+        store.setAppLanguage(LANGUAGE_RU)
+
+        assertEquals(LANGUAGE_RU, store.appLanguage.value)
+    }
+
+    @Test
+    fun `the saved language survives recreating the store, simulating a process restart`() {
+        val store = ProcessingStateStore(context)
+        store.setAppLanguage(LANGUAGE_RU)
+
+        val recreated = ProcessingStateStore(context)
+
+        assertEquals(LANGUAGE_RU, recreated.appLanguage.value)
+    }
+
+    @Test
+    fun `wrapContextWithAppLocale applies the saved language to the returned context's resources`() {
+        val store = ProcessingStateStore(context)
+        store.setAppLanguage(LANGUAGE_RU)
+
+        val wrapped = wrapContextWithAppLocale(context)
+
+        assertEquals(Locale(LANGUAGE_RU), wrapped.resources.configuration.locales[0])
+    }
+
+    @Test
+    fun `wrapContextWithAppLocale falls back to the system locale when nothing was ever saved`() {
+        RuntimeEnvironment.setQualifiers("+de")
+
+        val wrapped = wrapContextWithAppLocale(context)
+
+        assertEquals(Locale(LANGUAGE_EN), wrapped.resources.configuration.locales[0])
     }
 }

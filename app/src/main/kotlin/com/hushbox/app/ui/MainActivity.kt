@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.wrapContextWithAppLocale
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -27,6 +29,10 @@ class MainActivity : ComponentActivity() {
     private var isAccessGranted by mutableStateOf(false)
 
     private val requestPostNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(wrapContextWithAppLocale(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
