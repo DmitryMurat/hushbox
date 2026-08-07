@@ -23,10 +23,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNotificationManager
 import java.time.LocalDate
 import java.time.ZoneId
 
+// Тексты статус-уведомления локализованы (см. HushboxApp/wrapContextWithAppLocale), а тестовый
+// Application подменён на пустой android.app.Application (см. robolectric.properties) — поэтому
+// обёртка контекста локалью не выполняется, и без явного qualifier ресурсы резолвятся по
+// умолчанию для Robolectric (en), а не в ru, который эти тесты ожидают.
+@Config(qualifiers = "ru")
 @RunWith(RobolectricTestRunner::class)
 class HushboxStatusNotifierTest {
 
@@ -92,7 +98,7 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(low1, low2, important))
 
-        assertEquals("Hushbox activated", statusNotificationTitle())
+        assertEquals("Чёткий фокус активен", statusNotificationTitle())
         assertEquals("Сегодня скрыто 2 уведомлений", statusNotificationText())
         assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
