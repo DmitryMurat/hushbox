@@ -34,13 +34,6 @@ fun NotificationHistoryScreen(
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
 
-    // Список приложений для фильтра — все пакеты, когда-либо попавшие в историю (из БД, не из
-    // текущей страницы), отсортированные по названию; лейблы могут ещё не быть в кэше при первом
-    // отображении, тогда сортируются по packageName до подгрузки.
-    val availableApps = remember(distinctPackages) {
-        distinctPackages.sortedBy { AppIconCache.peekLabel(it) ?: it }
-    }
-
     LaunchedEffect(query) { viewModel.setHistoryQuery(query) }
     LaunchedEffect(selectedPackage) { viewModel.setHistoryPackage(selectedPackage) }
 
@@ -48,7 +41,7 @@ fun NotificationHistoryScreen(
         NotificationFilterBar(
             query = query,
             onQueryChange = { query = it },
-            availableApps = availableApps,
+            availableApps = distinctPackages,
             selectedPackage = selectedPackage,
             onPackageSelected = { selectedPackage = it },
             listState = listState,

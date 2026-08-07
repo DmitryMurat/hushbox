@@ -43,9 +43,6 @@ fun NotificationListScreen(
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
 
-    val availableApps = remember(distinctPackages) {
-        distinctPackages.sortedBy { AppIconCache.peekLabel(it) ?: it }
-    }
     val filteredNotifications = remember(notifications, query, selectedPackage) {
         NotificationFeedViewModel.filterDebugNotifications(notifications, query, selectedPackage)
     }
@@ -54,7 +51,7 @@ fun NotificationListScreen(
         NotificationFilterBar(
             query = query,
             onQueryChange = { query = it },
-            availableApps = availableApps,
+            availableApps = distinctPackages,
             selectedPackage = selectedPackage,
             onPackageSelected = { selectedPackage = it },
             listState = listState,

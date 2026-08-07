@@ -36,6 +36,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +69,15 @@ internal fun NotificationFilterBar(
     var checkedPackage by remember { mutableStateOf<String?>(selectedPackage) }
     var appMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val resolvedLabels = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(availableApps) {
+        availableApps.forEach { packageName ->
+            if (!resolvedLabels.containsKey(packageName)) {
+                resolvedLabels[packageName] = AppIconCache.label(context, packageName)
+            }
+        }
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -138,12 +148,14 @@ internal fun NotificationFilterBar(
         if (appMenuExpanded) {
             val sheetState = rememberModalBottomSheetState()
             var appSearchQuery by remember { mutableStateOf("") }
-            val filteredApps = remember(availableApps, appSearchQuery) {
-                if (appSearchQuery.isBlank()) {
+            val filteredApps = remember(availableApps, appSearchQuery, resolvedLabels.toMap()) {
+                fun label(packageName: String) = resolvedLabels[packageName] ?: AppIconCache.peekLabel(packageName) ?: packageName
+                val apps = if (appSearchQuery.isBlank()) {
                     availableApps
                 } else {
-                    availableApps.filter { (AppIconCache.peekLabel(it) ?: it).contains(appSearchQuery, ignoreCase = true) }
+                    availableApps.filter { label(it).contains(appSearchQuery, ignoreCase = true) }
                 }
+                apps.sortedBy { label(it) }
             }
 
             fun closeSheet() {
