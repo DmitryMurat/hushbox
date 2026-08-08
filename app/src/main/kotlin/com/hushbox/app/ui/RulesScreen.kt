@@ -38,7 +38,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,8 +176,8 @@ fun RulesScreen(
             original = formTarget,
             initial = formInitial,
             onDismiss = { showForm = false },
-            onSave = { packageName, channelId, priority ->
-                viewModel.save(formTarget, packageName, channelId, priority)
+            onSave = { packageName, channelId ->
+                viewModel.save(formTarget, packageName, channelId)
                 showForm = false
             },
         )
@@ -312,14 +311,13 @@ private fun RuleFormSheet(
     original: AppRuleEntity?,
     initial: RulePrefill?,
     onDismiss: () -> Unit,
-    onSave: (packageName: String, channelId: String, priority: Priority) -> Unit,
+    onSave: (packageName: String, channelId: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
     val availableApps by viewModel.availableApps.collectAsState()
 
     var selectedPackage by remember { mutableStateOf(initial?.packageName) }
     var selectedChannel by remember { mutableStateOf(initial?.channelId) }
-    var selectedPriority by remember { mutableStateOf(original?.priority ?: Priority.IMPORTANT) }
     var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
     var isDuplicate by remember { mutableStateOf(false) }
@@ -390,20 +388,6 @@ private fun RuleFormSheet(
                 }
             }
 
-            Text(stringResource(R.string.label_priority), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
-            Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = selectedPriority == Priority.IMPORTANT,
-                    onClick = { selectedPriority = Priority.IMPORTANT },
-                    label = { Text(stringResource(R.string.tab_important)) },
-                )
-                FilterChip(
-                    selected = selectedPriority == Priority.LOW,
-                    onClick = { selectedPriority = Priority.LOW },
-                    label = { Text(stringResource(R.string.tab_low)) },
-                )
-            }
-
             if (isDuplicate) {
                 Text(
                     text = stringResource(R.string.rule_duplicate_error),
@@ -414,7 +398,7 @@ private fun RuleFormSheet(
             }
 
             Button(
-                onClick = { onSave(selectedPackage!!, selectedChannel!!, selectedPriority) },
+                onClick = { onSave(selectedPackage!!, selectedChannel!!) },
                 enabled = selectedPackage != null && selectedChannel != null && !isDuplicate,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {

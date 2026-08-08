@@ -35,8 +35,9 @@ class RulesViewModel @Inject constructor(
      * `original` — редактируемое правило (его ключ и `enabled` переносятся на новую запись), либо
      * `null` при создании нового. Если пользователь в форме сменил приложение/канал, старая запись
      * удаляется отдельно — составной ключ (packageName, channelId) не позволяет "переехать" upsert'ом.
+     * Приоритет правилам белого списка больше не выбирается — они всегда поднимают уведомление до IMPORTANT.
      */
-    fun save(original: AppRuleEntity?, packageName: String, channelId: String, priority: Priority) {
+    fun save(original: AppRuleEntity?, packageName: String, channelId: String) {
         viewModelScope.launch {
             if (original != null && (original.packageName != packageName || original.channelId != channelId)) {
                 repository.deleteRule(original.packageName, original.channelId)
@@ -45,7 +46,7 @@ class RulesViewModel @Inject constructor(
                 AppRuleEntity(
                     packageName = packageName,
                     channelId = channelId,
-                    priority = priority,
+                    priority = Priority.IMPORTANT,
                     enabled = original?.enabled ?: true,
                     createdAt = original?.createdAt ?: System.currentTimeMillis(),
                 ),

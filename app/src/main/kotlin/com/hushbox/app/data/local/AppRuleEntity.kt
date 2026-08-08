@@ -11,11 +11,12 @@ import com.hushbox.app.notification.Priority
  * к выбранному. `channelId == ""` — сентинел «Все каналы» этого пакета (см.
  * [AppAffinityEntity.UNKNOWN_CHANNEL_ID]).
  *
- * [priority] — только `IMPORTANT`/`LOW`: `CRITICAL` пользователю через правила не выдаётся,
- * остаётся жёстким продуктовым оверрайдом ([CriticalPackageEntity]/`hasSensitiveKeyword`). `LOW`
- * здесь — ровно то же, что раньше делал отдельный (ныне удалённый) `AppSettingsEntity.pinnedPriority`
- * на уровне всего пакета: скрывает из системной шторки, оставляя видимым в «Скрытые» — никакого
- * «настоящего мьюта» (не сохранять/не показывать вовсе) через правила не бывает.
+ * [priority] — форма правил всегда сохраняет `IMPORTANT`: выбор приоритета пользователю больше не
+ * показывается, правило может только поднять уведомление до важного. `CRITICAL` пользователю через
+ * правила не выдаётся, остаётся жёстким продуктовым оверрайдом ([CriticalPackageEntity]/`hasSensitiveKeyword`).
+ * `LOW` в этом поле возможен только у правил, заведённых до отключения выбора приоритета — миграция
+ * старых записей не делалась, поэтому чтение и [com.hushbox.app.data.repository.gateRulePriority]
+ * по-прежнему обрабатывают и его.
  */
 @Entity(tableName = "app_rules", primaryKeys = ["packageName", "channelId"])
 data class AppRuleEntity(

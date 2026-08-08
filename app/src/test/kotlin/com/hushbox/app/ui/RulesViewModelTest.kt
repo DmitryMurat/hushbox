@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -84,9 +85,20 @@ class RulesViewModelTest {
 
     @Test
     fun `save persists a new rule`() = runTest(mainDispatcher) {
-        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT)
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(repository.ruleExists("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `save forces priority to IMPORTANT even when editing a legacy LOW rule`() = runTest(mainDispatcher) {
+        val legacyRule = AppRuleEntity("com.example.app", "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000)
+        repository.upsertRule(legacyRule)
+
+        viewModel.save(original = legacyRule, packageName = "com.example.app", channelId = "messages")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(Priority.IMPORTANT, repository.findEnabledRulePriority("com.example.app", "messages"))
     }
 }

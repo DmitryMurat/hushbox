@@ -106,7 +106,6 @@
     <string name="rule_duplicate_error">This rule already exists</string>
     <string name="label_naming">Application</string>
     <string name="label_channel">Channel</string>
-    <string name="label_priority">Priority</string>
     <string name="action_change">Change</string>
     <string name="action_save">Save</string>
 
