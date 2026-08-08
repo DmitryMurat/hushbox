@@ -71,9 +71,9 @@
     <string name="debug_channel_unknown">unknown</string>
     <string name="notification_no_title">(no title)</string>
     <string name="notification_no_text">(no text)</string>
-    <string name="debug_affinity_score">affinity score: %1$s</string>
     <string name="debug_score_at_post">score at post time: %1$s</string>
     <string name="debug_action">action: %1$s</string>
+    <string name="debug_category_importance">category · importance = %1$s · %2$s</string>
     <string name="debug_category_unknown">unknown (app removed)</string>
     <string name="debug_category_undefined">not set</string>
     <string name="debug_category_game">game</string>
@@ -86,6 +86,15 @@
     <string name="debug_category_productivity">productivity</string>
     <string name="debug_category_accessibility">accessibility</string>
     <string name="debug_category_other">category #%1$d</string>
+    <string name="debug_importance_unknown">unknown</string>
+    <string name="debug_importance_unspecified">unspecified</string>
+    <string name="debug_importance_none">none</string>
+    <string name="debug_importance_min">min</string>
+    <string name="debug_importance_low">low</string>
+    <string name="debug_importance_default">default</string>
+    <string name="debug_importance_high">high</string>
+    <string name="debug_importance_max">max</string>
+    <string name="debug_importance_other">level #%1$d</string>
 
     <!-- Rules -->
     <string name="cd_add_rule">Add rule</string>

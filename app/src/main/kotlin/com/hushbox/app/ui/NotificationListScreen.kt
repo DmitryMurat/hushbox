@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
@@ -94,7 +95,16 @@ private fun NotificationRow(item: NotificationListItem) {
     val context = LocalContext.current
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "${notification.packageName} · ${item.appCategory.categoryLabel(context)}",
+            text = notification.packageName,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Normal,
+        )
+        Text(
+            text = stringResource(
+                R.string.debug_category_importance,
+                item.appCategory.categoryLabel(context),
+                item.channelImportance.importanceLabel(context),
+            ),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
@@ -115,11 +125,6 @@ private fun NotificationRow(item: NotificationListItem) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(text = notification.text ?: stringResource(R.string.notification_no_text), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            text = stringResource(R.string.debug_affinity_score, item.affinityScore.format()),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Normal,
-        )
         Text(
             text = stringResource(R.string.debug_score_at_post, notification.score.format()),
             style = MaterialTheme.typography.bodySmall,
@@ -151,6 +156,18 @@ private fun Int?.categoryLabel(context: android.content.Context): String = when 
     ApplicationInfo.CATEGORY_PRODUCTIVITY -> context.getString(R.string.debug_category_productivity)
     ApplicationInfo.CATEGORY_ACCESSIBILITY -> context.getString(R.string.debug_category_accessibility)
     else -> context.getString(R.string.debug_category_other, this)
+}
+
+private fun Int?.importanceLabel(context: android.content.Context): String = when (this) {
+    null -> context.getString(R.string.debug_importance_unknown)
+    NotificationManager.IMPORTANCE_UNSPECIFIED -> context.getString(R.string.debug_importance_unspecified)
+    NotificationManager.IMPORTANCE_NONE -> context.getString(R.string.debug_importance_none)
+    NotificationManager.IMPORTANCE_MIN -> context.getString(R.string.debug_importance_min)
+    NotificationManager.IMPORTANCE_LOW -> context.getString(R.string.debug_importance_low)
+    NotificationManager.IMPORTANCE_DEFAULT -> context.getString(R.string.debug_importance_default)
+    NotificationManager.IMPORTANCE_HIGH -> context.getString(R.string.debug_importance_high)
+    NotificationManager.IMPORTANCE_MAX -> context.getString(R.string.debug_importance_max)
+    else -> context.getString(R.string.debug_importance_other, this)
 }
 
 private fun Double?.format(): String = if (this == null) "—" else "%.2f".format(this)

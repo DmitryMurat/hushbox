@@ -48,6 +48,8 @@ data class NotificationListItem(
     val reasons: List<String>,
     val isPinned: Boolean,
     val appCategory: Int?,
+    /** Важность канала уведомлений (NotificationManager.IMPORTANCE_*) — только для экрана отладки. */
+    val channelImportance: Int?,
     /** Имя последнего NotificationListenerService.REASON_* (см. [removalReasonName]) — только для экрана отладки. */
     val removalReasonLabel: String?,
     /** Канал уведомлений приложения (Notification Channel) — только для экрана отладки. */
@@ -197,6 +199,7 @@ class NotificationFeedViewModel @Inject constructor(
                 reasons = emptyList(),
                 isPinned = false,
                 appCategory = appCategory,
+                channelImportance = features?.channelImportance,
                 removalReasonLabel = removalReasonLabel,
                 channelId = features?.channelId,
             )
@@ -211,6 +214,7 @@ class NotificationFeedViewModel @Inject constructor(
                 reasons = emptyList(),
                 isPinned = correctedPriority != null || rulePriority != null,
                 appCategory = appCategory,
+                channelImportance = null,
                 removalReasonLabel = removalReasonLabel,
                 channelId = null,
                 matchesRule = rulePriority != null,
@@ -234,7 +238,9 @@ class NotificationFeedViewModel @Inject constructor(
         } else {
             // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
             val vector = NotificationFeatureVector.from(features, opens, dismissals)
-            Explainability.topReasons(vector, weights)
+            // "обычная реакция" дублирует важность канала, которая теперь показывается отдельной
+            // строкой на экране отладки — не дублируем её ещё и в списке причин.
+            Explainability.topReasons(vector, weights).filterNot { it.startsWith("обычная реакция") }
         }
         val reasons = if (correctedPriority != null) {
             originalReasons + "категория изменена пользователем"
@@ -248,6 +254,7 @@ class NotificationFeedViewModel @Inject constructor(
             reasons = reasons,
             isPinned = correctedPriority != null || rulePriority != null,
             appCategory = appCategory,
+            channelImportance = features.channelImportance,
             removalReasonLabel = removalReasonLabel,
             channelId = features.channelId,
             matchesRule = matchesRule,

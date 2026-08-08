@@ -71,9 +71,9 @@
     <string name="debug_channel_unknown">неизвестен</string>
     <string name="notification_no_title">(без заголовка)</string>
     <string name="notification_no_text">(без текста)</string>
-    <string name="debug_affinity_score">близость значения: %1$s</string>
     <string name="debug_score_at_post">вес на момент появления: %1$s</string>
     <string name="debug_action">действие: %1$s</string>
+    <string name="debug_category_importance">категория · важность = %1$s · %2$s</string>
     <string name="debug_category_unknown">неизвестно (приложение удалено)</string>
     <string name="debug_category_undefined">не задана</string>
     <string name="debug_category_game">игра</string>
@@ -86,6 +86,15 @@
     <string name="debug_category_productivity">продуктивность</string>
     <string name="debug_category_accessibility">доступность</string>
     <string name="debug_category_other">категория #%1$d</string>
+    <string name="debug_importance_unknown">неизвестна</string>
+    <string name="debug_importance_unspecified">не указана</string>
+    <string name="debug_importance_none">отключены</string>
+    <string name="debug_importance_min">минимальная</string>
+    <string name="debug_importance_low">низкая</string>
+    <string name="debug_importance_default">обычная</string>
+    <string name="debug_importance_high">высокая</string>
+    <string name="debug_importance_max">максимальная</string>
+    <string name="debug_importance_other">уровень #%1$d</string>
 
     <!-- Правила -->
     <string name="cd_add_rule">Добавить правило</string>

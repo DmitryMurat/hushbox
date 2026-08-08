@@ -26,6 +26,7 @@ class NotificationFeedViewModelFilterTest {
         reasons = emptyList(),
         isPinned = false,
         appCategory = null,
+        channelImportance = null,
         removalReasonLabel = null,
         channelId = null,
     )
