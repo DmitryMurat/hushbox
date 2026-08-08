@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Статус-бар использует альфа-маску, цвет системный — та же "H", что и ic_notification,
+         плюс точка-индикатор непрочитанных LOW-уведомлений в правом верхнем углу -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,4L6,4L6,20L3,20Z M15,4L18,4L18,20L15,20Z M3,10L18,10L18,14L3,14Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M19,3m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+</vector>
