@@ -4,37 +4,27 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,14 +32,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,11 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -295,7 +279,7 @@ private fun RuleRow(
 }
 
 @Composable
-private fun channelDisplayLabel(channelId: String): String =
+internal fun channelDisplayLabel(channelId: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) stringResource(R.string.all_channels) else channelId
 
 /** Переиспользует названия вкладок («Важные»/«Скрытые») — то же слово, что видит пользователь
@@ -309,253 +293,3 @@ private fun priorityLabel(priority: Priority): String = when (priority) {
 
 private fun channelSortKey(channelId: String, allChannelsLabel: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) allChannelsLabel else channelId
-
-/**
- * Форма добавления/редактирования правила. `original` — редактируемая запись (`null` при
- * создании нового правила). `initial` задаёт приложение/канал, с которых форма открывается уже
- * заполненной — используется и для редактирования, и для предзаполнения из карточки оповещения
- * (см. [RulePrefill]).
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RuleFormSheet(
-    viewModel: RulesViewModel,
-    original: AppRuleEntity?,
-    initial: RulePrefill?,
-    onDismiss: () -> Unit,
-    onSave: (packageName: String, channelId: String) -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState()
-    val availableApps by viewModel.availableApps.collectAsState()
-
-    var selectedPackage by remember { mutableStateOf(initial?.packageName) }
-    var selectedChannel by remember { mutableStateOf(initial?.channelId) }
-    var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
-    var appQuery by remember { mutableStateOf("") }
-    var isDuplicate by remember { mutableStateOf(false) }
-
-    LaunchedEffect(selectedPackage) {
-        val packageName = selectedPackage
-        seenChannels = if (packageName != null) viewModel.channelsFor(packageName) else emptyList()
-    }
-
-    LaunchedEffect(selectedPackage, selectedChannel) {
-        val packageName = selectedPackage
-        val channelId = selectedChannel
-        isDuplicate = if (packageName != null && channelId != null) {
-            viewModel.isDuplicate(original, packageName, channelId)
-        } else {
-            false
-        }
-    }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-                text = if (original != null) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-
-            Text(stringResource(R.string.label_naming), style = MaterialTheme.typography.labelLarge)
-            val currentPackage = selectedPackage
-            if (currentPackage == null) {
-                AppPicker(
-                    apps = availableApps,
-                    query = appQuery,
-                    onQueryChange = { appQuery = it },
-                    onSelect = { packageName ->
-                        selectedPackage = packageName
-                        selectedChannel = null
-                        appQuery = ""
-                    },
-                )
-            } else {
-                SelectedRow(
-                    label = AppIconCache.peekLabel(currentPackage) ?: currentPackage,
-                    packageName = currentPackage,
-                    onChangeClick = {
-                        selectedPackage = null
-                        selectedChannel = null
-                    },
-                )
-            }
-
-            if (currentPackage != null) {
-                Text(stringResource(R.string.label_channel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
-                val currentChannel = selectedChannel
-                if (currentChannel == null) {
-                    ChannelPicker(
-                        channels = seenChannels,
-                        onSelect = { channelId -> selectedChannel = channelId },
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(channelDisplayLabel(currentChannel), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { selectedChannel = null }) { Text(stringResource(R.string.action_change)) }
-                    }
-                }
-            }
-
-            if (isDuplicate) {
-                Text(
-                    text = stringResource(R.string.rule_duplicate_error),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-
-            Button(
-                onClick = { onSave(selectedPackage!!, selectedChannel!!) },
-                enabled = selectedPackage != null && selectedChannel != null && !isDuplicate,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectedRow(label: String, packageName: String, onChangeClick: () -> Unit) {
-    val context = LocalContext.current
-    var iconBitmap by remember(packageName) { mutableStateOf(AppIconCache.peekIcon(packageName)) }
-    var resolvedLabel by remember(packageName) { mutableStateOf(label) }
-    LaunchedEffect(packageName) {
-        iconBitmap = AppIconCache.icon(context, packageName)
-        resolvedLabel = AppIconCache.label(context, packageName)
-    }
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(24.dp)) {
-            val icon = iconBitmap
-            if (icon != null) {
-                Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            } else {
-                Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
-            }
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(resolvedLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        TextButton(onClick = onChangeClick) { Text(stringResource(R.string.action_change)) }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AppPicker(
-    apps: List<String>,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSelect: (String) -> Unit,
-) {
-    val filteredApps = remember(apps, query) {
-        if (query.isBlank()) {
-            apps
-        } else {
-            apps.filter { (AppIconCache.peekLabel(it) ?: it).contains(query, ignoreCase = true) }
-        }
-    }
-    val searchInteractionSource = remember { MutableInteractionSource() }
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 4.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
-        singleLine = true,
-        interactionSource = searchInteractionSource,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        decorationBox = { innerTextField ->
-            OutlinedTextFieldDefaults.DecorationBox(
-                value = query,
-                innerTextField = innerTextField,
-                enabled = true,
-                singleLine = true,
-                visualTransformation = VisualTransformation.None,
-                interactionSource = searchInteractionSource,
-                placeholder = { Text(stringResource(R.string.search_app_placeholder), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.cd_clear_search), modifier = Modifier.size(18.dp))
-                        }
-                    }
-                },
-                contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
-                container = {
-                    OutlinedTextFieldDefaults.Container(
-                        enabled = true,
-                        isError = false,
-                        interactionSource = searchInteractionSource,
-                        colors = OutlinedTextFieldDefaults.colors(),
-                    )
-                },
-            )
-        },
-    )
-    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(vertical = 8.dp)) {
-        items(filteredApps, key = { it }) { packageName ->
-            SelectableAppRow(packageName = packageName, onClick = { onSelect(packageName) })
-        }
-        if (filteredApps.isEmpty()) {
-            item(key = "empty") {
-                Text(
-                    stringResource(R.string.nothing_found),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalContentColor.current,
-                    modifier = Modifier.padding(vertical = 24.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectableAppRow(packageName: String, onClick: () -> Unit) {
-    val context = LocalContext.current
-    var iconBitmap by remember(packageName) { mutableStateOf(AppIconCache.peekIcon(packageName)) }
-    var label by remember(packageName) { mutableStateOf(AppIconCache.peekLabel(packageName) ?: packageName) }
-    LaunchedEffect(packageName) {
-        iconBitmap = AppIconCache.icon(context, packageName)
-        label = AppIconCache.label(context, packageName)
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.size(24.dp)) {
-            val icon = iconBitmap
-            if (icon != null) {
-                Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            } else {
-                Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
-            }
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun ChannelPicker(channels: List<String>, onSelect: (String) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).padding(vertical = 8.dp)) {
-        item(key = "all") {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(AppRuleEntity.ALL_CHANNELS_ID) }.padding(vertical = 12.dp),
-            ) {
-                Text(stringResource(R.string.all_channels), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-        items(channels, key = { it }) { channelId ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(channelId) }.padding(vertical = 12.dp),
-            ) {
-                Text(channelId, style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-    }
-}
