@@ -14,6 +14,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class HushboxNotificationListenerService : NotificationListenerService() {
@@ -25,6 +26,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var timeProvider: TimeProvider
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var statusNotifier: HushboxStatusNotifier
+    private lateinit var cancellationBus: NotificationCancellationBus
+    private var cancellationJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -36,6 +39,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         timeProvider = entryPoint.timeProvider()
         processingStateStore = entryPoint.processingStateStore()
         statusNotifier = entryPoint.statusNotifier()
+        cancellationBus = entryPoint.cancellationBus()
+
+        // Пользователь пометил уведомление как скрытое ("Пометить как скрытое" в меню карточки)
+        // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
+        // скрывает только новые уведомления, а это нужно снять задним числом, как будто смахнули.
+        cancellationJob = applicationScope.launch {
+            cancellationBus.cancellations.collect { key -> cancelNotification(key) }
+        }
+    }
+
+    override fun onDestroy() {
+        cancellationJob?.cancel()
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {

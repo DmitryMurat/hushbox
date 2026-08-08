@@ -21,6 +21,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
+import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.NotificationFeatureVector
 import com.hushbox.app.notification.Priority
@@ -89,6 +90,7 @@ class NotificationFeedViewModel @Inject constructor(
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appRuleRepository: AppRuleRepository,
     private val processingStateStore: ProcessingStateStore,
+    private val cancellationBus: NotificationCancellationBus,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -271,6 +273,11 @@ class NotificationFeedViewModel @Inject constructor(
     fun correctPriority(item: NotificationListItem, priority: Priority) {
         viewModelScope.launch {
             repository.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
+        }
+        // Уведомление уже показано и может всё ещё висеть в шторке — "Пометить как скрытое"
+        // должно снять его оттуда сразу же, а не только повлиять на будущие оповещения.
+        if (priority == Priority.LOW) {
+            cancellationBus.requestCancel(item.notification.notificationKey)
         }
     }
 

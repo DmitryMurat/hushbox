@@ -13,11 +13,14 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -43,6 +46,7 @@ class NotificationFeedViewModelTest {
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var viewModel: NotificationFeedViewModel
     private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var cancellationBus: NotificationCancellationBus
 
     // viewModelScope runs on Dispatchers.Main, so it must share its scheduler with runTest's
     // virtual time — otherwise runTest's auto-advance never drives the ViewModel's coroutines
@@ -76,7 +80,15 @@ class NotificationFeedViewModelTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
-        viewModel = NotificationFeedViewModel(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context)
+        cancellationBus = NotificationCancellationBus()
+        viewModel = NotificationFeedViewModel(
+            repository,
+            criticalPackageRepository,
+            appRuleRepository,
+            processingStateStore,
+            cancellationBus,
+            context,
+        )
     }
 
     @After
@@ -161,6 +173,36 @@ class NotificationFeedViewModelTest {
         }
         val critical = updated.single { it.notification.notificationKey == "critical-1" }
         assertEquals(false, critical.notification.isRead)
+    }
+
+    @Test
+    fun `marking as hidden requests cancellation of the already-posted notification`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+
+        val received = async(mainDispatcher) { cancellationBus.cancellations.first() }
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.correctPriority(item, Priority.LOW)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("key-1", received.await())
+    }
+
+    @Test
+    fun `marking as important does not request cancellation`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+
+        var received: String? = null
+        val collector = launch(mainDispatcher) { cancellationBus.cancellations.collect { received = it } }
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.correctPriority(item, Priority.IMPORTANT)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals(null, received)
     }
 
     @Test

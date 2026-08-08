@@ -4,6 +4,7 @@ import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
@@ -30,6 +31,8 @@ interface NotificationServiceEntryPoint {
     fun processingStateStore(): ProcessingStateStore
 
     fun statusNotifier(): HushboxStatusNotifier
+
+    fun cancellationBus(): NotificationCancellationBus
 
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =
