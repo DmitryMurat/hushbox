@@ -101,9 +101,8 @@ class NotificationEnricher @Inject constructor(
         } else {
             // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
             val vector = NotificationFeatureVector.from(features, opens, dismissals)
-            // "обычная реакция" дублирует важность канала, которая теперь показывается отдельной
-            // строкой на экране отладки — не дублируем её ещё и в списке причин.
-            Explainability.topReasons(vector, weights).filterNot { it.startsWith("обычная реакция") }
+            Explainability.topReasons(vector, weights)
+                .filterNot { it.startsWith("обычная реакция") || it.startsWith("важность канала") }
         }
         val reasons = if (correctedPriority != null) {
             originalReasons + "категория изменена пользователем"

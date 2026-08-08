@@ -94,12 +94,12 @@ private fun NotificationRow(item: NotificationListItem) {
             fontWeight = FontWeight.Normal,
         )
         Text(
-            text = stringResource(R.string.debug_posted_at, postedAtText),
+            text = stringResource(R.string.debug_channel, item.channelId ?: stringResource(R.string.debug_channel_unknown)),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
         Text(
-            text = stringResource(R.string.debug_channel, item.channelId ?: stringResource(R.string.debug_channel_unknown)),
+            text = stringResource(R.string.debug_posted_at, postedAtText),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Normal,
         )
