@@ -14,6 +14,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.NotificationCancellationBus
+import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +88,7 @@ class NotificationFeedViewModelTest {
             appRuleRepository,
             processingStateStore,
             cancellationBus,
-            context,
+            NotificationEnricher(repository, context),
         )
     }
 
