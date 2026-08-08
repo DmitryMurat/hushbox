@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -110,9 +109,14 @@ fun MainScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // popUpTo(graph.id, inclusive = true) полностью очищает стек навигации перед каждым
+    // переходом — в нём всегда ровно один экран. Иначе «Назад» с любого вторичного экрана
+    // либо возвращал бы на MAIN («Уведомления») вместо выхода из приложения, либо (если
+    // чистить только до MAIN, который после первого перехода уже не в стеке) переходы
+    // между самими вторичными экранами копились бы в истории.
     fun navigateFromDrawer(route: String) {
         navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+            popUpTo(navController.graph.id) { inclusive = true }
             launchSingleTop = true
         }
         coroutineScope.launch { drawerState.close() }
@@ -121,7 +125,7 @@ fun MainScreen(
     fun openRuleFor(item: NotificationListItem) {
         rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
         navController.navigate(HushboxDestinations.APP_RULES) {
-            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+            popUpTo(navController.graph.id) { inclusive = true }
             launchSingleTop = true
         }
     }
@@ -289,7 +293,11 @@ fun MainScreen(
     // сиблингом ПОСЛЕ ModalNavigationDrawer (выше Scrim по z), но ограничен областью справа
     // от меню (0.75 ширины экрана — ширина ModalDrawerSheet), чтобы не блокировать сами
     // пункты меню.
-    if (drawerState.isOpen) {
+    // Условие завязано на targetValue (командное состояние, меняется мгновенно при вызове
+    // open()/close()), а не на isOpen/currentValue (осевшее состояние, отстаёт до конца
+    // анимации) — иначе тап по оверлею во время анимации открытия не находил в композиции
+    // ещё не появившийся Box.
+    if (drawerState.targetValue == DrawerValue.Open) {
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -309,9 +317,12 @@ fun MainScreen(
     // зарегистрированный, после первого перехода по меню перестаёт иметь приоритет и «Назад»
     // откатывает навигацию вместо закрытия меню. Регистрируем колбэк заново при каждом
     // открытии меню — тогда он гарантированно оказывается новее, чем колбэк NavController.
+    // Условие — по targetValue, а не isOpen, по той же причине, что и у оверлея выше:
+    // иначе «Назад», нажатая во время анимации открытия, не находила ещё не
+    // зарегистрированный колбэк.
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    DisposableEffect(drawerState.isOpen, backDispatcher, lifecycleOwner) {
-        if (drawerState.isOpen && backDispatcher != null) {
+    DisposableEffect(drawerState.targetValue, backDispatcher, lifecycleOwner) {
+        if (drawerState.targetValue == DrawerValue.Open && backDispatcher != null) {
             val callback = object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     coroutineScope.launch { drawerState.close() }
