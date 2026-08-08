@@ -140,5 +140,5 @@
         <item quantity="one">Tap to see %1$d new</item>
         <item quantity="other">Tap to see %1$d new</item>
     </plurals>
-    <string name="status_notification_title">Hushbox activated</string>
+    <string name="status_notification_title">Hushbox</string>
 </resources>

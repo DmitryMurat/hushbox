@@ -144,5 +144,5 @@
         <item quantity="many">Нажмите, чтобы увидеть %1$d новых</item>
         <item quantity="other">Нажмите, чтобы увидеть %1$d новых</item>
     </plurals>
-    <string name="status_notification_title">Чёткий фокус активен</string>
+    <string name="status_notification_title">Чёткий фокус</string>
 </resources>

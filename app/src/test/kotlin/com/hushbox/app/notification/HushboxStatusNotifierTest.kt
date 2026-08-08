@@ -106,7 +106,7 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(low1, low2, important))
 
-        assertEquals("Чёткий фокус активен", statusNotificationTitle())
+        assertEquals("Чёткий фокус", statusNotificationTitle())
         assertEquals("Сегодня скрыто 2 уведомления", statusNotificationText())
         assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
