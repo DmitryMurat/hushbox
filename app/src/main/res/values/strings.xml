@@ -34,7 +34,7 @@
     <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
     <string name="settings_critical_apps_title">Clock, calendar &amp; SMS</string>
-    <string name="settings_critical_apps_description">Matching notifications go to Critical when enabled</string>
+    <string name="settings_critical_apps_description">If enabled, notifications from standard apps go to Critical</string>
 
     <string name="settings_allowlist_title">Allowlisted apps</string>
     <string name="settings_allowlist_description">Notifications from allowlisted apps go to "Important" when enabled</string>
