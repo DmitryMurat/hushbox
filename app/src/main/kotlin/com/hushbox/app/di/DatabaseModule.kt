@@ -7,7 +7,6 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
-import com.hushbox.app.data.local.AppSettingsDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.CriticalPackageDao
 import com.hushbox.app.data.local.Migrations
@@ -59,9 +58,6 @@ object DatabaseModule {
 
     @Provides
     fun provideClassifierWeightsDao(db: AppDatabase): ClassifierWeightsDao = db.classifierWeightsDao()
-
-    @Provides
-    fun provideAppSettingsDao(db: AppDatabase): AppSettingsDao = db.appSettingsDao()
 
     @Provides
     fun provideCriticalPackageDao(db: AppDatabase): CriticalPackageDao = db.criticalPackageDao()

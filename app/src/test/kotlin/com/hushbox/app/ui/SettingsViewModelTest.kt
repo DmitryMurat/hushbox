@@ -3,8 +3,8 @@ package com.hushbox.app.ui
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.repository.AppSettingsRepository
-import com.hushbox.app.data.repository.AppSettingsRepositoryImpl
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
@@ -56,7 +56,7 @@ class SettingsViewModelTest {
             database.classifierWeightsDao(),
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
         )
-        val appSettingsRepository: AppSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
+        val appRuleRepository: AppRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository: CriticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
@@ -64,7 +64,7 @@ class SettingsViewModelTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
-        val statusNotifier = HushboxStatusNotifier(context, repository, appSettingsRepository, criticalPackageRepository, processingStateStore, statusNotifierScope)
+        val statusNotifier = HushboxStatusNotifier(context, repository, appRuleRepository, criticalPackageRepository, processingStateStore, statusNotifierScope)
         viewModel = SettingsViewModel(processingStateStore, repository, statusNotifier)
     }
 

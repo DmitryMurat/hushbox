@@ -13,14 +13,13 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
  * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
  *
- * `matchesRule` — включённое allowlist-правило на паре пакет+канал (см. `AppRuleEntity`, экран
- * «Правила»), проверяется следующим — раньше `pinnedPriority`, потому что оно более специфично
- * (конкретный канал, а не весь пакет). Форсирует IMPORTANT (не CRITICAL — это ручной пользовательский
- * allowlist, а не жёсткий продуктовый оверрайд вроде `hasSensitiveKeyword`/`isCriticalPackage`).
- *
- * `pinnedPriority` — ручной оверрайд пользователя по пакету (см. `AppSettingsEntity`), проверяется
- * следующим и перекрывает даже `hasSensitiveKeyword`. Не влияет на affinity/веса — SGD в
- * `NotificationRepository.recordEventForKey` продолжает обучаться на реальных open/dismiss как обычно.
+ * `rulePriority` — приоритет из правила пользователя по пакету(+каналу) (см. `AppRuleEntity`,
+ * экран «Правила»), проверяется следующим. Только `IMPORTANT`/`LOW` — сюда никогда не передают
+ * `CRITICAL` (это ручной пользовательский оверрайд, а не жёсткий продуктовый вроде
+ * `hasSensitiveKeyword`/`isCriticalPackage`) и не `null`, если правило вообще не совпало. Разрешение
+ * «канал специфичнее, чем весь пакет» и гейтинг `IMPORTANT`-правил тумблером `allowlistProcessingEnabled`
+ * (`LOW` никогда не гейтится) происходит до вызова этой функции — см.
+ * [com.hushbox.app.data.repository.gateRulePriority] и вызывающий код.
  *
  * `hasSensitiveKeyword` / `isCriticalPackage` (см. [com.hushbox.app.data.local.CriticalPackageEntity])
  * — жёсткие оверрайды в CRITICAL **вне обучаемой модели**: коды подтверждения и события
@@ -49,15 +48,13 @@ object NotificationClassifier {
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
         opens: Int = 0,
-        pinnedPriority: Priority? = null,
+        rulePriority: Priority? = null,
         dismissals: Int = 0,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
-        matchesRule: Boolean = false,
     ): Priority {
         if (correctedPriority != null) return correctedPriority
-        if (matchesRule) return Priority.IMPORTANT
-        if (pinnedPriority != null) return pinnedPriority
+        if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
@@ -84,14 +81,12 @@ object NotificationClassifier {
     fun classifyFromScore(
         features: NotificationFeatureEntity,
         score: Double?,
-        pinnedPriority: Priority? = null,
+        rulePriority: Priority? = null,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
-        matchesRule: Boolean = false,
     ): Priority {
         if (correctedPriority != null) return correctedPriority
-        if (matchesRule) return Priority.IMPORTANT
-        if (pinnedPriority != null) return pinnedPriority
+        if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
@@ -128,18 +123,16 @@ object NotificationClassifier {
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
         affinity: AppAffinityEntity?,
-        pinnedPriority: Priority?,
+        rulePriority: Priority?,
         isCriticalPackage: Boolean = false,
-        matchesRule: Boolean = false,
     ): PostedNotificationDecision {
         val priority = classify(
             features,
             weights,
             affinity?.opens ?: 0,
-            pinnedPriority,
+            rulePriority,
             affinity?.dismissals ?: 0,
             isCriticalPackage = isCriticalPackage,
-            matchesRule = matchesRule,
         )
         val score = score(features, weights, affinity?.opens ?: 0, affinity?.dismissals ?: 0)
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)

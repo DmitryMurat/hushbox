@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.notification.Priority
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +36,7 @@ class RulesViewModel @Inject constructor(
      * `null` при создании нового. Если пользователь в форме сменил приложение/канал, старая запись
      * удаляется отдельно — составной ключ (packageName, channelId) не позволяет "переехать" upsert'ом.
      */
-    fun save(original: AppRuleEntity?, packageName: String, channelId: String) {
+    fun save(original: AppRuleEntity?, packageName: String, channelId: String, priority: Priority) {
         viewModelScope.launch {
             if (original != null && (original.packageName != packageName || original.channelId != channelId)) {
                 repository.deleteRule(original.packageName, original.channelId)
@@ -44,6 +45,7 @@ class RulesViewModel @Inject constructor(
                 AppRuleEntity(
                     packageName = packageName,
                     channelId = channelId,
+                    priority = priority,
                     enabled = original?.enabled ?: true,
                     createdAt = original?.createdAt ?: System.currentTimeMillis(),
                 ),

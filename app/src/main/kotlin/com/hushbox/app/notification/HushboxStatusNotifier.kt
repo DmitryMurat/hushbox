@@ -10,8 +10,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.AppSettingsRepository
+import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
@@ -38,7 +39,7 @@ internal const val STATUS_NOTIFICATION_ID = 1
 class HushboxStatusNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
-    private val appSettingsRepository: AppSettingsRepository,
+    private val appRuleRepository: AppRuleRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -68,6 +69,7 @@ class HushboxStatusNotifier @Inject constructor(
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
+        val allowlistProcessingEnabled = processingStateStore.allowlistProcessingEnabled.value
 
         var lowToday = 0
         var lowTodayUnread = 0
@@ -77,11 +79,12 @@ class HushboxStatusNotifier @Inject constructor(
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
             if (notification.isSystem) continue
             if (notification.postedAt < startOfDayMillis) continue
-            val pinnedPriority = appSettingsRepository.getPinnedPriority(notification.packageName)
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
+            val rawRulePriority = appRuleRepository.findEnabledRulePriority(notification.packageName, features?.channelId)
+            val rulePriority = gateRulePriority(rawRulePriority, allowlistProcessingEnabled)
             val priority = if (features == null) {
-                notification.correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT
+                notification.correctedPriority ?: rulePriority ?: Priority.IMPORTANT
             } else {
                 // Тот же classifyFromScore, что и в NotificationFeedViewModel.toListItem — счётчик в
                 // шторке должен всегда совпадать с тем, что видно во вкладках, а не считаться заново
@@ -89,7 +92,7 @@ class HushboxStatusNotifier @Inject constructor(
                 NotificationClassifier.classifyFromScore(
                     features,
                     notification.score,
-                    pinnedPriority,
+                    rulePriority,
                     notification.correctedPriority,
                     isCriticalPackage = isCriticalPackage,
                 )
@@ -115,8 +118,10 @@ class HushboxStatusNotifier @Inject constructor(
             style.addLine(context.getString(R.string.status_tap_to_see_new, lowTodayUnread))
         }
 
+        val smallIcon = if (lowTodayUnread > 0) R.drawable.ic_notification_hidden_unread else R.drawable.ic_notification
+
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(smallIcon)
             .setContentTitle(context.getString(R.string.status_notification_title))
             .setContentText(summaryLine)
             .setStyle(style)

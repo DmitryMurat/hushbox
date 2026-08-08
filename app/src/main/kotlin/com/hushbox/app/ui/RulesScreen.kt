@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.notification.Priority
 
 /** Приложение+канал, с которых нужно предзаполнить форму добавления — пришедшие из пункта
  * «Создать правило» на карточке оповещения (см. [TabNotificationScreen]/[NotificationHistoryScreen]). */
@@ -168,8 +171,8 @@ fun RulesScreen(
             original = formTarget,
             initial = formInitial,
             onDismiss = { showForm = false },
-            onSave = { packageName, channelId ->
-                viewModel.save(formTarget, packageName, channelId)
+            onSave = { packageName, channelId, priority ->
+                viewModel.save(formTarget, packageName, channelId, priority)
                 showForm = false
             },
         )
@@ -231,6 +234,7 @@ private fun RuleRow(
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(channelLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(priorityLabel(rule.priority), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box {
                 IconButton(onClick = { showMenu = true }) {
@@ -271,6 +275,15 @@ private fun RuleRow(
 private fun channelDisplayLabel(channelId: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) stringResource(R.string.all_channels) else channelId
 
+/** Переиспользует названия вкладок («Важные»/«Общие») — то же слово, что видит пользователь
+ * на самих вкладках, куда правило фактически определяет уведомление. */
+@Composable
+private fun priorityLabel(priority: Priority): String = when (priority) {
+    Priority.IMPORTANT -> stringResource(R.string.tab_important)
+    Priority.LOW -> stringResource(R.string.tab_low)
+    else -> priority.name
+}
+
 private fun channelSortKey(channelId: String, allChannelsLabel: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) allChannelsLabel else channelId
 
@@ -287,13 +300,14 @@ private fun RuleFormSheet(
     original: AppRuleEntity?,
     initial: RulePrefill?,
     onDismiss: () -> Unit,
-    onSave: (packageName: String, channelId: String) -> Unit,
+    onSave: (packageName: String, channelId: String, priority: Priority) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
     val availableApps by viewModel.availableApps.collectAsState()
 
     var selectedPackage by remember { mutableStateOf(initial?.packageName) }
     var selectedChannel by remember { mutableStateOf(initial?.channelId) }
+    var selectedPriority by remember { mutableStateOf(original?.priority ?: Priority.IMPORTANT) }
     var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
     var isDuplicate by remember { mutableStateOf(false) }
@@ -364,6 +378,20 @@ private fun RuleFormSheet(
                 }
             }
 
+            Text(stringResource(R.string.label_priority), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+            Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = selectedPriority == Priority.IMPORTANT,
+                    onClick = { selectedPriority = Priority.IMPORTANT },
+                    label = { Text(stringResource(R.string.tab_important)) },
+                )
+                FilterChip(
+                    selected = selectedPriority == Priority.LOW,
+                    onClick = { selectedPriority = Priority.LOW },
+                    label = { Text(stringResource(R.string.tab_low)) },
+                )
+            }
+
             if (isDuplicate) {
                 Text(
                     text = stringResource(R.string.rule_duplicate_error),
@@ -374,7 +402,7 @@ private fun RuleFormSheet(
             }
 
             Button(
-                onClick = { onSave(selectedPackage!!, selectedChannel!!) },
+                onClick = { onSave(selectedPackage!!, selectedChannel!!, selectedPriority) },
                 enabled = selectedPackage != null && selectedChannel != null && !isDuplicate,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {

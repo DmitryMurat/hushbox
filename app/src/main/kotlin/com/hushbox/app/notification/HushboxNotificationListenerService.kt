@@ -9,7 +9,6 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.AppSettingsRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
@@ -22,7 +21,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var repository: NotificationRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
-    private lateinit var appSettingsRepository: AppSettingsRepository
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
     private lateinit var processingStateStore: ProcessingStateStore
@@ -34,7 +32,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         repository = entryPoint.notificationRepository()
         criticalPackageRepository = entryPoint.criticalPackageRepository()
         appRuleRepository = entryPoint.appRuleRepository()
-        appSettingsRepository = entryPoint.appSettingsRepository()
         applicationScope = entryPoint.applicationScope()
         timeProvider = entryPoint.timeProvider()
         processingStateStore = entryPoint.processingStateStore()
@@ -70,8 +67,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(sbn.packageName)
             if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
 
-            val matchesRule = appRuleRepository.matchesEnabledRule(sbn.packageName, channelId)
-            if (shouldSkipAllowlistNotification(matchesRule, processingStateStore.allowlistProcessingEnabled.value)) return@launch
+            val allowlistProcessingEnabled = processingStateStore.allowlistProcessingEnabled.value
+            val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
+            if (shouldSkipAllowlistNotification(rawRulePriority == Priority.IMPORTANT, allowlistProcessingEnabled)) return@launch
 
             val id = repository.upsert(
                 NotificationEntity(
@@ -108,10 +106,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             )
             repository.saveFeatures(features)
 
-            val pinnedPriority = appSettingsRepository.getPinnedPriority(sbn.packageName)
+            // rawRulePriority уже безопасен использовать напрямую: если это IMPORTANT при выключенном
+            // тумблере, метод вернулся бы раньше (см. shouldSkipAllowlistNotification выше) — сюда
+            // доходит либо IMPORTANT при включённом тумблере, либо LOW (никогда не гейтится), либо null.
             val weights = repository.getWeights()
             val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, pinnedPriority, isCriticalPackage, matchesRule)
+            val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, rawRulePriority, isCriticalPackage)
             repository.updateScore(id, decision.score)
 
             // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
@@ -239,11 +239,14 @@ internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criti
 
 /**
  * Пока пользователь явно не включит переключатель "Обрабатывать уведомления от приложений из
- * белого списка" в Настройках, уведомления, совпадающие с включённым правилом (см.
+ * белого списка" в Настройках, уведомления, совпадающие с включённым IMPORTANT-правилом (см.
  * com.hushbox.app.data.local.AppRuleEntity), не форсируются в IMPORTANT — они пропускаются
  * приложением целиком (не сохраняются в БД), как и критичные приложения выше (см.
- * [shouldSkipCriticalAppNotification]).
+ * [shouldSkipCriticalAppNotification]). `matchesImportantRule` — именно `rulePriority == IMPORTANT`,
+ * а не «есть любое совпавшее правило»: LOW-правило (замена приоритета на менее важный, не эскалация)
+ * этой проверкой никогда не гейтится и уведомление всегда сохраняется — иначе понижение приоритета
+ * приложением превратилось бы в бесшумный пропуск, чего быть не должно.
  */
-internal fun shouldSkipAllowlistNotification(matchesRule: Boolean, allowlistProcessingEnabled: Boolean): Boolean =
-    matchesRule && !allowlistProcessingEnabled
+internal fun shouldSkipAllowlistNotification(matchesImportantRule: Boolean, allowlistProcessingEnabled: Boolean): Boolean =
+    matchesImportantRule && !allowlistProcessingEnabled
 

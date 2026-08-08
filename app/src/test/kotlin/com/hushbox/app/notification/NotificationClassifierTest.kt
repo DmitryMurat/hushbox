@@ -83,20 +83,16 @@ class NotificationClassifierTest {
     }
 
     @Test
-    fun `pinned priority overrides weights-based classification`() {
-        val features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW)
+    fun `rule priority overrides weights-based classification`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
 
         assertEquals(
-            Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = null),
-        )
-        assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = Priority.IMPORTANT),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, rulePriority = null),
         )
         assertEquals(
-            Priority.CRITICAL,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = Priority.CRITICAL),
+            Priority.LOW,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, rulePriority = Priority.LOW),
         )
     }
 
@@ -134,8 +130,8 @@ class NotificationClassifierTest {
     }
 
     @Test
-    fun `pinned priority wins even over the critical package override`() {
-        // Как и с sensitive keyword — если пользователь явно закрепил приложение как "Общее",
+    fun `rule priority wins even over the critical package override`() {
+        // Как и с sensitive keyword — если пользователь явно завёл правило "Общее",
         // жёсткий пакетный оверрайд не должен продолжать переклассифицировать в CRITICAL.
         val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
 
@@ -145,21 +141,21 @@ class NotificationClassifierTest {
                 features,
                 defaultWeights,
                 opens = 0,
-                pinnedPriority = Priority.LOW,
+                rulePriority = Priority.LOW,
                 isCriticalPackage = true,
             ),
         )
     }
 
     @Test
-    fun `pinned priority wins even over the sensitive keyword override`() {
-        // Осознанное решение: если пользователь явно закрепил приложение как "Общее", даже
+    fun `rule priority wins even over the sensitive keyword override`() {
+        // Осознанное решение: если пользователь явно завёл правило "Общее", даже
         // похожие на OTP уведомления этого приложения не должны продолжать всплывать как CRITICAL.
         val features = feature(hasSensitiveKeyword = true)
 
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, pinnedPriority = Priority.LOW),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0, rulePriority = Priority.LOW),
         )
     }
 
@@ -181,7 +177,7 @@ class NotificationClassifierTest {
     }
 
     @Test
-    fun `matching rule always classifies as IMPORTANT regardless of weights`() {
+    fun `an IMPORTANT rule classifies as IMPORTANT regardless of weights`() {
         val features = feature(
             appCategory = ApplicationInfo.CATEGORY_GAME,
             channelImportance = NotificationManager.IMPORTANCE_MIN,
@@ -193,31 +189,19 @@ class NotificationClassifierTest {
                 features,
                 defaultWeights,
                 opens = 0,
-                matchesRule = true,
+                rulePriority = Priority.IMPORTANT,
             ),
         )
     }
 
-    @Test
-    fun `matching rule wins even over a pinned priority set to LOW`() {
-        // Правило более специфично (конкретный канал), чем закреплённый приоритет всего пакета —
-        // см. комментарий к NotificationClassifier про порядок matchesRule/pinnedPriority.
-        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
-
-        assertEquals(
-            Priority.IMPORTANT,
-            NotificationClassifier.classify(
-                features,
-                defaultWeights,
-                opens = 0,
-                pinnedPriority = Priority.LOW,
-                matchesRule = true,
-            ),
-        )
-    }
+    // Раньше здесь проверялось, что более специфичное (канал) правило побеждает менее специфичное
+    // (весь пакет) — эта специфичность теперь разрешается ДО вызова классификатора (см. вызывающий
+    // код: NotificationFeedViewModel/HushboxNotificationListenerService строят единый rulePriority
+    // из отдельных таблиц правил), поэтому classify() больше не видит два разных источника и не
+    // обязан выбирать между ними — он получает уже готовое значение.
 
     @Test
-    fun `corrected priority still wins over a matching rule`() {
+    fun `corrected priority still wins over a rule`() {
         val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
 
         assertEquals(
@@ -227,7 +211,7 @@ class NotificationClassifierTest {
                 defaultWeights,
                 opens = 0,
                 correctedPriority = Priority.LOW,
-                matchesRule = true,
+                rulePriority = Priority.IMPORTANT,
             ),
         )
     }
@@ -246,21 +230,6 @@ class NotificationClassifierTest {
         assertEquals(
             Priority.LOW,
             NotificationClassifier.classify(features, defaultWeights, opens = 0, dismissals = 20),
-        )
-    }
-
-    @Test
-    fun `matching rule override does not apply when the flag is false`() {
-        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
-
-        assertEquals(
-            Priority.LOW,
-            NotificationClassifier.classify(
-                features,
-                defaultWeights,
-                opens = 0,
-                matchesRule = false,
-            ),
         )
     }
 

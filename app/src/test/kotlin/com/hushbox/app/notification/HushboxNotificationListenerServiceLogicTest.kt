@@ -33,7 +33,7 @@ class HushboxNotificationListenerServiceLogicTest {
             features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
-            pinnedPriority = null,
+            rulePriority = null,
         )
 
         assertEquals(Priority.LOW, decision.priority)
@@ -46,7 +46,7 @@ class HushboxNotificationListenerServiceLogicTest {
             features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
-            pinnedPriority = null,
+            rulePriority = null,
         )
         assertEquals(Priority.IMPORTANT, important.priority)
         assertFalse(important.shouldHide)
@@ -55,32 +55,31 @@ class HushboxNotificationListenerServiceLogicTest {
             features = feature(hasSensitiveKeyword = true),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
-            pinnedPriority = null,
+            rulePriority = null,
         )
         assertEquals(Priority.CRITICAL, critical.priority)
         assertFalse(critical.shouldHide)
     }
 
     @Test
-    fun `pinning an app as LOW hides its notifications even when the raw classifier would not`() {
+    fun `a LOW rule hides its notifications even when the raw classifier would not`() {
         val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
-            pinnedPriority = Priority.LOW,
+            rulePriority = Priority.LOW,
         )
 
         assertTrue(decision.shouldHide)
     }
 
     @Test
-    fun `a matching rule keeps a notification that would otherwise be hidden`() {
+    fun `an IMPORTANT rule keeps a notification that would otherwise be hidden`() {
         val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = null,
-            pinnedPriority = null,
-            matchesRule = true,
+            rulePriority = Priority.IMPORTANT,
         )
 
         assertEquals(Priority.IMPORTANT, decision.priority)
@@ -103,7 +102,7 @@ class HushboxNotificationListenerServiceLogicTest {
             features = features,
             weights = ClassifierWeightsEntity.DEFAULT,
             affinity = affinity,
-            pinnedPriority = null,
+            rulePriority = null,
         )
 
         assertTrue(decision.shouldHide)
@@ -126,19 +125,19 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
-    fun `a rule-matching notification is skipped while the allowlist switch is off`() {
-        assertTrue(shouldSkipAllowlistNotification(matchesRule = true, allowlistProcessingEnabled = false))
+    fun `an IMPORTANT-rule-matching notification is skipped while the allowlist switch is off`() {
+        assertTrue(shouldSkipAllowlistNotification(matchesImportantRule = true, allowlistProcessingEnabled = false))
     }
 
     @Test
-    fun `a rule-matching notification is not skipped once the allowlist switch is on`() {
-        assertFalse(shouldSkipAllowlistNotification(matchesRule = true, allowlistProcessingEnabled = true))
+    fun `an IMPORTANT-rule-matching notification is not skipped once the allowlist switch is on`() {
+        assertFalse(shouldSkipAllowlistNotification(matchesImportantRule = true, allowlistProcessingEnabled = true))
     }
 
     @Test
     fun `a non-matching notification is never skipped by the allowlist check, regardless of the switch`() {
-        assertFalse(shouldSkipAllowlistNotification(matchesRule = false, allowlistProcessingEnabled = false))
-        assertFalse(shouldSkipAllowlistNotification(matchesRule = false, allowlistProcessingEnabled = true))
+        assertFalse(shouldSkipAllowlistNotification(matchesImportantRule = false, allowlistProcessingEnabled = false))
+        assertFalse(shouldSkipAllowlistNotification(matchesImportantRule = false, allowlistProcessingEnabled = true))
     }
 
     @Test

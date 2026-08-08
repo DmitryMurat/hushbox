@@ -2,11 +2,13 @@ package com.hushbox.app.data.local
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,31 +39,40 @@ class AppRuleDaoTest {
     }
 
     @Test
-    fun `matchesEnabled is false when no rule exists`() = runTest {
-        assertFalse(dao.matchesEnabled("com.example.app", "messages"))
+    fun `findEnabledPriority is null when no rule exists`() = runTest {
+        assertNull(dao.findEnabledPriority("com.example.app", "messages"))
     }
 
     @Test
-    fun `matchesEnabled is true for an exact enabled channel match`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
+    fun `findEnabledPriority returns the priority for an exact enabled channel match`() = runTest {
+        dao.upsert(AppRuleEntity("com.example.app", "messages", Priority.LOW, enabled = true, createdAt = 1L))
 
-        assertTrue(dao.matchesEnabled("com.example.app", "messages"))
-        assertFalse(dao.matchesEnabled("com.example.app", "promo"))
+        assertEquals(Priority.LOW, dao.findEnabledPriority("com.example.app", "messages"))
+        assertNull(dao.findEnabledPriority("com.example.app", "promo"))
     }
 
     @Test
-    fun `matchesEnabled is true for any channel when rule is on ALL_CHANNELS_ID`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1L))
+    fun `findEnabledPriority returns the priority for any channel when rule is on ALL_CHANNELS_ID`() = runTest {
+        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, Priority.IMPORTANT, enabled = true, createdAt = 1L))
 
-        assertTrue(dao.matchesEnabled("com.example.app", "messages"))
-        assertTrue(dao.matchesEnabled("com.example.app", "promo"))
+        assertEquals(Priority.IMPORTANT, dao.findEnabledPriority("com.example.app", "messages"))
+        assertEquals(Priority.IMPORTANT, dao.findEnabledPriority("com.example.app", "promo"))
     }
 
     @Test
-    fun `matchesEnabled is false for a disabled rule`() = runTest {
+    fun `findEnabledPriority prefers the exact channel rule over ALL_CHANNELS_ID`() = runTest {
+        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, Priority.IMPORTANT, enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity("com.example.app", "promo", Priority.LOW, enabled = true, createdAt = 1L))
+
+        assertEquals(Priority.LOW, dao.findEnabledPriority("com.example.app", "promo"))
+        assertEquals(Priority.IMPORTANT, dao.findEnabledPriority("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `findEnabledPriority is null for a disabled rule`() = runTest {
         dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = false, createdAt = 1L))
 
-        assertFalse(dao.matchesEnabled("com.example.app", "messages"))
+        assertNull(dao.findEnabledPriority("com.example.app", "messages"))
     }
 
     @Test
@@ -71,8 +82,8 @@ class AppRuleDaoTest {
 
         dao.setEnabled("com.example.app", "messages", false)
 
-        assertFalse(dao.matchesEnabled("com.example.app", "messages"))
-        assertTrue(dao.matchesEnabled("com.example.app", "promo"))
+        assertNull(dao.findEnabledPriority("com.example.app", "messages"))
+        assertEquals(Priority.IMPORTANT, dao.findEnabledPriority("com.example.app", "promo"))
     }
 
     @Test

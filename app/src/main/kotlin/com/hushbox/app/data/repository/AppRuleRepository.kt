@@ -4,19 +4,38 @@ import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Allowlist-правила «показывать всегда» по паре пакет+канал — см. [AppRuleEntity]. */
+/**
+ * Приоритет из включённого allowlist-правила [gateRulePriority] с учётом тумблера
+ * `allowlistProcessingEnabled` — гейтится только `IMPORTANT`: это эскалация («форсировать
+ * важно»), которая должна оставаться выключенной, пока пользователь явно не включит обработку
+ * правил (то же самое поведение, что было раньше). `LOW` в правиле — прямой потомок старого
+ * (ныне удалённого) `AppSettingsEntity.pinnedPriority`, который вообще не имел такого тумблера
+ * и always-on понижал приоритет; сохраняем это поведение — `LOW` никогда не гейтится, иначе при
+ * выключенном тумблере уведомление, которое пользователь явно понизил, тихо потеряло бы этот
+ * оверрайд (не «пропало бы» совсем — это касается только отображаемого приоритета, не
+ * сохранения в БД, — но вернулось бы к обычной классификации без предупреждения).
+ */
+fun gateRulePriority(rulePriority: Priority?, allowlistProcessingEnabled: Boolean): Priority? =
+    if (rulePriority == Priority.IMPORTANT && !allowlistProcessingEnabled) null else rulePriority
+
+/** Правила приоритета «пакет(+канал) → IMPORTANT/LOW» — см. [AppRuleEntity]. */
 interface AppRuleRepository {
     fun observeRules(): Flow<List<AppRuleEntity>>
     suspend fun upsertRule(entity: AppRuleEntity)
     suspend fun deleteRule(packageName: String, channelId: String)
     suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean)
 
-    /** Совпадает ли (packageName, channelId) с включённым правилом — точным каналом либо «Все каналы». */
-    suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean
+    /**
+     * Приоритет включённого правила для (packageName, channelId) — точным каналом либо «Все
+     * каналы» — БЕЗ учёта тумблера `allowlistProcessingEnabled` (см. [gateRulePriority] для
+     * гейтящей версии). `null`, если подходящего правила нет.
+     */
+    suspend fun findEnabledRulePriority(packageName: String?, channelId: String?): Priority?
 
     /** Существует ли уже правило с точно такой парой (packageName, channelId). */
     suspend fun ruleExists(packageName: String, channelId: String): Boolean
@@ -44,8 +63,8 @@ class AppRuleRepositoryImpl @Inject constructor(
     override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
         appRuleDao.setEnabled(packageName, channelId, enabled)
 
-    override suspend fun matchesEnabledRule(packageName: String?, channelId: String?): Boolean =
-        packageName != null && appRuleDao.matchesEnabled(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+    override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?): Priority? =
+        if (packageName == null) null else appRuleDao.findEnabledPriority(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
 
     override suspend fun ruleExists(packageName: String, channelId: String): Boolean =
         appRuleDao.exists(packageName, channelId)

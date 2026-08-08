@@ -10,16 +10,15 @@ import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.AppSettingsRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.notification.AppCategoryResolver
 import com.hushbox.app.notification.Explainability
 import com.hushbox.app.notification.NotificationClassifier
@@ -58,29 +57,19 @@ data class NotificationListItem(
 )
 
 /** Общий контекст обогащения (приоритет/explainability), собранный из ограниченных по размеру
- * таблиц (веса, affinity, ручные оверрайды, события) — в отличие от самих уведомлений, не растёт
+ * таблиц (веса, affinity, правила, события) — в отличие от самих уведомлений, не растёт
  * бесконечно, поэтому безопасно держать целиком в памяти и переиспользовать как для обычного
  * списка ([NotificationFeedViewModel.notifications]), так и для постраничной [NotificationFeedViewModel.historyItems]. */
 private data class EnrichmentContext(
     val weights: ClassifierWeightsEntity,
     val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
-    val pinnedByPackage: Map<String, Priority>,
     val criticalPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
-    /** Пакеты, у которых включено правило «Все каналы» (см. [com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID]). */
-    val allChannelsRulePackages: Set<String>,
-    /** Включённые правила на конкретный канал. */
-    val channelRuleKeys: Set<Pair<String, String>>,
-)
-
-/** Промежуточный результат первой пятёрки flow в [NotificationFeedViewModel.enrichmentContext] —
- * kotlinx.coroutines.flow.combine не имеет типизированной перегрузки на 6 flow сразу. */
-private data class EnrichmentInputs(
-    val affinities: List<AppAffinityEntity>,
-    val appSettings: List<AppSettingsEntity>,
-    val events: List<NotificationEventEntity>,
-    val criticalPackages: List<CriticalPackageEntity>,
-    val rules: List<AppRuleEntity>,
+    /** Приоритет из включённого правила «Все каналы» (см. [AppRuleEntity.ALL_CHANNELS_ID]) — уже
+     * гейтится тумблером `allowlistProcessingEnabled` для IMPORTANT (см. [gateRulePriority]). */
+    val allChannelsRulePriority: Map<String, Priority>,
+    /** Приоритет из включённого правила на конкретный канал — специфичнее, чем «Все каналы». */
+    val channelRulePriority: Map<Pair<String, String>, Priority>,
 )
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
@@ -97,7 +86,6 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 @HiltViewModel
 class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
-    private val appSettingsRepository: AppSettingsRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appRuleRepository: AppRuleRepository,
     private val processingStateStore: ProcessingStateStore,
@@ -105,36 +93,32 @@ class NotificationFeedViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val enrichmentContext: Flow<EnrichmentContext> = combine(
-        combine(
-            repository.observeAffinities(),
-            appSettingsRepository.observeAppSettings(),
-            repository.observeEvents(),
-            criticalPackageRepository.observeCriticalPackages(),
-            appRuleRepository.observeRules(),
-        ) { affinities, appSettings, events, criticalPackages, rules ->
-            EnrichmentInputs(affinities, appSettings, events, criticalPackages, rules)
-        },
+        repository.observeAffinities(),
+        repository.observeEvents(),
+        criticalPackageRepository.observeCriticalPackages(),
+        appRuleRepository.observeRules(),
         processingStateStore.allowlistProcessingEnabled,
-    ) { inputs, allowlistProcessingEnabled ->
-        val (affinities, appSettings, events, criticalPackages, rules) = inputs
-        val enabledRules = if (allowlistProcessingEnabled) rules.filter { it.enabled } else emptyList()
+    ) { affinities, events, criticalPackages, rules, allowlistProcessingEnabled ->
+        // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
+        // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
+        // отбрасывается целиком, как будто его не было.
+        val gatedRules = rules
+            .filter { it.enabled }
+            .mapNotNull { rule -> gateRulePriority(rule.priority, allowlistProcessingEnabled)?.let { rule to it } }
         EnrichmentContext(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
-            pinnedByPackage = appSettings.associateBy({ it.packageName }, { it.pinnedPriority }),
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
             lastReasonByNotificationId = events
                 .filter { it.reasonCode != null }
                 .groupBy { it.notificationId }
                 .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode },
-            allChannelsRulePackages = enabledRules
-                .filter { it.channelId == AppRuleEntity.ALL_CHANNELS_ID }
-                .map { it.packageName }
-                .toSet(),
-            channelRuleKeys = enabledRules
-                .filter { it.channelId != AppRuleEntity.ALL_CHANNELS_ID }
-                .map { it.packageName to it.channelId }
-                .toSet(),
+            allChannelsRulePriority = gatedRules
+                .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
+                .associate { (rule, priority) -> rule.packageName to priority },
+            channelRulePriority = gatedRules
+                .filter { (rule, _) -> rule.channelId != AppRuleEntity.ALL_CHANNELS_ID }
+                .associate { (rule, priority) -> (rule.packageName to rule.channelId) to priority },
         )
     }
 
@@ -195,7 +179,6 @@ class NotificationFeedViewModel @Inject constructor(
 
     private fun NotificationEntity.toListItem(ctx: EnrichmentContext, features: NotificationFeatureEntity?): NotificationListItem {
         val weights = ctx.weights
-        val pinnedPriority = ctx.pinnedByPackage[packageName]
         val removalReasonLabel = removalReasonName(ctx.lastReasonByNotificationId[id])
         val appCategory = AppCategoryResolver.resolve(context, packageName)
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
@@ -218,16 +201,17 @@ class NotificationFeedViewModel @Inject constructor(
         }
 
         if (features == null) {
+            val rulePriority = ctx.allChannelsRulePriority[packageName]
             return NotificationListItem(
                 notification = this,
-                priority = correctedPriority ?: pinnedPriority ?: Priority.IMPORTANT,
+                priority = correctedPriority ?: rulePriority ?: Priority.IMPORTANT,
                 affinityScore = affinityScore,
                 reasons = emptyList(),
-                isPinned = correctedPriority != null || pinnedPriority != null,
+                isPinned = correctedPriority != null || rulePriority != null,
                 appCategory = appCategory,
                 removalReasonLabel = removalReasonLabel,
                 channelId = null,
-                matchesRule = packageName in ctx.allChannelsRulePackages,
+                matchesRule = rulePriority != null,
             )
         }
 
@@ -236,12 +220,13 @@ class NotificationFeedViewModel @Inject constructor(
         // иначе обучение модели на одной ручной коррекции задним числом меняло бы видимый тип
         // у других уже показанных уведомлений, включая уведомления других приложений.
         val isCriticalPackage = packageName in ctx.criticalPackages
-        val matchesRule = packageName in ctx.allChannelsRulePackages || (packageName to channelId) in ctx.channelRuleKeys
-        val priority = NotificationClassifier.classifyFromScore(features, score, pinnedPriority, correctedPriority, isCriticalPackage, matchesRule)
-        val originalReasons = if (matchesRule) {
+        val rulePriority = ctx.channelRulePriority[packageName to channelId] ?: ctx.allChannelsRulePriority[packageName]
+        val matchesRule = rulePriority != null
+        val priority = NotificationClassifier.classifyFromScore(features, score, rulePriority, correctedPriority, isCriticalPackage)
+        val originalReasons = if (rulePriority == Priority.IMPORTANT) {
             listOf("Совпадает с правилом «Показывать всегда»")
-        } else if (pinnedPriority != null) {
-            listOf("Задано вручную")
+        } else if (rulePriority == Priority.LOW) {
+            listOf("Понижено правилом")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
         } else {
@@ -259,7 +244,7 @@ class NotificationFeedViewModel @Inject constructor(
             priority = priority,
             affinityScore = affinityScore,
             reasons = reasons,
-            isPinned = correctedPriority != null || pinnedPriority != null,
+            isPinned = correctedPriority != null || rulePriority != null,
             appCategory = appCategory,
             removalReasonLabel = removalReasonLabel,
             channelId = features.channelId,

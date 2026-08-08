@@ -6,10 +6,12 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -44,23 +46,23 @@ class AppRuleRepositoryImplTest {
     }
 
     @Test
-    fun `matchesEnabledRule is false when no rule was created`() = runTest {
-        assertTrue(!repository.matchesEnabledRule("com.example.app", "messages"))
+    fun `findEnabledRulePriority is null when no rule was created`() = runTest {
+        assertNull(repository.findEnabledRulePriority("com.example.app", "messages"))
     }
 
     @Test
-    fun `matchesEnabledRule is true for an exact enabled channel rule`() = runTest {
-        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+    fun `findEnabledRulePriority returns the priority for an exact enabled channel rule`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", Priority.LOW, enabled = true, createdAt = 1_000))
 
-        assertTrue(repository.matchesEnabledRule("com.example.app", "messages"))
-        assertTrue(!repository.matchesEnabledRule("com.example.app", "promo"))
+        assertEquals(Priority.LOW, repository.findEnabledRulePriority("com.example.app", "messages"))
+        assertNull(repository.findEnabledRulePriority("com.example.app", "promo"))
     }
 
     @Test
-    fun `matchesEnabledRule falls back to a null channelId as ALL_CHANNELS_ID`() = runTest {
+    fun `findEnabledRulePriority falls back to a null channelId as ALL_CHANNELS_ID`() = runTest {
         repository.upsertRule(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
 
-        assertTrue(repository.matchesEnabledRule("com.example.app", null))
+        assertEquals(Priority.IMPORTANT, repository.findEnabledRulePriority("com.example.app", null))
     }
 
     @Test
@@ -78,7 +80,7 @@ class AppRuleRepositoryImplTest {
 
         repository.setRuleEnabled("com.example.app", "messages", false)
 
-        assertTrue(!repository.matchesEnabledRule("com.example.app", "messages"))
+        assertNull(repository.findEnabledRulePriority("com.example.app", "messages"))
         assertEquals(1, repository.observeRules().first().size)
     }
 

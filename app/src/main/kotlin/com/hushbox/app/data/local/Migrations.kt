@@ -136,6 +136,35 @@ object Migrations {
         }
     }
 
+    /**
+     * Словарь приоритетов сводится в один механизм (Фаза 6, п.1): `app_rules` получает колонку
+     * `priority` (только `IMPORTANT`/`LOW` доходят до пользователя через правила — см.
+     * [AppRuleEntity]), а раздельный `app_settings` (пакетный `pinnedPriority`, ныне удалённый
+     * [com.hushbox.app.data.repository.AppSettingsRepository]) поглощается: его строки переносятся
+     * в `app_rules` с `channelId = ''` (см. [AppRuleEntity.ALL_CHANNELS_ID]), после чего таблица
+     * удаляется. `setPinnedPriority`/`clearPinnedPriority` нигде не вызывались в продакшен-коде —
+     * реальных строк в `app_settings` почти наверняка нет, но перенос на случай, если они всё же
+     * появились каким-то другим путём, ничего не стоит. `INSERT OR IGNORE` — если по той же паре
+     * (packageName, '') уже есть настоящее allowlist-правило, оно не перезаписывается: явно
+     * заведённое пользователем правило важнее унаследованного пакетного pinned-приоритета.
+     * `CRITICAL` в `app_settings.pinnedPriority` (тип поля разрешал, хотя ни один UI туда не писал)
+     * не переносится — в `app_rules.priority` этому значению нет места (см. комментарий у
+     * [AppRuleEntity.priority]).
+     */
+    val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE app_rules ADD COLUMN priority TEXT NOT NULL DEFAULT 'IMPORTANT'")
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO app_rules (packageName, channelId, priority, enabled, createdAt)
+                SELECT packageName, '', pinnedPriority, 1, updatedAt FROM app_settings
+                WHERE pinnedPriority IN ('IMPORTANT', 'LOW')
+                """.trimIndent(),
+            )
+            db.execSQL("DROP TABLE app_settings")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -145,6 +174,7 @@ object Migrations {
         MIGRATION_8_9,
         MIGRATION_9_10,
         MIGRATION_10_11,
+        MIGRATION_11_12,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

@@ -3,7 +3,6 @@ package com.hushbox.app.data.repository
 import androidx.paging.PagingSource
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.data.local.AppSettingsEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationDao
@@ -22,9 +21,9 @@ import javax.inject.Singleton
 /**
  * Данные о самих уведомлениях и пайплайне их классификации (признаки, affinity, веса
  * онлайн-классификатора). Прочие доменные области, которые раньше жили здесь же, вынесены в
- * отдельные репозитории — см. [com.hushbox.app.data.repository.AppRuleRepository] (allowlist-правила),
- * [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету) и
- * [com.hushbox.app.data.repository.AppSettingsRepository] (закреплённый пользователем приоритет пакета).
+ * отдельные репозитории — см. [com.hushbox.app.data.repository.AppRuleRepository] (правила приоритета
+ * по пакету(+каналу), включая закреплённый пользователем приоритет — см. [AppRuleEntity][com.hushbox.app.data.local.AppRuleEntity])
+ * и [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету).
  */
 interface NotificationRepository {
     fun observeAll(): Flow<List<NotificationEntity>>
@@ -60,7 +59,7 @@ interface NotificationRepository {
 
     /**
      * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
-     * В отличие от закреплённого приоритета пакета целиком (см. AppSettingsRepository), действует
+     * В отличие от правила по пакету(+каналу) целиком (см. AppRuleRepository), действует
      * только на это оповещение, но также делает один шаг SGD на его признаках — так похожие будущие
      * оповещения классифицируются иначе. Заодно обновляет affinity связки приложение+канал
      * ([AppAffinityDao.incrementOpen]/[incrementDismiss]) — тем же путём, что и реальные open/dismiss
@@ -81,8 +80,8 @@ interface NotificationRepository {
     /**
      * Полная очистка экрана «Настройки»: удаляет все обработанные уведомления вместе с их
      * признаками/историей событий и сбрасывает персонализацию классификатора (affinity по
-     * приложениям, веса) к дефолтным значениям Фазы 2. Не трогает [AppSettingsEntity] — закреплённые
-     * пользователем приоритеты приложений это ручные правила, а не выученное состояние.
+     * приложениям, веса) к дефолтным значениям Фазы 2. Не трогает правила из `AppRuleRepository` —
+     * закреплённые пользователем приоритеты приложений это ручные правила, а не выученное состояние.
      */
     suspend fun clearAllData()
 }

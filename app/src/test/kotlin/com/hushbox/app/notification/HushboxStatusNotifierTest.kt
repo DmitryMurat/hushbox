@@ -5,11 +5,13 @@ import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.R
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
-import com.hushbox.app.data.repository.AppSettingsRepository
-import com.hushbox.app.data.repository.AppSettingsRepositoryImpl
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
@@ -43,7 +45,7 @@ class HushboxStatusNotifierTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
-    private lateinit var appSettingsRepository: AppSettingsRepository
+    private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var notifier: HushboxStatusNotifier
@@ -76,14 +78,14 @@ class HushboxStatusNotifierTest {
             database.classifierWeightsDao(),
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
         )
-        appSettingsRepository = AppSettingsRepositoryImpl(database.appSettingsDao())
+        appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
-        notifier = HushboxStatusNotifier(context, repository, appSettingsRepository, criticalPackageRepository, processingStateStore, notifierScope)
+        notifier = HushboxStatusNotifier(context, repository, appRuleRepository, criticalPackageRepository, processingStateStore, notifierScope)
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
@@ -158,9 +160,13 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `manually pinned priority overrides the auto classifier, matching the in-app list`() = runTest {
+    fun `a LOW rule overrides the auto classifier, matching the in-app list, without needing the allowlist switch`() = runTest {
+        // LOW-правило — прямой потомок старого pinnedPriority: в отличие от IMPORTANT-правил,
+        // никогда не гейтится тумблером allowlistProcessingEnabled (оставлен выключенным по умолчанию).
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
-        appSettingsRepository.setPinnedPriority(pinnedToLow.packageName, Priority.LOW, timestamp = 2_000)
+        appRuleRepository.upsertRule(
+            AppRuleEntity(pinnedToLow.packageName, AppRuleEntity.ALL_CHANNELS_ID, Priority.LOW, enabled = true, createdAt = 2_000),
+        )
 
         notifier.updateNotification(listOf(pinnedToLow))
 
@@ -216,6 +222,26 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(emptyList())
 
         assertEquals(Priority.LOW.name, targetPriorityExtra())
+    }
+
+    @Test
+    fun `small icon switches to the unread-hidden variant while unread low notifications exist`() = runTest {
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
+
+        notifier.updateNotification(listOf(readLow))
+        assertEquals(R.drawable.ic_notification, smallIconResId())
+
+        val unreadLow = insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        notifier.updateNotification(listOf(readLow, unreadLow))
+        assertEquals(R.drawable.ic_notification_hidden_unread, smallIconResId())
+
+        notifier.updateNotification(listOf(readLow, unreadLow.copy(isRead = true)))
+        assertEquals(R.drawable.ic_notification, smallIconResId())
+    }
+
+    private fun smallIconResId(): Int {
+        val icon = activeStatusNotification()?.smallIcon ?: error("no status notification posted")
+        return shadowOf(icon).resId
     }
 
     @Test

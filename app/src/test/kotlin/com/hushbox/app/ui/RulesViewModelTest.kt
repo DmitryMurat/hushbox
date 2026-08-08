@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -83,7 +84,7 @@ class RulesViewModelTest {
 
     @Test
     fun `save persists a new rule`() = runTest(mainDispatcher) {
-        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT)
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(repository.ruleExists("com.example.app", "messages"))

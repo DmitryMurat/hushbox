@@ -87,6 +87,94 @@ class AppDatabaseMigrationTest {
         helper.runMigrationsAndValidate(TEST_DB, 11, true, *Migrations.ALL)
     }
 
+    @Test
+    fun `migration 11 to 12 defaults existing app_rules rows to IMPORTANT priority`() {
+        val dbV11 = helper.createDatabase(TEST_DB, 11)
+        dbV11.execSQL(
+            """
+            INSERT INTO app_rules (packageName, channelId, enabled, createdAt)
+            VALUES ('com.example.app', 'messages', 1, 1000)
+            """.trimIndent(),
+        )
+        dbV11.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 12, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT priority FROM app_rules WHERE packageName = 'com.example.app' AND channelId = 'messages'")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("IMPORTANT", cursor.getString(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
+    @Test
+    fun `migration 11 to 12 folds an IMPORTANT or LOW app_settings row into app_rules on ALL_CHANNELS_ID, then drops app_settings`() {
+        val dbV11 = helper.createDatabase(TEST_DB, 11)
+        dbV11.execSQL(
+            """
+            INSERT INTO app_settings (packageName, pinnedPriority, updatedAt) VALUES
+                ('com.example.important', 'IMPORTANT', 1000),
+                ('com.example.low', 'LOW', 2000)
+            """.trimIndent(),
+        )
+        dbV11.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 12, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT packageName, channelId, priority, enabled FROM app_rules ORDER BY packageName")
+        try {
+            org.junit.Assert.assertEquals(2, cursor.count)
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals("com.example.important", cursor.getString(0))
+            org.junit.Assert.assertEquals("", cursor.getString(1))
+            org.junit.Assert.assertEquals("IMPORTANT", cursor.getString(2))
+            org.junit.Assert.assertEquals(1, cursor.getInt(3))
+            cursor.moveToNext()
+            org.junit.Assert.assertEquals("com.example.low", cursor.getString(0))
+            org.junit.Assert.assertEquals("LOW", cursor.getString(2))
+        } finally {
+            cursor.close()
+        }
+
+        // app_settings удалена целиком — запрос к ней должен упасть.
+        try {
+            db.query("SELECT 1 FROM app_settings").close()
+            org.junit.Assert.fail("app_settings should have been dropped")
+        } catch (expected: android.database.sqlite.SQLiteException) {
+            // ожидаемо: таблицы больше нет
+        }
+    }
+
+    @Test
+    fun `migration 11 to 12 does not overwrite an existing app_rules row with the same key`() {
+        val dbV11 = helper.createDatabase(TEST_DB, 11)
+        dbV11.execSQL(
+            """
+            INSERT INTO app_rules (packageName, channelId, enabled, createdAt)
+            VALUES ('com.example.app', '', 0, 500)
+            """.trimIndent(),
+        )
+        dbV11.execSQL(
+            "INSERT INTO app_settings (packageName, pinnedPriority, updatedAt) VALUES ('com.example.app', 'LOW', 1000)",
+        )
+        dbV11.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 12, true, *Migrations.ALL)
+
+        // Явно заведённое allowlist-правило (пусть даже выключенное) не перезаписывается
+        // унаследованным пакетным pinned-приоритетом — INSERT OR IGNORE.
+        val cursor = db.query("SELECT priority, enabled FROM app_rules WHERE packageName = 'com.example.app' AND channelId = ''")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("IMPORTANT", cursor.getString(0))
+            org.junit.Assert.assertEquals(0, cursor.getInt(1))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

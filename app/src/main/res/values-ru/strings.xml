@@ -106,6 +106,7 @@
     <string name="rule_duplicate_error">Такое правило уже было создано</string>
     <string name="label_naming">Наименование</string>
     <string name="label_channel">Канал</string>
+    <string name="label_priority">Приоритет</string>
     <string name="action_change">Изменить</string>
     <string name="action_save">Сохранить</string>
 
