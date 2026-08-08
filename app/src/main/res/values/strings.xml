@@ -18,9 +18,9 @@
     <string name="screen_in_development">Screen under construction</string>
 
     <!-- About screen -->
-    <string name="about_title">Hushbox v0.1</string>
-    <string name="about_body_1">Hushbox helps you stay focused when it\'s easy to lose concentration under a flood of notifications.</string>
-    <string name="about_body_2">The app automatically sorts notifications by importance, hiding ads and low-value noise while keeping messages, calls, and other truly important events in view.</string>
+    <string name="about_title">Hushbox v1.0</string>
+    <string name="about_body_1">The app Hushbox helps you stay focused when it\'s easy to lose concentration under a flood of notifications.</string>
+    <string name="about_body_2">Notifications are automatically sorted by importance, hiding ads and low-value noise while keeping messages, calls, and other truly important events in view.</string>
     <string name="about_body_3">You decide which app categories matter and which can wait, so your phone stops pulling your attention away from what you\'re doing.</string>
 
     <string name="cd_menu">Menu</string>
@@ -73,7 +73,6 @@
     <string name="notification_no_text">(no text)</string>
     <string name="debug_score_at_post">score at post time: %1$s</string>
     <string name="debug_action">action: %1$s</string>
-    <string name="debug_category_importance">category · importance = %1$s · %2$s</string>
     <string name="debug_category_unknown">unknown (app removed)</string>
     <string name="debug_category_undefined">not set</string>
     <string name="debug_category_game">game</string>
@@ -86,15 +85,6 @@
     <string name="debug_category_productivity">productivity</string>
     <string name="debug_category_accessibility">accessibility</string>
     <string name="debug_category_other">category #%1$d</string>
-    <string name="debug_importance_unknown">unknown</string>
-    <string name="debug_importance_unspecified">unspecified</string>
-    <string name="debug_importance_none">none</string>
-    <string name="debug_importance_min">min</string>
-    <string name="debug_importance_low">low</string>
-    <string name="debug_importance_default">default</string>
-    <string name="debug_importance_high">high</string>
-    <string name="debug_importance_max">max</string>
-    <string name="debug_importance_other">level #%1$d</string>
 
     <!-- Rules -->
     <string name="cd_add_rule">Add rule</string>

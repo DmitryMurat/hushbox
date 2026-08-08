@@ -18,9 +18,9 @@
     <string name="screen_in_development">Экран в разработке</string>
 
     <!-- Экран "О приложении" -->
-    <string name="about_title">Чёткий фокус v0.1</string>
-    <string name="about_body_1">Чёткий фокус помогает сохранять концентрацию, которая порой теряется из-за большого количества лишних уведомлений.</string>
-    <string name="about_body_2">Приложение автоматически сортирует уведомления по важности, скрывая рекламный и второстепенный шум, но оставляя на виду сообщения, звонки и другие действительно важные события.</string>
+    <string name="about_title">Чёткий фокус v1.0</string>
+    <string name="about_body_1">Приложение Чёткий фокус помогает сохранять концентрацию, которая порой теряется из-за большого количества лишних уведомлений.</string>
+    <string name="about_body_2">Уведомления автоматически сортируются по важности, скрывая рекламный и второстепенный шум, но оставляя на виду сообщения, звонки и другие действительно важные события.</string>
     <string name="about_body_3">Вы сами решаете, какие категории приложений считать важными, а какие можно отложить, чтобы телефон не отвлекал вас от текущей задачи.</string>
 
     <string name="cd_menu">Меню</string>
@@ -73,7 +73,6 @@
     <string name="notification_no_text">(без текста)</string>
     <string name="debug_score_at_post">вес на момент появления: %1$s</string>
     <string name="debug_action">действие: %1$s</string>
-    <string name="debug_category_importance">категория · важность = %1$s · %2$s</string>
     <string name="debug_category_unknown">неизвестно (приложение удалено)</string>
     <string name="debug_category_undefined">не задана</string>
     <string name="debug_category_game">игра</string>
@@ -86,15 +85,6 @@
     <string name="debug_category_productivity">продуктивность</string>
     <string name="debug_category_accessibility">доступность</string>
     <string name="debug_category_other">категория #%1$d</string>
-    <string name="debug_importance_unknown">неизвестна</string>
-    <string name="debug_importance_unspecified">не указана</string>
-    <string name="debug_importance_none">отключены</string>
-    <string name="debug_importance_min">минимальная</string>
-    <string name="debug_importance_low">низкая</string>
-    <string name="debug_importance_default">обычная</string>
-    <string name="debug_importance_high">высокая</string>
-    <string name="debug_importance_max">максимальная</string>
-    <string name="debug_importance_other">уровень #%1$d</string>
 
     <!-- Правила -->
     <string name="cd_add_rule">Добавить правило</string>
