@@ -201,7 +201,7 @@ class ProcessingStateStoreTest {
 
         val wrapped = wrapContextWithAppLocale(context)
 
-        assertEquals(Locale(LANGUAGE_RU), wrapped.resources.configuration.locales[0])
+        assertEquals(Locale.Builder().setLanguage(LANGUAGE_RU).build(), wrapped.resources.configuration.locales[0])
     }
 
     @Test
@@ -210,6 +210,6 @@ class ProcessingStateStoreTest {
 
         val wrapped = wrapContextWithAppLocale(context)
 
-        assertEquals(Locale(LANGUAGE_EN), wrapped.resources.configuration.locales[0])
+        assertEquals(Locale.Builder().setLanguage(LANGUAGE_EN).build(), wrapped.resources.configuration.locales[0])
     }
 }
