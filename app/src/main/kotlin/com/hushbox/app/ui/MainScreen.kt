@@ -95,11 +95,6 @@ fun MainScreen(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
 
-    // Системная кнопка «Назад» при открытом меню должна закрывать меню, а не навигацию.
-    BackHandler(enabled = drawerState.isOpen) {
-        coroutineScope.launch { drawerState.close() }
-    }
-
     // Уход приложения в фон (переключение на другое приложение, домашний экран) —
     // открытое меню нужно закрыть, чтобы оно не осталось открытым при возврате.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -305,6 +300,13 @@ fun MainScreen(
                 ) { coroutineScope.launch { drawerState.close() } },
         )
     }
+    }
+
+    // Регистрируется после NavHost (внутри которого свой BackHandler на переходы по стеку
+    // навигации), поэтому получает приоритет в диспетчере (последний добавленный — первый
+    // вызываемый): при открытом меню «Назад» закрывает меню, а не переключает экран.
+    BackHandler(enabled = drawerState.isOpen) {
+        coroutineScope.launch { drawerState.close() }
     }
 
     if (showDisableConfirm) {
