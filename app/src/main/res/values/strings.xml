@@ -132,7 +132,13 @@
     <!-- System notifications (channel, status bar summary) -->
     <string name="channel_status_name">%1$s summary</string>
     <string name="channel_status_description">Persistent summary of the number of unread notifications</string>
-    <string name="status_hidden_today">%1$d notifications hidden today</string>
-    <string name="status_tap_to_see_new">Tap to see %1$d new</string>
+    <plurals name="status_hidden_today">
+        <item quantity="one">%1$d notifications hidden today</item>
+        <item quantity="other">%1$d notifications hidden today</item>
+    </plurals>
+    <plurals name="status_tap_to_see_new">
+        <item quantity="one">Tap to see %1$d new</item>
+        <item quantity="other">Tap to see %1$d new</item>
+    </plurals>
     <string name="status_notification_title">Hushbox activated</string>
 </resources>

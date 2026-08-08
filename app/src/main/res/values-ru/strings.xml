@@ -132,7 +132,17 @@
     <!-- Уведомления системы (канал, сводка в статус-баре) -->
     <string name="channel_status_name">Сводка %1$s</string>
     <string name="channel_status_description">Постоянная сводка по количеству непрочитанных уведомлений</string>
-    <string name="status_hidden_today">Сегодня скрыто %1$d уведомлений</string>
-    <string name="status_tap_to_see_new">Нажмите, чтобы увидеть %1$d новых</string>
+    <plurals name="status_hidden_today">
+        <item quantity="one">Сегодня скрыто %1$d уведомление</item>
+        <item quantity="few">Сегодня скрыто %1$d уведомления</item>
+        <item quantity="many">Сегодня скрыто %1$d уведомлений</item>
+        <item quantity="other">Сегодня скрыто %1$d уведомлений</item>
+    </plurals>
+    <plurals name="status_tap_to_see_new">
+        <item quantity="one">Нажмите, чтобы увидеть %1$d новое</item>
+        <item quantity="few">Нажмите, чтобы увидеть %1$d новых</item>
+        <item quantity="many">Нажмите, чтобы увидеть %1$d новых</item>
+        <item quantity="other">Нажмите, чтобы увидеть %1$d новых</item>
+    </plurals>
     <string name="status_notification_title">Чёткий фокус активен</string>
 </resources>
