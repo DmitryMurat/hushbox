@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -302,11 +303,25 @@ fun MainScreen(
     }
     }
 
-    // Регистрируется после NavHost (внутри которого свой BackHandler на переходы по стеку
-    // навигации), поэтому получает приоритет в диспетчере (последний добавленный — первый
-    // вызываемый): при открытом меню «Назад» закрывает меню, а не переключает экран.
-    BackHandler(enabled = drawerState.isOpen) {
-        coroutineScope.launch { drawerState.close() }
+    // NavController при каждой навигации переустанавливает свой OnBackPressedCallback и
+    // тем самым становится самым «свежим» в диспетчере (последний добавленный обрабатывает
+    // «Назад» первым) — поэтому обычный BackHandler(enabled = drawerState.isOpen), однажды
+    // зарегистрированный, после первого перехода по меню перестаёт иметь приоритет и «Назад»
+    // откатывает навигацию вместо закрытия меню. Регистрируем колбэк заново при каждом
+    // открытии меню — тогда он гарантированно оказывается новее, чем колбэк NavController.
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    DisposableEffect(drawerState.isOpen, backDispatcher, lifecycleOwner) {
+        if (drawerState.isOpen && backDispatcher != null) {
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    coroutineScope.launch { drawerState.close() }
+                }
+            }
+            backDispatcher.addCallback(lifecycleOwner, callback)
+            onDispose { callback.remove() }
+        } else {
+            onDispose { }
+        }
     }
 
     if (showDisableConfirm) {
