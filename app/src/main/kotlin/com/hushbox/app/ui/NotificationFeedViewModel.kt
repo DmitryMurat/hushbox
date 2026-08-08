@@ -149,12 +149,13 @@ class NotificationFeedViewModel @Inject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Экран «Отладка» — в отличие от [notifications], без ограничения по времени (24 часа). */
+    /** Экран «Отладка» — как и [notifications], только за последние сутки (см. [RECENT_WINDOW_MS]). */
     val debugNotifications: StateFlow<List<NotificationListItem>> = combine(
         repository.observeAll(),
         enrichmentContext,
     ) { list, ctx ->
-        val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+        val since = System.currentTimeMillis() - RECENT_WINDOW_MS
+        val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
         val featuresById = repository.getFeatures(filtered.map { it.id })
         filtered.map { it.toListItem(ctx, featuresById[it.id]) }
     }
