@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.notification.Priority
 
 /** Приложение+канал, с которых нужно предзаполнить форму добавления — пришедшие из пункта
  * «Создать правило» на карточке оповещения (см. [TabNotificationScreen]/[NotificationHistoryScreen]). */
@@ -210,7 +209,6 @@ private fun RuleRow(
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(channelLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(priorityLabel(rule.priority), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box {
                 IconButton(onClick = { showMenu = true }) {
@@ -250,15 +248,6 @@ private fun RuleRow(
 @Composable
 internal fun channelDisplayLabel(channelId: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) stringResource(R.string.all_channels) else channelId
-
-/** Переиспользует названия вкладок («Важные»/«Скрытые») — то же слово, что видит пользователь
- * на самих вкладках, куда правило фактически определяет уведомление. */
-@Composable
-private fun priorityLabel(priority: Priority): String = when (priority) {
-    Priority.IMPORTANT -> stringResource(R.string.tab_important)
-    Priority.LOW -> stringResource(R.string.tab_low)
-    else -> priority.name
-}
 
 private fun channelSortKey(channelId: String, allChannelsLabel: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) allChannelsLabel else channelId

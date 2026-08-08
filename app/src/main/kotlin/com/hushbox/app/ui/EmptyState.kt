@@ -25,7 +25,7 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
         Icon(
             imageVector = Icons.Filled.HourglassEmpty,
             contentDescription = null,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(96.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
