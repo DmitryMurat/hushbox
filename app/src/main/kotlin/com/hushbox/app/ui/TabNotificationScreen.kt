@@ -1,6 +1,8 @@
 package com.hushbox.app.ui
 
 import android.text.format.DateUtils
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -124,6 +127,7 @@ internal fun NotificationCardList(
             items(items = cards, key = { item -> item.notification.id }) { item ->
                 NotificationCard(
                     item,
+                    modifier = Modifier.animateItem(),
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
@@ -166,6 +170,7 @@ internal fun NotificationCardPagingList(
                 val item = items[index] ?: return@items
                 NotificationCard(
                     item,
+                    modifier = Modifier.animateItem(),
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
@@ -193,25 +198,32 @@ private fun NotificationCardListScaffold(
     var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
-        if (isEmpty) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = emptyStateText,
-                    modifier = Modifier.padding(24.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
+        Crossfade(targetState = isEmpty, label = "notification_list_empty_state") { empty ->
+            if (empty) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = emptyStateText,
+                        modifier = Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                content { item -> deleteDialogFor = item }
             }
-        } else {
-            content { item -> deleteDialogFor = item }
         }
     }
 
     deleteDialogFor?.let { item ->
+        var animatedIn by remember(item) { mutableStateOf(false) }
+        LaunchedEffect(item) { animatedIn = true }
+        val scale by animateFloatAsState(if (animatedIn) 1f else 0.85f, label = "delete_dialog_scale")
+        val alpha by animateFloatAsState(if (animatedIn) 1f else 0f, label = "delete_dialog_alpha")
+        val contentModifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
         AlertDialog(
             onDismissRequest = { deleteDialogFor = null },
-            title = { Text(stringResource(R.string.dialog_delete_notification_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_notification_text)) },
+            title = { Text(stringResource(R.string.dialog_delete_notification_title), modifier = contentModifier) },
+            text = { Text(stringResource(R.string.dialog_delete_notification_text), modifier = contentModifier) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -235,6 +247,7 @@ private fun NotificationCard(
     onRevertClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onCreateRuleClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val notification = item.notification
     val context = LocalContext.current
@@ -259,7 +272,7 @@ private fun NotificationCard(
     val dotSizePx = with(density) { 12.dp.toPx() }
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clickable(onClick = onClick),

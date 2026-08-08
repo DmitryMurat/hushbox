@@ -1,5 +1,9 @@
 package com.hushbox.app.ui
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -180,7 +184,14 @@ fun MainScreen(
             }
         },
     ) {
-        NavHost(navController = navController, startDestination = HushboxDestinations.MAIN) {
+        NavHost(
+            navController = navController,
+            startDestination = HushboxDestinations.MAIN,
+            enterTransition = { slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn() },
+            exitTransition = { fadeOut() },
+            popEnterTransition = { fadeIn() },
+            popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut() },
+        ) {
             composable(HushboxDestinations.MAIN) {
                 HomeTabsScreen(
                     viewModel = feedViewModel,

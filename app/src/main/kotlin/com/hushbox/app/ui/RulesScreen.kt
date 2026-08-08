@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
@@ -135,31 +138,34 @@ fun RulesScreen(
             }
         },
     ) { paddingValues ->
-        if (sortedRules.isEmpty()) {
-            Box(modifier = Modifier.padding(paddingValues).fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.rules_empty),
-                    modifier = Modifier.padding(24.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.padding(paddingValues).fillMaxSize(),
-                contentPadding = PaddingValues(all = 8.dp),
-            ) {
-                items(sortedRules, key = { it.packageName to it.channelId }) { rule ->
-                    RuleRow(
-                        rule = rule,
-                        onEdit = {
-                            formTarget = rule
-                            formInitial = RulePrefill(rule.packageName, rule.channelId)
-                            showForm = true
-                        },
-                        onDelete = { deleteDialogFor = rule },
-                        onToggleEnabled = { viewModel.setEnabled(rule, !rule.enabled) },
+        Crossfade(targetState = sortedRules.isEmpty(), label = "rules_empty_state") { empty ->
+            if (empty) {
+                Box(modifier = Modifier.padding(paddingValues).fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.rules_empty),
+                        modifier = Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.padding(paddingValues).fillMaxSize(),
+                    contentPadding = PaddingValues(all = 8.dp),
+                ) {
+                    items(sortedRules, key = { it.packageName to it.channelId }) { rule ->
+                        RuleRow(
+                            rule = rule,
+                            modifier = Modifier.animateItem(),
+                            onEdit = {
+                                formTarget = rule
+                                formInitial = RulePrefill(rule.packageName, rule.channelId)
+                                showForm = true
+                            },
+                            onDelete = { deleteDialogFor = rule },
+                            onToggleEnabled = { viewModel.setEnabled(rule, !rule.enabled) },
+                        )
+                    }
                 }
             }
         }
@@ -179,10 +185,15 @@ fun RulesScreen(
     }
 
     deleteDialogFor?.let { rule ->
+        var animatedIn by remember(rule) { mutableStateOf(false) }
+        LaunchedEffect(rule) { animatedIn = true }
+        val scale by animateFloatAsState(if (animatedIn) 1f else 0.85f, label = "delete_rule_dialog_scale")
+        val alpha by animateFloatAsState(if (animatedIn) 1f else 0f, label = "delete_rule_dialog_alpha")
+        val contentModifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
         AlertDialog(
             onDismissRequest = { deleteDialogFor = null },
-            title = { Text(stringResource(R.string.dialog_delete_rule_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_rule_text)) },
+            title = { Text(stringResource(R.string.dialog_delete_rule_title), modifier = contentModifier) },
+            text = { Text(stringResource(R.string.dialog_delete_rule_text), modifier = contentModifier) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -204,6 +215,7 @@ private fun RuleRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onToggleEnabled: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var iconBitmap by remember(rule.packageName) { mutableStateOf(AppIconCache.peekIcon(rule.packageName)) }
@@ -215,7 +227,7 @@ private fun RuleRow(
     val channelLabel = channelDisplayLabel(rule.channelId)
     var showMenu by remember { mutableStateOf(false) }
 
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+    Card(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Filled.Circle,
