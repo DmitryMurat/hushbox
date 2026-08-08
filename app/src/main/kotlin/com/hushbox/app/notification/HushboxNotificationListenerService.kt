@@ -114,8 +114,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, rawRulePriority, isCriticalPackage)
             repository.updateScore(id, decision.score)
 
-            // Скрываем из системной шторки только "Общие" — оригинал остаётся доступен в самом
-            // Hushbox (вкладка "Общие"). cancelNotification() здесь приходит в onNotificationRemoved
+            // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
+            // Hushbox (вкладка "Скрытые"). cancelNotification() здесь приходит в onNotificationRemoved
             // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
             // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
             // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.

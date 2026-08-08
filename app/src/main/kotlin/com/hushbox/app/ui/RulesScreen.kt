@@ -275,7 +275,7 @@ private fun RuleRow(
 private fun channelDisplayLabel(channelId: String): String =
     if (channelId == AppRuleEntity.ALL_CHANNELS_ID) stringResource(R.string.all_channels) else channelId
 
-/** Переиспользует названия вкладок («Важные»/«Общие») — то же слово, что видит пользователь
+/** Переиспользует названия вкладок («Важные»/«Скрытые») — то же слово, что видит пользователь
  * на самих вкладках, куда правило фактически определяет уведомление. */
 @Composable
 private fun priorityLabel(priority: Priority): String = when (priority) {

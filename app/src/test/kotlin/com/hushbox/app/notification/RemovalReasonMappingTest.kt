@@ -45,7 +45,7 @@ class RemovalReasonMappingTest {
 
     @Test
     fun `our own cancelNotification for hidden LOW notifications falls back to generic REMOVED, not DISMISSED`() {
-        // HushboxNotificationListenerService скрывает "Общие" через cancelNotification(), что
+        // HushboxNotificationListenerService скрывает "Скрытые" через cancelNotification(), что
         // приходит сюда с REASON_LISTENER_CANCEL — это не должно выглядеть как implicit-дизлайк
         // пользователя (см. recordEventForKey), иначе автоскрытие раскручивало бы понижение
         // приоритета по кругу.

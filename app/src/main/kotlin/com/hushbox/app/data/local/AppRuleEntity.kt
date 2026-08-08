@@ -14,7 +14,7 @@ import com.hushbox.app.notification.Priority
  * [priority] — только `IMPORTANT`/`LOW`: `CRITICAL` пользователю через правила не выдаётся,
  * остаётся жёстким продуктовым оверрайдом ([CriticalPackageEntity]/`hasSensitiveKeyword`). `LOW`
  * здесь — ровно то же, что раньше делал отдельный (ныне удалённый) `AppSettingsEntity.pinnedPriority`
- * на уровне всего пакета: скрывает из системной шторки, оставляя видимым в «Общие» — никакого
+ * на уровне всего пакета: скрывает из системной шторки, оставляя видимым в «Скрытые» — никакого
  * «настоящего мьюта» (не сохранять/не показывать вовсе) через правила не бывает.
  */
 @Entity(tableName = "app_rules", primaryKeys = ["packageName", "channelId"])
