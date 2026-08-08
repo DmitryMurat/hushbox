@@ -23,7 +23,7 @@ object NotificationFeatureVector {
      * растёт, и вклад деклараций в вектор плавно уступает место тому, что пользователь реально
      * делает с уведомлениями — см. [AffinitySmoothing].
      */
-    fun from(features: NotificationFeatureEntity, opens: Int = 0, dismissals: Int = 0): FeatureVector {
+    fun from(features: NotificationFeatureEntity, opens: Double = 0.0, dismissals: Double = 0.0): FeatureVector {
         val confidence = AffinitySmoothing.confidence(opens, dismissals)
         val smoothedAffinity = AffinitySmoothing.smoothedScore(opens, dismissals)
 

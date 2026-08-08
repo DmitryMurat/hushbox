@@ -311,7 +311,7 @@ class HushboxStatusNotifierTest {
             hasSensitiveKeyword = hasSensitiveKeyword,
         )
         repository.saveFeatures(features)
-        val score = NotificationClassifier.score(features, repository.getWeights(), opens = 0, dismissals = 0)
+        val score = NotificationClassifier.score(features, repository.getWeights(), opens = 0.0, dismissals = 0.0)
         repository.updateScore(id, score)
         return entity.copy(id = id, score = score)
     }

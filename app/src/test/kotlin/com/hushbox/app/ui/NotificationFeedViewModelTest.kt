@@ -131,10 +131,12 @@ class NotificationFeedViewModelTest {
         viewModel.notifications.first { it.size == 2 }
         repository.recordEventForKey("key-2", NotificationEventType.OPENED, timestamp = 2_000)
 
-        val updated = viewModel.notifications.first { list -> list.all { it.affinityScore == 0.5 } }
+        // Ровно 0.5 не гарантировано: opens/dismissals decay-ятся друг относительно друга по
+        // прошедшему времени между событиями (см. AffinityDecay), поэтому сравнение с допуском.
+        val updated = viewModel.notifications.first { list -> list.all { kotlin.math.abs(it.affinityScore!! - 0.5) < 0.0001 } }
         val affinities = updated.associate { it.notification.notificationKey to it.affinityScore }
-        assertEquals(0.5, affinities.getValue("key-1")!!, 0.0)
-        assertEquals(0.5, affinities.getValue("key-2")!!, 0.0)
+        assertEquals(0.5, affinities.getValue("key-1")!!, 0.0001)
+        assertEquals(0.5, affinities.getValue("key-2")!!, 0.0001)
     }
 
     @Test

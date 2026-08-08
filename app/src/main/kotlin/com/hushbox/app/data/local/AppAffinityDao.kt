@@ -25,15 +25,16 @@ interface AppAffinityDao {
     @Transaction
     suspend fun incrementOpen(packageName: String, channelId: String, timestamp: Long) {
         val current = find(packageName, channelId)
-        val opens = (current?.opens ?: 0) + 1
-        val dismissals = current?.dismissals ?: 0
+        val factor = current?.let { AffinityDecay.factor(it.updatedAt, timestamp) } ?: 1.0
+        val opens = (current?.opens ?: 0.0) * factor + 1.0
+        val dismissals = (current?.dismissals ?: 0.0) * factor
         upsert(
             AppAffinityEntity(
                 packageName = packageName,
                 channelId = channelId,
                 opens = opens,
                 dismissals = dismissals,
-                score = opens.toDouble() / (opens + dismissals),
+                score = opens / (opens + dismissals),
                 updatedAt = timestamp,
             ),
         )
@@ -42,15 +43,16 @@ interface AppAffinityDao {
     @Transaction
     suspend fun incrementDismiss(packageName: String, channelId: String, timestamp: Long) {
         val current = find(packageName, channelId)
-        val opens = current?.opens ?: 0
-        val dismissals = (current?.dismissals ?: 0) + 1
+        val factor = current?.let { AffinityDecay.factor(it.updatedAt, timestamp) } ?: 1.0
+        val opens = (current?.opens ?: 0.0) * factor
+        val dismissals = (current?.dismissals ?: 0.0) * factor + 1.0
         upsert(
             AppAffinityEntity(
                 packageName = packageName,
                 channelId = channelId,
                 opens = opens,
                 dismissals = dismissals,
-                score = opens.toDouble() / (opens + dismissals),
+                score = opens / (opens + dismissals),
                 updatedAt = timestamp,
             ),
         )
@@ -62,13 +64,13 @@ interface AppAffinityDao {
     @Transaction
     suspend fun decrementOpen(packageName: String, channelId: String, timestamp: Long) {
         val current = find(packageName, channelId) ?: return
-        val opens = (current.opens - 1).coerceAtLeast(0)
+        val opens = (current.opens - 1.0).coerceAtLeast(0.0)
         val dismissals = current.dismissals
         val total = opens + dismissals
         upsert(
             current.copy(
                 opens = opens,
-                score = if (total == 0) 0.5 else opens.toDouble() / total,
+                score = if (total == 0.0) 0.5 else opens / total,
                 updatedAt = timestamp,
             ),
         )
@@ -79,13 +81,13 @@ interface AppAffinityDao {
     @Transaction
     suspend fun decrementDismiss(packageName: String, channelId: String, timestamp: Long) {
         val current = find(packageName, channelId) ?: return
-        val dismissals = (current.dismissals - 1).coerceAtLeast(0)
+        val dismissals = (current.dismissals - 1.0).coerceAtLeast(0.0)
         val opens = current.opens
         val total = opens + dismissals
         upsert(
             current.copy(
                 dismissals = dismissals,
-                score = if (total == 0) 0.5 else opens.toDouble() / total,
+                score = if (total == 0.0) 0.5 else opens / total,
                 updatedAt = timestamp,
             ),
         )

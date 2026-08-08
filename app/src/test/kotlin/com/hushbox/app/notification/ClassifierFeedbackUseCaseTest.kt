@@ -48,8 +48,8 @@ class ClassifierFeedbackUseCaseTest {
         useCase.apply("com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(1, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -57,8 +57,8 @@ class ClassifierFeedbackUseCaseTest {
         useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0, affinity?.opens)
-        assertEquals(1, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -68,8 +68,8 @@ class ClassifierFeedbackUseCaseTest {
         useCase.apply("com.example.app", features = null, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -79,8 +79,8 @@ class ClassifierFeedbackUseCaseTest {
         useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 1, timestamp = 2_000, revert = true)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test

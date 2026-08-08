@@ -165,6 +165,40 @@ object Migrations {
         }
     }
 
+    /**
+     * `app_affinity.opens`/`dismissals` переходят из INTEGER в REAL (Фаза 6, п. "Decay весов
+     * персонализации" — см. [AffinityDecay]): начиная с этой версии оба счётчика перед учётом
+     * нового события умножаются на дробный коэффициент затухания, целочисленный тип этого не
+     * выражает. SQLite не поддерживает ALTER COLUMN для смены типа — таблица пересоздаётся тем же
+     * способом, что и в [MIGRATION_5_6]; существующие целые значения переносятся как есть (REAL
+     * losslessly хранит любое целое, дробей на момент апгрейда ещё не существует).
+     */
+    val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS app_affinity_new (
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    opens REAL NOT NULL,
+                    dismissals REAL NOT NULL,
+                    score REAL NOT NULL,
+                    updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(packageName, channelId)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO app_affinity_new (packageName, channelId, opens, dismissals, score, updatedAt)
+                SELECT packageName, channelId, opens, dismissals, score, updatedAt FROM app_affinity
+                """.trimIndent(),
+            )
+            db.execSQL("DROP TABLE app_affinity")
+            db.execSQL("ALTER TABLE app_affinity_new RENAME TO app_affinity")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -175,6 +209,7 @@ object Migrations {
         MIGRATION_9_10,
         MIGRATION_10_11,
         MIGRATION_11_12,
+        MIGRATION_12_13,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

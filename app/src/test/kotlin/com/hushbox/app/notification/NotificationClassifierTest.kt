@@ -20,7 +20,7 @@ class NotificationClassifierTest {
         )
         assertEquals(
             Priority.CRITICAL,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0),
         )
     }
 
@@ -61,7 +61,7 @@ class NotificationClassifierTest {
         // только из-за декларированной категории — иначе оно "прячется" с первого показа.
         assertEquals(
             Priority.IMPORTANT,
-            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL, dismissals = 0),
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL, dismissals = 0.0),
         )
     }
 
@@ -69,7 +69,7 @@ class NotificationClassifierTest {
     fun `noisy category demotes the app once it has been dismissed a few times`() {
         assertEquals(
             Priority.LOW,
-            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL, dismissals = 2),
+            classify(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_SOCIAL, dismissals = 2.0),
         )
     }
 
@@ -88,11 +88,11 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, rulePriority = null),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, rulePriority = null),
         )
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, rulePriority = Priority.LOW),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, rulePriority = Priority.LOW),
         )
     }
 
@@ -108,7 +108,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                opens = 0,
+                opens = 0.0,
                 isCriticalPackage = true,
             ),
         )
@@ -123,7 +123,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                opens = 0,
+                opens = 0.0,
                 isCriticalPackage = false,
             ),
         )
@@ -140,7 +140,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                opens = 0,
+                opens = 0.0,
                 rulePriority = Priority.LOW,
                 isCriticalPackage = true,
             ),
@@ -155,7 +155,7 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, rulePriority = Priority.LOW),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, rulePriority = Priority.LOW),
         )
     }
 
@@ -168,11 +168,11 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0),
         )
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, personalizedWeights, opens = 0),
+            NotificationClassifier.classify(features, personalizedWeights, opens = 0.0),
         )
     }
 
@@ -188,7 +188,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                opens = 0,
+                opens = 0.0,
                 rulePriority = Priority.IMPORTANT,
             ),
         )
@@ -209,7 +209,7 @@ class NotificationClassifierTest {
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
-                opens = 0,
+                opens = 0.0,
                 correctedPriority = Priority.LOW,
                 rulePriority = Priority.IMPORTANT,
             ),
@@ -225,22 +225,22 @@ class NotificationClassifierTest {
 
         assertEquals(
             Priority.IMPORTANT,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, dismissals = 0),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, dismissals = 0.0),
         )
         assertEquals(
             Priority.LOW,
-            NotificationClassifier.classify(features, defaultWeights, opens = 0, dismissals = 20),
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, dismissals = 20.0),
         )
     }
 
     private fun classify(
         appCategory: Int? = null,
         channelImportance: Int? = null,
-        dismissals: Int = 0,
+        dismissals: Double = 0.0,
     ): Priority = NotificationClassifier.classify(
         feature(appCategory = appCategory, channelImportance = channelImportance),
         defaultWeights,
-        opens = 0,
+        opens = 0.0,
         dismissals = dismissals,
     )
 

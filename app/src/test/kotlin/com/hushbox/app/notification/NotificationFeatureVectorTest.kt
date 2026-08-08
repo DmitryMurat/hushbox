@@ -39,8 +39,8 @@ class NotificationFeatureVectorTest {
         // прятаться из-за категории — нужна накопленная статистика по этой паре приложение+канал.
         val freshApp = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
-            opens = 0,
-            dismissals = 0,
+            opens = 0.0,
+            dismissals = 0.0,
         )
         assertEquals(0.0, freshApp.categoryPrior, 0.0001)
 
@@ -48,10 +48,10 @@ class NotificationFeatureVectorTest {
         // категория проявляется всё сильнее, но никогда резким скачком.
         val someHistory = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_SOCIAL),
-            opens = 0,
-            dismissals = 2,
+            opens = 0.0,
+            dismissals = 2.0,
         )
-        val expectedConfidence = AffinitySmoothing.confidence(0, 2)
+        val expectedConfidence = AffinitySmoothing.confidence(0.0, 2.0)
         assertEquals(categoryPrior(ApplicationInfo.CATEGORY_SOCIAL) * expectedConfidence, someHistory.categoryPrior, 0.0001)
         assertTrue(someHistory.categoryPrior < 0.0)
         assertTrue(someHistory.categoryPrior > categoryPrior(ApplicationInfo.CATEGORY_SOCIAL))
@@ -61,8 +61,8 @@ class NotificationFeatureVectorTest {
     fun `positive categoryPrior is never gated by confidence`() {
         val withHistory = NotificationFeatureVector.from(
             feature(appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY),
-            opens = 0,
-            dismissals = 5,
+            opens = 0.0,
+            dismissals = 5.0,
         )
         assertEquals(categoryPrior(ApplicationInfo.CATEGORY_PRODUCTIVITY), withHistory.categoryPrior, 0.0001)
     }
@@ -77,16 +77,16 @@ class NotificationFeatureVectorTest {
         // оставаться равной декларации.
         val consistentlyDismissed = NotificationFeatureVector.from(
             feature(channelImportance = NotificationManager.IMPORTANCE_HIGH),
-            opens = 0,
-            dismissals = 10,
+            opens = 0.0,
+            dismissals = 10.0,
         )
         assertTrue(consistentlyDismissed.channelImportanceNorm < 0.8)
     }
 
     @Test
     fun `affinityNorm delegates to AffinitySmoothing given the opens+dismissals counts`() {
-        val withHistory = NotificationFeatureVector.from(feature(), opens = 3, dismissals = 1)
-        assertEquals(AffinitySmoothing.smoothedScore(3, 1), withHistory.affinityNorm, 0.0001)
+        val withHistory = NotificationFeatureVector.from(feature(), opens = 3.0, dismissals = 1.0)
+        assertEquals(AffinitySmoothing.smoothedScore(3.0, 1.0), withHistory.affinityNorm, 0.0001)
 
         val unknown = NotificationFeatureVector.from(feature())
         assertEquals(0.5, unknown.affinityNorm, 0.0001)

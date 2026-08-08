@@ -17,7 +17,7 @@ object AffinitySmoothing {
     private const val CONFIDENCE_HALF_LIFE_EVENTS = 6.0
 
     /** Сглаженная доля "открыто" среди opens+dismissals — устойчива к шуму на 1-2 первых событиях. */
-    fun smoothedScore(opens: Int, dismissals: Int): Double =
+    fun smoothedScore(opens: Double, dismissals: Double): Double =
         (opens + PRIOR_ALPHA) / (opens + dismissals + PRIOR_ALPHA + PRIOR_BETA)
 
     /** 0 при отсутствии данных (декларируемым сигналам — важности канала, категории приложения —
@@ -25,8 +25,8 @@ object AffinitySmoothing {
      *  пары приложение+канал. Используется в [NotificationFeatureVector.from], чтобы декларации
      *  (которые приложение может выставить произвольно) постепенно уступали место тому, что
      *  пользователь реально делает с уведомлениями. */
-    fun confidence(opens: Int, dismissals: Int): Double {
-        val total = (opens + dismissals).toDouble()
+    fun confidence(opens: Double, dismissals: Double): Double {
+        val total = opens + dismissals
         return total / (total + CONFIDENCE_HALF_LIFE_EVENTS)
     }
 }

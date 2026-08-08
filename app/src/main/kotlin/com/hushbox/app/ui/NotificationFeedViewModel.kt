@@ -186,8 +186,8 @@ class NotificationFeedViewModel @Inject constructor(
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val affinity = ctx.affinityByKey[packageName to channelId]
         val affinityScore = affinity?.score
-        val opens = affinity?.opens ?: 0
-        val dismissals = affinity?.dismissals ?: 0
+        val opens = affinity?.opens ?: 0.0
+        val dismissals = affinity?.dismissals ?: 0.0
 
         if (isSystem) {
             return NotificationListItem(

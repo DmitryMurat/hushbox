@@ -92,8 +92,8 @@ class HushboxNotificationListenerServiceLogicTest {
         val affinity = AppAffinityEntity(
             packageName = "com.example.social",
             channelId = AppAffinityEntity.UNKNOWN_CHANNEL_ID,
-            opens = 0,
-            dismissals = 5,
+            opens = 0.0,
+            dismissals = 5.0,
             score = -0.9,
             updatedAt = 0,
         )

@@ -81,8 +81,8 @@ class NotificationRepositoryImplTest {
         repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(1, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -92,8 +92,8 @@ class NotificationRepositoryImplTest {
         repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 4_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0, affinity?.opens)
-        assertEquals(1, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -108,11 +108,11 @@ class NotificationRepositoryImplTest {
 
         val messagesAffinity = repository.getAffinity("com.example.app", "messages")
         val promoAffinity = repository.getAffinity("com.example.app", "promo")
-        assertEquals(1, messagesAffinity?.opens)
-        assertEquals(0, messagesAffinity?.dismissals)
+        assertEquals(1.0, messagesAffinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(1.0, messagesAffinity?.score ?: -1.0, 0.0001)
-        assertEquals(0, promoAffinity?.opens)
-        assertEquals(1, promoAffinity?.dismissals)
+        assertEquals(0.0, promoAffinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, promoAffinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, promoAffinity?.score ?: -1.0, 0.0001)
     }
 
@@ -269,8 +269,8 @@ class NotificationRepositoryImplTest {
         repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
 
         val affinity = repository.getAffinity("com.example.app", "messages")
-        assertEquals(1, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -281,8 +281,8 @@ class NotificationRepositoryImplTest {
         repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
         val affinity = repository.getAffinity("com.example.app", "messages")
-        assertEquals(0, affinity?.opens)
-        assertEquals(1, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -303,8 +303,8 @@ class NotificationRepositoryImplTest {
         repository.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
 
         val affinity = repository.getAffinity("com.example.app", "messages")
-        assertEquals(0, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -316,8 +316,8 @@ class NotificationRepositoryImplTest {
         repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
 
         val affinity = repository.getAffinity("com.example.app", "messages")
-        assertEquals(0, affinity?.opens)
-        assertEquals(0, affinity?.dismissals)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test
@@ -332,10 +332,10 @@ class NotificationRepositoryImplTest {
 
         val messagesAffinity = repository.getAffinity("com.example.app", "messages")
         val promoAffinity = repository.getAffinity("com.example.app", "promo")
-        assertEquals(1, messagesAffinity?.opens)
-        assertEquals(0, messagesAffinity?.dismissals)
-        assertEquals(0, promoAffinity?.opens)
-        assertEquals(1, promoAffinity?.dismissals)
+        assertEquals(1.0, messagesAffinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, promoAffinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, promoAffinity?.dismissals ?: -1.0, 0.0001)
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

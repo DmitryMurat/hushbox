@@ -46,8 +46,8 @@ class AppAffinityDaoTest {
         dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(1, stored?.opens)
-        assertEquals(0, stored?.dismissals)
+        assertEquals(1.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(1.0, stored?.score ?: -1.0, 0.0001)
     }
 
@@ -56,22 +56,46 @@ class AppAffinityDaoTest {
         dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(0, stored?.opens)
-        assertEquals(1, stored?.dismissals)
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, stored?.score ?: -1.0, 0.0001)
     }
 
     @Test
     fun `mixed opens and dismissals accumulate into the running score`() = runTest {
+        // Таймстемпы близки друг к другу (секунды) — затухание за 30-дневный период
+        // полураспада пренебрежимо мало, счётчики накапливаются почти как целые.
         dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
         dao.incrementOpen("com.example.app", "messages", timestamp = 2_000)
         dao.incrementDismiss("com.example.app", "messages", timestamp = 3_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(2, stored?.opens)
-        assertEquals(1, stored?.dismissals)
+        assertEquals(2.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(2.0 / 3.0, stored?.score ?: -1.0, 0.0001)
         assertEquals(3_000L, stored?.updatedAt)
+    }
+
+    @Test
+    fun `incrementOpen decays existing counts by half after one half-life`() = runTest {
+        val dayMs = 24 * 60 * 60 * 1000L
+        dao.incrementOpen("com.example.app", "messages", timestamp = 0)
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 0)
+
+        dao.incrementOpen("com.example.app", "messages", timestamp = 30 * dayMs)
+
+        val stored = dao.find("com.example.app", "messages")
+        // opens: 1 * 0.5 (decay) + 1 (new event) = 1.5; dismissals: 1 * 0.5 = 0.5
+        assertEquals(1.5, stored?.opens ?: -1.0, 0.001)
+        assertEquals(0.5, stored?.dismissals ?: -1.0, 0.001)
+    }
+
+    @Test
+    fun `incrementOpen does not decay counts when there is no prior row`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = Long.MAX_VALUE / 2)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(1.0, stored?.opens ?: -1.0, 0.0001)
     }
 
     @Test
@@ -99,8 +123,8 @@ class AppAffinityDaoTest {
         dao.decrementOpen("com.example.app", "messages", timestamp = 2_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(0, stored?.opens)
-        assertEquals(0, stored?.dismissals)
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.5, stored?.score ?: -1.0, 0.0001)
         assertEquals(2_000L, stored?.updatedAt)
     }
@@ -112,8 +136,8 @@ class AppAffinityDaoTest {
         dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(0, stored?.opens)
-        assertEquals(0, stored?.dismissals)
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.5, stored?.score ?: -1.0, 0.0001)
     }
 
@@ -124,8 +148,8 @@ class AppAffinityDaoTest {
         dao.decrementOpen("com.example.app", "messages", timestamp = 2_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(0, stored?.opens)
-        assertEquals(1, stored?.dismissals)
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, stored?.score ?: -1.0, 0.0001)
     }
 
@@ -136,8 +160,8 @@ class AppAffinityDaoTest {
         dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000)
 
         val stored = dao.find("com.example.app", "messages")
-        assertEquals(1, stored?.opens)
-        assertEquals(0, stored?.dismissals)
+        assertEquals(1.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(1.0, stored?.score ?: -1.0, 0.0001)
     }
 

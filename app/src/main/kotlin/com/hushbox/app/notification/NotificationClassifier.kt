@@ -47,9 +47,9 @@ object NotificationClassifier {
     fun classify(
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
-        opens: Int = 0,
+        opens: Double = 0.0,
         rulePriority: Priority? = null,
-        dismissals: Int = 0,
+        dismissals: Double = 0.0,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
     ): Priority {
@@ -105,8 +105,8 @@ object NotificationClassifier {
     fun score(
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
-        opens: Int = 0,
-        dismissals: Int = 0,
+        opens: Double = 0.0,
+        dismissals: Double = 0.0,
     ): Double {
         val vector = NotificationFeatureVector.from(features, opens, dismissals)
         return OnlineLogisticRegression.predict(vector, weights)
@@ -129,12 +129,12 @@ object NotificationClassifier {
         val priority = classify(
             features,
             weights,
-            affinity?.opens ?: 0,
+            affinity?.opens ?: 0.0,
             rulePriority,
-            affinity?.dismissals ?: 0,
+            affinity?.dismissals ?: 0.0,
             isCriticalPackage = isCriticalPackage,
         )
-        val score = score(features, weights, affinity?.opens ?: 0, affinity?.dismissals ?: 0)
+        val score = score(features, weights, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0)
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
     }
 }

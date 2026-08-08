@@ -175,6 +175,33 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 12 to 13 preserves existing app_affinity rows with opens and dismissals as REAL`() {
+        val dbV12 = helper.createDatabase(TEST_DB, 12)
+        dbV12.execSQL(
+            """
+            INSERT INTO app_affinity (packageName, channelId, opens, dismissals, score, updatedAt)
+            VALUES ('com.example.app', 'messages', 3, 1, 0.75, 1000)
+            """.trimIndent(),
+        )
+        dbV12.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 13, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT opens, dismissals, score, updatedAt FROM app_affinity WHERE packageName = 'com.example.app' AND channelId = 'messages'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(3.0, cursor.getDouble(0), 0.0001)
+            org.junit.Assert.assertEquals(1.0, cursor.getDouble(1), 0.0001)
+            org.junit.Assert.assertEquals(0.75, cursor.getDouble(2), 0.0001)
+            org.junit.Assert.assertEquals(1000L, cursor.getLong(3))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
