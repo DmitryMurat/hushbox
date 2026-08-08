@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
@@ -224,7 +222,6 @@ internal fun NotificationFilterBar(
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(vertical = 8.dp)) {
                         items(filteredApps, key = { it }) { packageName ->
                             AppFilterRow(
-                                label = AppIconCache.peekLabel(packageName) ?: packageName,
                                 packageName = packageName,
                                 checked = checkedPackage == packageName,
                                 onClick = {
@@ -255,20 +252,11 @@ internal fun NotificationFilterBar(
  * подгружаются асинхронно из [AppIconCache], пока показывается кэшированное значение (если есть). */
 @Composable
 private fun AppFilterRow(
-    label: String,
     packageName: String?,
     checked: Boolean,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
-    var iconBitmap by remember(packageName) { mutableStateOf(packageName?.let(AppIconCache::peekIcon)) }
-    var resolvedLabel by remember(packageName) { mutableStateOf(label) }
-    if (packageName != null) {
-        LaunchedEffect(packageName) {
-            iconBitmap = AppIconCache.icon(context, packageName)
-            resolvedLabel = AppIconCache.label(context, packageName)
-        }
-    }
+    val (iconBitmap, resolvedLabel) = rememberAppIcon(packageName)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -277,10 +265,8 @@ private fun AppFilterRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(24.dp)) {
-            val icon = iconBitmap
-            when {
-                icon != null -> Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(24.dp))
-                packageName != null -> Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(24.dp))
+            if (packageName != null) {
+                AppIconImage(icon = iconBitmap, size = 24.dp)
             }
         }
         Spacer(modifier = Modifier.width(16.dp))

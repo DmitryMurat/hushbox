@@ -3,7 +3,6 @@ package com.hushbox.app.ui
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
@@ -54,7 +52,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -244,17 +241,7 @@ private fun NotificationCard(
     modifier: Modifier = Modifier,
 ) {
     val notification = item.notification
-    val context = LocalContext.current
-    var iconBitmap by remember(notification.packageName) {
-        mutableStateOf(AppIconCache.peekIcon(notification.packageName))
-    }
-    var appLabel by remember(notification.packageName) {
-        mutableStateOf(AppIconCache.peekLabel(notification.packageName) ?: notification.packageName)
-    }
-    LaunchedEffect(notification.packageName) {
-        iconBitmap = AppIconCache.icon(context, notification.packageName)
-        appLabel = AppIconCache.label(context, notification.packageName)
-    }
+    val (iconBitmap, appLabel) = rememberAppIcon(notification.packageName)
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
     }
@@ -279,14 +266,9 @@ private fun NotificationCard(
                         iconCenterX = position.x + it.size.width / 2f
                     },
                 ) {
-                    val icon = iconBitmap
-                    if (icon != null) {
-                        Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(40.dp))
-                    } else {
-                        // Не удалось получить иконку приложения (например, package visibility на Android
-                        // 11+ пропала после того, как уведомление было открыто/смахнуто) — дефолтная заглушка.
-                        Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
-                    }
+                    // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
+                    // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
+                    AppIconImage(icon = iconBitmap, size = 40.dp)
                 }
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(

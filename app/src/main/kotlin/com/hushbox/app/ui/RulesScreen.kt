@@ -2,7 +2,6 @@ package com.hushbox.app.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -194,13 +192,7 @@ private fun RuleRow(
     onToggleEnabled: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    var iconBitmap by remember(rule.packageName) { mutableStateOf(AppIconCache.peekIcon(rule.packageName)) }
-    var appLabel by remember(rule.packageName) { mutableStateOf(AppIconCache.peekLabel(rule.packageName) ?: rule.packageName) }
-    LaunchedEffect(rule.packageName) {
-        iconBitmap = AppIconCache.icon(context, rule.packageName)
-        appLabel = AppIconCache.label(context, rule.packageName)
-    }
+    val (iconBitmap, appLabel) = rememberAppIcon(rule.packageName)
     val channelLabel = channelDisplayLabel(rule.channelId)
     var showMenu by remember { mutableStateOf(false) }
 
@@ -213,12 +205,7 @@ private fun RuleRow(
                 modifier = Modifier.size(12.dp).clickable(onClick = onToggleEnabled),
             )
             Box(modifier = Modifier.padding(start = 12.dp).size(32.dp)) {
-                val icon = iconBitmap
-                if (icon != null) {
-                    Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(32.dp))
-                } else {
-                    Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(32.dp))
-                }
+                AppIconImage(icon = iconBitmap, size = 32.dp)
             }
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
