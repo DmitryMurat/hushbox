@@ -107,7 +107,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(low1, low2, important))
 
         assertEquals("Чёткий фокус активен", statusNotificationTitle())
-        assertEquals("Сегодня скрыто 2 уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 2 уведомления", statusNotificationText())
         assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
 
@@ -117,7 +117,7 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(readLow))
 
-        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
         assertNull(statusNotificationSecondLine())
     }
 
@@ -129,7 +129,7 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(readLow, unreadLow1, unreadLow2))
 
-        assertEquals("Сегодня скрыто 3 уведомлений", statusNotificationText())
+        assertEquals("Сегодня скрыто 3 уведомления", statusNotificationText())
         assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
 
@@ -144,8 +144,8 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(yesterdayLow, todayLow))
 
-        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новых", statusNotificationSecondLine())
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
     }
 
     @Test
@@ -170,8 +170,8 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(pinnedToLow))
 
-        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новых", statusNotificationSecondLine())
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
     }
 
     @Test
@@ -250,8 +250,8 @@ class HushboxStatusNotifierTest {
 
         notifier.refresh()
 
-        assertEquals("Сегодня скрыто 1 уведомлений", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новых", statusNotificationSecondLine())
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
     }
 
     @Test
