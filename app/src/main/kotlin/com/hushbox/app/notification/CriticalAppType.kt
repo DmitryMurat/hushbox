@@ -5,4 +5,5 @@ enum class CriticalAppType {
     CALENDAR,
     CLOCK,
     SMS,
+    PHONE,
 }

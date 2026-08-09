@@ -82,6 +82,15 @@ class CriticalPackageDaoTest {
     }
 
     @Test
+    fun `seedDefaultCriticalPackages populates known dialer packages as PHONE`() = runTest {
+        Migrations.seedDefaultCriticalPackages(database.openHelper.writableDatabase)
+
+        assertTrue(dao.contains("com.google.android.dialer"))
+        val all = dao.observeAll().first()
+        assertEquals(CriticalAppType.PHONE, all.first { it.packageName == "com.google.android.dialer" }.appType)
+    }
+
+    @Test
     fun `seedDefaultCriticalPackages is idempotent when called twice`() = runTest {
         // INSERT OR IGNORE — вызов сида дважды (например, при гонке между Callback.onCreate и
         // Migration) не должен падать на конфликте PK или дублировать строки.

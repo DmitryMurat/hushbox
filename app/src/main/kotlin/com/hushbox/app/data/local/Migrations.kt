@@ -199,6 +199,13 @@ object Migrations {
         }
     }
 
+    /** Расширение дефолтного списка `critical_packages` (дозвонщики + доп. будильники/календари/SMS вендоров). */
+    val MIGRATION_13_14: Migration = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -210,15 +217,17 @@ object Migrations {
         MIGRATION_10_11,
         MIGRATION_11_12,
         MIGRATION_12_13,
+        MIGRATION_13_14,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
 
     /**
-     * Дефолтные строки `critical_packages`. Используется дважды: из [MIGRATION_8_9] (апгрейд с
-     * version 8) и из `RoomDatabase.Callback.onCreate` в [com.hushbox.app.di.DatabaseModule] (свежая
-     * установка — Room создаёт таблицу сразу по Entity, минуя миграции, так что её тоже нужно
-     * наполнить). `INSERT OR IGNORE` делает вызов идемпотентным на случай повторного срабатывания.
+     * Дефолтные строки `critical_packages`. Используется из [MIGRATION_8_9] (апгрейд с version 8),
+     * [MIGRATION_13_14] (добавление дозвонщиков и доп. вендорских будильников/календарей/SMS) и из
+     * `RoomDatabase.Callback.onCreate` в [com.hushbox.app.di.DatabaseModule] (свежая установка —
+     * Room создаёт таблицу сразу по Entity, минуя миграции, так что её тоже нужно наполнить).
+     * `INSERT OR IGNORE` делает вызов идемпотентным на случай повторного срабатывания.
      */
     fun seedDefaultCriticalPackages(db: SupportSQLiteDatabase) {
         val defaults = listOf(
@@ -244,6 +253,24 @@ object Migrations {
             "com.sonyericsson.conversations" to "SMS",
             "com.android.mms" to "SMS",
             "com.huawei.ohos.mms" to "SMS",
+            "com.asus.message" to "SMS",
+            "com.lge.message" to "SMS",
+            "com.asus.clock" to "CLOCK",
+            "com.android.bbkclock" to "CLOCK",
+            "com.sonyericsson.alarm" to "CLOCK",
+            "com.asus.calendar" to "CALENDAR",
+            "com.lge.calendar" to "CALENDAR",
+            "com.google.android.dialer" to "PHONE",
+            "com.samsung.android.dialer" to "PHONE",
+            "com.android.incallui" to "PHONE",
+            "com.coloros.dialer" to "PHONE",
+            "com.bbk.dialer" to "PHONE",
+            "com.oneplus.dialer" to "PHONE",
+            "com.android.dialer" to "PHONE",
+            "com.sonymobile.dialer" to "PHONE",
+            "com.lge.dialer" to "PHONE",
+            "com.asus.dialer" to "PHONE",
+            "com.huawei.contacts" to "PHONE",
         )
         for ((packageName, appType) in defaults) {
             db.execSQL(
