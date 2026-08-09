@@ -84,11 +84,8 @@ class NotificationFeedViewModelTest {
         cancellationBus = NotificationCancellationBus()
         viewModel = NotificationFeedViewModel(
             repository,
-            criticalPackageRepository,
-            appRuleRepository,
-            processingStateStore,
             cancellationBus,
-            NotificationEnricher(repository, context),
+            NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
         )
     }
 

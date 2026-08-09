@@ -17,6 +17,12 @@
     <string name="screen_about">About</string>
     <string name="screen_in_development">Screen under construction</string>
 
+    <!-- Event stats screen -->
+    <string name="stats_empty">No notifications in the last 30 days yet</string>
+    <string name="stats_top_apps_title">Top apps</string>
+    <string name="stats_by_hour_title">By hour of day</string>
+    <string name="stats_priority_ratio_title">Priority ratio</string>
+
     <!-- About screen -->
     <string name="about_title">Hushbox v1.0</string>
     <string name="about_body_1">The app helps you stay focused when it\'s easy to lose concentration under a flood of notifications.</string>

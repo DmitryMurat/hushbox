@@ -6,10 +6,14 @@ import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.ui.NotificationListItem
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,8 +41,43 @@ data class EnrichmentContext(
 @Singleton
 class NotificationEnricher @Inject constructor(
     private val repository: NotificationRepository,
+    private val criticalPackageRepository: CriticalPackageRepository,
+    private val appRuleRepository: AppRuleRepository,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationContext private val context: Context,
 ) {
+    /** [EnrichmentContext], собираемый из тех же источников для любого потребителя (лента, история,
+     * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel. */
+    val enrichmentContext: Flow<EnrichmentContext> = combine(
+        repository.observeAffinities(),
+        repository.observeEvents(),
+        criticalPackageRepository.observeCriticalPackages(),
+        appRuleRepository.observeRules(),
+        processingStateStore.allowlistProcessingEnabled,
+    ) { affinities, events, criticalPackages, rules, allowlistProcessingEnabled ->
+        // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
+        // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
+        // отбрасывается целиком, как будто его не было.
+        val gatedRules = rules
+            .filter { it.enabled }
+            .mapNotNull { rule -> gateRulePriority(rule.priority, allowlistProcessingEnabled)?.let { rule to it } }
+        EnrichmentContext(
+            weights = repository.getWeights(),
+            affinityByKey = affinities.associateBy { it.packageName to it.channelId },
+            criticalPackages = criticalPackages.map { it.packageName }.toSet(),
+            lastReasonByNotificationId = events
+                .filter { it.reasonCode != null }
+                .groupBy { it.notificationId }
+                .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode },
+            allChannelsRulePriority = gatedRules
+                .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
+                .associate { (rule, priority) -> rule.packageName to priority },
+            channelRulePriority = gatedRules
+                .filter { (rule, _) -> rule.channelId != AppRuleEntity.ALL_CHANNELS_ID }
+                .associate { (rule, priority) -> (rule.packageName to rule.channelId) to priority },
+        )
+    }
+
     /** Версия для постраничной истории — Paging грузит и мапит элементы по одному, поэтому
      * batch-запрос признаков (см. основной [toListItem]) здесь недоступен. */
     suspend fun toListItem(entity: NotificationEntity, ctx: EnrichmentContext): NotificationListItem =

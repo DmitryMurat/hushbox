@@ -7,17 +7,12 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
-import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
-import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -63,42 +58,11 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 @HiltViewModel
 class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
-    private val criticalPackageRepository: CriticalPackageRepository,
-    private val appRuleRepository: AppRuleRepository,
-    private val processingStateStore: ProcessingStateStore,
     private val cancellationBus: NotificationCancellationBus,
     private val enricher: NotificationEnricher,
 ) : ViewModel() {
 
-    private val enrichmentContext: Flow<EnrichmentContext> = combine(
-        repository.observeAffinities(),
-        repository.observeEvents(),
-        criticalPackageRepository.observeCriticalPackages(),
-        appRuleRepository.observeRules(),
-        processingStateStore.allowlistProcessingEnabled,
-    ) { affinities, events, criticalPackages, rules, allowlistProcessingEnabled ->
-        // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
-        // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
-        // отбрасывается целиком, как будто его не было.
-        val gatedRules = rules
-            .filter { it.enabled }
-            .mapNotNull { rule -> gateRulePriority(rule.priority, allowlistProcessingEnabled)?.let { rule to it } }
-        EnrichmentContext(
-            weights = repository.getWeights(),
-            affinityByKey = affinities.associateBy { it.packageName to it.channelId },
-            criticalPackages = criticalPackages.map { it.packageName }.toSet(),
-            lastReasonByNotificationId = events
-                .filter { it.reasonCode != null }
-                .groupBy { it.notificationId }
-                .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode },
-            allChannelsRulePriority = gatedRules
-                .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
-                .associate { (rule, priority) -> rule.packageName to priority },
-            channelRulePriority = gatedRules
-                .filter { (rule, _) -> rule.channelId != AppRuleEntity.ALL_CHANNELS_ID }
-                .associate { (rule, priority) -> (rule.packageName to rule.channelId) to priority },
-        )
-    }
+    private val enrichmentContext: Flow<EnrichmentContext> = enricher.enrichmentContext
 
     /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]) — используется и главным
      * экраном, и экраном отладки (полный список без вкладок по приоритету). */

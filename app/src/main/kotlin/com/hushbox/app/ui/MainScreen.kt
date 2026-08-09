@@ -252,12 +252,7 @@ fun MainScreen(
                     title = screenLabel(HushboxDestinations.EVENT_STATS),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
-                    Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                        Text(
-                            text = stringResource(R.string.screen_in_development),
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
+                    EventStatsScreen(modifier = Modifier.padding(paddingValues))
                 }
             }
             composable(HushboxDestinations.APP_RULES) {
