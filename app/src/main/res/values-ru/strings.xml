@@ -121,6 +121,7 @@
     <string name="action_mark_low">Пометить как скрытое</string>
     <string name="action_mark_important">Пометить как важное</string>
     <string name="action_delete_from_list">Удалить из списка</string>
+    <string name="action_open_app">Открыть приложение</string>
 
     <!-- Разрешения -->
     <string name="permission_granted_text">Доступ к уведомлениям выдан. Hushbox фильтрует уведомления в фоне.</string>

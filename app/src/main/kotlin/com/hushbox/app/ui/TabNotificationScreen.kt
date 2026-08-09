@@ -22,6 +22,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
@@ -52,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -241,6 +243,7 @@ private fun NotificationCard(
     modifier: Modifier = Modifier,
 ) {
     val notification = item.notification
+    val context = LocalContext.current
     val (iconBitmap, appLabel) = rememberAppIcon(notification.packageName)
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
@@ -328,6 +331,16 @@ private fun NotificationCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_open_app)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
+                                context.startActivity(it)
+                            }
+                        },
+                    )
                     // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
                     // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
                     if (item.priority != Priority.SYSTEM) {

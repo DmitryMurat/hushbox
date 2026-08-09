@@ -121,6 +121,7 @@
     <string name="action_mark_low">Mark as hidden</string>
     <string name="action_mark_important">Mark as important</string>
     <string name="action_delete_from_list">Remove from list</string>
+    <string name="action_open_app">Open app</string>
 
     <!-- Permissions -->
     <string name="permission_granted_text">Notification access granted. Hushbox is filtering notifications in the background.</string>
