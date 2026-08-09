@@ -70,7 +70,6 @@ class SettingsViewModelTest {
             appRuleRepository,
             criticalPackageRepository,
             processingStateStore,
-            com.hushbox.app.notification.AppIconSwitcher(context),
             statusNotifierScope,
         )
         viewModel = SettingsViewModel(processingStateStore, repository, statusNotifier)

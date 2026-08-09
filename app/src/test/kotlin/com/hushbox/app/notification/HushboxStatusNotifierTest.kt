@@ -93,7 +93,6 @@ class HushboxStatusNotifierTest {
             appRuleRepository,
             criticalPackageRepository,
             processingStateStore,
-            AppIconSwitcher(context),
             notifierScope,
         )
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
