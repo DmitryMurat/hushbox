@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -186,13 +187,12 @@ fun MainScreen(
                     selected = currentRoute == HushboxDestinations.MAIN,
                     onClick = { navigateFromDrawer(HushboxDestinations.MAIN) },
                 )
-                // Пункт "Статистика" скрыт из меню (экран и логика остаются нетронутыми).
-                // NavigationDrawerItem(
-                //     label = { Text(screenLabel(HushboxDestinations.EVENT_STATS)) },
-                //     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
-                //     selected = currentRoute == HushboxDestinations.EVENT_STATS,
-                //     onClick = { navigateFromDrawer(HushboxDestinations.EVENT_STATS) },
-                // )
+                NavigationDrawerItem(
+                    label = { Text(screenLabel(HushboxDestinations.EVENT_STATS)) },
+                    icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
+                    selected = currentRoute == HushboxDestinations.EVENT_STATS,
+                    onClick = { navigateFromDrawer(HushboxDestinations.EVENT_STATS) },
+                )
                 NavigationDrawerItem(
                     label = { Text(screenLabel(HushboxDestinations.APP_RULES)) },
                     icon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
