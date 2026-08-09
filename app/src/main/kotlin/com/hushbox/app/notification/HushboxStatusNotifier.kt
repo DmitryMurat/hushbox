@@ -42,6 +42,7 @@ class HushboxStatusNotifier @Inject constructor(
     private val appRuleRepository: AppRuleRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
+    private val appIconSwitcher: AppIconSwitcher,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
@@ -67,10 +68,14 @@ class HushboxStatusNotifier @Inject constructor(
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
             manager.cancel(STATUS_NOTIFICATION_ID)
+            appIconSwitcher.setUnreadIndicator(false)
             return
         }
 
         val (lowToday, lowTodayUnread) = countLow(notifications)
+        // Обходной путь для ColorOS и похожих прошивок — см. AppIconSwitcher. setSmallIcon() ниже
+        // остаётся основным путём для Android, который её честно рисует.
+        appIconSwitcher.setUnreadIndicator(lowTodayUnread > 0)
 
         val contentIntent = PendingIntent.getActivity(
             context,

@@ -87,7 +87,15 @@ class HushboxStatusNotifierTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
-        notifier = HushboxStatusNotifier(context, repository, appRuleRepository, criticalPackageRepository, processingStateStore, notifierScope)
+        notifier = HushboxStatusNotifier(
+            context,
+            repository,
+            appRuleRepository,
+            criticalPackageRepository,
+            processingStateStore,
+            AppIconSwitcher(context),
+            notifierScope,
+        )
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())

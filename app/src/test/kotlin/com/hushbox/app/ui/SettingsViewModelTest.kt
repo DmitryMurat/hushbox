@@ -64,7 +64,15 @@ class SettingsViewModelTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
-        val statusNotifier = HushboxStatusNotifier(context, repository, appRuleRepository, criticalPackageRepository, processingStateStore, statusNotifierScope)
+        val statusNotifier = HushboxStatusNotifier(
+            context,
+            repository,
+            appRuleRepository,
+            criticalPackageRepository,
+            processingStateStore,
+            com.hushbox.app.notification.AppIconSwitcher(context),
+            statusNotifierScope,
+        )
         viewModel = SettingsViewModel(processingStateStore, repository, statusNotifier)
     }
 
