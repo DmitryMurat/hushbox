@@ -19,7 +19,7 @@
 
     <!-- Event stats screen -->
     <string name="stats_empty">No notifications in the last 30 days yet</string>
-    <string name="stats_top_apps_title">Top apps</string>
+    <string name="stats_top_apps_title">Top 10 apps</string>
     <string name="stats_by_hour_title">By hour of day</string>
     <string name="stats_priority_ratio_title">Priority ratio</string>
 

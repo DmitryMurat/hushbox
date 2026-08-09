@@ -89,4 +89,21 @@ class EventStatsScreenTest {
         composeRule.onNodeWithText("$criticalLabel: 2").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("$lowLabel: 1").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun `shows an app row with its label and count for each app in top apps`() {
+        runBlocking {
+            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
+            repository.upsert(sampleNotification(key = "app-2", packageName = "com.example.app"))
+            repository.upsert(sampleNotification(key = "other-1", packageName = "com.example.other"))
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").assertIsDisplayed()
+        composeRule.onNodeWithText("com.example.other").assertIsDisplayed()
+        composeRule.onNodeWithText("2").assertIsDisplayed()
+        composeRule.onNodeWithText("1").performScrollTo().assertIsDisplayed()
+    }
 }

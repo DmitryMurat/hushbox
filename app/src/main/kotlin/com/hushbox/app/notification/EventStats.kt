@@ -25,7 +25,7 @@ data class EventStats(
     }
 }
 
-private const val TOP_APPS_LIMIT = 8
+private const val TOP_APPS_LIMIT = 10
 
 /** Чистая функция агрегации для экрана «Статистика по событиям» — уже обогащённые [items]
  * (приоритет вычислен [NotificationEnricher]), сортировка/группировка без обращения к БД. */
