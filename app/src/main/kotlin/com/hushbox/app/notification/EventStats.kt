@@ -4,19 +4,9 @@ import com.hushbox.app.ui.NotificationListItem
 
 data class AppCount(val packageName: String, val count: Int)
 
-data class PriorityCounts(val critical: Int, val important: Int, val low: Int, val system: Int) {
-    val total: Int get() = critical + important + low + system
-}
-
-data class EventStats(
-    val topApps: List<AppCount>,
-    val priorityCounts: PriorityCounts,
-) {
+data class EventStats(val topApps: List<AppCount>) {
     companion object {
-        val EMPTY = EventStats(
-            topApps = emptyList(),
-            priorityCounts = PriorityCounts(0, 0, 0, 0),
-        )
+        val EMPTY = EventStats(topApps = emptyList())
     }
 }
 
@@ -33,12 +23,5 @@ fun aggregateEventStats(items: List<NotificationListItem>, topAppsLimit: Int = T
         .take(topAppsLimit)
         .map { AppCount(it.key, it.value) }
 
-    val priorityCounts = PriorityCounts(
-        critical = items.count { it.priority == Priority.CRITICAL },
-        important = items.count { it.priority == Priority.IMPORTANT },
-        low = items.count { it.priority == Priority.LOW },
-        system = items.count { it.priority == Priority.SYSTEM },
-    )
-
-    return EventStats(topApps, priorityCounts)
+    return EventStats(topApps)
 }

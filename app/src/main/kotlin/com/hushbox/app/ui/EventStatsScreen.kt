@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,12 +29,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.notification.AppCount
-import com.hushbox.app.notification.PriorityCounts
 
 /**
- * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям и
- * соотношение приоритетов за последние 30 дней — на основе уже накопленных `notifications`
- * (см. [EventStatsViewModel]), без сбора новой телеметрии.
+ * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям за
+ * последние 30 дней — на основе уже накопленных `notifications` (см. [EventStatsViewModel]), без
+ * сбора новой телеметрии.
  */
 @Composable
 fun EventStatsScreen(
@@ -44,7 +42,7 @@ fun EventStatsScreen(
 ) {
     val stats by viewModel.stats.collectAsState()
 
-    if (stats.priorityCounts.total == 0) {
+    if (stats.topApps.isEmpty()) {
         EmptyState(text = stringResource(R.string.stats_empty), modifier = modifier.fillMaxSize())
     } else {
         Column(
@@ -52,7 +50,6 @@ fun EventStatsScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             TopAppsChart(stats.topApps)
-            PriorityRatioChart(stats.priorityCounts)
         }
     }
 }
@@ -86,42 +83,6 @@ private fun TopAppsChart(topApps: List<AppCount>) {
                         text = appCount.count.toString(),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 8.dp).width(28.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PriorityRatioChart(counts: PriorityCounts) {
-    val total = counts.total.coerceAtLeast(1)
-    val segments = listOf(
-        Triple(stringResource(R.string.tab_critical), counts.critical, MaterialTheme.colorScheme.error),
-        Triple(stringResource(R.string.tab_important), counts.important, MaterialTheme.colorScheme.primary),
-        Triple(stringResource(R.string.tab_low), counts.low, MaterialTheme.colorScheme.secondary),
-        Triple(stringResource(R.string.tab_system), counts.system, MaterialTheme.colorScheme.tertiary),
-    ).filter { it.second > 0 }
-
-    ChartCard(title = stringResource(R.string.stats_priority_ratio_title)) {
-        Row(modifier = Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(12.dp))) {
-            segments.forEach { (_, count, color) ->
-                Box(
-                    modifier = Modifier
-                        .weight(count.toFloat() / total)
-                        .fillMaxSize()
-                        .background(color),
-                )
-            }
-        }
-        Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            segments.forEach { (label, count, color) ->
-                Row {
-                    Box(modifier = Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(color))
-                    Text(
-                        text = "$label: $count",
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }

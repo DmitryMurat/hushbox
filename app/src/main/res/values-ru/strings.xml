@@ -20,7 +20,6 @@
     <!-- Экран статистики по событиям -->
     <string name="stats_empty">За последние 30 дней уведомлений ещё не было</string>
     <string name="stats_top_apps_title">Топ-10 приложений</string>
-    <string name="stats_priority_ratio_title">Соотношение приоритетов</string>
 
     <!-- Экран "О приложении" -->
     <string name="about_title">Чёткий фокус v1.0</string>

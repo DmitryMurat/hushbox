@@ -16,9 +16,9 @@ import javax.inject.Inject
 private const val STATS_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
 
 /**
- * Экран «Статистика по событиям» (Screen.EVENT_STATS) — частота уведомлений по приложениям,
- * по времени суток и соотношение приоритетов за последние 30 дней. Переиспользует уже
- * накопленные `notifications`/[NotificationEnricher] — без сбора новой телеметрии.
+ * Экран «Статистика по событиям» (Screen.EVENT_STATS) — частота уведомлений по приложениям за
+ * последние 30 дней. Переиспользует уже накопленные `notifications`/[NotificationEnricher] — без
+ * сбора новой телеметрии.
  */
 @HiltViewModel
 class EventStatsViewModel @Inject constructor(

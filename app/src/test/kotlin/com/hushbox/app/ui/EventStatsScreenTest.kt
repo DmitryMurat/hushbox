@@ -69,23 +69,15 @@ class EventStatsScreenTest {
     }
 
     @Test
-    fun `shows chart titles and priority legend once data is loaded`() {
+    fun `shows chart title once data is loaded`() {
         runBlocking {
-            repository.upsert(sampleNotification(key = "critical-1", packageName = "com.example.app", correctedPriority = Priority.CRITICAL))
-            repository.upsert(sampleNotification(key = "critical-2", packageName = "com.example.app", correctedPriority = Priority.CRITICAL))
-            repository.upsert(sampleNotification(key = "low-1", packageName = "com.example.other", correctedPriority = Priority.LOW))
+            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
         }
 
         setContent()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_priority_ratio_title)).performScrollTo().assertIsDisplayed()
-
-        val criticalLabel = composeRule.activity.getString(R.string.tab_critical)
-        val lowLabel = composeRule.activity.getString(R.string.tab_low)
-        composeRule.onNodeWithText("$criticalLabel: 2").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("$lowLabel: 1").performScrollTo().assertIsDisplayed()
     }
 
     @Test

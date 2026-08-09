@@ -14,7 +14,6 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.EventStats
 import com.hushbox.app.notification.NotificationEnricher
-import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -96,8 +95,7 @@ class EventStatsViewModelTest {
             sampleNotification(key = "stale", packageName = "com.example.app", postedAt = now - THIRTY_DAYS_MS - 60_000),
         )
 
-        val stats = viewModel.stats.first { it.priorityCounts.total > 0 }
-        assertEquals(1, stats.priorityCounts.total)
+        val stats = viewModel.stats.first { it.topApps.isNotEmpty() }
         assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 
@@ -106,19 +104,8 @@ class EventStatsViewModelTest {
         repository.upsert(sampleNotification(key = "blank", packageName = "com.example.app").copy(title = null, text = null))
         repository.upsert(sampleNotification(key = "visible", packageName = "com.example.app"))
 
-        val stats = viewModel.stats.first { it.priorityCounts.total > 0 }
-        assertEquals(1, stats.priorityCounts.total)
-    }
-
-    @Test
-    fun `manual priority correction is reflected in priority counts`() = runTest(mainDispatcher) {
-        repository.upsert(
-            sampleNotification(key = "corrected", packageName = "com.example.app").copy(correctedPriority = Priority.CRITICAL),
-        )
-
-        val stats = viewModel.stats.first { it.priorityCounts.total > 0 }
-        assertEquals(1, stats.priorityCounts.critical)
-        assertEquals(0, stats.priorityCounts.important)
+        val stats = viewModel.stats.first { it.topApps.isNotEmpty() }
+        assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(

@@ -38,7 +38,6 @@ class EventStatsTest {
     fun `empty list produces zeroed stats`() {
         val stats = aggregateEventStats(emptyList())
         assertEquals(emptyList<AppCount>(), stats.topApps)
-        assertEquals(0, stats.priorityCounts.total)
     }
 
     @Test
@@ -53,19 +52,5 @@ class EventStatsTest {
         )
         val stats = aggregateEventStats(items, topAppsLimit = 2)
         assertEquals(listOf(AppCount("a", 3), AppCount("b", 2)), stats.topApps)
-    }
-
-    @Test
-    fun `priority counts bucket by priority including system`() {
-        val items = listOf(
-            item("a", 1, Priority.CRITICAL),
-            item("a", 2, Priority.IMPORTANT),
-            item("a", 3, Priority.IMPORTANT),
-            item("a", 4, Priority.LOW),
-            item("a", 5, Priority.SYSTEM),
-        )
-        val stats = aggregateEventStats(items)
-        assertEquals(PriorityCounts(critical = 1, important = 2, low = 1, system = 1), stats.priorityCounts)
-        assertEquals(5, stats.priorityCounts.total)
     }
 }
