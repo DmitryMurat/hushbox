@@ -14,20 +14,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.wrapContextWithAppLocale
+import com.hushbox.app.ui.nav.HushboxDestinations
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-/** Extra на Intent клика по статус-уведомлению — какую вкладку открыть (см. HushboxStatusNotifier). */
-const val EXTRA_TARGET_PRIORITY = "com.hushbox.app.EXTRA_TARGET_PRIORITY"
+/** Extra на Intent клика по статус-уведомлению — приложение открыто из шторки, целевую вкладку/экран
+ * решает [MainActivity.resolveLaunchTarget] (см. HushboxStatusNotifier). */
+const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
+
+/** Куда переключиться при открытии из шторки: маршрут (в частности MAIN) и, для MAIN — вкладка. */
+data class LaunchTarget(val route: String, val priority: Priority?)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var statusNotifier: HushboxStatusNotifier
+    @Inject lateinit var lastScreenStore: LastScreenStore
+
     private var isAccessGranted by mutableStateOf(false)
-    private var targetPriority by mutableStateOf<Priority?>(null)
+    private var launchTarget by mutableStateOf<LaunchTarget?>(null)
 
     private val requestPostNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -37,11 +49,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        targetPriority = extractTargetPriority(intent)
+        resolveLaunchTarget(intent)
         setContent {
             HushboxTheme {
                 if (isAccessGranted) {
-                    MainScreen(initialPriority = targetPriority)
+                    MainScreen(launchTarget = launchTarget)
                 } else {
                     PermissionScreen(
                         isAccessGranted = isAccessGranted,
@@ -57,11 +69,30 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        targetPriority = extractTargetPriority(intent)
+        resolveLaunchTarget(intent)
     }
 
-    private fun extractTargetPriority(intent: Intent): Priority? =
-        intent.getStringExtra(EXTRA_TARGET_PRIORITY)?.let { runCatching { Priority.valueOf(it) }.getOrNull() }
+    // Открытие из шторки (тап по ongoing статус-уведомлению) — если среди сегодняшних есть
+    // непрочитанные «Скрытые» (LOW), сразу открываем эту вкладку; иначе возвращаемся туда,
+    // где пользователь был в прошлый раз (LastScreenStore). Обычный запуск (значок на
+    // рабочем столе, переключатель приложений) EXTRA_FROM_SHADE не несёт — launchTarget
+    // остаётся null, поведение по умолчанию не меняется.
+    private fun resolveLaunchTarget(intent: Intent) {
+        if (!intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
+            launchTarget = null
+            return
+        }
+        lifecycleScope.launch {
+            launchTarget = if (statusNotifier.hasUnreadHidden()) {
+                LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
+            } else {
+                LaunchTarget(
+                    route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
+                    priority = lastScreenStore.getLastTabPriority(),
+                )
+            }
+        }
+    }
 
     override fun onResume() {
         super.onResume()

@@ -15,7 +15,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
-import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
+import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +56,11 @@ class HushboxStatusNotifier @Inject constructor(
         updateNotification(repository.observeAll().first(), processingStateStore.enabled.value)
     }
 
+    /** Есть ли хотя бы одно непрочитанное сегодняшнее уведомление с приоритетом «Скрытые» (LOW) —
+     * используется при открытии приложения по тапу на статус-уведомление, чтобы решить, открывать
+     * ли сразу вкладку «Скрытые» (см. MainActivity.resolveLaunchTarget). */
+    suspend fun hasUnreadHidden(): Boolean = countLow(repository.observeAll().first()).unread > 0
+
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
@@ -65,6 +70,54 @@ class HushboxStatusNotifier @Inject constructor(
             return
         }
 
+        val (lowToday, lowTodayUnread) = countLow(notifications)
+
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_FROM_SHADE, true)
+                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val summaryLine = context.resources.getQuantityString(R.plurals.status_hidden_today, lowToday, lowToday)
+        val style = NotificationCompat.InboxStyle().addLine(summaryLine)
+        if (lowTodayUnread > 0) {
+            style.addLine(
+                context.resources.getQuantityString(
+                    R.plurals.status_tap_to_see_new,
+                    lowTodayUnread,
+                    lowTodayUnread,
+                ),
+            )
+        }
+
+        val smallIcon = if (lowTodayUnread > 0) R.drawable.ic_notification_hidden_unread else R.drawable.ic_notification
+
+        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
+            .setSmallIcon(smallIcon)
+            .setContentTitle(context.getString(R.string.status_notification_title))
+            .setContentText(summaryLine)
+            .setStyle(style)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(contentIntent)
+            .build()
+
+        if (!manager.areNotificationsEnabled()) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        manager.notify(STATUS_NOTIFICATION_ID, notification)
+    }
+
+    private data class LowCounts(val today: Int, val unread: Int)
+
+    private suspend fun countLow(notifications: List<NotificationEntity>): LowCounts {
         val startOfDayMillis = LocalDate.now(ZoneId.systemDefault())
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
@@ -102,47 +155,6 @@ class HushboxStatusNotifier @Inject constructor(
                 if (!notification.isRead) lowTodayUnread++
             }
         }
-
-        val contentIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_TARGET_PRIORITY, Priority.LOW.name)
-                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-        val summaryLine = context.resources.getQuantityString(R.plurals.status_hidden_today, lowToday, lowToday)
-        val style = NotificationCompat.InboxStyle().addLine(summaryLine)
-        if (lowTodayUnread > 0) {
-            style.addLine(
-                context.resources.getQuantityString(
-                    R.plurals.status_tap_to_see_new,
-                    lowTodayUnread,
-                    lowTodayUnread,
-                ),
-            )
-        }
-
-        val smallIcon = if (lowTodayUnread > 0) R.drawable.ic_notification_hidden_unread else R.drawable.ic_notification
-
-        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
-            .setSmallIcon(smallIcon)
-            .setContentTitle(context.getString(R.string.status_notification_title))
-            .setContentText(summaryLine)
-            .setStyle(style)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(contentIntent)
-            .build()
-
-        if (!manager.areNotificationsEnabled()) return
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        manager.notify(STATUS_NOTIFICATION_ID, notification)
+        return LowCounts(lowToday, lowTodayUnread)
     }
 }

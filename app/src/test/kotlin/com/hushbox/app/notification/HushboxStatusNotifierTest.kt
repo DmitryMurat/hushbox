@@ -16,14 +16,16 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
-import com.hushbox.app.ui.EXTRA_TARGET_PRIORITY
+import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -207,21 +209,33 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `content intent always targets the hidden (LOW) tab`() = runTest {
+    fun `content intent always carries the from-shade marker`() = runTest {
         val critical = insertNotification(key = "c1", channelImportance = null, hasSensitiveKeyword = true)
         val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
 
         notifier.updateNotification(listOf(critical, important, low))
 
-        assertEquals(Priority.LOW.name, targetPriorityExtra())
+        assertTrue(fromShadeExtra())
     }
 
     @Test
-    fun `content intent targets the hidden (LOW) tab even when nothing is unread`() = runTest {
+    fun `content intent carries the from-shade marker even when nothing is unread`() = runTest {
         notifier.updateNotification(emptyList())
 
-        assertEquals(Priority.LOW.name, targetPriorityExtra())
+        assertTrue(fromShadeExtra())
+    }
+
+    @Test
+    fun `hasUnreadHidden reflects whether an unread low notification exists today in the repository`() = runTest {
+        assertFalse(notifier.hasUnreadHidden())
+
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        repository.markRead(readLow.id)
+        assertFalse(notifier.hasUnreadHidden())
+
+        insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        assertTrue(notifier.hasUnreadHidden())
     }
 
     @Test
@@ -282,10 +296,10 @@ class HushboxStatusNotifierTest {
 
     private fun activeStatusNotification(): Notification? = shadowNotificationManager.getNotification(STATUS_NOTIFICATION_ID)
 
-    private fun targetPriorityExtra(): String? {
+    private fun fromShadeExtra(): Boolean {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         val pendingIntent = notification.contentIntent ?: error("no content intent set")
-        return shadowOf(pendingIntent).savedIntent.getStringExtra(EXTRA_TARGET_PRIORITY)
+        return shadowOf(pendingIntent).savedIntent.getBooleanExtra(EXTRA_FROM_SHADE, false)
     }
 
     private var nextId = 1L

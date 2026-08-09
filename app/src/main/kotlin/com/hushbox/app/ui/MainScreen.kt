@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +60,6 @@ import androidx.navigation.compose.rememberNavController
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.notification.Priority
 import com.hushbox.app.ui.nav.HushboxDestinations
 import kotlinx.coroutines.launch
 
@@ -81,9 +81,10 @@ private fun screenLabel(route: String): String = when (route) {
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
-    initialPriority: Priority? = null,
+    launchTarget: LaunchTarget? = null,
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
+    mainViewModel: MainViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
@@ -94,6 +95,26 @@ fun MainScreen(
 
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
+
+    // Открытие из шторки (см. MainActivity.resolveLaunchTarget) может указывать не на MAIN
+    // (последним открытым экраном мог быть, например, «Настройки») — если решение пришло уже
+    // после первой композиции NavHost (запрос к БД асинхронный), переключаемся на него явно,
+    // тем же паттерном popUpTo, что и navigateFromDrawer.
+    LaunchedEffect(launchTarget) {
+        val route = launchTarget?.route ?: return@LaunchedEffect
+        if (route != HushboxDestinations.MAIN) {
+            navController.navigate(route) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    // Запоминаем каждый показанный экран — используется при следующем открытии из шторки,
+    // если на тот момент не окажется непрочитанных «Скрытых».
+    LaunchedEffect(currentRoute) {
+        currentRoute?.let { mainViewModel.recordRoute(it) }
+    }
 
     // Уход приложения в фон (переключение на другое приложение, домашний экран) —
     // открытое меню нужно закрыть, чтобы оно не осталось открытым при возврате.
@@ -220,7 +241,8 @@ fun MainScreen(
             composable(HushboxDestinations.MAIN) {
                 HomeTabsScreen(
                     viewModel = feedViewModel,
-                    initialPriority = initialPriority,
+                    initialPriority = launchTarget?.priority,
+                    onTabSelected = { priority -> mainViewModel.recordTab(priority) },
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     onCreateRule = { item -> openRuleFor(item) },
                 )

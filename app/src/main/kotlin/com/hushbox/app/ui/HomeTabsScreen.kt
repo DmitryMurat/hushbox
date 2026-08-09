@@ -55,6 +55,7 @@ private val TABS = listOf(
 fun HomeTabsScreen(
     viewModel: NotificationFeedViewModel,
     initialPriority: Priority?,
+    onTabSelected: (Priority) -> Unit = {},
     onMenuClick: () -> Unit,
     onCreateRule: (NotificationListItem) -> Unit,
 ) {
@@ -73,6 +74,11 @@ fun HomeTabsScreen(
         if (targetPage != null) {
             pagerState.scrollToPage(targetPage)
         }
+    }
+    // Запоминаем последнюю выбранную вкладку (свайп или тап по NavigationBar) — используется
+    // при следующем открытии из шторки, если на тот момент нет непрочитанных «Скрытых».
+    LaunchedEffect(pagerState.currentPage) {
+        onTabSelected(TABS[pagerState.currentPage].priority)
     }
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
