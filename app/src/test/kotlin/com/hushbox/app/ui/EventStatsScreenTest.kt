@@ -25,8 +25,7 @@ import org.robolectric.annotation.Config
 /**
  * [EventStatsScreen] — экран «Статистика по событиям»: пустое состояние и отображение блоков при
  * наличии данных. Использует настоящий Hilt-граф (in-memory БД, см. [MainScreenNavigationTest]),
- * т.к. экран сам берёт [EventStatsViewModel] через `hiltViewModel()`. Сама отрисовка Vico-графиков
- * (canvas) не проверяется — только то, что вокруг них: заголовки, empty state, легенда приоритетов.
+ * т.к. экран сам берёт [EventStatsViewModel] через `hiltViewModel()`.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -81,7 +80,6 @@ class EventStatsScreenTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_by_hour_title)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_priority_ratio_title)).performScrollTo().assertIsDisplayed()
 
         val criticalLabel = composeRule.activity.getString(R.string.tab_critical)

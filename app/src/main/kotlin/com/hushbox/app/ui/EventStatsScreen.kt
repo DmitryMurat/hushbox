@@ -19,10 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,23 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.notification.AppCount
-import com.hushbox.app.notification.HourCount
 import com.hushbox.app.notification.PriorityCounts
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
-import com.patrykandpatrick.vico.compose.cartesian.data.columnModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
-import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
 
 /**
- * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям, по
- * времени суток и соотношение приоритетов за последние 30 дней — на основе уже накопленных
- * `notifications` (см. [EventStatsViewModel]), без сбора новой телеметрии.
+ * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям и
+ * соотношение приоритетов за последние 30 дней — на основе уже накопленных `notifications`
+ * (см. [EventStatsViewModel]), без сбора новой телеметрии.
  */
 @Composable
 fun EventStatsScreen(
@@ -57,18 +44,15 @@ fun EventStatsScreen(
 ) {
     val stats by viewModel.stats.collectAsState()
 
-    ProvideVicoTheme(rememberM3VicoTheme()) {
-        if (stats.priorityCounts.total == 0) {
-            EmptyState(text = stringResource(R.string.stats_empty), modifier = modifier.fillMaxSize())
-        } else {
-            Column(
-                modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                TopAppsChart(stats.topApps)
-                ByHourChart(stats.byHour)
-                PriorityRatioChart(stats.priorityCounts)
-            }
+    if (stats.priorityCounts.total == 0) {
+        EmptyState(text = stringResource(R.string.stats_empty), modifier = modifier.fillMaxSize())
+    } else {
+        Column(
+            modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            TopAppsChart(stats.topApps)
+            PriorityRatioChart(stats.priorityCounts)
         }
     }
 }
@@ -106,31 +90,6 @@ private fun TopAppsChart(topApps: List<AppCount>) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ByHourChart(byHour: List<HourCount>) {
-    val modelProducer = remember { CartesianChartModelProducer() }
-
-    LaunchedEffect(byHour) {
-        modelProducer.runTransaction {
-            columnModel { series(byHour.map { it.count }) }
-        }
-    }
-
-    ChartCard(title = stringResource(R.string.stats_by_hour_title)) {
-        CartesianChartHost(
-            chart = rememberCartesianChart(
-                rememberColumnCartesianLayer(),
-                startAxis = VerticalAxis.rememberStart(),
-                bottomAxis = HorizontalAxis.rememberBottom(
-                    valueFormatter = CartesianValueFormatter { _, value, _ -> value.toInt().toString() },
-                ),
-            ),
-            modelProducer = modelProducer,
-            modifier = Modifier.fillMaxWidth().height(220.dp),
-        )
     }
 }
 

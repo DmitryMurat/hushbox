@@ -35,10 +35,9 @@ class EventStatsTest {
     }
 
     @Test
-    fun `empty list produces zeroed stats with 24 hour buckets`() {
+    fun `empty list produces zeroed stats`() {
         val stats = aggregateEventStats(emptyList())
         assertEquals(emptyList<AppCount>(), stats.topApps)
-        assertEquals(24, stats.byHour.size)
         assertEquals(0, stats.priorityCounts.total)
     }
 
@@ -54,15 +53,6 @@ class EventStatsTest {
         )
         val stats = aggregateEventStats(items, topAppsLimit = 2)
         assertEquals(listOf(AppCount("a", 3), AppCount("b", 2)), stats.topApps)
-    }
-
-    @Test
-    fun `hour buckets count notifications posted in that hour regardless of day`() {
-        val items = listOf(item("a", 9, Priority.LOW), item("b", 9, Priority.IMPORTANT), item("a", 23, Priority.CRITICAL))
-        val stats = aggregateEventStats(items)
-        assertEquals(2, stats.byHour[9].count)
-        assertEquals(1, stats.byHour[23].count)
-        assertEquals(0, stats.byHour[0].count)
     }
 
     @Test
