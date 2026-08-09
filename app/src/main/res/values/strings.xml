@@ -39,7 +39,7 @@
     <string name="settings_autostart_title">Autostart on boot</string>
     <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
-    <string name="settings_critical_apps_title">Clock, calendar &amp; SMS</string>
+    <string name="settings_critical_apps_title">Clock, calendar, phone &amp; SMS</string>
     <string name="settings_critical_apps_description">If enabled, notifications from these apps go to Critical</string>
 
     <string name="settings_allowlist_title">Allowlisted apps</string>
