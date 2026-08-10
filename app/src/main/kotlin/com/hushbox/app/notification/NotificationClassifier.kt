@@ -97,10 +97,20 @@ object NotificationClassifier {
     }
 
     /**
-     * Вес классификатора (вероятность "важно" по [OnlineLogisticRegression]) — в отличие от
-     * [classify], всегда считается по модели, независимо от жёстких оверрайдов (ручная коррекция,
-     * pinned, sensitive keyword, isCriticalPackage). Используется, когда нужно именно число, а не
-     * итоговый Priority — например, для отображения "веса" на экране отладки.
+     * Вес классификатора (вероятность "важно") — в отличие от [classify], всегда считается по
+     * модели, независимо от жёстких оверрайдов (ручная коррекция, pinned, sensitive keyword,
+     * isCriticalPackage). Используется, когда нужно именно число, а не итоговый Priority —
+     * например, для отображения "веса" на экране отладки.
+     *
+     * Это блендинг двух источников, а не чистый выход [OnlineLogisticRegression]:
+     * [AffinitySmoothing.smoothedScore] — Bayesian-постериор (Beta(1,1)) по реальным opens/dismissals
+     * именно этой пары приложение+канал — и `globalModelScore`, обученная на всех парах сразу
+     * логрегрессия по declared channel importance/category (см. [NotificationFeatureVector]).
+     * Вес блендинга — та же [AffinitySmoothing.confidence], что уже используется внутри
+     * [NotificationFeatureVector.from] для гашения деклараций: при confidence=0 (свежая пара) это
+     * ровно текущая модель, а по мере накопления реальных событий предсказание всё сильнее
+     * определяется тем, что пользователь реально делает с этим приложением+каналом, а не тем, что
+     * оно продекларировало о своей важности/категории.
      */
     fun score(
         features: NotificationFeatureEntity,
@@ -109,7 +119,10 @@ object NotificationClassifier {
         dismissals: Double = 0.0,
     ): Double {
         val vector = NotificationFeatureVector.from(features, opens, dismissals)
-        return OnlineLogisticRegression.predict(vector, weights)
+        val globalModelScore = OnlineLogisticRegression.predict(vector, weights)
+        val confidence = AffinitySmoothing.confidence(opens, dismissals)
+        val posteriorScore = AffinitySmoothing.smoothedScore(opens, dismissals)
+        return posteriorScore * confidence + globalModelScore * (1 - confidence)
     }
 
     /**

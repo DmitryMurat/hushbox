@@ -233,6 +233,48 @@ class NotificationClassifierTest {
         )
     }
 
+    @Test
+    fun `high confidence real affinity overrides a positive category prior the global model would still trust`() {
+        // PRODUCTIVITY имеет положительный categoryPrior — по чистой глобальной модели такое
+        // приложение тянет к IMPORTANT почти независимо от channel importance. Но если у этой
+        // конкретной пары приложение+канал уже 30 dismissals против 2 opens (confidence далеко за
+        // порог), Bayesian-постериор по реальному поведению должен перевесить декларацию/категорию.
+        val features = feature(channelImportance = null, appCategory = ApplicationInfo.CATEGORY_PRODUCTIVITY)
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, dismissals = 0.0),
+        )
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(features, defaultWeights, opens = 2.0, dismissals = 30.0),
+        )
+    }
+
+    @Test
+    fun `score blends posterior and global model, matching pure global model at zero confidence`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        val vector = NotificationFeatureVector.from(features, opens = 0.0, dismissals = 0.0)
+        val expectedGlobalScore = OnlineLogisticRegression.predict(vector, defaultWeights)
+
+        assertEquals(
+            expectedGlobalScore,
+            NotificationClassifier.score(features, defaultWeights, opens = 0.0, dismissals = 0.0),
+            1e-9,
+        )
+    }
+
+    @Test
+    fun `score converges toward the raw affinity ratio as confidence grows`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        // 100 opens против 0 dismissals — confidence практически 1, посчитанный скор должен быть
+        // очень близко к постериору (~0.99), а не к тому, что дала бы одна глобальная модель.
+        val score = NotificationClassifier.score(features, defaultWeights, opens = 100.0, dismissals = 0.0)
+        val posterior = AffinitySmoothing.smoothedScore(opens = 100.0, dismissals = 0.0)
+
+        assertEquals(posterior, score, 0.02)
+    }
+
     private fun classify(
         appCategory: Int? = null,
         channelImportance: Int? = null,
