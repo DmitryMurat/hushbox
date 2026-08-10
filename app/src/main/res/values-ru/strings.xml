@@ -49,7 +49,7 @@
     <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки телефона</string>
 
     <string name="settings_critical_apps_title">Часы, календарь, телефон, смс</string>
-    <string name="settings_critical_apps_description">Если включено, уведомления от этих приложений попадают в «Критичное»</string>
+    <string name="settings_critical_apps_description">Если включено, уведомления от этих приложений попадают в «Критичные»</string>
 
     <string name="settings_allowlist_title">Приложения из белого списка</string>
     <string name="settings_allowlist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
