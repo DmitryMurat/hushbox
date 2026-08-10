@@ -111,4 +111,31 @@ class ClassifierFeedbackUseCaseTest {
         assertNotEquals(before.wBias, after.wBias, 0.0)
         assertEquals(2_000L, after.updatedAt)
     }
+
+    @Test
+    fun `updateWeights false updates affinity but leaves classifier weights untouched`() = runTest {
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = null,
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+        val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
+
+        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(before, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
+    }
+
+    @Test
+    fun `magnitude is forwarded to the affinity increment`() = runTest {
+        useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000, magnitude = 0.3)
+
+        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
+    }
 }

@@ -178,4 +178,50 @@ class AppAffinityDaoTest {
 
         assertNull(dao.find("com.example.app", "messages"))
     }
+
+    @Test
+    fun `incrementOpen with a custom magnitude adds a fractional amount instead of a full event`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000, magnitude = 0.3)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0.3, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `incrementDismiss with a custom magnitude adds a fractional amount instead of a full event`() = runTest {
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000, magnitude = 0.3)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        assertEquals(0.3, stored?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `decrementOpen with a custom magnitude subtracts a fractional amount instead of a full event`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+
+        dao.decrementOpen("com.example.app", "messages", timestamp = 2_000, magnitude = 0.3)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0.7, stored?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `decrementDismiss with a custom magnitude subtracts a fractional amount instead of a full event`() = runTest {
+        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
+
+        dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000, magnitude = 0.3)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(0.7, stored?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `omitting magnitude still behaves like a full 1_0 event`() = runTest {
+        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+
+        val stored = dao.find("com.example.app", "messages")
+        assertEquals(1.0, stored?.opens ?: -1.0, 0.0001)
+    }
 }

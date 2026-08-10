@@ -22,11 +22,13 @@ interface AppAffinityDao {
     @Query("DELETE FROM app_affinity")
     suspend fun deleteAll()
 
+    /** [magnitude] — величина инкремента, по умолчанию полноценное событие (`1.0`). Используется
+     *  меньшим значением для слабых implicit-сигналов (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]). */
     @Transaction
-    suspend fun incrementOpen(packageName: String, channelId: String, timestamp: Long) {
+    suspend fun incrementOpen(packageName: String, channelId: String, timestamp: Long, magnitude: Double = 1.0) {
         val current = find(packageName, channelId)
         val factor = current?.let { AffinityDecay.factor(it.updatedAt, timestamp) } ?: 1.0
-        val opens = (current?.opens ?: 0.0) * factor + 1.0
+        val opens = (current?.opens ?: 0.0) * factor + magnitude
         val dismissals = (current?.dismissals ?: 0.0) * factor
         upsert(
             AppAffinityEntity(
@@ -41,11 +43,11 @@ interface AppAffinityDao {
     }
 
     @Transaction
-    suspend fun incrementDismiss(packageName: String, channelId: String, timestamp: Long) {
+    suspend fun incrementDismiss(packageName: String, channelId: String, timestamp: Long, magnitude: Double = 1.0) {
         val current = find(packageName, channelId)
         val factor = current?.let { AffinityDecay.factor(it.updatedAt, timestamp) } ?: 1.0
         val opens = (current?.opens ?: 0.0) * factor
-        val dismissals = (current?.dismissals ?: 0.0) * factor + 1.0
+        val dismissals = (current?.dismissals ?: 0.0) * factor + magnitude
         upsert(
             AppAffinityEntity(
                 packageName = packageName,
@@ -62,9 +64,9 @@ interface AppAffinityDao {
      *  когда пользователь отменяет эту коррекцию ([revertCorrection]). Не уходит в минус, если записи
      *  уже нет или она обнулена другим путём. */
     @Transaction
-    suspend fun decrementOpen(packageName: String, channelId: String, timestamp: Long) {
+    suspend fun decrementOpen(packageName: String, channelId: String, timestamp: Long, magnitude: Double = 1.0) {
         val current = find(packageName, channelId) ?: return
-        val opens = (current.opens - 1.0).coerceAtLeast(0.0)
+        val opens = (current.opens - magnitude).coerceAtLeast(0.0)
         val dismissals = current.dismissals
         val total = opens + dismissals
         upsert(
@@ -79,9 +81,9 @@ interface AppAffinityDao {
     /** Компенсирует [incrementDismiss], сделанный при ручном переносе в "обычное" (см. [correctPriority]),
      *  когда пользователь отменяет эту коррекцию ([revertCorrection]). */
     @Transaction
-    suspend fun decrementDismiss(packageName: String, channelId: String, timestamp: Long) {
+    suspend fun decrementDismiss(packageName: String, channelId: String, timestamp: Long, magnitude: Double = 1.0) {
         val current = find(packageName, channelId) ?: return
-        val dismissals = (current.dismissals - 1.0).coerceAtLeast(0.0)
+        val dismissals = (current.dismissals - magnitude).coerceAtLeast(0.0)
         val opens = current.opens
         val total = opens + dismissals
         upsert(

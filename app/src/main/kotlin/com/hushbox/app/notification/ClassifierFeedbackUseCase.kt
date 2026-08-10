@@ -18,6 +18,13 @@ import javax.inject.Singleton
  * "скрыто/дизмисс"), `sgdLabel` — целевую метку для шага SGD. Для реальных open/dismiss и для
  * ручной коррекции они совпадают; для отмены коррекции ([revert] = true) — противоположны, так
  * как отмена компенсирует именно то действие, что применила коррекция, обратным шагом SGD.
+ *
+ * `magnitude` — величина инкремента affinity (по умолчанию `1.0`, полноценное событие); меньшие
+ * значения — для слабых implicit-сигналов (например, прочтение уже отфильтрованного уведомления
+ * внутри приложения, см. [com.hushbox.app.data.repository.NotificationRepositoryImpl.markReadWithFeedback]).
+ * `updateWeights = false` пропускает шаг SGD на общих весах — так слабый и неоднозначный сигнал
+ * двигает только affinity именно этой пары приложение+канал, не влияя на классификацию остальных
+ * приложений через общую модель.
  */
 @Singleton
 class ClassifierFeedbackUseCase @Inject constructor(
@@ -31,16 +38,18 @@ class ClassifierFeedbackUseCase @Inject constructor(
         sgdLabel: Int,
         timestamp: Long,
         revert: Boolean = false,
+        magnitude: Double = 1.0,
+        updateWeights: Boolean = true,
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         when {
-            !revert && affinityLabel == 1 -> appAffinityDao.incrementOpen(packageName, channelId, timestamp)
-            !revert -> appAffinityDao.incrementDismiss(packageName, channelId, timestamp)
-            affinityLabel == 1 -> appAffinityDao.decrementOpen(packageName, channelId, timestamp)
-            else -> appAffinityDao.decrementDismiss(packageName, channelId, timestamp)
+            !revert && affinityLabel == 1 -> appAffinityDao.incrementOpen(packageName, channelId, timestamp, magnitude)
+            !revert -> appAffinityDao.incrementDismiss(packageName, channelId, timestamp, magnitude)
+            affinityLabel == 1 -> appAffinityDao.decrementOpen(packageName, channelId, timestamp, magnitude)
+            else -> appAffinityDao.decrementDismiss(packageName, channelId, timestamp, magnitude)
         }
 
-        if (features == null) return
+        if (!updateWeights || features == null) return
         val affinity = appAffinityDao.find(packageName, channelId)
         val vector = NotificationFeatureVector.from(features, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0)
         val weights = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
