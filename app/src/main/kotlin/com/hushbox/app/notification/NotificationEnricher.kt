@@ -50,11 +50,11 @@ class NotificationEnricher @Inject constructor(
      * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel. */
     val enrichmentContext: Flow<EnrichmentContext> = combine(
         repository.observeAffinities(),
-        repository.observeEvents(),
+        repository.observeLastReasons(),
         criticalPackageRepository.observeCriticalPackages(),
         appRuleRepository.observeRules(),
         processingStateStore.allowlistProcessingEnabled,
-    ) { affinities, events, criticalPackages, rules, allowlistProcessingEnabled ->
+    ) { affinities, lastReasons, criticalPackages, rules, allowlistProcessingEnabled ->
         // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
         // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
         // отбрасывается целиком, как будто его не было.
@@ -65,10 +65,7 @@ class NotificationEnricher @Inject constructor(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
-            lastReasonByNotificationId = events
-                .filter { it.reasonCode != null }
-                .groupBy { it.notificationId }
-                .mapValues { (_, events) -> events.maxBy { it.timestamp }.reasonCode },
+            lastReasonByNotificationId = lastReasons.associate { it.notificationId to it.reasonCode },
             allChannelsRulePriority = gatedRules
                 .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
                 .associate { (rule, priority) -> rule.packageName to priority },

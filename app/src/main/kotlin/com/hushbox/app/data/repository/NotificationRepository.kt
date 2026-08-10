@@ -7,6 +7,7 @@ import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -41,8 +42,9 @@ interface NotificationRepository {
     /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна. */
     suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null)
 
-    /** Все события — источник для отображения системной причины удаления на экране отладки. */
-    fun observeEvents(): Flow<List<NotificationEventEntity>>
+    /** Последний removal-reason на уведомление — источник для отображения системной причины
+     * удаления на экране отладки (см. [com.hushbox.app.data.local.NotificationEventDao.observeLastReasonByNotificationId]). */
+    fun observeLastReasons(): Flow<List<LastReasonRow>>
 
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
@@ -135,7 +137,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun recordEvent(event: NotificationEventEntity) = notificationEventDao.insert(event)
 
-    override fun observeEvents(): Flow<List<NotificationEventEntity>> = notificationEventDao.observeAll()
+    override fun observeLastReasons(): Flow<List<LastReasonRow>> = notificationEventDao.observeLastReasonByNotificationId()
 
     override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?) {
         val notificationId = notificationDao.findIdByKey(notificationKey) ?: return
