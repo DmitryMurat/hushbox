@@ -7,7 +7,11 @@ import com.hushbox.app.notification.Priority
 
 @Entity(
     tableName = "notifications",
-    indices = [Index(value = ["notificationKey"])],
+    indices = [
+        Index(value = ["notificationKey"]),
+        Index(value = ["postedAt"]),
+        Index(value = ["packageName", "postedAt"]),
+    ],
 )
 data class NotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

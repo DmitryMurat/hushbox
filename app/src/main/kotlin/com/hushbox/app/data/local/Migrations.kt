@@ -206,6 +206,23 @@ object Migrations {
         }
     }
 
+    /**
+     * Индексы под уже существующие горячие запросы к `notifications`: `postedAt` — под
+     * `ORDER BY postedAt` в [NotificationDao.observeAll]/[NotificationDao.pagingSource] (раньше
+     * шёл full table scan + сортировка без индекса), составной `(packageName, postedAt)` — под
+     * фильтр по пакету в [NotificationDao.pagingSource] и под
+     * [NotificationDao.findRecentDuplicateByContent], который дергается на каждое входящее
+     * уведомление из [com.hushbox.app.notification.HushboxNotificationListenerService].
+     */
+    val MIGRATION_14_15: Migration = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_notifications_postedAt ON notifications(postedAt)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_notifications_packageName_postedAt ON notifications(packageName, postedAt)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -218,6 +235,7 @@ object Migrations {
         MIGRATION_11_12,
         MIGRATION_12_13,
         MIGRATION_13_14,
+        MIGRATION_14_15,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

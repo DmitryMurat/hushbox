@@ -202,6 +202,42 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 14 to 15 adds postedAt and packageName+postedAt indices without losing data`() {
+        val dbV14 = helper.createDatabase(TEST_DB, 14)
+        dbV14.execSQL(
+            """
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0)
+            """.trimIndent(),
+        )
+        dbV14.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 15, true, *Migrations.ALL)
+
+        val indexNames = mutableListOf<String>()
+        val indexCursor = db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'notifications'")
+        try {
+            while (indexCursor.moveToNext()) {
+                indexNames.add(indexCursor.getString(0))
+            }
+        } finally {
+            indexCursor.close()
+        }
+        org.junit.Assert.assertTrue(indexNames.contains("index_notifications_postedAt"))
+        org.junit.Assert.assertTrue(indexNames.contains("index_notifications_packageName_postedAt"))
+
+        val cursor = db.query("SELECT packageName, title, text FROM notifications WHERE notificationKey = 'key-1'")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("com.example.app", cursor.getString(0))
+            org.junit.Assert.assertEquals("Title", cursor.getString(1))
+            org.junit.Assert.assertEquals("Text", cursor.getString(2))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
