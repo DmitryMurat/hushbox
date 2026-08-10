@@ -69,13 +69,14 @@ private fun emptyStateText(showAll: Boolean): String =
 
 /**
  * Реальный экран вкладки — в отличие от debug-экрана ([NotificationListScreen], который
- * остаётся отдельно для разработки Фаз 5-6), показывает только отфильтрованные по приоритету
- * уведомления в виде карточек. По умолчанию виден только непрочитанное ([showAll] = false) —
- * полный список, включая прочитанные, открывается переключателем в MainScreen.
+ * остаётся отдельно для разработки Фаз 5-6), показывает уведомления в виде карточек. [items] —
+ * уже отфильтрованный по приоритету и прочитанности список (см. [HomeTabsScreen], который считает
+ * фильтрацию/группировку один раз на все вкладки, а не заново в каждой). По умолчанию виден
+ * только непрочитанное ([showAll] = false) — полный список, включая прочитанные, открывается
+ * переключателем в MainScreen.
  */
 @Composable
 fun TabNotificationScreen(
-    priority: Priority,
     items: List<NotificationListItem>,
     showAll: Boolean,
     modifier: Modifier = Modifier,
@@ -85,9 +86,8 @@ fun TabNotificationScreen(
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
-    val filtered = items.filter { it.priority == priority && (showAll || !it.notification.isRead) }
     NotificationCardList(
-        cards = filtered,
+        cards = items,
         emptyStateText = emptyStateText(showAll),
         modifier = modifier,
         onCardClick = onCardClick,

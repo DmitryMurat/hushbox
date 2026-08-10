@@ -23,6 +23,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,18 @@ private val TABS = listOf(
     MainTab(Priority.LOW, R.string.tab_low, Icons.Filled.Archive),
     MainTab(Priority.SYSTEM, R.string.tab_system, Icons.Filled.Shield),
 )
+
+/**
+ * Фильтрация по прочитанности + группировка по приоритету для всех вкладок сразу — вынесено из
+ * [HomeTabsScreen] отдельной функцией, чтобы посчитать это один раз на composition (см. её
+ * `derivedStateOf`), а не заново в каждой из вкладок [TabNotificationScreen] при каждой
+ * рекомпозиции.
+ */
+internal fun groupNotificationsByPriority(
+    notifications: List<NotificationListItem>,
+    showAll: Boolean,
+): Map<Priority, List<NotificationListItem>> =
+    notifications.filter { showAll || !it.notification.isRead }.groupBy { it.priority }
 
 /**
  * Экран «Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.MAIN]): 4 вкладки,
@@ -84,6 +97,13 @@ fun HomeTabsScreen(
     // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
     var showAll by remember { mutableStateOf(false) }
     val notifications by viewModel.notifications.collectAsState()
+    // Считаем фильтрацию по приоритету/прочитанности один раз на все 4 вкладки, а не заново в
+    // каждой из них при каждой рекомпозиции (HorizontalPager с beyondViewportPageCount = 1 держит
+    // 3 страницы скомпонованными одновременно) — derivedStateOf кеширует результат, пока не
+    // изменится notifications или showAll.
+    val notificationsByPriority by remember {
+        derivedStateOf { groupNotificationsByPriority(notifications, showAll) }
+    }
 
     Scaffold(
         topBar = {
@@ -132,8 +152,7 @@ fun HomeTabsScreen(
                 .fillMaxSize(),
         ) { page ->
             TabNotificationScreen(
-                priority = TABS[page].priority,
-                items = notifications,
+                items = notificationsByPriority[TABS[page].priority] ?: emptyList(),
                 showAll = showAll,
                 onCardClick = { item -> viewModel.markRead(item) },
                 onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
