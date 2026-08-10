@@ -31,7 +31,7 @@ import javax.inject.Singleton
 internal const val STATUS_NOTIFICATION_ID = 1
 
 /** Жирная точка по центру строки — префикс к заголовку статус-уведомления, пока есть непрочитанные "Скрытые". */
-private const val UNREAD_TITLE_MARKER = "•"
+private const val UNREAD_TITLE_MARKER = "●"
 
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
