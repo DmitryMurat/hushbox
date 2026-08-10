@@ -132,6 +132,76 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `upsert collapses a percentage progress update into the existing row`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", title = "App Market", text = "45%", postedAt = 1_000))
+        val secondId = dao.upsert(sampleNotification(key = "key-1", title = "App Market", text = "46%", postedAt = 1_500))
+
+        assertEquals(firstId, secondId)
+        val stored = dao.observeAll().first().single()
+        assertEquals("46%", stored.text)
+        assertEquals(1_500L, stored.postedAt)
+    }
+
+    @Test
+    fun `upsert collapses a byte counter update into the existing row`() = runTest {
+        val firstId = dao.upsert(
+            sampleNotification(key = "key-1", title = "Wi-Fi Tethering", text = "870 KB", postedAt = 1_000),
+        )
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-1", title = "Wi-Fi Tethering", text = "874 KB", postedAt = 1_000 + 59_000),
+        )
+
+        assertEquals(firstId, secondId)
+        val stored = dao.observeAll().first().single()
+        assertEquals("874 KB", stored.text)
+    }
+
+    @Test
+    fun `upsert does not collapse a numeric-only update outside the window`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", title = "App Market", text = "45%", postedAt = 1_000))
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-1", title = "App Market", text = "46%", postedAt = 1_000 + 60_001),
+        )
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `upsert does not collapse when the text is purely numeric`() = runTest {
+        val firstId = dao.upsert(sampleNotification(key = "key-1", title = "New message", text = "123456", postedAt = 1_000))
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-1", title = "New message", text = "789012", postedAt = 1_500),
+        )
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `upsert does not collapse when more than digits change`() = runTest {
+        val firstId = dao.upsert(
+            sampleNotification(key = "key-1", title = "1 device is connected to your mobile data hotspot.", text = "Mobile data used: 607 kB", postedAt = 1_000),
+        )
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-1", title = "2 devices are connected to your mobile data hotspot.", text = "Mobile data used: 609 kB", postedAt = 1_500),
+        )
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `upsert leaves isRead untouched when collapsing a numeric-only update`() = runTest {
+        val id = dao.insert(sampleNotification(key = "key-1", title = "App Market", text = "45%").copy(isRead = true))
+
+        dao.upsert(sampleNotification(key = "key-1", title = "App Market", text = "46%", postedAt = 1_500))
+
+        val stored = dao.observeAll().first().single { it.id == id }
+        assertEquals(true, stored.isRead)
+    }
+
+    @Test
     fun `observeAll orders by postedAt descending`() = runTest {
         dao.upsert(sampleNotification(key = "key-old", title = "Old title", postedAt = 1_000))
         dao.upsert(sampleNotification(key = "key-new", title = "New title", postedAt = 5_000))

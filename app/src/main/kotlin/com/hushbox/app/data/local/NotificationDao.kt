@@ -9,12 +9,38 @@ import androidx.room.Transaction
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 
-data class NotificationContent(val title: String?, val text: String?)
+data class NotificationContent(val title: String?, val text: String?, val postedAt: Long)
 
 /** Насколько близко по времени два поста с одинаковым содержимым, но разным notificationKey,
  * ещё считаются одним и тем же уведомлением (см. [NotificationDao.upsert]), а не совпадением
  * текста двух разных сообщений. */
 private const val DUPLICATE_CONTENT_WINDOW_MS = 15_000L
+
+/** Насколько близко по времени два поста с одним notificationKey и отличиями только в цифрах
+ * (проценты, байты, счётчики устройств) считаются одним и тем же техническим обновлением, а не
+ * новым сообщением (см. [isNumericOnlyChange] и [NotificationDao.upsert]). */
+private const val NUMERIC_UPDATE_WINDOW_MS = 60_000L
+
+private val DIGITS_REGEX = Regex("\\d+")
+
+/** "45%" -> "#%", "870 KB" -> "# KB" — схлопывает числовые прогоны в один маркер, чтобы сравнивать
+ * текст без учёта конкретных цифр. */
+private fun normalizeNumbers(s: String?): String? = s?.let { DIGITS_REGEX.replace(it, "#") }
+
+/** Значимый ли остаток строки после полного удаления цифр — защита от схлопывания содержимого,
+ * которое целиком состоит из чисел (например, два разных одноразовых кода одного контакта:
+ * "123456" -> "789012" не должны считаться "тем же прогрессом"). */
+private fun hasSignificantNonDigitContent(s: String?): Boolean =
+    s != null && DIGITS_REGEX.replace(s, "").isNotBlank()
+
+/**
+ * true, если два значения одного поля — либо точное совпадение, либо отличаются только цифрами,
+ * и после их удаления в новом значении остаётся значимый (непустой) текст.
+ */
+private fun isNumericOnlyChange(existing: String?, updated: String?): Boolean {
+    if (existing == updated) return true
+    return normalizeNumbers(existing) == normalizeNumbers(updated) && hasSignificantNonDigitContent(updated)
+}
 
 @Dao
 interface NotificationDao {
@@ -28,7 +54,7 @@ interface NotificationDao {
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     suspend fun findIdByKey(key: String): Long?
 
-    @Query("SELECT title, text FROM notifications WHERE id = :id LIMIT 1")
+    @Query("SELECT title, text, postedAt FROM notifications WHERE id = :id LIMIT 1")
     suspend fun findContentById(id: Long): NotificationContent?
 
     @Query("SELECT packageName FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
@@ -55,13 +81,22 @@ interface NotificationDao {
     @Query("UPDATE notifications SET postedAt = :postedAt WHERE id = :id")
     suspend fun updatePostedAt(id: Long, postedAt: Long)
 
+    @Query("UPDATE notifications SET title = :title, text = :text, postedAt = :postedAt WHERE id = :id")
+    suspend fun updateContent(id: Long, title: String?, text: String?, postedAt: Long)
+
     /**
      * Вставляет новое уведомление, либо, если по [NotificationEntity.notificationKey] уже есть
      * самая свежая строка с точно таким же заголовком/текстом, обновляет у неё только `postedAt` —
      * это повторная отправка того же самого уведомления (прогресс-бар, счётчик и т.п.), и `isRead`
      * трогать не нужно, иначе такое уведомление никогда не помечается прочитанным.
      *
-     * Если же текст/заголовок отличаются — это новое сообщение в том же чате (Android даёт ему
+     * Если заголовок/текст отличаются, но только цифрами (см. [isNumericOnlyChange]) и это
+     * произошло в пределах [NUMERIC_UPDATE_WINDOW_MS] — это техническое обновление одного и того
+     * же уведомления (проценты загрузки, счётчик байт, число подключённых устройств и т.п.), и
+     * строку тоже обновляем на месте, но уже с новым содержимым, чтобы в списке было видно
+     * финальное значение, а не десятки промежуточных.
+     *
+     * Если же отличия не сводятся к цифрам — это новое сообщение в том же чате (Android даёт ему
      * тот же notificationKey, потому что приложение обновляет одно и то же системное
      * уведомление), и его нужно вставить отдельной строкой, а не затереть предыдущее: иначе
      * пользователь теряет предыдущие сообщения из истории.
@@ -75,9 +110,19 @@ interface NotificationDao {
         val existingId = findIdByKey(entity.notificationKey)
         if (existingId != null) {
             val existingContent = findContentById(existingId)
-            if (existingContent != null && existingContent.title == entity.title && existingContent.text == entity.text) {
-                updatePostedAt(existingId, entity.postedAt)
-                return existingId
+            if (existingContent != null) {
+                if (existingContent.title == entity.title && existingContent.text == entity.text) {
+                    updatePostedAt(existingId, entity.postedAt)
+                    return existingId
+                }
+                val withinWindow = entity.postedAt - existingContent.postedAt in 0..NUMERIC_UPDATE_WINDOW_MS
+                if (withinWindow &&
+                    isNumericOnlyChange(existingContent.title, entity.title) &&
+                    isNumericOnlyChange(existingContent.text, entity.text)
+                ) {
+                    updateContent(existingId, entity.title, entity.text, entity.postedAt)
+                    return existingId
+                }
             }
         }
         val duplicateId = findRecentDuplicateByContent(
