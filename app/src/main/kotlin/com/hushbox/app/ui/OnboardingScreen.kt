@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -62,7 +65,11 @@ fun OnboardingScreen(
     }
 
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars),
+        ) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f),
@@ -160,12 +167,20 @@ private fun OnboardingPageScaffold(
         modifier = Modifier
             .fillMaxSize()
             .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment = Alignment.Start,
     ) {
-        Text(text = title, style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = body, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(24.dp))
         content()
     }
@@ -175,7 +190,7 @@ private fun OnboardingPageScaffold(
 private fun WelcomePage() {
     OnboardingPageScaffold(
         title = stringResource(R.string.onboarding_welcome_title),
-        body = stringResource(R.string.onboarding_welcome_body),
+        body = stringResource(R.string.onboarding_welcome_body, stringResource(R.string.app_name)),
     )
 }
 
@@ -186,7 +201,7 @@ private fun NotificationAccessPage(isGranted: Boolean, onRequestAccess: () -> Un
         body = if (isGranted) {
             stringResource(R.string.permission_granted_text)
         } else {
-            stringResource(R.string.permission_rationale_text)
+            stringResource(R.string.onboarding_notification_access_body)
         },
     ) {
         if (!isGranted) {
@@ -217,9 +232,10 @@ private fun PostNotificationsPage(isGranted: Boolean, onRequestPermission: () ->
 
 @Composable
 private fun BatteryOptimizationPage(onOpenSettings: () -> Unit) {
+    val appName = stringResource(R.string.app_name)
     OnboardingPageScaffold(
         title = stringResource(R.string.onboarding_battery_title),
-        body = stringResource(R.string.onboarding_battery_body) + manufacturerHint(),
+        body = stringResource(R.string.onboarding_battery_body, appName) + manufacturerHint(appName),
     ) {
         Button(onClick = onOpenSettings) {
             Text(stringResource(R.string.action_open_battery_settings))
@@ -228,7 +244,7 @@ private fun BatteryOptimizationPage(onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun manufacturerHint(): String {
+private fun manufacturerHint(appName: String): String {
     val manufacturer = Build.MANUFACTURER.lowercase()
     val resId = when {
         "xiaomi" in manufacturer -> R.string.onboarding_battery_hint_xiaomi
@@ -236,13 +252,13 @@ private fun manufacturerHint(): String {
         "huawei" in manufacturer || "honor" in manufacturer -> R.string.onboarding_battery_hint_huawei
         else -> null
     } ?: return ""
-    return "\n\n" + stringResource(resId)
+    return "\n\n" + stringResource(resId, appName)
 }
 
 @Composable
 private fun DonePage() {
     OnboardingPageScaffold(
         title = stringResource(R.string.onboarding_done_title),
-        body = stringResource(R.string.onboarding_done_body),
+        body = stringResource(R.string.onboarding_done_body, stringResource(R.string.app_name)),
     )
 }

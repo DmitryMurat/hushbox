@@ -16,10 +16,20 @@ private const val KEY_LAST_UPDATE_TIME = "last_update_time"
  * сессии, чтобы после каждой пересборки заново проходить весь флоу онбординга. Вместе с флагом
  * онбординга сбрасывается и processing_enabled — так же, как реальный первый запуск, где
  * пользователь ещё не подтвердил обработку уведомлений; экран онбординга (см.
- * MainActivity.onFinished) сам включает его обратно по завершении флоу. Реальные системные
- * разрешения (доступ к уведомлениям, POST_NOTIFICATIONS) этим не отзываются — приложение не может
- * само их отозвать, так что шаги онбординга для уже выданных доступов просто сразу покажут
- * состояние "выдано". Удалить перед релизом, когда онбординг обкатан.
+ * MainActivity.onFinished) сам включает его обратно по завершении флоу.
+ *
+ * Доступ к уведомлениям (NotificationListenerService) и POST_NOTIFICATIONS этим НЕ отзываются —
+ * это принципиально невозможно сделать из кода самого приложения: список разрешённых слушателей
+ * (Settings.Secure.ENABLED_NOTIFICATION_LISTENERS) доступен на запись только системе/shell, а не
+ * обычному приложению — это осознанная граница безопасности Android, а не недоработка. Toggle
+ * компонента сервиса (disable → enable) лишь форсирует rebind, но не убирает пакет из этого
+ * списка, поэтому такой трюк не подходит. Единственный способ сбросить оба доступа при отладке —
+ * shell-команда с хоста перед/после переустановки:
+ *   adb shell cmd notification disallow_listener com.hushbox.app/.notification.HushboxNotificationListenerService
+ *   adb shell pm revoke com.hushbox.app android.permission.POST_NOTIFICATIONS
+ * Их нужно гонять отдельно от установки apk, руками или скриптом на компьютере разработчика.
+ *
+ * Удалить перед релизом, когда онбординг обкатан.
  */
 fun resetOnboardingOnEachDebugInstall(context: Context, processingStateStore: ProcessingStateStore) {
     if (!BuildConfig.DEBUG) return

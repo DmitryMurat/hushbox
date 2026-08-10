@@ -129,25 +129,26 @@
     <string name="action_open_app">Открыть приложение</string>
 
     <!-- Разрешения -->
-    <string name="permission_granted_text">Доступ к уведомлениям выдан. Hushbox фильтрует уведомления в фоне.</string>
+    <string name="permission_granted_text">Доступ к уведомлениям выдан. Теперь мы можем фильтровать уведомления в фоне.</string>
     <string name="permission_rationale_text">Hushbox нужен доступ к уведомлениям, чтобы сортировать их по важности. Мы не отправляем содержимое уведомлений на серверы — вся обработка происходит на устройстве.</string>
     <string name="action_open_access_settings">Открыть настройки доступа</string>
 
     <!-- Онбординг -->
-    <string name="onboarding_welcome_title">Добро пожаловать в Hushbox</string>
-    <string name="onboarding_welcome_body">Hushbox сортирует уведомления по важности прямо на устройстве — ничего не отправляется на серверы. Настроим пару вещей, чтобы всё работало надёжно.</string>
+    <string name="onboarding_welcome_title">Добро пожаловать!</string>
+    <string name="onboarding_welcome_body">Приложение «%1$s» сортирует уведомления по важности, отделяя действительно нужное от шума. Дальше — несколько коротких шагов настройки, чтобы всё работало без сбоев.</string>
     <string name="onboarding_notification_access_title">Доступ к уведомлениям</string>
+    <string name="onboarding_notification_access_body">Android по умолчанию не даёт приложениям видеть содержимое чужих уведомлений — это отдельный системный доступ, который выдаётся один раз в настройках. Приложению нужен именно он, чтобы читать уведомления от всех установленных приложений: без этого сортировать их по важности попросту не из чего — до текста уведомления приложение не доберётся вовсе. Содержимое уведомлений не отправляется на удалённый сервер — вся обработка происходит локально, на самом устройстве.</string>
     <string name="onboarding_post_notifications_title">Сводка в статус-баре</string>
     <string name="onboarding_post_notifications_body">Hushbox показывает постоянное уведомление со сводкой непрочитанного. Разрешите уведомления, чтобы его видеть.</string>
-    <string name="onboarding_post_notifications_granted_body">Уведомления разрешены. Hushbox будет показывать сводку в статус-баре.</string>
+    <string name="onboarding_post_notifications_granted_body">Уведомления разрешены. Приложение будет показывать сводку по скрытым уведомлениям в статус-баре.</string>
     <string name="onboarding_battery_title">Работа в фоне</string>
-    <string name="onboarding_battery_body">Некоторые производители телефонов агрессивно останавливают фоновые приложения ради экономии батареи, из-за чего Hushbox может пропускать уведомления. Исключите Hushbox из оптимизации батареи, чтобы этого избежать.</string>
-    <string name="onboarding_battery_hint_xiaomi">На Xiaomi/Redmi (MIUI): откройте приложение «Безопасность» → Разрешения → Автозапуск и включите его для Hushbox.</string>
-    <string name="onboarding_battery_hint_samsung">На Samsung: откройте Настройки → Приложения → Hushbox → Батарея и выберите «Без ограничений».</string>
-    <string name="onboarding_battery_hint_huawei">На Huawei/Honor: откройте Диспетчер телефона → Запуск приложений, найдите Hushbox, переключите на ручное управление и включите автозапуск и работу в фоне.</string>
+    <string name="onboarding_battery_body">Некоторые производители телефонов агрессивно останавливают фоновые приложения ради экономии батареи, из-за чего «%1$s» может пропускать уведомления. Нажмите кнопку ниже — откроется список приложений с оптимизацией батареи. Найдите в нём Hushbox, откройте его и выберите «Без ограничений» (или отключите оптимизацию батареи для этого приложения).</string>
+    <string name="onboarding_battery_hint_xiaomi">На Xiaomi/Redmi (MIUI) этого экрана может быть недостаточно: дополнительно откройте приложение «Безопасность» → Разрешения → Автозапуск и включите его для «%1$s».</string>
+    <string name="onboarding_battery_hint_samsung">На Samsung этого экрана может быть недостаточно: дополнительно откройте Настройки → Приложения → «%1$s» → Батарея и выберите «Без ограничений».</string>
+    <string name="onboarding_battery_hint_huawei">На Huawei/Honor этого экрана может быть недостаточно: дополнительно откройте Диспетчер телефона → Запуск приложений, найдите «%1$s», переключите на ручное управление и включите автозапуск и работу в фоне.</string>
     <string name="action_open_battery_settings">Открыть настройки батареи</string>
     <string name="onboarding_done_title">Всё готово</string>
-    <string name="onboarding_done_body">Эти настройки всегда можно изменить в боковом меню приложения. Начнём пользоваться Hushbox.</string>
+    <string name="onboarding_done_body">Эти настройки всегда можно изменить в боковом меню приложения. Начните пользоваться приложением «%1$s».</string>
     <string name="action_next">Далее</string>
     <string name="action_back">Назад</string>
     <string name="action_finish_onboarding">Начать</string>
