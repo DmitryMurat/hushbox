@@ -52,7 +52,7 @@
     <string name="settings_allowlist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
 
     <string name="settings_retention_title">История уведомлений</string>
-    <string name="settings_retention_subtitle">Полученные уведомления будут храниться в течение %1$d дней</string>
+    <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>
     <string name="settings_retention_days">%1$d дней</string>
 
     <string name="settings_clear_data_title">Очистка данных приложения</string>
