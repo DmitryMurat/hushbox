@@ -110,11 +110,13 @@ private fun NotificationRow(item: NotificationListItem) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(text = notification.text ?: stringResource(R.string.notification_no_text), style = MaterialTheme.typography.bodyMedium)
+        val postScoreText = notification.score.format()
+        val currentScoreText = item.currentScore?.format()
         Text(
-            text = if (item.currentScore != null) {
-                stringResource(R.string.debug_score_before_after, notification.score.format(), item.currentScore.format())
+            text = if (currentScoreText != null && currentScoreText != postScoreText) {
+                stringResource(R.string.debug_score_before_after, postScoreText, currentScoreText)
             } else {
-                stringResource(R.string.debug_score_at_post, notification.score.format())
+                stringResource(R.string.debug_score_at_post, postScoreText)
             },
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Normal,
