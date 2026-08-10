@@ -35,52 +35,64 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
         modifier = modifier
             .padding(paddingValues)
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(96.dp)
-                .background(
-                    color = colorResource(R.color.ic_launcher_background),
-                    shape = RoundedCornerShape(24.dp),
-                ),
-            contentAlignment = Alignment.Center,
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = null,
-                modifier = Modifier.size(96.dp),
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .background(
+                        color = colorResource(R.color.ic_launcher_background),
+                        shape = RoundedCornerShape(24.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(96.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.about_title),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.about_body_1),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Justify,
+            )
+            Text(
+                text = stringResource(R.string.about_body_2),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Justify,
+            )
+            Text(
+                text = stringResource(R.string.about_body_3),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Justify,
             )
         }
-        Text(
-            text = stringResource(R.string.about_title),
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.about_body_1),
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Justify,
-        )
-        Text(
-            text = stringResource(R.string.about_body_2),
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Justify,
-        )
-        Text(
-            text = stringResource(R.string.about_body_3),
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Justify,
-        )
-        Button(onClick = onFeedbackClick, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onFeedbackClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+        ) {
             Text(stringResource(R.string.action_feedback))
         }
     }
