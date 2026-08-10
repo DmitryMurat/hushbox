@@ -2,7 +2,6 @@ package com.hushbox.app
 
 import android.app.Application
 import android.content.Context
-import com.hushbox.app.debug.resetOnboardingOnEachDebugInstall
 import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.notification.ensureStatusChannel
 import com.hushbox.app.notification.wrapContextWithAppLocale
@@ -19,7 +18,9 @@ class HushboxApp : Application() {
         super.onCreate()
         ensureStatusChannel(this)
         val entryPoint = AppEntryPoint.resolve(this)
-        resetOnboardingOnEachDebugInstall(this, entryPoint.processingStateStore())
+        // Debug-сброс онбординга на каждой переустановке временно отключён здесь — см.
+        // debug.resetOnboardingOnEachDebugInstall, функция оставлена на будущее, при
+        // необходимости снова отладить онбординг верните вызов.
         entryPoint.statusNotifier().start()
     }
 }
