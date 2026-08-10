@@ -51,6 +51,9 @@
     <string name="settings_allowlist_title">Allowlisted apps</string>
     <string name="settings_allowlist_description">Notifications from allowlisted apps go to "Important" when enabled</string>
 
+    <string name="settings_retention_title">Keep history for</string>
+    <string name="settings_retention_days">%1$d days</string>
+
     <string name="settings_clear_data_title">Clear notification history</string>
     <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>
 

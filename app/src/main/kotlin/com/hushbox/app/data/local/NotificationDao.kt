@@ -108,6 +108,15 @@ interface NotificationDao {
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
 
+    /**
+     * Ретеншн (см. [com.hushbox.app.notification.NotificationRetentionRunner]): удаляет записи
+     * старше горизонта хранения. `notification_features`/`notification_events` этих строк
+     * удаляются автоматически через `ON DELETE CASCADE` (см. соответствующие Entity) — отдельных
+     * запросов на них не нужно.
+     */
+    @Query("DELETE FROM notifications WHERE postedAt < :threshold")
+    suspend fun deleteOlderThan(threshold: Long): Int
+
     @Query("UPDATE notifications SET correctedPriority = :priority, isRead = 1 WHERE id = :id")
     suspend fun updateCorrectedPriority(id: Long, priority: Priority)
 

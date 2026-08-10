@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
+import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
 
 /** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.SETTINGS]). */
 @Composable
@@ -39,9 +40,11 @@ fun SettingsScreen(
     val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
     val allowlistProcessingEnabled by viewModel.allowlistProcessingEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val retentionDays by viewModel.retentionDays.collectAsState()
     val activity = LocalContext.current as? Activity
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showRetentionDialog by remember { mutableStateOf(false) }
 
     ScreenScaffold(title = stringResource(R.string.screen_settings), onMenuClick = onMenuClick) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
@@ -149,6 +152,22 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable { showRetentionDialog = true }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_retention_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.settings_retention_days, retentionDays),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .clickable { showClearDataConfirm = true }
                     .padding(16.dp),
             ) {
@@ -229,6 +248,42 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showRetentionDialog) {
+        AlertDialog(
+            onDismissRequest = { showRetentionDialog = false },
+            title = { Text(stringResource(R.string.settings_retention_title)) },
+            text = {
+                Column {
+                    RETENTION_DAYS_OPTIONS.forEach { days ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showRetentionDialog = false
+                                    if (days != retentionDays) viewModel.setRetentionDays(days)
+                                },
+                        ) {
+                            RadioButton(
+                                selected = retentionDays == days,
+                                onClick = {
+                                    showRetentionDialog = false
+                                    if (days != retentionDays) viewModel.setRetentionDays(days)
+                                },
+                            )
+                            Text(stringResource(R.string.settings_retention_days, days))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRetentionDialog = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

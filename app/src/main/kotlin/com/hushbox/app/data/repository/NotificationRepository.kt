@@ -97,6 +97,13 @@ interface NotificationRepository {
      * закреплённые пользователем приоритеты приложений это ручные правила, а не выученное состояние.
      */
     suspend fun clearAllData()
+
+    /**
+     * Ретеншн (см. [com.hushbox.app.notification.NotificationRetentionRunner]): удаляет
+     * уведомления старше [thresholdMillis] вместе с их признаками/историей событий (каскадно,
+     * см. [com.hushbox.app.data.local.NotificationDao.deleteOlderThan]). Возвращает число удалённых строк.
+     */
+    suspend fun pruneOlderThan(thresholdMillis: Long): Int
 }
 
 @Singleton
@@ -232,4 +239,6 @@ class NotificationRepositoryImpl @Inject constructor(
         appAffinityDao.deleteAll()
         classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
     }
+
+    override suspend fun pruneOlderThan(thresholdMillis: Long): Int = notificationDao.deleteOlderThan(thresholdMillis)
 }

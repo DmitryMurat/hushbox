@@ -22,5 +22,6 @@ class HushboxApp : Application() {
         // debug.resetOnboardingOnEachDebugInstall, функция оставлена на будущее, при
         // необходимости снова отладить онбординг верните вызов.
         entryPoint.statusNotifier().start()
+        entryPoint.retentionRunner().start()
     }
 }

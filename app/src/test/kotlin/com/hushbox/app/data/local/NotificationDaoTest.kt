@@ -152,6 +152,42 @@ class NotificationDaoTest {
         assertEquals(id, dao.findIdByKey("key-1"))
     }
 
+    @Test
+    fun `deleteOlderThan removes only rows posted before the threshold`() = runTest {
+        // postedAt разнесены больше DUPLICATE_CONTENT_WINDOW_MS, иначе upsert смёл бы их в одну строку.
+        dao.upsert(sampleNotification(key = "key-old", postedAt = 1_000))
+        dao.upsert(sampleNotification(key = "key-new", postedAt = 20_000))
+
+        val deleted = dao.deleteOlderThan(threshold = 10_000)
+
+        assertEquals(1, deleted)
+        val remaining = dao.observeAll().first()
+        assertEquals(listOf("key-new"), remaining.map { it.notificationKey })
+    }
+
+    @Test
+    fun `deleteOlderThan cascades to notification_features and notification_events of the deleted rows`() = runTest {
+        val id = dao.upsert(sampleNotification(key = "key-old", postedAt = 1_000))
+        database.notificationFeatureDao().upsert(
+            NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = null,
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 0,
+            ),
+        )
+        database.notificationEventDao().insert(
+            NotificationEventEntity(notificationId = id, eventType = NotificationEventType.POSTED, timestamp = 1_000),
+        )
+
+        dao.deleteOlderThan(threshold = 5_000)
+
+        assertNull(database.notificationFeatureDao().findFor(id))
+        assertEquals(emptyList<NotificationEventEntity>(), database.notificationEventDao().observeFor(id).first())
+    }
+
     private fun sampleNotification(
         key: String,
         title: String? = "Title",

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.RetentionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -17,6 +18,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val processingStateStore: ProcessingStateStore,
+    private val retentionStore: RetentionStore,
     private val repository: NotificationRepository,
     private val statusNotifier: HushboxStatusNotifier,
 ) : ViewModel() {
@@ -55,6 +57,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setAppLanguage(language: String) {
         processingStateStore.setAppLanguage(language)
+    }
+
+    /** Селектор горизонта хранения истории на экране «Настройки» — см. [RetentionStore]. */
+    val retentionDays: StateFlow<Int> = retentionStore.retentionDays
+
+    fun setRetentionDays(days: Int) {
+        retentionStore.setRetentionDays(days)
     }
 
     /**

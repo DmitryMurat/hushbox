@@ -1,6 +1,7 @@
 package com.hushbox.app.di
 
 import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.NotificationRetentionRunner
 import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
@@ -16,6 +17,7 @@ import dagger.hilt.components.SingletonComponent
 interface AppEntryPoint {
     fun statusNotifier(): HushboxStatusNotifier
     fun processingStateStore(): ProcessingStateStore
+    fun retentionRunner(): NotificationRetentionRunner
 
     companion object {
         fun resolve(context: android.content.Context): AppEntryPoint =

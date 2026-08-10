@@ -10,8 +10,10 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.DEFAULT_RETENTION_DAYS
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +35,7 @@ class SettingsViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var retentionStore: RetentionStore
     private lateinit var viewModel: SettingsViewModel
     private lateinit var statusNotifierScope: CoroutineScope
 
@@ -62,7 +65,9 @@ class SettingsViewModelTest {
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
+        retentionStore = RetentionStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
         val statusNotifier = HushboxStatusNotifier(
             context,
@@ -72,7 +77,7 @@ class SettingsViewModelTest {
             processingStateStore,
             statusNotifierScope,
         )
-        viewModel = SettingsViewModel(processingStateStore, repository, statusNotifier)
+        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier)
     }
 
     @After
@@ -99,5 +104,18 @@ class SettingsViewModelTest {
 
         val updated = viewModel.processingEnabled.first { !it }
         assertEquals(false, updated)
+    }
+
+    @Test
+    fun `retentionDays defaults to DEFAULT_RETENTION_DAYS before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(DEFAULT_RETENTION_DAYS, viewModel.retentionDays.first())
+    }
+
+    @Test
+    fun `setRetentionDays updates retentionDays`() = runTest(mainDispatcher) {
+        viewModel.setRetentionDays(7)
+
+        val updated = viewModel.retentionDays.first { it == 7 }
+        assertEquals(7, updated)
     }
 }
