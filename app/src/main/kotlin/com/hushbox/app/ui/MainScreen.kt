@@ -103,7 +103,7 @@ fun MainScreen(
     // тем же паттерном popUpTo, что и navigateFromDrawer.
     LaunchedEffect(launchTarget) {
         val route = launchTarget?.route ?: return@LaunchedEffect
-        if (route != HushboxDestinations.MAIN) {
+        if (route != currentRoute) {
             navController.navigate(route) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
