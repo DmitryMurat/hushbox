@@ -4,12 +4,16 @@ import android.content.pm.ApplicationInfo
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -69,10 +72,9 @@ fun NotificationListScreen(
                     EmptyState(text = stringResource(R.string.debug_no_notifications))
                 }
             } else {
-                LazyColumn(state = listState) {
+                LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
                     items(items = filteredNotifications, key = { item -> item.notification.id }) { item ->
                         NotificationRow(item)
-                        HorizontalDivider()
                     }
                 }
             }
@@ -87,56 +89,66 @@ private fun NotificationRow(item: NotificationListItem) {
         DateFormat.format("dd.MM.yyyy HH:mm:ss", notification.postedAt).toString()
     }
     val context = LocalContext.current
-    Column(modifier = Modifier.padding(16.dp)) {
-        Text(
-            text = "${notification.packageName} · ${item.appCategory.categoryLabel(context)}",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Normal,
-        )
-        Text(
-            text = stringResource(R.string.debug_channel, item.channelId ?: stringResource(R.string.debug_channel_unknown)),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Normal,
-        )
-        Text(
-            text = stringResource(R.string.debug_posted_at, postedAtText),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Normal,
-        )
-        Text(
-            text = notification.title ?: stringResource(R.string.notification_no_title),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(text = notification.text ?: stringResource(R.string.notification_no_text), style = MaterialTheme.typography.bodyMedium)
-        val postScoreText = notification.score.format()
-        val currentScoreText = item.currentScore?.format()
-        Text(
-            text = if (currentScoreText != null && currentScoreText != postScoreText) {
-                stringResource(R.string.debug_score_before_after, postScoreText, currentScoreText)
-            } else {
-                stringResource(R.string.debug_score_at_post, postScoreText)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Normal,
-        )
-        if (item.affinityConfidence != null && item.affinityConfidence > 0.0) {
+    val (iconBitmap, _) = rememberAppIcon(notification.packageName)
+
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                AppIconImage(icon = iconBitmap, size = 40.dp)
+                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(
+                        text = notification.title ?: stringResource(R.string.notification_no_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(text = notification.text ?: stringResource(R.string.notification_no_text), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
             Text(
-                text = stringResource(R.string.debug_confidence, (item.affinityConfidence * 100).toInt()),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Normal,
+                text = stringResource(R.string.debug_package, notification.packageName),
+                style = MaterialTheme.typography.labelMedium,
             )
-        }
-        if (item.removalReasonLabel != null) {
             Text(
-                text = stringResource(R.string.debug_action, item.removalReasonLabel),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Normal,
+                text = stringResource(R.string.debug_category, item.appCategory.categoryLabel(context)),
+                style = MaterialTheme.typography.labelMedium,
             )
-        }
-        item.reasons.forEach { reason ->
-            Text(text = reason, style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = stringResource(R.string.debug_channel, item.channelId ?: stringResource(R.string.debug_channel_unknown)),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.debug_posted_at, postedAtText),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            val postScoreText = notification.score.format()
+            val currentScoreText = item.currentScore?.format()
+            Text(
+                text = if (currentScoreText != null && currentScoreText != postScoreText) {
+                    stringResource(R.string.debug_score_before_after, postScoreText, currentScoreText)
+                } else {
+                    stringResource(R.string.debug_score_at_post, postScoreText)
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (item.affinityConfidence != null && item.affinityConfidence > 0.0) {
+                Text(
+                    text = stringResource(R.string.debug_confidence, (item.affinityConfidence * 100).toInt()),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (item.removalReasonLabel != null) {
+                Text(
+                    text = stringResource(R.string.debug_action, item.removalReasonLabel),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            item.reasons.forEach { reason ->
+                Text(text = reason, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

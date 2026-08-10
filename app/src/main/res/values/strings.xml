@@ -70,6 +70,8 @@
 
     <!-- Debug screen -->
     <string name="debug_no_notifications">No notifications yet</string>
+    <string name="debug_package">app: %1$s</string>
+    <string name="debug_category">category: %1$s</string>
     <string name="debug_posted_at">posted at: %1$s</string>
     <string name="debug_channel">channel: %1$s</string>
     <string name="debug_channel_unknown">unknown</string>

@@ -70,6 +70,8 @@
 
     <!-- Экран отладки -->
     <string name="debug_no_notifications">Уведомления пока отсутствуют</string>
+    <string name="debug_package">приложение: %1$s</string>
+    <string name="debug_category">категория: %1$s</string>
     <string name="debug_posted_at">время появления: %1$s</string>
     <string name="debug_channel">канал: %1$s</string>
     <string name="debug_channel_unknown">неизвестен</string>
