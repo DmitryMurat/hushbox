@@ -64,6 +64,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- Кнопка "Отключить" в сводке статус-бара (HushboxStatusNotifier) — вызывается только
+             через PendingIntent внутри приложения, извне не адресуется. -->
+        <receiver
+            android:name=".notification.NotificationDisableReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>

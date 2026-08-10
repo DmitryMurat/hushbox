@@ -84,6 +84,15 @@ class HushboxStatusNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
+        // BroadcastReceiver, а не Activity — нажатие не должно открывать UI, только приостановить
+        // перехват (см. NotificationDisableReceiver).
+        val disableIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, NotificationDisableReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
         val summaryLine = context.resources.getQuantityString(R.plurals.status_hidden_today, lowToday, lowToday)
         val style = NotificationCompat.InboxStyle().addLine(summaryLine)
         if (lowTodayUnread > 0) {
@@ -108,6 +117,13 @@ class HushboxStatusNotifier @Inject constructor(
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(contentIntent)
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_notification,
+                    context.getString(R.string.status_notification_action_disable),
+                    disableIntent,
+                ).build(),
+            )
             .build()
 
         if (!manager.areNotificationsEnabled()) return

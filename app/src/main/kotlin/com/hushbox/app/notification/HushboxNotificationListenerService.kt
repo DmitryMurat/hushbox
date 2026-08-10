@@ -54,7 +54,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (isOwnNotification(sbn.packageName, packageName)) return
-        if (!processingStateStore.enabled.value) return
+        if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
         // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
         // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
@@ -120,6 +120,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             }
             return
         }
+        if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
 
         applicationScope.launch {
             repository.recordEventForKey(
@@ -186,6 +187,14 @@ fun removalReasonName(reason: Int?): String? = when (reason) {
  */
 internal fun isOwnNotification(notificationPackageName: String, ownPackageName: String): Boolean =
     notificationPackageName == ownPackageName
+
+/**
+ * Кнопка "Отключить" в сводке статус-бара (см. [HushboxStatusNotifier], [NotificationDisableReceiver])
+ * выставляет [ProcessingStateStore.enabled] = false — пока он выключен, ни постановка, ни снятие
+ * стороннего уведомления не должны писать в БД: сбор новых данных приостановлен, а уже накопленная
+ * история (см. [NotificationRepository]) не трогается.
+ */
+internal fun shouldSkipWhilePaused(enabled: Boolean): Boolean = !enabled
 
 /**
  * Отличает пользовательский свайп собственной сводки Hushbox (STATUS_NOTIFICATION_ID,

@@ -20,6 +20,12 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `notifications are skipped while paused, and processed once resumed`() {
+        assertTrue(shouldSkipWhilePaused(enabled = false))
+        assertFalse(shouldSkipWhilePaused(enabled = true))
+    }
+
+    @Test
     fun `ongoing and no-clear notifications are unhideable, a plain notification is not`() {
         assertTrue(isUnhideable(Notification.FLAG_ONGOING_EVENT))
         assertTrue(isUnhideable(Notification.FLAG_NO_CLEAR))

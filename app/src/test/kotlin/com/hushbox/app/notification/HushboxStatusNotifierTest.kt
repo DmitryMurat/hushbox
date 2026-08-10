@@ -279,6 +279,21 @@ class HushboxStatusNotifierTest {
         assertNull(activeStatusNotification())
     }
 
+    @Test
+    fun `the summary carries a Disable action wired to NotificationDisableReceiver`() = runTest {
+        notifier.updateNotification(emptyList())
+
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        assertEquals(1, notification.actions?.size)
+        val action = notification.actions!![0]
+        assertEquals("Отключить", action.title)
+        val receiverIntent = shadowOf(action.actionIntent).savedIntent
+        assertEquals(
+            NotificationDisableReceiver::class.java.name,
+            receiverIntent.component?.className,
+        )
+    }
+
     private fun statusNotificationText(): String {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
