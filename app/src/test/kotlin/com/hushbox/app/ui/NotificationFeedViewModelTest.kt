@@ -13,6 +13,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
@@ -86,6 +87,7 @@ class NotificationFeedViewModelTest {
             repository,
             cancellationBus,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            NotificationActionCache(),
         )
     }
 

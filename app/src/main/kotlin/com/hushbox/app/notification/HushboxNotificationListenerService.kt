@@ -24,6 +24,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var cancellationBus: NotificationCancellationBus
+    private lateinit var actionCache: NotificationActionCache
     private var cancellationJob: Job? = null
 
     override fun onCreate() {
@@ -38,6 +39,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         processingStateStore = entryPoint.processingStateStore()
         statusNotifier = entryPoint.statusNotifier()
         cancellationBus = entryPoint.cancellationBus()
+        actionCache = entryPoint.notificationActionCache()
 
         // Пользователь пометил уведомление как скрытое ("Пометить как скрытое" в меню карточки)
         // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
@@ -61,6 +63,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
         if (isUnhideableNotification && !SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)) return
         val isSystemNotification = isUnhideableNotification
+
+        // Кнопка "Открыть" на карточке — берёт contentIntent именно этого показа уведомления,
+        // а не generic-запуск приложения. Кэшируется здесь, а не после ingest, чтобы не зависеть
+        // от async-пайплайна ниже; переживает onNotificationRemoved (пользователь может смахнуть
+        // уведомление и вернуться к действию позже), чистится только по возрасту.
+        actionCache.put(sbn.key, sbn.notification.contentIntent, sbn.postTime)
+        actionCache.purgeOlderThan(timeProvider.nowMillis() - NotificationActionCache.TTL_MILLIS)
 
         val extras = sbn.notification.extras
         var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()

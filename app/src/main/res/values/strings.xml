@@ -145,6 +145,7 @@
     <string name="action_mark_important">Mark as important</string>
     <string name="action_delete_from_list">Remove from list</string>
     <string name="action_open_app">Open app</string>
+    <string name="action_open">Open</string>
 
     <!-- Permissions -->
     <string name="permission_granted_text">Notification access granted. We can now filter notifications in the background.</string>

@@ -159,6 +159,7 @@ fun HomeTabsScreen(
                 onRevert = { item -> viewModel.revertCorrection(item) },
                 onDelete = { item -> viewModel.delete(item) },
                 onCreateRule = onCreateRule,
+                contentIntentFor = viewModel::contentIntentFor,
             )
         }
     }

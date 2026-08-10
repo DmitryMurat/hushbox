@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.app.PendingIntent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -10,6 +11,7 @@ import androidx.paging.map
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.EnrichmentContext
+import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
@@ -67,6 +69,7 @@ class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val cancellationBus: NotificationCancellationBus,
     private val enricher: NotificationEnricher,
+    private val actionCache: NotificationActionCache,
 ) : ViewModel() {
 
     private val enrichmentContext: Flow<EnrichmentContext> = enricher.enrichmentContext
@@ -139,6 +142,12 @@ class NotificationFeedViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch { repository.markRead(ids) }
     }
+
+    /** Кэшированный `contentIntent` этого показа уведомления (см. [NotificationActionCache]) — `null`,
+     *  если процесс перезапускался с момента постановки или прошло больше 24 часов; в этом случае
+     *  кнопка "Открыть" на карточке не показывается. */
+    fun contentIntentFor(item: NotificationListItem): PendingIntent? =
+        actionCache.contentIntent(item.notification.notificationKey)
 
     fun delete(item: NotificationListItem) {
         viewModelScope.launch { repository.delete(item.notification.id) }

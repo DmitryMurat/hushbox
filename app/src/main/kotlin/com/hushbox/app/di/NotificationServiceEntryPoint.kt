@@ -4,6 +4,7 @@ import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationIngestionUseCase
 import com.hushbox.app.notification.ProcessingStateStore
@@ -35,6 +36,8 @@ interface NotificationServiceEntryPoint {
     fun statusNotifier(): HushboxStatusNotifier
 
     fun cancellationBus(): NotificationCancellationBus
+
+    fun notificationActionCache(): NotificationActionCache
 
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =

@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.app.PendingIntent
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -85,6 +88,7 @@ fun TabNotificationScreen(
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
+    contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardList(
         cards = items,
@@ -95,6 +99,7 @@ fun TabNotificationScreen(
         onRevert = onRevert,
         onDelete = onDelete,
         onCreateRule = onCreateRule,
+        contentIntentFor = contentIntentFor,
     )
 }
 
@@ -114,6 +119,7 @@ internal fun NotificationCardList(
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
+    contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
@@ -131,6 +137,7 @@ internal fun NotificationCardList(
                     onRevertClick = { onRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
+                    contentIntent = contentIntentFor(item),
                 )
             }
         }
@@ -241,6 +248,7 @@ private fun NotificationCard(
     onDeleteClick: () -> Unit,
     onCreateRuleClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentIntent: PendingIntent? = null,
 ) {
     val notification = item.notification
     val context = LocalContext.current
@@ -303,6 +311,36 @@ private fun NotificationCard(
                                 bodyTextBottomY = position.y + it.size.height
                             },
                     )
+                    // Точное действие источника (contentIntent того самого показа уведомления), а
+                    // не generic-запуск приложения — доступно только пока запись жива в
+                    // NotificationActionCache (см. его комментарий про 24-часовой TTL и
+                    // невозможность пережить перезапуск процесса).
+                    if (contentIntent != null) {
+                        TextButton(
+                            onClick = {
+                                val opened = try {
+                                    contentIntent.send()
+                                    true
+                                } catch (e: PendingIntent.CanceledException) {
+                                    false
+                                }
+                                if (!opened) {
+                                    context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
+                                        context.startActivity(it)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_open))
+                        }
+                    }
                 }
             }
             if (!notification.isRead) {
