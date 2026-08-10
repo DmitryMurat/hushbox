@@ -121,6 +121,13 @@ private fun NotificationRow(item: NotificationListItem) {
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Normal,
         )
+        if (item.affinityConfidence != null && item.affinityConfidence > 0.0) {
+            Text(
+                text = stringResource(R.string.debug_confidence, (item.affinityConfidence * 100).toInt()),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Normal,
+            )
+        }
         if (item.removalReasonLabel != null) {
             Text(
                 text = stringResource(R.string.debug_action, item.removalReasonLabel),
