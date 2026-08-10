@@ -32,8 +32,8 @@ import com.hushbox.app.notification.AppCount
 
 /**
  * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям за
- * последние 30 дней — на основе уже накопленных `notifications` (см. [EventStatsViewModel]), без
- * сбора новой телеметрии.
+ * последние 30 дней (или меньше, если короче горизонт хранения — см. [EventStatsViewModel]) — на
+ * основе уже накопленных `notifications`, без сбора новой телеметрии.
  */
 @Composable
 fun EventStatsScreen(
@@ -43,7 +43,7 @@ fun EventStatsScreen(
     val stats by viewModel.stats.collectAsState()
 
     if (stats.topApps.isEmpty()) {
-        EmptyState(text = stringResource(R.string.stats_empty), modifier = modifier.fillMaxSize())
+        EmptyState(text = stringResource(R.string.stats_empty, stats.windowDays), modifier = modifier.fillMaxSize())
     } else {
         Column(
             modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

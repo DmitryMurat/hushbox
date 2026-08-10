@@ -15,6 +15,7 @@ import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.EventStats
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,7 @@ class EventStatsViewModelTest {
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var retentionStore: RetentionStore
     private lateinit var viewModel: EventStatsViewModel
 
     // viewModelScope работает на Dispatchers.Main — должен использовать тот же scheduler, что и
@@ -67,10 +69,13 @@ class EventStatsViewModelTest {
         appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
+        retentionStore = RetentionStore(context)
         viewModel = EventStatsViewModel(
             repository,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            retentionStore,
         )
     }
 
@@ -96,6 +101,19 @@ class EventStatsViewModelTest {
         )
 
         val stats = viewModel.stats.first { it.topApps.isNotEmpty() }
+        assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
+    }
+
+    @Test
+    fun `the stats window shrinks to retentionDays when it is shorter than 30 days`() = runTest(mainDispatcher) {
+        retentionStore.setRetentionDays(7)
+        val now = System.currentTimeMillis()
+        repository.upsert(sampleNotification(key = "within-retention", packageName = "com.example.app", postedAt = now - 6 * 24 * 60 * 60 * 1000))
+        repository.upsert(
+            sampleNotification(key = "beyond-retention", packageName = "com.example.app", postedAt = now - 10 * 24 * 60 * 60 * 1000),
+        )
+
+        val stats = viewModel.stats.first { it.windowDays == 7 }
         assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 

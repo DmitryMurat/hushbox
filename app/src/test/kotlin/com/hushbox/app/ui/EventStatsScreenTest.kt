@@ -65,7 +65,7 @@ class EventStatsScreenTest {
     fun `shows empty state when there is no data in the last 30 days`() {
         setContent()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_empty, 30)).assertIsDisplayed()
     }
 
     @Test
