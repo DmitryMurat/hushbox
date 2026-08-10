@@ -42,6 +42,9 @@ data class NotificationListItem(
     /** Совпадает ли с включённым allowlist-правилом (см. [com.hushbox.app.data.local.AppRuleEntity]) —
      * скрывает «Создать правило»/«Пометить как скрытое» в меню карточки: правило уже покрывает это оповещение. */
     val matchesRule: Boolean = false,
+    /** Скор по текущим (уже обучившимся с момента появления) весам классификатора — только для
+     * экрана отладки, отображается рядом со скором на момент появления. */
+    val currentScore: Double? = null,
 )
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)

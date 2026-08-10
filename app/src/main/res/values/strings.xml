@@ -76,6 +76,7 @@
     <string name="notification_no_title">(no title)</string>
     <string name="notification_no_text">(no text)</string>
     <string name="debug_score_at_post">score at post time: %1$s</string>
+    <string name="debug_score_before_after">notification score: %1$s -&gt; %2$s</string>
     <string name="debug_action">action: %1$s</string>
     <string name="debug_category_unknown">unknown (app removed)</string>
     <string name="debug_category_undefined">not set</string>

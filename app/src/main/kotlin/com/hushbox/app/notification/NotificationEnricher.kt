@@ -131,6 +131,10 @@ class NotificationEnricher @Inject constructor(
         val rulePriority = ctx.channelRulePriority[packageName to channelId] ?: ctx.allChannelsRulePriority[packageName]
         val matchesRule = rulePriority != null
         val priority = NotificationClassifier.classifyFromScore(features, score, rulePriority, correctedPriority, isCriticalPackage)
+        // Только для экрана отладки: во что превратился бы скор этого же уведомления по текущим
+        // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,
+        // см. комментарий про NotificationClassifier.classifyFromScore.
+        val currentScore = NotificationClassifier.score(features, weights, opens, dismissals)
         val originalReasons = if (rulePriority == Priority.IMPORTANT) {
             listOf("Совпадает с правилом «Показывать всегда»")
         } else if (rulePriority == Priority.LOW) {
@@ -159,6 +163,7 @@ class NotificationEnricher @Inject constructor(
             removalReasonLabel = removalReasonLabel,
             channelId = features.channelId,
             matchesRule = matchesRule,
+            currentScore = currentScore,
         )
     }
 }

@@ -111,7 +111,11 @@ private fun NotificationRow(item: NotificationListItem) {
         )
         Text(text = notification.text ?: stringResource(R.string.notification_no_text), style = MaterialTheme.typography.bodyMedium)
         Text(
-            text = stringResource(R.string.debug_score_at_post, notification.score.format()),
+            text = if (item.currentScore != null) {
+                stringResource(R.string.debug_score_before_after, notification.score.format(), item.currentScore.format())
+            } else {
+                stringResource(R.string.debug_score_at_post, notification.score.format())
+            },
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Normal,
         )
