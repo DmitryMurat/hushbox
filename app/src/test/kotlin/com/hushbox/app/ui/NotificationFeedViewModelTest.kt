@@ -180,6 +180,166 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
+    fun `markAllRead on IMPORTANT tab applies affinity feedback to each new item`() = runTest(mainDispatcher) {
+        val id1 = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id1,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val id2 = repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id2,
+                appCategory = null,
+                channelId = "alerts",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        viewModel.notifications.first { it.size == 2 }
+
+        viewModel.markAllRead(Priority.IMPORTANT)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val affinity1 = repository.getAffinity("com.example.app", "messages")
+        val affinity2 = repository.getAffinity("com.example.app2", "alerts")
+        assertEquals(0.3, affinity1?.opens ?: -1.0, 0.0001)
+        assertEquals(0.3, affinity2?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markAllRead does not re-apply feedback to already-read items`() = runTest(mainDispatcher) {
+        val id1 = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id1,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val firstItem = viewModel.notifications.first { it.isNotEmpty() }.single()
+        viewModel.markRead(firstItem)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        // Второе, ещё не прочитанное уведомление той же вкладки — чтобы markAllRead было что
+        // обрабатывать помимо уже прочитанного, и проверить, что оно не задело первое повторно.
+        val id2 = repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id2,
+                appCategory = null,
+                channelId = "alerts",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        viewModel.notifications.first { it.size == 2 }
+
+        viewModel.markAllRead(Priority.IMPORTANT)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val affinity1 = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0.3, affinity1?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markAllRead on LOW tab moves affinity but not classifier weights`() = runTest(mainDispatcher) {
+        appRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppRuleEntity(
+                packageName = "com.example.app",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.LOW,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        appRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppRuleEntity(
+                packageName = "com.example.app2",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.LOW,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val id1 = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id1,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val id2 = repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id2,
+                appCategory = null,
+                channelId = "alerts",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val items = viewModel.notifications.first { it.size == 2 }
+        assertEquals(true, items.all { it.priority == Priority.LOW })
+        val weightsBeforeRead = repository.getWeights()
+
+        viewModel.markAllRead(Priority.LOW)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val affinity1 = repository.getAffinity("com.example.app", "messages")
+        val affinity2 = repository.getAffinity("com.example.app2", "alerts")
+        assertEquals(0.3, affinity1?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity1?.opens ?: -1.0, 0.0001)
+        assertEquals(0.3, affinity2?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity2?.opens ?: -1.0, 0.0001)
+        assertEquals(weightsBeforeRead, repository.getWeights())
+    }
+
+    @Test
+    fun `markAllRead on CRITICAL tab marks read without touching affinity or weights`() = runTest(mainDispatcher) {
+        val id = repository.upsert(
+            sampleNotification(key = "key-1", packageName = "com.example.critical")
+                .copy(correctedPriority = Priority.CRITICAL),
+        )
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "alerts",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val weightsBeforeRead = repository.getWeights()
+        viewModel.notifications.first { it.isNotEmpty() }
+
+        viewModel.markAllRead(Priority.CRITICAL)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val updated = viewModel.notifications.first { it.single().notification.isRead }
+        assertEquals(true, updated.single().notification.isRead)
+        assertEquals(null, repository.getAffinity("com.example.critical", "alerts"))
+        assertEquals(weightsBeforeRead, repository.getWeights())
+    }
+
+    @Test
     fun `marking as hidden requests cancellation of the already-posted notification`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         val item = viewModel.notifications.first { it.isNotEmpty() }.single()

@@ -136,12 +136,21 @@ class NotificationFeedViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Как [markRead], но массово: те же новые (ещё не прочитанные) уведомления вкладки получают тот же
+     * implicit-сигнал через [NotificationRepository.markReadWithFeedback] — считаем, что пользователь,
+     * нажимая "Пометить все как прочитанные", подтверждает выбор приложения по каждому из них, так же
+     * как и при ручном клике в отдельное уведомление.
+     */
     fun markAllRead(priority: Priority) {
-        val ids = notifications.value
-            .filter { it.priority == priority && !it.notification.isRead }
-            .map { it.notification.id }
-        if (ids.isEmpty()) return
-        viewModelScope.launch { repository.markRead(ids) }
+        val items = notifications.value.filter { it.priority == priority && !it.notification.isRead }
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val timestamp = System.currentTimeMillis()
+            items.forEach { item ->
+                repository.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, timestamp)
+            }
+        }
     }
 
     /** Кэшированный `contentIntent` этого показа уведомления (см. [NotificationActionCache]) — `null`,
