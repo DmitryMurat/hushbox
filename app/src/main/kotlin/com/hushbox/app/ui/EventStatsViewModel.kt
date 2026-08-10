@@ -36,12 +36,13 @@ class EventStatsViewModel @Inject constructor(
         repository.observeAll(),
         enricher.enrichmentContext,
         retentionStore.retentionDays,
-    ) { list, ctx, retentionDays ->
+        repository.observeAffinities(),
+    ) { list, ctx, retentionDays, affinities ->
         val windowDays = minOf(STATS_WINDOW_DAYS, retentionDays)
         val since = System.currentTimeMillis() - windowDays * DAY_MS
         val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
         val featuresById = repository.getFeatures(filtered.map { it.id })
         val items = filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
-        aggregateEventStats(items, windowDays)
+        aggregateEventStats(items, windowDays, affinities = affinities)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventStats.EMPTY)
 }

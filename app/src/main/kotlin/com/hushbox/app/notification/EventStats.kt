@@ -1,26 +1,52 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.ui.NotificationListItem
 
 data class AppCount(val packageName: String, val count: Int)
 
+/** Пара приложение+канал среди тех, что чаще всего смахивают не открывая — кандидат на правило
+ *  в RulesScreen. Источник — уже накопленный [AppAffinityEntity], без сбора новой телеметрии. */
+data class DismissedChannel(
+    val packageName: String,
+    val channelId: String,
+    val opens: Double,
+    val dismissals: Double,
+) {
+    val dismissRate: Double get() = dismissals / (opens + dismissals)
+}
+
 /** [windowDays] — реальный горизонт, за который считалась статистика (см. [aggregateEventStats]):
  *  не всегда ровно 30 — если [RetentionStore.retentionDays] меньше, данные за 30 дней всё равно
  *  физически не хранятся (см. [NotificationRetentionRunner]), поэтому окно ужимается до него. */
-data class EventStats(val topApps: List<AppCount>, val windowDays: Int) {
+data class EventStats(
+    val topApps: List<AppCount>,
+    val topDismissedChannels: List<DismissedChannel>,
+    val windowDays: Int,
+) {
     companion object {
-        val EMPTY = EventStats(topApps = emptyList(), windowDays = DEFAULT_RETENTION_DAYS)
+        val EMPTY = EventStats(topApps = emptyList(), topDismissedChannels = emptyList(), windowDays = DEFAULT_RETENTION_DAYS)
     }
 }
 
 private const val TOP_APPS_LIMIT = 10
+private const val TOP_DISMISSED_CHANNELS_LIMIT = 10
+
+/** Ниже этого числа смахиваний канал не попадает в топ — иначе один случайный свайп единственного
+ *  уведомления (100% dismiss rate на выборке из одного) обгонял бы каналы с устойчивым паттерном
+ *  на десятках событий. */
+private const val MIN_DISMISSALS = 5.0
 
 /** Чистая функция агрегации для экрана «Статистика по событиям» — уже обогащённые [items]
- * (приоритет вычислен [NotificationEnricher]), сортировка/группировка без обращения к БД. */
+ * (приоритет вычислен [NotificationEnricher]), сортировка/группировка без обращения к БД.
+ * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel], не связан с [items]. */
 fun aggregateEventStats(
     items: List<NotificationListItem>,
     windowDays: Int = DEFAULT_RETENTION_DAYS,
     topAppsLimit: Int = TOP_APPS_LIMIT,
+    affinities: List<AppAffinityEntity> = emptyList(),
+    topDismissedChannelsLimit: Int = TOP_DISMISSED_CHANNELS_LIMIT,
+    minDismissals: Double = MIN_DISMISSALS,
 ): EventStats {
     val topApps = items
         .groupingBy { it.notification.packageName }
@@ -30,5 +56,11 @@ fun aggregateEventStats(
         .take(topAppsLimit)
         .map { AppCount(it.key, it.value) }
 
-    return EventStats(topApps, windowDays)
+    val topDismissedChannels = affinities
+        .filter { it.dismissals >= minDismissals }
+        .map { DismissedChannel(it.packageName, it.channelId, it.opens, it.dismissals) }
+        .sortedWith(compareByDescending<DismissedChannel> { it.dismissRate }.thenByDescending { it.dismissals })
+        .take(topDismissedChannelsLimit)
+
+    return EventStats(topApps, topDismissedChannels, windowDays)
 }

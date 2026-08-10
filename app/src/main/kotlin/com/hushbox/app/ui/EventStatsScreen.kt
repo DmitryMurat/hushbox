@@ -28,7 +28,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.notification.AppCount
+import com.hushbox.app.notification.DismissedChannel
+import kotlin.math.roundToInt
 
 /**
  * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям за
@@ -50,6 +53,7 @@ fun EventStatsScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             TopAppsChart(stats.topApps)
+            TopDismissedChannelsChart(stats.topDismissedChannels)
         }
     }
 }
@@ -59,7 +63,7 @@ private fun TopAppsChart(topApps: List<AppCount>) {
     val maxCount = topApps.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
 
     ChartCard(title = stringResource(R.string.stats_top_apps_title)) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             topApps.forEach { appCount ->
                 val label = rememberAppIcon(appCount.packageName).label
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,6 +91,47 @@ private fun TopAppsChart(topApps: List<AppCount>) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TopDismissedChannelsChart(channels: List<DismissedChannel>) {
+    ChartCard(title = stringResource(R.string.stats_top_dismissed_channels_title)) {
+        if (channels.isEmpty()) {
+            Text(
+                text = stringResource(R.string.stats_top_dismissed_channels_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                channels.forEach { channel -> DismissedChannelRow(channel) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DismissedChannelRow(channel: DismissedChannel) {
+    val appLabel = rememberAppIcon(channel.packageName).label
+    val channelLabel = if (channel.channelId == AppAffinityEntity.UNKNOWN_CHANNEL_ID) {
+        stringResource(R.string.stats_unknown_channel)
+    } else {
+        channel.channelId
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "$appLabel · $channelLabel",
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${(channel.dismissRate * 100).roundToInt()}%",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 12.dp).width(40.dp),
+        )
     }
 }
 
