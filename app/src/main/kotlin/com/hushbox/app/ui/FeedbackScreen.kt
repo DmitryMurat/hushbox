@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -36,11 +38,13 @@ import com.hushbox.app.R
 @Composable
 fun FeedbackScreen(
     onMenuClick: () -> Unit,
+    onFeedbackSent: () -> Unit,
     viewModel: FeedbackViewModel = hiltViewModel(),
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     var includeDeviceStats by rememberSaveable { mutableStateOf(true) }
     val sendState by viewModel.sendState.collectAsState()
+    val focusManager = LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val sentMessage = stringResource(R.string.feedback_sent)
     val errorMessage = stringResource(R.string.feedback_error)
@@ -51,6 +55,7 @@ fun FeedbackScreen(
                 text = ""
                 snackbarHostState.showSnackbar(sentMessage)
                 viewModel.resetSendState()
+                onFeedbackSent()
             }
             FeedbackSendState.ERROR -> {
                 snackbarHostState.showSnackbar(errorMessage)
@@ -61,7 +66,7 @@ fun FeedbackScreen(
     }
 
     ScreenScaffold(title = stringResource(R.string.screen_feedback), onMenuClick = onMenuClick) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+        Box(modifier = Modifier.padding(paddingValues).fillMaxSize().imePadding()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -93,8 +98,16 @@ fun FeedbackScreen(
                 Switch(checked = includeDeviceStats, onCheckedChange = { includeDeviceStats = it })
             }
             Button(
-                onClick = { viewModel.submitFeedback(text, includeDeviceStats) },
-                enabled = text.isNotBlank() && sendState != FeedbackSendState.SENDING,
+                onClick = {
+                    focusManager.clearFocus()
+                    viewModel.submitFeedback(text, includeDeviceStats)
+                },
+                // SENT остаётся заблокированной: пока показывается снекбар с благодарностью и не
+                // произошёл переход назад на "О приложении", пользователь не должен видеть, как
+                // кнопка на миг разблокируется.
+                enabled = text.isNotBlank() &&
+                    sendState != FeedbackSendState.SENDING &&
+                    sendState != FeedbackSendState.SENT,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.action_send))

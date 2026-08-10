@@ -306,7 +306,10 @@ fun MainScreen(
                 }
             }
             composable(HushboxDestinations.FEEDBACK) {
-                FeedbackScreen(onMenuClick = { coroutineScope.launch { drawerState.open() } })
+                FeedbackScreen(
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    onFeedbackSent = { navController.popBackStack() },
+                )
             }
         }
     }

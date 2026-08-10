@@ -29,8 +29,8 @@
     <string name="action_feedback">Feedback</string>
     <string name="screen_feedback">Feedback</string>
     <string name="feedback_hint">Tell us what could be better</string>
-    <string name="feedback_include_device_stats">Send anonymous device statistics</string>
-    <string name="feedback_include_device_stats_description">App version, Android version, device model, and current settings — no personal data</string>
+    <string name="feedback_include_device_stats">Collect anonymous statistics</string>
+    <string name="feedback_include_device_stats_description">App version, Android version, device model, and current app settings without personal data</string>
     <string name="action_send">Send</string>
     <string name="feedback_sent">Thanks for the feedback!</string>
     <string name="feedback_error">Failed to send feedback. Please try again.</string>

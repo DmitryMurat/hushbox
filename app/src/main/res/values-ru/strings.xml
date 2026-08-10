@@ -29,8 +29,8 @@
     <string name="action_feedback">Обратная связь</string>
     <string name="screen_feedback">Обратная связь</string>
     <string name="feedback_hint">Расскажите, что можно улучшить</string>
-    <string name="feedback_include_device_stats">Отправить анонимную статистику устройства</string>
-    <string name="feedback_include_device_stats_description">Версия приложения, версия Android, модель устройства и текущие настройки — без личных данных</string>
+    <string name="feedback_include_device_stats">Собрать анонимную статистику</string>
+    <string name="feedback_include_device_stats_description">Версия приложения, версия Android, модель устройства и текущие настройки приложения без личных данных</string>
     <string name="action_send">Отправить</string>
     <string name="feedback_sent">Спасибо за отзыв!</string>
     <string name="feedback_error">Не удалось отправить отзыв. Попробуйте ещё раз.</string>
