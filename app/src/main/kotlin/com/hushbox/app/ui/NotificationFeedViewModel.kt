@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.app.Notification
 import android.app.PendingIntent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -148,6 +149,12 @@ class NotificationFeedViewModel @Inject constructor(
      *  кнопка "Открыть" на карточке не показывается. */
     fun contentIntentFor(item: NotificationListItem): PendingIntent? =
         actionCache.contentIntent(item.notification.notificationKey)
+
+    /** Actions без RemoteInput, добавленные самим приложением-источником (Archive/Mark as read
+     *  и т.п.) — тот же кэш и та же граница возможностей, что у [contentIntentFor]. Reply-actions
+     *  сюда не попадают, они отфильтрованы ещё в [com.hushbox.app.notification.NotificationActionCache.put]. */
+    fun actionsFor(item: NotificationListItem): List<Notification.Action> =
+        actionCache.actions(item.notification.notificationKey)
 
     fun delete(item: NotificationListItem) {
         viewModelScope.launch { repository.delete(item.notification.id) }
