@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.wrapContextWithAppLocale
 import com.hushbox.app.ui.nav.HushboxDestinations
 import com.hushbox.app.ui.theme.HushboxTheme
@@ -37,11 +38,17 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var statusNotifier: HushboxStatusNotifier
     @Inject lateinit var lastScreenStore: LastScreenStore
+    @Inject lateinit var processingStateStore: ProcessingStateStore
 
     private var isAccessGranted by mutableStateOf(false)
+    private var isPostNotificationsGranted by mutableStateOf(false)
+    private var isOnboardingCompleted by mutableStateOf(false)
     private var launchTarget by mutableStateOf<LaunchTarget?>(null)
 
-    private val requestPostNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val requestPostNotifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            isPostNotificationsGranted = granted
+        }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(wrapContextWithAppLocale(newBase))
@@ -50,9 +57,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         resolveLaunchTarget(intent)
+        isOnboardingCompleted = processingStateStore.onboardingCompleted.value
+        isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
         setContent {
             HushboxTheme {
-                if (isAccessGranted) {
+                if (!isOnboardingCompleted) {
+                    OnboardingScreen(
+                        isNotificationAccessGranted = isAccessGranted,
+                        onRequestNotificationAccess = {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        },
+                        isPostNotificationsGranted = isPostNotificationsGranted,
+                        onRequestPostNotifications = { requestPostNotificationsIfNeeded() },
+                        onOpenBatteryOptimizationSettings = {
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        },
+                        onFinished = {
+                            processingStateStore.setOnboardingCompleted(true)
+                            isOnboardingCompleted = true
+                        },
+                    )
+                } else if (isAccessGranted) {
                     MainScreen(launchTarget = launchTarget)
                 } else {
                     PermissionScreen(
@@ -97,17 +122,25 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         isAccessGranted = NotificationAccessChecker.isEnabled(this)
-        if (isAccessGranted) {
+        isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
+        // Вне онбординга (уже пройден раньше) сохраняем старое поведение — просим POST_NOTIFICATIONS
+        // автоматически, как только выдан доступ к уведомлениям. Во время онбординга запрос идёт
+        // только по явному тапу на соответствующем шаге (см. OnboardingScreen).
+        if (isOnboardingCompleted && isAccessGranted) {
             requestPostNotificationsIfNeeded()
         }
     }
 
     private fun requestPostNotificationsIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) {
+        if (!isPostNotificationsGranted) {
             requestPostNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private fun isPostNotificationsGrantedOrNotRequired(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
     }
 }

@@ -132,6 +132,26 @@
     <string name="permission_rationale_text">Hushbox needs notification access to sort them by importance. We never send notification content to any server — all processing happens on-device.</string>
     <string name="action_open_access_settings">Open access settings</string>
 
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Welcome to Hushbox</string>
+    <string name="onboarding_welcome_body">Hushbox sorts your notifications by importance right on your device — nothing is ever sent to a server. Let\'s set up a couple of things so it works reliably.</string>
+    <string name="onboarding_notification_access_title">Notification access</string>
+    <string name="onboarding_post_notifications_title">Status bar summary</string>
+    <string name="onboarding_post_notifications_body">Hushbox shows a persistent notification with a summary of unread items. Allow notifications so you can see it.</string>
+    <string name="onboarding_post_notifications_granted_body">Notifications are allowed. Hushbox will show a summary in the status bar.</string>
+    <string name="onboarding_battery_title">Keep it running in the background</string>
+    <string name="onboarding_battery_body">Some phone manufacturers aggressively stop background apps to save battery, which can stop Hushbox from catching notifications. Exclude Hushbox from battery optimization to avoid this.</string>
+    <string name="onboarding_battery_hint_xiaomi">On Xiaomi/Redmi (MIUI): open Security app → Permissions → Autostart, and enable it for Hushbox.</string>
+    <string name="onboarding_battery_hint_samsung">On Samsung: open Settings → Apps → Hushbox → Battery, and set it to Unrestricted.</string>
+    <string name="onboarding_battery_hint_huawei">On Huawei/Honor: open Phone Manager → App launch, find Hushbox and switch it to Manage manually, enabling Auto-launch and Run in background.</string>
+    <string name="action_open_battery_settings">Open battery settings</string>
+    <string name="onboarding_done_title">All set</string>
+    <string name="onboarding_done_body">You can revisit these settings any time from the app\'s side menu. Let\'s get started.</string>
+    <string name="action_next">Next</string>
+    <string name="action_back">Back</string>
+    <string name="action_finish_onboarding">Get started</string>
+    <string name="action_grant_permission">Allow</string>
+
     <!-- System notifications (channel, status bar summary) -->
     <string name="channel_status_name">%1$s summary</string>
     <string name="channel_status_description">Persistent summary of the number of unread notifications</string>

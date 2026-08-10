@@ -24,6 +24,7 @@ private const val KEY_CRITICAL_APPS_PROCESSING_ENABLED = "critical_apps_processi
 private const val KEY_ALLOWLIST_PROCESSING_ENABLED = "allowlist_processing_enabled"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 private const val KEY_APP_LANGUAGE = "app_language"
+private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
 /** Языки, доступные в переключателе на экране Настроек. */
 const val LANGUAGE_RU = "ru"
@@ -136,6 +137,16 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
             context.getSystemService(LocaleManager::class.java)?.applicationLocales =
                 LocaleList.forLanguageTags(language)
         }
+    }
+
+    // Экран первого запуска (см. ui.OnboardingScreen). Пока false — MainActivity показывает
+    // онбординг вместо обычного флоу PermissionScreen/MainScreen.
+    private val _onboardingCompleted = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false))
+    val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
+
+    fun setOnboardingCompleted(value: Boolean) {
+        prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETED, value) }
+        _onboardingCompleted.value = value
     }
 
     private fun applyAutostartComponentState(enabled: Boolean) {

@@ -2,6 +2,7 @@ package com.hushbox.app
 
 import android.app.Application
 import android.content.Context
+import com.hushbox.app.debug.resetOnboardingOnEachDebugInstall
 import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.notification.ensureStatusChannel
 import com.hushbox.app.notification.wrapContextWithAppLocale
@@ -17,6 +18,8 @@ class HushboxApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ensureStatusChannel(this)
-        AppEntryPoint.resolve(this).statusNotifier().start()
+        val entryPoint = AppEntryPoint.resolve(this)
+        resetOnboardingOnEachDebugInstall(this, entryPoint.processingStateStore())
+        entryPoint.statusNotifier().start()
     }
 }
