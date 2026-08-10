@@ -30,6 +30,9 @@ import javax.inject.Singleton
 
 internal const val STATUS_NOTIFICATION_ID = 1
 
+/** Жирная точка по центру строки — префикс к заголовку статус-уведомления, пока есть непрочитанные "Скрытые". */
+private const val UNREAD_TITLE_MARKER = "•"
+
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
  * обновлялся бы, пока приложение свёрнуто) — постоянная сводка непрочитанных по приоритету в
@@ -95,9 +98,12 @@ class HushboxStatusNotifier @Inject constructor(
 
         val smallIcon = if (lowTodayUnread > 0) R.drawable.ic_notification_hidden_unread else R.drawable.ic_notification
 
+        val baseTitle = context.getString(R.string.status_notification_title)
+        val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
+
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(smallIcon)
-            .setContentTitle(context.getString(R.string.status_notification_title))
+            .setContentTitle(title)
             .setContentText(summaryLine)
             .setStyle(style)
             .setOngoing(true)
