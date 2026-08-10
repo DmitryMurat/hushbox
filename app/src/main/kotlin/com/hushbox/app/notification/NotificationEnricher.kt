@@ -135,6 +135,7 @@ class NotificationEnricher @Inject constructor(
         // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,
         // см. комментарий про NotificationClassifier.classifyFromScore.
         val currentScore = NotificationClassifier.score(features, weights, opens, dismissals)
+        val affinityConfidence = AffinitySmoothing.confidence(opens, dismissals)
         val originalReasons = if (rulePriority == Priority.IMPORTANT) {
             listOf("Совпадает с правилом «Показывать всегда»")
         } else if (rulePriority == Priority.LOW) {
@@ -164,6 +165,7 @@ class NotificationEnricher @Inject constructor(
             channelId = features.channelId,
             matchesRule = matchesRule,
             currentScore = currentScore,
+            affinityConfidence = affinityConfidence,
         )
     }
 }

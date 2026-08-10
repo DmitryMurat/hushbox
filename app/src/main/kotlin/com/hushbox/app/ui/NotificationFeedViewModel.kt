@@ -45,6 +45,10 @@ data class NotificationListItem(
     /** Скор по текущим (уже обучившимся с момента появления) весам классификатора — только для
      * экрана отладки, отображается рядом со скором на момент появления. */
     val currentScore: Double? = null,
+    /** Насколько [currentScore] опирается на реальный Bayesian-постериор по этой паре
+     * приложение+канал, а не на декларации (см. [com.hushbox.app.notification.AffinitySmoothing.confidence])
+     * — только для экрана отладки. `null`, когда features неизвестны. */
+    val affinityConfidence: Double? = null,
 )
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
