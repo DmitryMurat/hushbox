@@ -148,16 +148,11 @@ class NotificationEnricher @Inject constructor(
             Explainability.topReasons(vector, weights)
                 .filterNot { it.startsWith("обычная реакция") || it.startsWith("важность канала") }
         }
-        val reasons = if (correctedPriority != null) {
-            originalReasons + "категория изменена пользователем"
-        } else {
-            originalReasons
-        }
         return NotificationListItem(
             notification = this,
             priority = priority,
             affinityScore = affinityScore,
-            reasons = reasons,
+            reasons = originalReasons,
             isPinned = correctedPriority != null || rulePriority != null,
             appCategory = appCategory,
             channelImportance = features.channelImportance,

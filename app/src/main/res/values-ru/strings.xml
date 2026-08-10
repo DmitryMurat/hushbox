@@ -75,9 +75,9 @@
     <string name="debug_channel_unknown">неизвестен</string>
     <string name="notification_no_title">(без заголовка)</string>
     <string name="notification_no_text">(без текста)</string>
-    <string name="debug_score_at_post">вес на момент появления: %1$s</string>
+    <string name="debug_score_at_post">вес уведомления: %1$s</string>
     <string name="debug_score_before_after">вес уведомления: %1$s » %2$s</string>
-    <string name="debug_confidence">уверенность по приложение+канал: %1$d%% (по реальным open/dismiss)</string>
+    <string name="debug_confidence">уверенность в оценке: %1$d%%</string>
     <string name="debug_action">действие: %1$s</string>
     <string name="debug_category_unknown">неизвестно (приложение удалено)</string>
     <string name="debug_category_undefined">не задана</string>
