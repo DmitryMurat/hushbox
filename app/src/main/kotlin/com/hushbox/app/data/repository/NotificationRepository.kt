@@ -55,6 +55,19 @@ interface NotificationRepository {
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
     suspend fun markRead(notificationId: Long)
     suspend fun markRead(notificationIds: List<Long>)
+
+    /**
+     * Как [markRead], но также применяет слабый implicit-сигнал, если [priority] — LOW или
+     * IMPORTANT: уведомление прочитано внутри приложения (не через шторку) и оставлено в той же
+     * панели — значит, пользователь скорее согласен с текущей классификацией, чем нет. Двигает
+     * только [AppAffinityDao] этой пары приложение+канал (через [ClassifierFeedbackUseCase] с
+     * `updateWeights = false`) — сигнал слишком неоднозначный (может означать и "согласен с
+     * фильтром", и "просто проверяю, не пропустил ли что-то"), чтобы двигать общие веса
+     * классификатора наравне с явной коррекцией или реальным кликом/свайпом в шторке. Вызывающий
+     * должен сам гарантировать, что это первый переход `isRead: false → true` для уведомления —
+     * см. [com.hushbox.app.ui.NotificationFeedViewModel.markRead].
+     */
+    suspend fun markReadWithFeedback(notificationId: Long, packageName: String, priority: Priority, timestamp: Long)
     suspend fun delete(notificationId: Long)
 
     /**
@@ -95,6 +108,12 @@ class NotificationRepositoryImpl @Inject constructor(
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierFeedback: ClassifierFeedbackUseCase,
 ) : NotificationRepository {
+
+    companion object {
+        /** Втрое слабее полноценного события ([ClassifierFeedbackUseCase] по умолчанию `1.0`) —
+         *  см. [markReadWithFeedback]. */
+        private const val READ_WHILE_FILTERED_MAGNITUDE = 0.3
+    }
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
 
@@ -152,6 +171,29 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)
+
+    override suspend fun markReadWithFeedback(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
+        notificationDao.markRead(notificationId)
+        val (eventType, affinityLabel) = when (priority) {
+            Priority.LOW -> NotificationEventType.READ_HIDDEN to 0
+            Priority.IMPORTANT -> NotificationEventType.READ_IMPORTANT to 1
+            Priority.CRITICAL, Priority.SYSTEM -> return
+        }
+        notificationEventDao.insert(
+            NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
+        )
+
+        val features = notificationFeatureDao.findFor(notificationId) ?: return
+        classifierFeedback.apply(
+            packageName,
+            features,
+            affinityLabel = affinityLabel,
+            sgdLabel = affinityLabel,
+            timestamp = timestamp,
+            magnitude = READ_WHILE_FILTERED_MAGNITUDE,
+            updateWeights = false,
+        )
+    }
 
     override suspend fun delete(notificationId: Long) = notificationDao.delete(notificationId)
 

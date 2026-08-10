@@ -338,6 +338,83 @@ class NotificationRepositoryImplTest {
         assertEquals(1.0, promoAffinity?.dismissals ?: -1.0, 0.0001)
     }
 
+    @Test
+    fun `markReadWithFeedback for LOW increments dismissals by the weak magnitude and leaves weights untouched`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        val before = repository.getWeights()
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(before, repository.getWeights())
+    }
+
+    @Test
+    fun `markReadWithFeedback for IMPORTANT increments opens by the weak magnitude and leaves weights untouched`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        val before = repository.getWeights()
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(before, repository.getWeights())
+    }
+
+    @Test
+    fun `markReadWithFeedback marks the notification read regardless of priority`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.CRITICAL, timestamp = 1_000)
+
+        val notification = repository.observeAll().first().single()
+        assertTrue(notification.isRead)
+    }
+
+    @Test
+    fun `markReadWithFeedback for CRITICAL or SYSTEM does not touch app_affinity`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.CRITICAL, timestamp = 1_000)
+
+        assertEquals(null, repository.getAffinity("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `markReadWithFeedback for LOW logs a READ_HIDDEN event`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.READ_HIDDEN && it.timestamp == 1_000L })
+    }
+
+    @Test
+    fun `markReadWithFeedback for IMPORTANT logs a READ_IMPORTANT event`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.READ_IMPORTANT && it.timestamp == 1_000L })
+    }
+
+    @Test
+    fun `markReadWithFeedback leaves app_affinity untouched when no features were saved`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        repository.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        assertEquals(null, repository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+    }
+
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // с одним packageName в одну строку по findRecentDuplicateByContent (совпадение
     // packageName+title+text в пределах DUPLICATE_CONTENT_WINDOW_MS), ломая тесты, ожидающие

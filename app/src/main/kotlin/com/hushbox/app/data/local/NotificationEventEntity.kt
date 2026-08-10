@@ -14,6 +14,11 @@ enum class NotificationEventType {
     MARKED_IMPORTANT,
     MARKED_NORMAL,
     CORRECTION_REVERTED,
+    /** Прочитано внутри приложения, лёжа в "Скрытых" (LOW), без переноса в Важные — слабый implicit-сигнал,
+     *  см. [com.hushbox.app.data.repository.NotificationRepositoryImpl.markReadWithFeedback]. */
+    READ_HIDDEN,
+    /** Прочитано внутри приложения, лёжа в "Важных" (IMPORTANT) — симметричный [READ_HIDDEN] positive-сигнал. */
+    READ_IMPORTANT,
 }
 
 /**
