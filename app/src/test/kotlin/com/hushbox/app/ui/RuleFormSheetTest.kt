@@ -1,0 +1,174 @@
+package com.hushbox.app.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.hushbox.app.R
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.test.HiltTestActivity
+import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import javax.inject.Inject
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * [RuleFormSheet] — форма создания/редактирования allowlist-правила: выбор приложения/канала,
+ * блокировка сохранения при незаполненной форме или дубликате. Приоритет в форме больше не
+ * выбирается (см. [AppRuleEntity] — правило всегда поднимает уведомление до IMPORTANT), поэтому
+ * приоритетный селектор здесь не проверяется. Использует настоящий Hilt-граф (in-memory БД).
+ */
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class)
+class RuleFormSheetTest {
+
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+
+    @Inject
+    lateinit var appRuleRepository: AppRuleRepository
+
+    @Inject
+    lateinit var notificationRepository: NotificationRepository
+
+    private lateinit var viewModel: RulesViewModel
+
+    @Before
+    fun setUp() {
+        hiltRule.inject()
+        viewModel = RulesViewModel(appRuleRepository)
+    }
+
+    private fun setContent(
+        original: AppRuleEntity? = null,
+        initial: RulePrefill? = null,
+        onSave: (String, String) -> Unit = { _, _ -> },
+    ) {
+        composeRule.setContent {
+            HushboxTheme {
+                RuleFormSheet(
+                    viewModel = viewModel,
+                    original = original,
+                    initial = initial,
+                    onDismiss = {},
+                    onSave = onSave,
+                )
+            }
+        }
+    }
+
+    private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
+
+    /** Заводит уведомление с сохранёнными признаками, чтобы [RulesViewModel.availableApps] и
+     * [RulesViewModel.channelsFor] увидели это приложение/канал — оба читаются из истории оповещений. */
+    private fun seedNotificationWithChannel(packageName: String, channelId: String) = runBlocking {
+        val id = notificationRepository.upsert(
+            NotificationEntity(
+                notificationKey = "key-$packageName-$channelId",
+                packageName = packageName,
+                title = "Title",
+                text = "Text",
+                postedAt = System.currentTimeMillis(),
+            ),
+        )
+        notificationRepository.saveFeatures(
+            NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = channelId,
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 12,
+            ),
+        )
+    }
+
+    @Test
+    fun `new rule shows the app picker and the save button disabled`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.rule_form_title_new)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `editing an existing rule shows the edit title`() {
+        val rule = AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000)
+
+        setContent(original = rule, initial = RulePrefill("com.example.app", "messages"))
+
+        composeRule.onNodeWithText(string(R.string.rule_form_title_edit)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `prefilled app and channel show an enabled save button`() {
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
+
+        composeRule.onNodeWithText(string(R.string.action_save)).assertExists()
+    }
+
+    @Test
+    fun `selecting an app then All channels enables save and clicking it invokes onSave with the selected pair`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        var saved: Pair<String, String>? = null
+
+        setContent(onSave = { packageName, channelId -> saved = packageName to channelId })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText(string(R.string.all_channels)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_save)).assertExists().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
+        assert(saved == ("com.example.app" to AppRuleEntity.ALL_CHANNELS_ID))
+    }
+
+    @Test
+    fun `selecting the app's own channel from ChannelPicker saves that specific channel`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        var saved: Pair<String, String>? = null
+
+        setContent(onSave = { packageName, channelId -> saved = packageName to channelId })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText("messages").performClick()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
+        assert(saved == ("com.example.app" to "messages"))
+    }
+
+    @Test
+    fun `duplicate pair shows the duplicate error and keeps save disabled`() {
+        runBlocking {
+            appRuleRepository.upsertRule(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
+        }
+
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(string(R.string.rule_duplicate_error)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+}

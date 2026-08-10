@@ -1,0 +1,283 @@
+package com.hushbox.app.notification
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * [NotificationEnricher.toListItem] — тестируется через прямой вызов чистой (не suspend)
+ * перегрузки с ручным [EnrichmentContext]. Единственная Android-зависимость самого метода —
+ * [AppCategoryResolver.resolve], которому нужен обычный [Context] (Robolectric, без реального
+ * PackageManager-резолва пакета — пакет из фикстур не установлен, категория будет null).
+ * Остальные зависимости конструктора [NotificationEnricher] не используются этой перегруткой,
+ * но всё равно нужны для сборки объекта — используются настоящие реализации поверх in-memory БД
+ * (см. [ClassifierFeedbackUseCaseTest][com.hushbox.app.notification.ClassifierFeedbackUseCaseTest]),
+ * а не Hilt-граф, т.к. это чистый unit-тест функции, а не Compose-экрана.
+ */
+@RunWith(RobolectricTestRunner::class)
+class NotificationEnricherTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private lateinit var database: AppDatabase
+    private lateinit var enricher: NotificationEnricher
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        val classifierFeedback = ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao())
+        enricher = NotificationEnricher(
+            repository = NotificationRepositoryImpl(
+                notificationDao = database.notificationDao(),
+                notificationEventDao = database.notificationEventDao(),
+                notificationFeatureDao = database.notificationFeatureDao(),
+                appAffinityDao = database.appAffinityDao(),
+                classifierWeightsDao = database.classifierWeightsDao(),
+                classifierFeedback = classifierFeedback,
+            ),
+            criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            appRuleRepository = AppRuleRepositoryImpl(
+                appRuleDao = database.appRuleDao(),
+                notificationDao = database.notificationDao(),
+                notificationFeatureDao = database.notificationFeatureDao(),
+            ),
+            processingStateStore = ProcessingStateStore(context),
+            context = context,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private fun notification(
+        id: Long = 1L,
+        packageName: String = "com.example.app",
+        isSystem: Boolean = false,
+        correctedPriority: Priority? = null,
+        score: Double? = null,
+    ) = NotificationEntity(
+        id = id,
+        notificationKey = "key-$id",
+        packageName = packageName,
+        title = "Title",
+        text = "Text",
+        postedAt = System.currentTimeMillis(),
+        isSystem = isSystem,
+        correctedPriority = correctedPriority,
+        score = score,
+    )
+
+    private fun features(
+        notificationId: Long = 1L,
+        channelId: String? = "channel-1",
+        hasSensitiveKeyword: Boolean = false,
+        channelImportance: Int? = 3,
+    ) = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = null,
+        channelId = channelId,
+        channelImportance = channelImportance,
+        hasSensitiveKeyword = hasSensitiveKeyword,
+        hourOfDay = 12,
+    )
+
+    private fun ctx(
+        weights: ClassifierWeightsEntity = ClassifierWeightsEntity.DEFAULT,
+        affinityByKey: Map<Pair<String, String>, AppAffinityEntity> = emptyMap(),
+        criticalPackages: Set<String> = emptySet(),
+        lastReasonByNotificationId: Map<Long, Int?> = emptyMap(),
+        allChannelsRulePriority: Map<String, Priority> = emptyMap(),
+        channelRulePriority: Map<Pair<String, String>, Priority> = emptyMap(),
+    ) = EnrichmentContext(
+        weights = weights,
+        affinityByKey = affinityByKey,
+        criticalPackages = criticalPackages,
+        lastReasonByNotificationId = lastReasonByNotificationId,
+        allChannelsRulePriority = allChannelsRulePriority,
+        channelRulePriority = channelRulePriority,
+    )
+
+    private fun affinity(packageName: String, channelId: String, opens: Double, dismissals: Double, score: Double) =
+        AppAffinityEntity(
+            packageName = packageName,
+            channelId = channelId,
+            opens = opens,
+            dismissals = dismissals,
+            score = score,
+            updatedAt = 0L,
+        )
+
+    @Test
+    fun `isSystem returns Priority SYSTEM, no reasons, not pinned, ignoring everything else`() {
+        val entity = notification(isSystem = true, correctedPriority = Priority.CRITICAL)
+
+        val result = enricher.toListItem(entity, ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW)), features())
+
+        assertEquals(Priority.SYSTEM, result.priority)
+        assertTrue(result.reasons.isEmpty())
+        assertFalse(result.isPinned)
+    }
+
+    @Test
+    fun `no features, no correction, no rule defaults to IMPORTANT and not pinned`() {
+        val entity = notification()
+
+        val result = enricher.toListItem(entity, ctx(), features = null)
+
+        assertEquals(Priority.IMPORTANT, result.priority)
+        assertFalse(result.isPinned)
+        assertFalse(result.matchesRule)
+    }
+
+    @Test
+    fun `no features, correctedPriority set wins and pins`() {
+        val entity = notification(correctedPriority = Priority.LOW)
+
+        val result = enricher.toListItem(entity, ctx(), features = null)
+
+        assertEquals(Priority.LOW, result.priority)
+        assertTrue(result.isPinned)
+    }
+
+    @Test
+    fun `no features, allChannelsRulePriority entry wins, pins, and matches rule`() {
+        val entity = notification(packageName = "com.example.app")
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.IMPORTANT)),
+            features = null,
+        )
+
+        assertEquals(Priority.IMPORTANT, result.priority)
+        assertTrue(result.isPinned)
+        assertTrue(result.matchesRule)
+    }
+
+    @Test
+    fun `channel-specific rule wins over all-channels rule for the same package`() {
+        val entity = notification(packageName = "com.example.app", score = 0.9)
+        val featureEntity = features(channelId = "channel-1")
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(
+                allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW),
+                channelRulePriority = mapOf(("com.example.app" to "channel-1") to Priority.IMPORTANT),
+            ),
+            featureEntity,
+        )
+
+        assertEquals(Priority.IMPORTANT, result.priority)
+        assertTrue(result.matchesRule)
+    }
+
+    @Test
+    fun `reasons show the allowlist rule label when rule priority is IMPORTANT`() {
+        val entity = notification(score = 0.9)
+        val featureEntity = features()
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.IMPORTANT)),
+            featureEntity,
+        )
+
+        assertEquals(listOf("Совпадает с правилом «Показывать всегда»"), result.reasons)
+    }
+
+    @Test
+    fun `reasons show the downgrade label when rule priority is LOW`() {
+        val entity = notification(score = 0.1)
+        val featureEntity = features()
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW)),
+            featureEntity,
+        )
+
+        assertEquals(listOf("Понижено правилом"), result.reasons)
+    }
+
+    @Test
+    fun `reasons show the sensitive keyword label when there is no rule and hasSensitiveKeyword is true`() {
+        val entity = notification(score = 0.9)
+        val featureEntity = features(hasSensitiveKeyword = true)
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertEquals(listOf("похоже на код подтверждения/OTP"), result.reasons)
+    }
+
+    @Test
+    fun `reasons fall back to Explainability topReasons filtered when no rule and no sensitive keyword`() {
+        val entity = notification(score = 0.9)
+        val featureEntity = features(hasSensitiveKeyword = false)
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertTrue(result.reasons.none { it.startsWith("обычная реакция") || it.startsWith("важность канала") })
+    }
+
+    @Test
+    fun `affinityScore is populated when the pair is present in affinityByKey`() {
+        val entity = notification(packageName = "com.example.app", score = 0.9)
+        val featureEntity = features(channelId = "channel-1")
+        val aff = affinity("com.example.app", "channel-1", opens = 5.0, dismissals = 1.0, score = 0.8)
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(affinityByKey = mapOf(("com.example.app" to "channel-1") to aff)),
+            featureEntity,
+        )
+
+        assertEquals(0.8, result.affinityScore)
+        assertNotNull(result.affinityConfidence)
+        assertEquals(AffinitySmoothing.confidence(5.0, 1.0), result.affinityConfidence)
+    }
+
+    @Test
+    fun `affinityScore is null and opens dismissals default to 0 when the pair is absent`() {
+        val entity = notification(packageName = "com.example.app", score = 0.9)
+        val featureEntity = features(channelId = "channel-1")
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertNull(result.affinityScore)
+        assertEquals(AffinitySmoothing.confidence(0.0, 0.0), result.affinityConfidence)
+    }
+
+    @Test
+    fun `currentScore is present when features are not null`() {
+        val entity = notification(score = 0.9)
+        val featureEntity = features()
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertNotNull(result.currentScore)
+    }
+}
