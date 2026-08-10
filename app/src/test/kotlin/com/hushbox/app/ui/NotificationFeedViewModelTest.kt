@@ -49,6 +49,7 @@ class NotificationFeedViewModelTest {
     private lateinit var viewModel: NotificationFeedViewModel
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var cancellationBus: NotificationCancellationBus
+    private lateinit var actionCache: NotificationActionCache
 
     // viewModelScope runs on Dispatchers.Main, so it must share its scheduler with runTest's
     // virtual time — otherwise runTest's auto-advance never drives the ViewModel's coroutines
@@ -83,11 +84,12 @@ class NotificationFeedViewModelTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         cancellationBus = NotificationCancellationBus()
+        actionCache = NotificationActionCache()
         viewModel = NotificationFeedViewModel(
             repository,
             cancellationBus,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
-            NotificationActionCache(),
+            actionCache,
         )
     }
 
@@ -388,6 +390,44 @@ class NotificationFeedViewModelTest {
         assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(weightsBeforeRead, repository.getWeights())
+    }
+
+    @Test
+    fun `contentIntentFor looks up the cache by the item's notificationKey`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val intent = somePendingIntent()
+        actionCache.put("key-1", intent, actions = emptyList(), postedAt = System.currentTimeMillis())
+
+        assertEquals(intent, viewModel.contentIntentFor(item))
+    }
+
+    @Test
+    fun `contentIntentFor returns null when nothing is cached for this item`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+
+        assertEquals(null, viewModel.contentIntentFor(item))
+    }
+
+    @Test
+    fun `actionsFor looks up the cache by the item's notificationKey`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val action = android.app.Notification.Action.Builder(0, "Archive", somePendingIntent()).build()
+        actionCache.put("key-1", contentIntent = null, actions = listOf(action), postedAt = System.currentTimeMillis())
+
+        assertEquals(listOf(action), viewModel.actionsFor(item))
+    }
+
+    private fun somePendingIntent(): android.app.PendingIntent {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        return android.app.PendingIntent.getBroadcast(
+            context,
+            0,
+            android.content.Intent("some.action.${System.nanoTime()}"),
+            android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

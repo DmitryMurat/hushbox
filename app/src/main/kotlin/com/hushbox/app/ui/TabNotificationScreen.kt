@@ -247,7 +247,7 @@ private fun NotificationCardListScaffold(
 }
 
 @Composable
-private fun NotificationCard(
+internal fun NotificationCard(
     item: NotificationListItem,
     onClick: () -> Unit,
     onReclassifyClick: (target: Priority) -> Unit,
