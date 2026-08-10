@@ -176,6 +176,34 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
+    fun `migration 5 to 6 moves existing app_affinity rows under the empty-string channelId sentinel`() {
+        val dbV5 = helper.createDatabase(TEST_DB, 5)
+        dbV5.execSQL(
+            """
+            INSERT INTO app_affinity (packageName, opens, dismissals, score, updatedAt)
+            VALUES ('com.example.app', 3, 1, 0.75, 1000)
+            """.trimIndent(),
+        )
+        dbV5.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 6, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT channelId, opens, dismissals, score, updatedAt FROM app_affinity WHERE packageName = 'com.example.app'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("", cursor.getString(0))
+            org.junit.Assert.assertEquals(3, cursor.getInt(1))
+            org.junit.Assert.assertEquals(1, cursor.getInt(2))
+            org.junit.Assert.assertEquals(0.75, cursor.getDouble(3), 0.0001)
+            org.junit.Assert.assertEquals(1000L, cursor.getLong(4))
+        } finally {
+            cursor.close()
+        }
+    }
+
+    @Test
     fun `migration 12 to 13 preserves existing app_affinity rows with opens and dismissals as REAL`() {
         val dbV12 = helper.createDatabase(TEST_DB, 12)
         dbV12.execSQL(

@@ -37,27 +37,25 @@ object Migrations {
      */
     val MIGRATION_5_6: Migration = object : Migration(5, 6) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS app_affinity_new (
-                    packageName TEXT NOT NULL,
-                    channelId TEXT NOT NULL,
-                    opens INTEGER NOT NULL,
-                    dismissals INTEGER NOT NULL,
-                    score REAL NOT NULL,
-                    updatedAt INTEGER NOT NULL,
-                    PRIMARY KEY(packageName, channelId)
-                )
+            recreateTable(
+                db,
+                tableName = "app_affinity",
+                createNewTableSql = """
+                    CREATE TABLE IF NOT EXISTS app_affinity_new (
+                        packageName TEXT NOT NULL,
+                        channelId TEXT NOT NULL,
+                        opens INTEGER NOT NULL,
+                        dismissals INTEGER NOT NULL,
+                        score REAL NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(packageName, channelId)
+                    )
+                """.trimIndent(),
+                insertSelectSql = """
+                    INSERT INTO app_affinity_new (packageName, channelId, opens, dismissals, score, updatedAt)
+                    SELECT packageName, '', opens, dismissals, score, updatedAt FROM app_affinity
                 """.trimIndent(),
             )
-            db.execSQL(
-                """
-                INSERT INTO app_affinity_new (packageName, channelId, opens, dismissals, score, updatedAt)
-                SELECT packageName, '', opens, dismissals, score, updatedAt FROM app_affinity
-                """.trimIndent(),
-            )
-            db.execSQL("DROP TABLE app_affinity")
-            db.execSQL("ALTER TABLE app_affinity_new RENAME TO app_affinity")
         }
     }
 
@@ -175,27 +173,25 @@ object Migrations {
      */
     val MIGRATION_12_13: Migration = object : Migration(12, 13) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS app_affinity_new (
-                    packageName TEXT NOT NULL,
-                    channelId TEXT NOT NULL,
-                    opens REAL NOT NULL,
-                    dismissals REAL NOT NULL,
-                    score REAL NOT NULL,
-                    updatedAt INTEGER NOT NULL,
-                    PRIMARY KEY(packageName, channelId)
-                )
+            recreateTable(
+                db,
+                tableName = "app_affinity",
+                createNewTableSql = """
+                    CREATE TABLE IF NOT EXISTS app_affinity_new (
+                        packageName TEXT NOT NULL,
+                        channelId TEXT NOT NULL,
+                        opens REAL NOT NULL,
+                        dismissals REAL NOT NULL,
+                        score REAL NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(packageName, channelId)
+                    )
+                """.trimIndent(),
+                insertSelectSql = """
+                    INSERT INTO app_affinity_new (packageName, channelId, opens, dismissals, score, updatedAt)
+                    SELECT packageName, channelId, opens, dismissals, score, updatedAt FROM app_affinity
                 """.trimIndent(),
             )
-            db.execSQL(
-                """
-                INSERT INTO app_affinity_new (packageName, channelId, opens, dismissals, score, updatedAt)
-                SELECT packageName, channelId, opens, dismissals, score, updatedAt FROM app_affinity
-                """.trimIndent(),
-            )
-            db.execSQL("DROP TABLE app_affinity")
-            db.execSQL("ALTER TABLE app_affinity_new RENAME TO app_affinity")
         }
     }
 
@@ -239,6 +235,24 @@ object Migrations {
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
+
+    /**
+     * SQLite не поддерживает `ALTER TABLE ... ALTER COLUMN`, поэтому смена типа/ключа существующей
+     * таблицы делается пересозданием: `{tableName}_new` по [createNewTableSql], копирование строк
+     * по [insertSelectSql], `DROP` старой, `RENAME` новой на исходное имя — см. [MIGRATION_5_6] и
+     * [MIGRATION_12_13], которые раньше повторяли этот SQL-паттерн дословно.
+     */
+    private fun recreateTable(
+        db: SupportSQLiteDatabase,
+        tableName: String,
+        createNewTableSql: String,
+        insertSelectSql: String,
+    ) {
+        db.execSQL(createNewTableSql)
+        db.execSQL(insertSelectSql)
+        db.execSQL("DROP TABLE $tableName")
+        db.execSQL("ALTER TABLE ${tableName}_new RENAME TO $tableName")
+    }
 
     /**
      * Дефолтные строки `critical_packages`. Используется из [MIGRATION_8_9] (апгрейд с version 8),
