@@ -73,6 +73,11 @@ class MainActivity : ComponentActivity() {
                             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         },
                         onFinished = {
+                            // Онбординг мог быть запущен после debug-сброса (см.
+                            // DebugOnboardingReset), который заодно выключает обработку
+                            // уведомлений, как перед самым первым запуском — включаем её обратно,
+                            // раз пользователь только что осознанно прошёл весь флоу настройки.
+                            processingStateStore.setEnabled(true)
                             processingStateStore.setOnboardingCompleted(true)
                             isOnboardingCompleted = true
                         },
