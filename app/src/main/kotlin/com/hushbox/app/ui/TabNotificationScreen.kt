@@ -331,16 +331,18 @@ private fun NotificationCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_open_app)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
-                        onClick = {
-                            showMenu = false
-                            context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
-                                context.startActivity(it)
-                            }
-                        },
-                    )
+                    if (item.priority != Priority.SYSTEM) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_open_app)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
+                                    context.startActivity(it)
+                                }
+                            },
+                        )
+                    }
                     // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
                     // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
                     if (item.priority != Priority.SYSTEM) {
