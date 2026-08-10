@@ -5,6 +5,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationCancellationBus
+import com.hushbox.app.notification.NotificationIngestionUseCase
 import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
@@ -22,6 +23,7 @@ interface NotificationServiceEntryPoint {
     fun notificationRepository(): NotificationRepository
     fun criticalPackageRepository(): CriticalPackageRepository
     fun appRuleRepository(): AppRuleRepository
+    fun ingestionUseCase(): NotificationIngestionUseCase
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope

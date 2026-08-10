@@ -3,11 +3,7 @@ package com.hushbox.app.notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
-import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
-import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
@@ -22,6 +18,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var repository: NotificationRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
+    private lateinit var ingestionUseCase: NotificationIngestionUseCase
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
     private lateinit var processingStateStore: ProcessingStateStore
@@ -35,6 +32,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         repository = entryPoint.notificationRepository()
         criticalPackageRepository = entryPoint.criticalPackageRepository()
         appRuleRepository = entryPoint.appRuleRepository()
+        ingestionUseCase = entryPoint.ingestionUseCase()
         applicationScope = entryPoint.applicationScope()
         timeProvider = entryPoint.timeProvider()
         processingStateStore = entryPoint.processingStateStore()
@@ -87,55 +85,25 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
             if (shouldSkipAllowlistNotification(rawRulePriority == Priority.IMPORTANT, allowlistProcessingEnabled)) return@launch
 
-            val id = repository.upsert(
-                NotificationEntity(
-                    notificationKey = sbn.key,
-                    packageName = sbn.packageName,
-                    title = title,
-                    text = text,
-                    postedAt = sbn.postTime,
-                    isSystem = isSystemNotification,
-                ),
-            )
-            repository.recordEvent(
-                NotificationEventEntity(
-                    notificationId = id,
-                    eventType = NotificationEventType.POSTED,
-                    timestamp = sbn.postTime,
-                ),
-            )
-
-            // Системные (isUnhideable) не классифицируем и не пытаемся скрыть — cancelNotification()
-            // для них молча ничего не делает (см. isUnhideable), поэтому дальше в пайплайн не идём.
-            if (isSystemNotification) return@launch
-
-            val appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName)
-            val channelImportance = resolveChannel(rankingMap, sbn.key)?.importance
-            val features = NotificationFeatureExtractor.extract(
-                notificationId = id,
-                appCategory = appCategory,
+            val shouldHide = ingestionUseCase.ingest(
+                notificationKey = sbn.key,
+                packageName = sbn.packageName,
                 channelId = channelId,
-                channelImportance = channelImportance,
+                postedAt = sbn.postTime,
                 title = title,
                 text = text,
-                postedAt = sbn.postTime,
+                isSystemNotification = isSystemNotification,
+                channelImportance = resolveChannel(rankingMap, sbn.key)?.importance,
+                rawRulePriority = rawRulePriority,
+                isCriticalPackage = isCriticalPackage,
             )
-            repository.saveFeatures(features)
-
-            // rawRulePriority уже безопасен использовать напрямую: если это IMPORTANT при выключенном
-            // тумблере, метод вернулся бы раньше (см. shouldSkipAllowlistNotification выше) — сюда
-            // доходит либо IMPORTANT при включённом тумблере, либо LOW (никогда не гейтится), либо null.
-            val weights = repository.getWeights()
-            val affinity = repository.getAffinity(sbn.packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-            val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, rawRulePriority, isCriticalPackage)
-            repository.updateScore(id, decision.score)
 
             // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
             // Hushbox (вкладка "Скрытые"). cancelNotification() здесь приходит в onNotificationRemoved
             // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
             // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
             // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
-            if (decision.shouldHide) {
+            if (shouldHide) {
                 cancelNotification(sbn.key)
             }
         }

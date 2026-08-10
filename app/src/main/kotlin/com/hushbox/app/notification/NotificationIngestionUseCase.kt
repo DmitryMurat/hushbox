@@ -1,0 +1,89 @@
+package com.hushbox.app.notification
+
+import android.content.Context
+import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationEventEntity
+import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.NotificationRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Пайплайн сохранения и классификации только что показанного уведомления — сохранить строку,
+ * записать событие POSTED, извлечь признаки, посчитать скор/приоритет. Вынесен из
+ * [HushboxNotificationListenerService], которая теперь отвечает только за гейтинг (свои/критичные/
+ * allowlist-уведомления), разбор `StatusBarNotification`/`RankingMap` и вызов этого use case — так
+ * пайплайн можно тестировать напрямую, без Android-инстанса `NotificationListenerService` и без
+ * системных классов `StatusBarNotification`/`RankingMap` (берёт уже разобранные простые значения).
+ *
+ * Гейтинг (own-notification, критичные приложения, allowlist) остаётся в вызывающей стороне: он
+ * решает, нужно ли вообще сохранять уведомление, тогда как этот класс уже работает с уведомлением,
+ * которое точно нужно сохранить.
+ */
+@Singleton
+class NotificationIngestionUseCase @Inject constructor(
+    private val repository: NotificationRepository,
+    @ApplicationContext private val context: Context,
+) {
+    /** Возвращает `true`, если уведомление нужно скрыть из системной шторки (см.
+     *  [NotificationClassifier.decidePostedNotification]) — вызывающая сторона сама решает, звать
+     *  ли `cancelNotification`, этот класс с Android-шторкой напрямую не работает. */
+    suspend fun ingest(
+        notificationKey: String,
+        packageName: String,
+        channelId: String?,
+        postedAt: Long,
+        title: String?,
+        text: String?,
+        isSystemNotification: Boolean,
+        channelImportance: Int?,
+        rawRulePriority: Priority?,
+        isCriticalPackage: Boolean,
+    ): Boolean {
+        val id = repository.upsert(
+            NotificationEntity(
+                notificationKey = notificationKey,
+                packageName = packageName,
+                title = title,
+                text = text,
+                postedAt = postedAt,
+                isSystem = isSystemNotification,
+            ),
+        )
+        repository.recordEvent(
+            NotificationEventEntity(
+                notificationId = id,
+                eventType = NotificationEventType.POSTED,
+                timestamp = postedAt,
+            ),
+        )
+
+        // Системные (isUnhideable) не классифицируем и не пытаемся скрыть — cancelNotification()
+        // для них молча ничего не делает (см. isUnhideable), поэтому дальше в пайплайн не идём.
+        if (isSystemNotification) return false
+
+        val appCategory = AppCategoryResolver.resolve(context, packageName)
+        val features = NotificationFeatureExtractor.extract(
+            notificationId = id,
+            appCategory = appCategory,
+            channelId = channelId,
+            channelImportance = channelImportance,
+            title = title,
+            text = text,
+            postedAt = postedAt,
+        )
+        repository.saveFeatures(features)
+
+        // rawRulePriority уже безопасен использовать напрямую: если это IMPORTANT при выключенном
+        // тумблере, вызывающая сторона отфильтровала бы уведомление раньше (см.
+        // HushboxNotificationListenerService.shouldSkipAllowlistNotification) — сюда доходит либо
+        // IMPORTANT при включённом тумблере, либо LOW (никогда не гейтится), либо null.
+        val weights = repository.getWeights()
+        val affinity = repository.getAffinity(packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, rawRulePriority, isCriticalPackage)
+        repository.updateScore(id, decision.score)
+        return decision.shouldHide
+    }
+}
