@@ -114,8 +114,22 @@ class NotificationFeedViewModel @Inject constructor(
         historyFilter.value = historyFilter.value.copy(packageName = packageName)
     }
 
+    /**
+     * На первом прочтении LOW/IMPORTANT-уведомления внутри приложения (не через клик в шторке —
+     * тот уже даёт полноценный [com.hushbox.app.data.local.NotificationEventType.OPENED]) заодно
+     * применяет слабый implicit-сигнал — см. [NotificationRepository.markReadWithFeedback]. Гейт
+     * по `!item.notification.isRead` не даёт повторному прочтению одной и той же карточки снова
+     * и снова давить на affinity.
+     */
     fun markRead(item: NotificationListItem) {
-        viewModelScope.launch { repository.markRead(item.notification.id) }
+        viewModelScope.launch {
+            val priority = item.priority
+            if (!item.notification.isRead && (priority == Priority.LOW || priority == Priority.IMPORTANT)) {
+                repository.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
+            } else {
+                repository.markRead(item.notification.id)
+            }
+        }
     }
 
     fun markAllRead(priority: Priority) {

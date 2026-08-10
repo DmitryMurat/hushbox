@@ -299,6 +299,95 @@ class NotificationFeedViewModelTest {
         assertEquals(true, item.matchesRule)
     }
 
+    @Test
+    fun `markRead on a first-read IMPORTANT item applies a weak positive affinity signal`() = runTest(mainDispatcher) {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        assertEquals(Priority.IMPORTANT, item.priority)
+
+        viewModel.markRead(item)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markRead on an already-read item does not apply feedback a second time`() = runTest(mainDispatcher) {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val firstItem = viewModel.notifications.first { it.isNotEmpty() }.single()
+
+        viewModel.markRead(firstItem)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        val reReadItem = viewModel.notifications.first { it.single().notification.isRead }.single()
+        viewModel.markRead(reReadItem)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markRead on a LOW item applies a weak negative affinity signal without moving classifier weights`() = runTest(mainDispatcher) {
+        // Правило вместо correctPriority: correctPriority сам выставляет isRead=1 как побочный
+        // эффект (коррекция подразумевает, что уведомление уже увидели), из-за чего markRead
+        // после неё не сработал бы — это отдельный, уже покрытый случай (см. часть 1 плана). Здесь
+        // же нужен именно LOW-элемент, который ещё не прочитан.
+        appRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppRuleEntity(
+                packageName = "com.example.app",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.LOW,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        assertEquals(Priority.LOW, item.priority)
+        assertEquals(false, item.notification.isRead)
+        val weightsBeforeRead = repository.getWeights()
+
+        viewModel.markRead(item)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val affinity = repository.getAffinity("com.example.app", "messages")
+        assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(weightsBeforeRead, repository.getWeights())
+    }
+
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
     // DUPLICATE_CONTENT_WINDOW_MS), и тесты, ожидающие несколько отдельных строк, зависают.
