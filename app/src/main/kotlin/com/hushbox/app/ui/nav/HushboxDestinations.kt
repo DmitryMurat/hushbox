@@ -9,4 +9,5 @@ object HushboxDestinations {
     const val SETTINGS = "settings"
     const val DEBUG = "debug"
     const val ABOUT = "about"
+    const val FEEDBACK = "feedback"
 }

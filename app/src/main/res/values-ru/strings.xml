@@ -26,6 +26,14 @@
     <string name="about_body_1">Приложение помогает сохранять концентрацию, которая порой теряется из-за большого количества лишних уведомлений.</string>
     <string name="about_body_2">Уведомления автоматически сортируются по важности, скрывая рекламный и второстепенный шум, но оставляя на виду сообщения, звонки и другие действительно важные события.</string>
     <string name="about_body_3">Вы сами решаете, какие категории приложений считать важными, а какие можно отложить, чтобы телефон не отвлекал вас от текущей задачи.</string>
+    <string name="action_feedback">Обратная связь</string>
+    <string name="screen_feedback">Обратная связь</string>
+    <string name="feedback_hint">Расскажите, что можно улучшить</string>
+    <string name="feedback_include_device_stats">Отправить анонимную статистику устройства</string>
+    <string name="feedback_include_device_stats_description">Версия приложения, версия Android, модель устройства и текущие настройки — без личных данных</string>
+    <string name="action_send">Отправить</string>
+    <string name="feedback_sent">Спасибо за отзыв!</string>
+    <string name="feedback_error">Не удалось отправить отзыв. Попробуйте ещё раз.</string>
 
     <string name="cd_menu">Меню</string>
 

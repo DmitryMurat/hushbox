@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +27,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 
-/** Экран "О приложении": иконка, версия и краткое описание ценности приложения. */
+/** Экран "О приложении": иконка, версия, краткое описание ценности приложения и вход в
+ * экран обратной связи. */
 @Composable
-fun AboutScreen(paddingValues: PaddingValues, modifier: Modifier = Modifier) {
+fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .padding(paddingValues)
@@ -78,5 +80,8 @@ fun AboutScreen(paddingValues: PaddingValues, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Justify,
         )
+        Button(onClick = onFeedbackClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.action_feedback))
+        }
     }
 }

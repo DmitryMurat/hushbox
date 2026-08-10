@@ -74,6 +74,7 @@ private fun screenLabel(route: String): String = when (route) {
     HushboxDestinations.SETTINGS -> stringResource(R.string.screen_settings)
     HushboxDestinations.DEBUG -> stringResource(R.string.screen_debug)
     HushboxDestinations.ABOUT -> stringResource(R.string.screen_about)
+    HushboxDestinations.FEEDBACK -> stringResource(R.string.screen_feedback)
     else -> ""
 }
 
@@ -142,6 +143,10 @@ fun MainScreen(
             launchSingleTop = true
         }
         coroutineScope.launch { drawerState.close() }
+    }
+
+    fun openFeedback() {
+        navController.navigate(HushboxDestinations.FEEDBACK)
     }
 
     fun openRuleFor(item: NotificationListItem) {
@@ -297,8 +302,11 @@ fun MainScreen(
                     title = screenLabel(HushboxDestinations.ABOUT),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
-                    AboutScreen(paddingValues = paddingValues)
+                    AboutScreen(paddingValues = paddingValues, onFeedbackClick = { openFeedback() })
                 }
+            }
+            composable(HushboxDestinations.FEEDBACK) {
+                FeedbackScreen(onMenuClick = { coroutineScope.launch { drawerState.open() } })
             }
         }
     }
