@@ -19,7 +19,7 @@
 
     <!-- Event stats screen -->
     <string name="stats_empty">No notifications in the last %1$d days yet</string>
-    <string name="stats_top_apps_title">Top 10 apps</string>
+    <string name="stats_top_apps_title">Top 10 noisiest apps</string>
 
     <!-- About screen -->
     <string name="about_title">Hushbox</string>

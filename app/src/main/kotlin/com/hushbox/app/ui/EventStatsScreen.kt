@@ -68,9 +68,9 @@ private fun TopAppsChart(topApps: List<AppCount>) {
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.width(125.dp),
                     )
-                    Box(modifier = Modifier.padding(start = 8.dp).weight(1f).height(16.dp)) {
+                    Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(appCount.count.toFloat() / maxCount)
@@ -82,7 +82,7 @@ private fun TopAppsChart(topApps: List<AppCount>) {
                     Text(
                         text = appCount.count.toString(),
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 8.dp).width(28.dp),
+                        modifier = Modifier.padding(start = 12.dp).width(28.dp),
                     )
                 }
             }
