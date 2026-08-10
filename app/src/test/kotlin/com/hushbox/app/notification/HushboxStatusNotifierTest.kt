@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.hushbox.app.R
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.AppRuleEntity
@@ -246,21 +245,6 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `small icon switches to the unread-hidden variant while unread low notifications exist`() = runTest {
-        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
-
-        notifier.updateNotification(listOf(readLow))
-        assertEquals(R.drawable.ic_notification, smallIconResId())
-
-        val unreadLow = insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
-        notifier.updateNotification(listOf(readLow, unreadLow))
-        assertEquals(R.drawable.ic_notification_hidden_unread, smallIconResId())
-
-        notifier.updateNotification(listOf(readLow, unreadLow.copy(isRead = true)))
-        assertEquals(R.drawable.ic_notification, smallIconResId())
-    }
-
-    @Test
     fun `title gets a bold-dot prefix while unread low notifications exist, and loses it once all are read`() = runTest {
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
 
@@ -273,11 +257,6 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(readLow, unreadLow.copy(isRead = true)))
         assertEquals("Чёткий фокус", statusNotificationTitle())
-    }
-
-    private fun smallIconResId(): Int {
-        val icon = activeStatusNotification()?.smallIcon ?: error("no status notification posted")
-        return shadowOf(icon).resId
     }
 
     @Test

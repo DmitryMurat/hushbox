@@ -96,13 +96,11 @@ class HushboxStatusNotifier @Inject constructor(
             )
         }
 
-        val smallIcon = if (lowTodayUnread > 0) R.drawable.ic_notification_hidden_unread else R.drawable.ic_notification
-
         val baseTitle = context.getString(R.string.status_notification_title)
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
-            .setSmallIcon(smallIcon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(summaryLine)
             .setStyle(style)
