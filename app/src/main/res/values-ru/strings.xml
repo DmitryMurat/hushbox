@@ -51,11 +51,12 @@
     <string name="settings_allowlist_title">Приложения из белого списка</string>
     <string name="settings_allowlist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
 
-    <string name="settings_retention_title">Хранить историю</string>
+    <string name="settings_retention_title">История уведомлений</string>
+    <string name="settings_retention_subtitle">Полученные уведомления будут храниться в течение %1$d дней</string>
     <string name="settings_retention_days">%1$d дней</string>
 
-    <string name="settings_clear_data_title">Очистить историю уведомлений</string>
-    <string name="settings_clear_data_description">Удаляет уведомления и сбрасывает веса приложений — классификация начнётся заново</string>
+    <string name="settings_clear_data_title">Очистка данных приложения</string>
+    <string name="settings_clear_data_description">Удаляет все уведомления и сбрасывает веса приложений, классификация начнётся заново</string>
 
     <string name="cd_mark_all_read">Прочитать все уведомления</string>
     <string name="cd_show_unread_only">Показать только непрочитанные</string>

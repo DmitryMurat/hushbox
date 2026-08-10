@@ -160,7 +160,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    text = stringResource(R.string.settings_retention_days, retentionDays),
+                    text = stringResource(R.string.settings_retention_subtitle, retentionDays),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                 )
