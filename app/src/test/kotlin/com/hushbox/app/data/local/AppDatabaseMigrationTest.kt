@@ -266,6 +266,28 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 15 to 16 adds isFavorite defaulting to false without losing data`() {
+        val dbV15 = helper.createDatabase(TEST_DB, 15)
+        dbV15.execSQL(
+            """
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0)
+            """.trimIndent(),
+        )
+        dbV15.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 16, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT isFavorite FROM notifications WHERE notificationKey = 'key-1'")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

@@ -258,6 +258,40 @@ class NotificationDaoTest {
         assertEquals(emptyList<NotificationEventEntity>(), database.notificationEventDao().observeFor(id).first())
     }
 
+    @Test
+    fun `deleteOlderThan does not remove favorite notifications even if older than the threshold`() = runTest {
+        // postedAt разнесены больше DUPLICATE_CONTENT_WINDOW_MS, иначе upsert смёл бы их в одну строку.
+        // Оба ниже порога threshold, чтобы проверить, что избранное не удаляется, несмотря на возраст.
+        val favoriteId = dao.upsert(sampleNotification(key = "key-favorite", postedAt = 1_000))
+        dao.upsert(sampleNotification(key = "key-old", postedAt = 17_000))
+        dao.setFavorite(favoriteId, true)
+
+        val deleted = dao.deleteOlderThan(threshold = 20_000)
+
+        assertEquals(1, deleted)
+        val remaining = dao.observeAll().first()
+        assertEquals(listOf("key-favorite"), remaining.map { it.notificationKey })
+    }
+
+    @Test
+    fun `setFavorite toggles the flag and pagingSourceFavorites returns only favorite rows`() = runTest {
+        val favoriteId = dao.upsert(sampleNotification(key = "key-favorite"))
+        dao.upsert(sampleNotification(key = "key-other"))
+
+        dao.setFavorite(favoriteId, true)
+
+        val favorites = dao.pagingSourceFavorites(packageName = null, query = null).load(
+            androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
+        ) as androidx.paging.PagingSource.LoadResult.Page
+        assertEquals(listOf("key-favorite"), favorites.data.map { it.notificationKey })
+
+        dao.setFavorite(favoriteId, false)
+        val afterUnset = dao.pagingSourceFavorites(packageName = null, query = null).load(
+            androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
+        ) as androidx.paging.PagingSource.LoadResult.Page
+        assertEquals(emptyList<String>(), afterUnset.data.map { it.notificationKey })
+    }
+
     private fun sampleNotification(
         key: String,
         title: String? = "Title",
