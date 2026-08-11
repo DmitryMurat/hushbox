@@ -25,6 +25,12 @@ import javax.inject.Singleton
  * `updateWeights = false` пропускает шаг SGD на общих весах — так слабый и неоднозначный сигнал
  * двигает только affinity именно этой пары приложение+канал, не влияя на классификацию остальных
  * приложений через общую модель.
+ *
+ * `weightMultiplier` (по умолчанию `1.0`) — отдельно от `magnitude` усиливает сам шаг SGD
+ * ([OnlineLogisticRegression.update]), не трогая инкремент affinity: явная ручная коррекция
+ * категории — более уверенный сигнал, чем implicit open/dismiss, и должна двигать веса заметнее,
+ * но частота open/dismiss в `app_affinity` должна отражать реальное поведение, а не то, каким
+ * способом получен конкретный сигнал.
  */
 @Singleton
 class ClassifierFeedbackUseCase @Inject constructor(
@@ -40,6 +46,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         revert: Boolean = false,
         magnitude: Double = 1.0,
         updateWeights: Boolean = true,
+        weightMultiplier: Double = 1.0,
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         when {
@@ -53,7 +60,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         val affinity = appAffinityDao.find(packageName, channelId)
         val vector = NotificationFeatureVector.from(features, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0)
         val weights = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
-        val updatedWeights = OnlineLogisticRegression.update(vector, weights, sgdLabel, timestamp)
+        val updatedWeights = OnlineLogisticRegression.update(vector, weights, sgdLabel, timestamp, learningRateMultiplier = weightMultiplier)
         classifierWeightsDao.upsert(updatedWeights)
     }
 }

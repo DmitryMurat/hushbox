@@ -128,6 +128,11 @@ class NotificationRepositoryImpl @Inject constructor(
         /** Втрое слабее полноценного события ([ClassifierFeedbackUseCase] по умолчанию `1.0`) —
          *  см. [markReadWithFeedback]. */
         private const val READ_WHILE_FILTERED_MAGNITUDE = 0.3
+
+        /** Втрое сильнее полноценного шага SGD ([ClassifierFeedbackUseCase] по умолчанию `1.0`) —
+         *  явная ручная коррекция категории пользователем однозначнее implicit open/dismiss,
+         *  см. [correctPriority] и [revertCorrection]. */
+        private const val CORRECTION_WEIGHT_MULTIPLIER = 3.0
     }
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -224,11 +229,18 @@ class NotificationRepositoryImpl @Inject constructor(
             NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
         )
 
-        // Тот же SGD-шаг, что и для реальных open/dismiss (см. recordEventForKey) — коррекция
-        // тоже должна влиять на классификацию похожих будущих оповещений, а не только этого одного.
+        // Та же affinity, что и для реальных open/dismiss (см. recordEventForKey), но SGD-шаг
+        // втрое сильнее — явная коррекция однозначнее implicit-сигнала, см. CORRECTION_WEIGHT_MULTIPLIER.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        classifierFeedback.apply(packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
+        classifierFeedback.apply(
+            packageName,
+            features,
+            affinityLabel = label,
+            sgdLabel = label,
+            timestamp = timestamp,
+            weightMultiplier = CORRECTION_WEIGHT_MULTIPLIER,
+        )
     }
 
     override suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long) {
@@ -241,8 +253,17 @@ class NotificationRepositoryImpl @Inject constructor(
         val originalLabel = if (correctedPriority == Priority.IMPORTANT) 1 else 0
         val sgdLabel = 1 - originalLabel
         val features = notificationFeatureDao.findFor(notificationId) ?: return
-        // Компенсируем increment, сделанный в correctPriority, — той же связкой, но в обратную сторону.
-        classifierFeedback.apply(packageName, features, affinityLabel = originalLabel, sgdLabel = sgdLabel, timestamp = timestamp, revert = true)
+        // Компенсируем increment, сделанный в correctPriority, — той же связкой, но в обратную сторону,
+        // с тем же усиленным weightMultiplier, чтобы обратный шаг оставался симметричным по силе прямому.
+        classifierFeedback.apply(
+            packageName,
+            features,
+            affinityLabel = originalLabel,
+            sgdLabel = sgdLabel,
+            timestamp = timestamp,
+            revert = true,
+            weightMultiplier = CORRECTION_WEIGHT_MULTIPLIER,
+        )
     }
 
     override suspend fun clearAllData() {

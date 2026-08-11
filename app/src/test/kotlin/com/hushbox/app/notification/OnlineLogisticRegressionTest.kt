@@ -67,6 +67,26 @@ class OnlineLogisticRegressionTest {
     }
 
     @Test
+    fun `update with learningRateMultiplier scales the step proportionally`() {
+        val vector = FeatureVector(bias = 1.0, channelImportanceNorm = 0.0, categoryPrior = 0.0, affinityNorm = 0.0)
+
+        val defaultStep = OnlineLogisticRegression.update(vector, zeroWeights, label = 1, timestamp = 1_000)
+        val tripledStep = OnlineLogisticRegression.update(vector, zeroWeights, label = 1, timestamp = 1_000, learningRateMultiplier = 3.0)
+
+        assertEquals(defaultStep.wBias * 3.0, tripledStep.wBias, 0.0001)
+    }
+
+    @Test
+    fun `update clamps weights to the configured range`() {
+        val vector = FeatureVector(bias = 1.0, channelImportanceNorm = 0.0, categoryPrior = 0.0, affinityNorm = 0.0)
+        val nearMaxWeights = zeroWeights.copy(wBias = 9.9)
+
+        val updated = OnlineLogisticRegression.update(vector, nearMaxWeights, label = 1, timestamp = 1_000, learningRateMultiplier = 1_000_000.0)
+
+        assertEquals(10.0, updated.wBias, 0.0001)
+    }
+
+    @Test
     fun `repeated updates on a consistent example converge the prediction toward the label`() {
         val vector = FeatureVector(bias = 1.0, channelImportanceNorm = 0.0, categoryPrior = 1.0, affinityNorm = 0.0)
         var weights = zeroWeights

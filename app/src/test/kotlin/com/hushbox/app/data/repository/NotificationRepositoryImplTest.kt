@@ -251,6 +251,24 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `correctPriority moves classifier weights more than an implicit OPENED event`() = runTest {
+        val openedId = repository.upsert(sampleNotification(key = "opened-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = openedId, channelId = "messages"))
+        repository.recordEventForKey("opened-1", NotificationEventType.OPENED, timestamp = 1_000)
+        val afterOpened = repository.getWeights()
+        val openedDelta = afterOpened.wBias - ClassifierWeightsEntity.DEFAULT.wBias
+
+        repository.saveWeights(ClassifierWeightsEntity.DEFAULT)
+        val correctedId = repository.upsert(sampleNotification(key = "corrected-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(notificationId = correctedId, channelId = "messages"))
+        repository.correctPriority(correctedId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        val afterCorrected = repository.getWeights()
+        val correctedDelta = afterCorrected.wBias - ClassifierWeightsEntity.DEFAULT.wBias
+
+        assertTrue(Math.abs(correctedDelta) > Math.abs(openedDelta))
+    }
+
+    @Test
     fun `revertCorrection leaves weights untouched when no features were saved`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1"))
         repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)

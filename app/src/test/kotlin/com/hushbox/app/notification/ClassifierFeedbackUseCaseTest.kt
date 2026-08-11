@@ -138,4 +138,27 @@ class ClassifierFeedbackUseCaseTest {
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
     }
+
+    @Test
+    fun `weightMultiplier scales the SGD step proportionally`() = runTest {
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = null,
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+
+        useCase.apply("com.example.app.tripled", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 3.0)
+        val tripledWeights = database.classifierWeightsDao().get()!!
+
+        database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT)
+        useCase.apply("com.example.app.default", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 1.0)
+        val defaultWeights = database.classifierWeightsDao().get()!!
+
+        val defaultDelta = defaultWeights.wBias - ClassifierWeightsEntity.DEFAULT.wBias
+        val tripledDelta = tripledWeights.wBias - ClassifierWeightsEntity.DEFAULT.wBias
+        assertEquals(defaultDelta * 3.0, tripledDelta, 0.0001)
+    }
 }

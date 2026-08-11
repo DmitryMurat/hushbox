@@ -13,6 +13,12 @@ import kotlin.math.exp
  * в [NotificationFeatureVector.from], поэтому здесь она учится заметно медленнее остальных — иначе
  * один и тот же дрейф компенсировался бы дважды. `affinityNorm` — прямое поведение пользователя,
  * учится быстрее всех.
+ *
+ * `learningRateMultiplier` в [update] — общий масштаб шага для более уверенных сигналов (например,
+ * явная ручная коррекция категории пользователем vs обычное implicit-событие open/dismiss),
+ * не меняющий соотношение learning rate между признаками. Итоговые веса всегда ограничиваются
+ * диапазоном [WEIGHT_CLAMP_MIN]..[WEIGHT_CLAMP_MAX] — защита от неограниченного дрейфа при частых
+ * противоречивых сигналах (особенно актуально при multiplier > 1).
  */
 object OnlineLogisticRegression {
 
@@ -20,6 +26,9 @@ object OnlineLogisticRegression {
     private const val LEARNING_RATE_CHANNEL_IMPORTANCE = 0.02
     private const val LEARNING_RATE_CATEGORY_PRIOR = 0.1
     private const val LEARNING_RATE_AFFINITY = 0.2
+
+    private const val WEIGHT_CLAMP_MIN = -10.0
+    private const val WEIGHT_CLAMP_MAX = 10.0
 
     fun predict(vector: FeatureVector, weights: ClassifierWeightsEntity): Double {
         val z = weights.wBias * vector.bias +
@@ -34,16 +43,20 @@ object OnlineLogisticRegression {
         weights: ClassifierWeightsEntity,
         label: Int,
         timestamp: Long,
+        learningRateMultiplier: Double = 1.0,
     ): ClassifierWeightsEntity {
         val error = label - predict(vector, weights)
+        val step = error * learningRateMultiplier
         return weights.copy(
-            wBias = weights.wBias + LEARNING_RATE_BIAS * error * vector.bias,
-            wChannelImportance = weights.wChannelImportance + LEARNING_RATE_CHANNEL_IMPORTANCE * error * vector.channelImportanceNorm,
-            wCategoryPrior = weights.wCategoryPrior + LEARNING_RATE_CATEGORY_PRIOR * error * vector.categoryPrior,
-            wAffinity = weights.wAffinity + LEARNING_RATE_AFFINITY * error * vector.affinityNorm,
+            wBias = (weights.wBias + LEARNING_RATE_BIAS * step * vector.bias).clampToWeightRange(),
+            wChannelImportance = (weights.wChannelImportance + LEARNING_RATE_CHANNEL_IMPORTANCE * step * vector.channelImportanceNorm).clampToWeightRange(),
+            wCategoryPrior = (weights.wCategoryPrior + LEARNING_RATE_CATEGORY_PRIOR * step * vector.categoryPrior).clampToWeightRange(),
+            wAffinity = (weights.wAffinity + LEARNING_RATE_AFFINITY * step * vector.affinityNorm).clampToWeightRange(),
             updatedAt = timestamp,
         )
     }
+
+    private fun Double.clampToWeightRange(): Double = coerceIn(WEIGHT_CLAMP_MIN, WEIGHT_CLAMP_MAX)
 
     private fun sigmoid(z: Double): Double = 1.0 / (1.0 + exp(-z))
 }
