@@ -91,6 +91,16 @@ class CriticalPackageDaoTest {
     }
 
     @Test
+    fun `containsClock is true only for a CLOCK package, not other types`() = runTest {
+        dao.upsert(CriticalPackageEntity("com.android.deskclock", CriticalAppType.CLOCK))
+        dao.upsert(CriticalPackageEntity("com.google.android.calendar", CriticalAppType.CALENDAR))
+
+        assertTrue(dao.containsClock("com.android.deskclock"))
+        assertFalse(dao.containsClock("com.google.android.calendar"))
+        assertFalse(dao.containsClock("com.example.other"))
+    }
+
+    @Test
     fun `seedDefaultCriticalPackages is idempotent when called twice`() = runTest {
         // INSERT OR IGNORE — вызов сида дважды (например, при гонке между Callback.onCreate и
         // Migration) не должен падать на конфликте PK или дублировать строки.

@@ -5,11 +5,13 @@ import androidx.room.PrimaryKey
 import com.hushbox.app.notification.CriticalAppType
 
 /**
- * Пакеты, чьи оповещения всегда CRITICAL — жёсткий продуктовый оверрайд, как и
- * `hasSensitiveKeyword` в [com.hushbox.app.notification.NotificationClassifier]: события
- * календаря, будильника и SMS/мессенджеров нельзя приглушить персонализацией/ML, даже если
- * пользователь массово смахивает их. Раньше это был захардкоженный набор в CriticalPackages —
- * перенесено в таблицу, чтобы список можно было менять без пересборки приложения.
+ * Пакеты с особой, не-ML обработкой уведомлений. Для CALENDAR/SMS/PHONE — жёсткий CRITICAL-оверрайд,
+ * как и `hasSensitiveKeyword` в [com.hushbox.app.notification.NotificationClassifier]: события
+ * календаря и SMS/звонков нельзя приглушить персонализацией/ML, даже если пользователь массово
+ * смахивает их. Для CLOCK — наоборот, уведомления всегда уходят в SYSTEM (см.
+ * [com.hushbox.app.data.repository.CriticalPackageRepository.isClockPackage]), а не в CRITICAL, и не
+ * гейтятся тумблером "Обрабатывать критичные". Раньше это был захардкоженный набор в
+ * CriticalPackages — перенесено в таблицу, чтобы список можно было менять без пересборки приложения.
  */
 @Entity(tableName = "critical_packages")
 data class CriticalPackageEntity(

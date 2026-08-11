@@ -12,6 +12,9 @@ interface CriticalPackageDao {
     @Query("SELECT EXISTS(SELECT 1 FROM critical_packages WHERE packageName = :packageName)")
     suspend fun contains(packageName: String): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM critical_packages WHERE packageName = :packageName AND appType = 'CLOCK')")
+    suspend fun containsClock(packageName: String): Boolean
+
     @Query("SELECT * FROM critical_packages ORDER BY packageName")
     fun observeAll(): Flow<List<CriticalPackageEntity>>
 

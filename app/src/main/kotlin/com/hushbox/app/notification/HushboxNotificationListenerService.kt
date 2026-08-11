@@ -62,7 +62,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
         // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
         if (isUnhideableNotification && !SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)) return
-        val isSystemNotification = isUnhideableNotification
 
         // Кнопка "Открыть" на карточке — берёт contentIntent именно этого показа уведомления,
         // а не generic-запуск приложения. Кэшируется здесь, а не после ingest, чтобы не зависеть
@@ -87,8 +86,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         applicationScope.launch {
-            val isCriticalPackage = criticalPackageRepository.isCriticalPackage(sbn.packageName)
+            // Часы — не CRITICAL-оверрайд, а всегда SYSTEM (см. isSystemNotification ниже), поэтому
+            // исключены из isCriticalPackage: иначе тумблер "Обрабатывать критичные" (который теперь
+            // называется без часов, см. settings_critical_apps_title) молча съедал бы их уведомления,
+            // пока выключен.
+            val isClockPackage = criticalPackageRepository.isClockPackage(sbn.packageName)
+            val isCriticalPackage = !isClockPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
             if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
+            val isSystemNotification = isUnhideableNotification || isClockPackage
 
             val allowlistProcessingEnabled = processingStateStore.allowlistProcessingEnabled.value
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
@@ -225,16 +230,19 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
  * в [HushboxNotificationListenerService.onNotificationPosted] результат комбинируется с
  * [SystemPackageResolver.isSystemPackage]: только недискардируемые уведомления системных пакетов
  * попадают во вкладку "Системные" ([Priority.SYSTEM], см. [NotificationEntity.isSystem]), а
- * недискардируемые уведомления сторонних пакетов пропускаются целиком.
+ * недискардируемые уведомления сторонних пакетов пропускаются целиком. Уведомления часов
+ * ([CriticalAppType.CLOCK]) попадают в "Системные" независимо от этого флага — см.
+ * `isClockPackage` в `onNotificationPosted`.
  */
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
 
 /**
- * Пока пользователь явно не включит переключатель в Настройках, уведомления от часов/календарей/SMS
+ * Пока пользователь явно не включит переключатель в Настройках, уведомления от телефона/SMS/календарей
  * (см. [com.hushbox.app.data.local.CriticalPackageEntity]) не должны попадать в Hushbox вообще — не
  * просто скрываться из шторки, как LOW-приоритет, а не сохраняться в БД (см. [NotificationClassifier.decidePostedNotification]).
+ * Часы этим переключателем не гейтятся — их уведомления всегда SYSTEM (см. `onNotificationPosted`).
  */
 internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criticalAppsProcessingEnabled: Boolean): Boolean =
     isCriticalPackage && !criticalAppsProcessingEnabled
