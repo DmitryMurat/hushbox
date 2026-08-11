@@ -44,18 +44,39 @@ class MainScreenNavigationTest {
     @Inject
     lateinit var processingStateStore: ProcessingStateStore
 
+    @Inject
+    lateinit var lastScreenStore: LastScreenStore
+
     @Before
     fun setUp() {
         hiltRule.inject()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестами.
         val context = composeRule.activity.applicationContext
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_navigation_state", android.content.Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     private fun setContent() {
         composeRule.setContent {
             HushboxTheme {
                 MainScreen()
+            }
+        }
+    }
+
+    // ComposeTestRule.setContent() можно вызвать только один раз для данной Activity. Чтобы
+    // сэмулировать полностью новую композицию MainScreen (новый NavController, стартующий с
+    // MAIN — как после finish() и следующего запуска), вручную ставим новый ComposeView поверх
+    // уже существующей Activity вместо повторного вызова setContent() у rule.
+    private fun setFreshContent() {
+        composeRule.runOnUiThread {
+            val activity = composeRule.activity
+            val composeView = androidx.compose.ui.platform.ComposeView(activity)
+            activity.setContentView(composeView)
+            composeView.setContent {
+                HushboxTheme {
+                    MainScreen()
+                }
             }
         }
     }
@@ -97,6 +118,32 @@ class MainScreenNavigationTest {
         clickDrawerItem("Settings")
 
         composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Settings"))
+    }
+
+    // Регрессия: закрытие приложения по системной кнопке "Назад" с экрана "История" уничтожает
+    // Activity целиком (finish()) — при следующем запуске MainScreen пересоздаётся с нуля, и
+    // NavHost всегда стартует с MAIN. Раньше LaunchedEffect(currentRoute) на первом же кадре
+    // безусловно перезаписывал last_route значением MAIN, затирая сохранённое "history". Второй
+    // setContent() здесь эмулирует именно такое пересоздание (новый NavController с нуля), а не
+    // просто рекомпозицию/recreate() Activity, которая переиспользовала бы сохранённое состояние.
+    @Test
+    fun `last route survives a fresh MainScreen composition after navigating to History`() {
+        setContent()
+
+        composeRule.onNodeWithContentDescription("Menu").performClick()
+        clickDrawerItem("History")
+        composeRule.waitForIdle()
+
+        assert(lastScreenStore.getLastRoute() == "history") {
+            "expected last route to be recorded as 'history', was ${lastScreenStore.getLastRoute()}"
+        }
+
+        setFreshContent()
+        composeRule.waitForIdle()
+
+        assert(lastScreenStore.getLastRoute() == "history") {
+            "fresh MainScreen composition overwrote last route with ${lastScreenStore.getLastRoute()}"
+        }
     }
 
     @Test

@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,6 +63,8 @@ import androidx.navigation.compose.rememberNavController
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.ui.nav.HushboxDestinations
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
@@ -114,8 +117,15 @@ fun MainScreen(
 
     // Запоминаем каждый показанный экран — используется при следующем открытии из шторки,
     // если на тот момент не окажется непрочитанных «Скрытых».
-    LaunchedEffect(currentRoute) {
-        currentRoute?.let { mainViewModel.recordRoute(it) }
+    // drop(1) пропускает начальное значение currentRoute при первой композиции — иначе при
+    // каждом холодном старте (startDestination всегда MAIN) эффект тут же перезаписывал бы
+    // ранее сохранённый маршрут (например, «История») значением MAIN, хотя пользователь
+    // туда не переходил.
+    LaunchedEffect(navController) {
+        snapshotFlow { currentBackStackEntry?.destination?.route }
+            .filterNotNull()
+            .drop(1)
+            .collect { route -> mainViewModel.recordRoute(route) }
     }
 
     // Уход приложения в фон (переключение на другое приложение, домашний экран) —
