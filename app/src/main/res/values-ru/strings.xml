@@ -137,8 +137,8 @@
     <!-- Карточки уведомлений -->
     <string name="tab_empty_all">Уведомлены пока отсутствуют</string>
     <string name="tab_empty_unread">Непрочитанные уведомления отсутствуют</string>
-    <string name="dialog_delete_notification_title">Удалить оповещение?</string>
-    <string name="dialog_delete_notification_text">Оповещение будет удалено из списка. Это действие нельзя отменить.</string>
+    <string name="dialog_delete_notification_title">Удалить уведомление?</string>
+    <string name="dialog_delete_notification_text">Уведомление будет удалено из списка. Это действие нельзя отменить.</string>
     <string name="cd_unread">Непрочитано</string>
     <string name="cd_notification_actions">Действия с оповещением</string>
     <string name="action_create_rule">Создать правило</string>
