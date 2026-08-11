@@ -139,6 +139,8 @@
     <string name="tab_empty_unread">Непрочитанные уведомления отсутствуют</string>
     <string name="dialog_delete_notification_title">Удалить уведомление?</string>
     <string name="dialog_delete_notification_text">Уведомление будет удалено из списка. Это действие нельзя отменить.</string>
+    <string name="dialog_remove_from_favorite_title">Убрать из избранного?</string>
+    <string name="dialog_remove_from_favorite_text">Уведомление больше не будет отображаться на экране «Избранное».</string>
     <string name="cd_unread">Непрочитано</string>
     <string name="cd_notification_actions">Действия с оповещением</string>
     <string name="action_create_rule">Создать правило</string>

@@ -126,7 +126,8 @@ internal fun NotificationCardList(
         emptyStateText = emptyStateText,
         modifier = modifier,
         onDelete = onDelete,
-    ) { requestDelete ->
+        onRemoveFromFavorites = onRemoveFromFavorites,
+    ) { requestDelete, requestRemoveFromFavorites ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(items = cards, key = { item -> item.notification.id }) { item ->
                 NotificationCard(
@@ -138,7 +139,7 @@ internal fun NotificationCardList(
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
-                    onRemoveFromFavoritesClick = { onRemoveFromFavorites(item) },
+                    onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                     contentIntent = contentIntentFor(item),
                 )
             }
@@ -174,7 +175,8 @@ internal fun NotificationCardPagingList(
         emptyStateText = emptyStateText,
         modifier = modifier,
         onDelete = onDelete,
-    ) { requestDelete ->
+        onRemoveFromFavorites = onRemoveFromFavorites,
+    ) { requestDelete, requestRemoveFromFavorites ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(count = items.itemCount, key = items.itemKey { it.notification.id }) { index ->
                 val item = items[index] ?: return@items
@@ -188,7 +190,7 @@ internal fun NotificationCardPagingList(
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
-                    onRemoveFromFavoritesClick = { onRemoveFromFavorites(item) },
+                    onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                 )
             }
         }
@@ -196,9 +198,9 @@ internal fun NotificationCardPagingList(
 }
 
 /**
- * Общая обёртка (пустое состояние + диалог удаления) для [NotificationCardList] и
- * [NotificationCardPagingList] — единственное отличие двух версий списка в том, откуда
- * берутся элементы (`List` целиком в памяти против [LazyPagingItems]).
+ * Общая обёртка (пустое состояние + диалоги удаления и снятия пометки «избранное») для
+ * [NotificationCardList] и [NotificationCardPagingList] — единственное отличие двух версий
+ * списка в том, откуда берутся элементы (`List` целиком в памяти против [LazyPagingItems]).
  */
 @Composable
 private fun NotificationCardListScaffold(
@@ -206,9 +208,14 @@ private fun NotificationCardListScaffold(
     emptyStateText: String,
     modifier: Modifier,
     onDelete: (NotificationListItem) -> Unit,
-    content: @Composable (requestDelete: (NotificationListItem) -> Unit) -> Unit,
+    onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
+    content: @Composable (
+        requestDelete: (NotificationListItem) -> Unit,
+        requestRemoveFromFavorites: (NotificationListItem) -> Unit,
+    ) -> Unit,
 ) {
     var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
+    var removeFavoriteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
         Crossfade(targetState = isEmpty, label = "notification_list_empty_state") { empty ->
@@ -217,7 +224,10 @@ private fun NotificationCardListScaffold(
                     EmptyState(text = emptyStateText)
                 }
             } else {
-                content { item -> deleteDialogFor = item }
+                content(
+                    { item -> deleteDialogFor = item },
+                    { item -> removeFavoriteDialogFor = item },
+                )
             }
         }
     }
@@ -242,6 +252,34 @@ private fun NotificationCardListScaffold(
             },
             dismissButton = {
                 TextButton(onClick = { deleteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    removeFavoriteDialogFor?.let { item ->
+        var animatedIn by remember(item) { mutableStateOf(false) }
+        LaunchedEffect(item) { animatedIn = true }
+        val scale by animateFloatAsState(if (animatedIn) 1f else 0.85f, label = "remove_favorite_dialog_scale")
+        val alpha by animateFloatAsState(if (animatedIn) 1f else 0f, label = "remove_favorite_dialog_alpha")
+        val contentModifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
+        AlertDialog(
+            onDismissRequest = { removeFavoriteDialogFor = null },
+            title = {
+                Text(stringResource(R.string.dialog_remove_from_favorite_title), modifier = contentModifier)
+            },
+            text = {
+                Text(stringResource(R.string.dialog_remove_from_favorite_text), modifier = contentModifier)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRemoveFromFavorites(item)
+                        removeFavoriteDialogFor = null
+                    },
+                ) { Text(stringResource(R.string.action_remove_from_favorite)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeFavoriteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
