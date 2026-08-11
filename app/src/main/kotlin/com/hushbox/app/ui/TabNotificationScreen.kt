@@ -291,8 +291,8 @@ internal fun NotificationCard(
                                 contentDescription = stringResource(R.string.cd_unread),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
-                                    .size(8.dp)
-                                    .padding(end = 4.dp),
+                                    .size(14.dp)
+                                    .padding(end = 6.dp),
                             )
                         }
                         Text(
