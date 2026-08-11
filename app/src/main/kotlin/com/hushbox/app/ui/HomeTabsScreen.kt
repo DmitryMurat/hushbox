@@ -17,6 +17,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -150,7 +151,10 @@ fun HomeTabsScreen(
                         icon = {
                             BadgedBox(badge = {
                                 if ((unreadCounts[tab.priority] ?: 0) > 0) {
-                                    Badge(modifier = Modifier.testTag(unreadBadgeTestTag(tab.priority)))
+                                    Badge(
+                                        modifier = Modifier.testTag(unreadBadgeTestTag(tab.priority)),
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                             }) {
                                 Icon(tab.icon, contentDescription = stringResource(tab.labelRes))
