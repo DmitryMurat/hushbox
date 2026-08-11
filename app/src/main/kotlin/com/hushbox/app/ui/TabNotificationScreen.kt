@@ -22,7 +22,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.Rule
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -432,7 +432,7 @@ internal fun NotificationCard(
                         if (!favoritesScreen && !item.matchesRule) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_create_rule)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
                                     onCreateRuleClick()

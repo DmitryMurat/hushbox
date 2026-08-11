@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -208,7 +208,7 @@ fun MainScreen(
                 )
                 NavigationDrawerItem(
                     label = { Text(screenLabel(HushboxDestinations.APP_RULES)) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
                     selected = currentRoute == HushboxDestinations.APP_RULES,
                     onClick = { navigateFromDrawer(HushboxDestinations.APP_RULES) },
                 )
