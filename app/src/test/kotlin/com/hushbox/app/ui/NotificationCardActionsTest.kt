@@ -2,13 +2,17 @@ package com.hushbox.app.ui
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.notification.Priority
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,5 +115,18 @@ class NotificationCardActionsTest {
 
         composeRule.onNodeWithText("Archive").performClick()
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `copy text menu item copies title and body to the clipboard`() {
+        setCard()
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Copy text").performClick()
+        composeRule.waitForIdle()
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val clipboardManager = context.getSystemService(ClipboardManager::class.java)
+        assertEquals("Title\nText", clipboardManager.primaryClip?.getItemAt(0)?.text.toString())
     }
 }

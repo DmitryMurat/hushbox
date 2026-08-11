@@ -96,6 +96,7 @@
     <string name="debug_score_before_after">вес уведомления: %1$s » %2$s</string>
     <string name="debug_confidence">уверенность в оценке: %1$d%%</string>
     <string name="debug_action">действие: %1$s</string>
+    <string name="debug_classification">классификация: %1$s</string>
     <string name="debug_category_unknown">неизвестно (приложение удалено)</string>
     <string name="debug_category_undefined">не задана</string>
     <string name="debug_category_game">игра</string>
@@ -146,6 +147,7 @@
     <string name="action_delete_from_list">Удалить из списка</string>
     <string name="action_open_app">Открыть приложение</string>
     <string name="action_open">Открыть</string>
+    <string name="action_copy_text">Скопировать текст</string>
 
     <!-- Разрешения -->
     <string name="permission_granted_text">Доступ к уведомлениям выдан. Теперь мы можем фильтровать уведомления в фоне.</string>

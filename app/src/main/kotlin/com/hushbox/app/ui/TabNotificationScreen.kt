@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -59,9 +60,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -260,6 +263,7 @@ internal fun NotificationCard(
 ) {
     val notification = item.notification
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val (iconBitmap, appLabel) = rememberAppIcon(notification.packageName)
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
@@ -414,6 +418,16 @@ internal fun NotificationCard(
                             },
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_copy_text)) },
+                        leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            val title = notification.title.orEmpty()
+                            val text = notification.text.orEmpty()
+                            clipboardManager.setText(AnnotatedString("$title\n$text"))
+                        },
+                    )
                     // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
                     // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
                     if (item.priority != Priority.SYSTEM) {
