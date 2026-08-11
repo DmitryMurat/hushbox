@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
@@ -49,23 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
-import kotlin.math.roundToInt
 
 @Composable
 private fun emptyStateText(showAll: Boolean): String =
@@ -259,30 +250,17 @@ internal fun NotificationCard(
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
     }
 
-    var rootPosition by remember { mutableStateOf(Offset.Zero) }
-    var iconCenterX by remember { mutableStateOf(0f) }
-    var bodyTextBottomY by remember { mutableStateOf(0f) }
-    val density = LocalDensity.current
-    val dotSizePx = with(density) { 12.dp.toPx() }
-
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clickable(onClick = onClick),
     ) {
-        Box(modifier = Modifier.onGloballyPositioned { rootPosition = it.positionInWindow() }) {
+        Box {
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier.onGloballyPositioned {
-                        val position = it.positionInWindow()
-                        iconCenterX = position.x + it.size.width / 2f
-                    },
-                ) {
-                    // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
-                    // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
-                    AppIconImage(icon = iconBitmap, size = 40.dp)
-                }
+                // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
+                // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
+                AppIconImage(icon = iconBitmap, size = 40.dp)
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(
                         text = appLabel,
@@ -291,13 +269,25 @@ internal fun NotificationCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(end = 32.dp),
                     )
-                    Text(
-                        text = notification.title ?: stringResource(R.string.notification_no_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 32.dp),
-                    )
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (!notification.isRead) {
+                            Icon(
+                                Icons.Filled.Circle,
+                                contentDescription = stringResource(R.string.cd_unread),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .padding(end = 4.dp),
+                            )
+                        }
+                        Text(
+                            text = notification.title ?: stringResource(R.string.notification_no_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).padding(end = 32.dp),
+                        )
+                    }
                     Text(
                         text = relativeTime.toString(),
                         style = MaterialTheme.typography.labelSmall,
@@ -306,30 +296,9 @@ internal fun NotificationCard(
                     Text(
                         text = notification.text ?: stringResource(R.string.notification_no_text),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned {
-                                val position = it.positionInWindow()
-                                bodyTextBottomY = position.y + it.size.height
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
-            if (!notification.isRead) {
-                Icon(
-                    Icons.Filled.Circle,
-                    contentDescription = stringResource(R.string.cd_unread),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(12.dp)
-                        .offset {
-                            IntOffset(
-                                (iconCenterX - rootPosition.x - dotSizePx / 2f).roundToInt(),
-                                (bodyTextBottomY - rootPosition.y - dotSizePx).roundToInt(),
-                            )
-                        }
-                        .clip(CircleShape),
-                )
             }
             var showMenu by remember { mutableStateOf(false) }
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
