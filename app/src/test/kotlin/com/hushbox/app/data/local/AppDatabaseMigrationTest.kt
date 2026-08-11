@@ -288,6 +288,57 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 16 to 17 seeds BANKING packages into critical_packages`() {
+        helper.createDatabase(TEST_DB, 16).close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 17, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName = 'ru.alfabank.mobile.android'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("BANKING", cursor.getString(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
+    @Test
+    fun `migration 17 to 18 extends BANKING packages`() {
+        helper.createDatabase(TEST_DB, 17).close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 18, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName = 'ru.ozon.fintech.finance'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("BANKING", cursor.getString(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
+    @Test
+    fun `migration 18 to 19 adds Sovcombank Halva package`() {
+        helper.createDatabase(TEST_DB, 18).close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 19, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName = 'ru.sovcomcard.halva.v1'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("BANKING", cursor.getString(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

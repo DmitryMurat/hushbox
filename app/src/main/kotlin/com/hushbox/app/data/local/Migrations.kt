@@ -226,6 +226,27 @@ object Migrations {
         }
     }
 
+    /** Новый тип BANKING в `critical_packages` — банковские приложения всегда CRITICAL, список пополняется отдельно. */
+    val MIGRATION_16_17: Migration = object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
+    /** Расширение списка BANKING: Райффайзенбанк, ОТП Банк, МТС Банк, Ozon Банк. */
+    val MIGRATION_17_18: Migration = object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
+    /** Расширение списка BANKING: Совкомбанк (приложение «Халва»). */
+    val MIGRATION_18_19: Migration = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -240,6 +261,9 @@ object Migrations {
         MIGRATION_13_14,
         MIGRATION_14_15,
         MIGRATION_15_16,
+        MIGRATION_16_17,
+        MIGRATION_17_18,
+        MIGRATION_18_19,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
@@ -264,7 +288,10 @@ object Migrations {
 
     /**
      * Дефолтные строки `critical_packages`. Используется из [MIGRATION_8_9] (апгрейд с version 8),
-     * [MIGRATION_13_14] (добавление дозвонщиков и доп. вендорских будильников/календарей/SMS) и из
+     * [MIGRATION_13_14] (добавление дозвонщиков и доп. вендорских будильников/календарей/SMS),
+     * [MIGRATION_16_17] (добавление банковских приложений, тип BANKING),
+     * [MIGRATION_17_18] (расширение BANKING: Райффайзенбанк, ОТП Банк, МТС Банк, Ozon Банк),
+     * [MIGRATION_18_19] (расширение BANKING: Совкомбанк/«Халва») и из
      * `RoomDatabase.Callback.onCreate` в [com.hushbox.app.di.DatabaseModule] (свежая установка —
      * Room создаёт таблицу сразу по Entity, минуя миграции, так что её тоже нужно наполнить).
      * `INSERT OR IGNORE` делает вызов идемпотентным на случай повторного срабатывания.
@@ -311,6 +338,17 @@ object Migrations {
             "com.lge.dialer" to "PHONE",
             "com.asus.dialer" to "PHONE",
             "com.huawei.contacts" to "PHONE",
+            "ru.sberbankmobile" to "BANKING",
+            "com.idamob.tinkoff.android" to "BANKING",
+            "ru.alfabank.mobile.android" to "BANKING",
+            "ru.vtb24.mobilebanking.android" to "BANKING",
+            "ru.gazprombank.android.mobilebank.app" to "BANKING",
+            "ru.mkb.mobile" to "BANKING",
+            "ru.raiffeisennews" to "BANKING",
+            "ru.otpbank.mobile" to "BANKING",
+            "ru.mts.money" to "BANKING",
+            "ru.ozon.fintech.finance" to "BANKING",
+            "ru.sovcomcard.halva.v1" to "BANKING",
         )
         for ((packageName, appType) in defaults) {
             db.execSQL(

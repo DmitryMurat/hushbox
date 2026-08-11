@@ -6,4 +6,5 @@ enum class CriticalAppType {
     CLOCK,
     SMS,
     PHONE,
+    BANKING,
 }

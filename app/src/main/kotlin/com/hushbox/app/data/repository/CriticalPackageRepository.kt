@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Жёсткий CRITICAL-оверрайд по пакету (календари/SMS/телефон) — см. [CriticalPackageEntity].
+/** Жёсткий CRITICAL-оверрайд по пакету (календари/SMS/телефон/банки) — см. [CriticalPackageEntity].
  * Часы обрабатываются отдельно через [isClockPackage] — их уведомления всегда SYSTEM, а не CRITICAL. */
 interface CriticalPackageRepository {
     suspend fun isCriticalPackage(packageName: String?): Boolean
