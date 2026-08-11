@@ -3,6 +3,8 @@ package com.hushbox.app.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +68,7 @@ fun NotificationHistoryScreen(
             } else {
                 stringResource(R.string.nothing_found)
             },
+            emptyStateIcon = Icons.Filled.History,
             listState = listState,
             onCardClick = { viewModel.markRead(it) },
             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },

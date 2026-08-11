@@ -191,6 +191,7 @@ fun HomeTabsScreen(
             TabNotificationScreen(
                 items = notificationsByPriority[TABS[page].priority] ?: emptyList(),
                 showAll = showAll,
+                emptyStateIcon = TABS[page].icon,
                 onCardClick = { item -> viewModel.markRead(item) },
                 onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                 onRevert = { item -> viewModel.revertCorrection(item) },

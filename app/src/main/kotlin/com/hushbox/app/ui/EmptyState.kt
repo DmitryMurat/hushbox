@@ -11,19 +11,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Заглушка «пусто» для списков — иконка песочных часов + пояснение, используется на главном
- * экране, экране правил и экране отладки. */
+/** Заглушка «пусто» для списков — иконка вкладки/раздела (по умолчанию песочные часы) + пояснение,
+ * используется на главном экране, экране правил и экране отладки. */
 @Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier) {
+fun EmptyState(text: String, icon: ImageVector = Icons.Filled.HourglassEmpty, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            imageVector = Icons.Filled.HourglassEmpty,
+            imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(96.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

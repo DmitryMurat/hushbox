@@ -3,6 +3,8 @@ package com.hushbox.app.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +69,7 @@ fun FavoritesScreen(
             } else {
                 stringResource(R.string.nothing_found)
             },
+            emptyStateIcon = Icons.Filled.Star,
             listState = listState,
             favoritesScreen = true,
             onCardClick = { viewModel.markRead(it) },

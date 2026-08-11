@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
@@ -49,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -76,6 +78,7 @@ private fun emptyStateText(showAll: Boolean): String =
 fun TabNotificationScreen(
     items: List<NotificationListItem>,
     showAll: Boolean,
+    emptyStateIcon: ImageVector,
     modifier: Modifier = Modifier,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
@@ -89,6 +92,7 @@ fun TabNotificationScreen(
     NotificationCardList(
         cards = items,
         emptyStateText = emptyStateText(showAll),
+        emptyStateIcon = emptyStateIcon,
         modifier = modifier,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
@@ -110,6 +114,7 @@ fun TabNotificationScreen(
 internal fun NotificationCardList(
     cards: List<NotificationListItem>,
     emptyStateText: String,
+    emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     onCardClick: (NotificationListItem) -> Unit = {},
@@ -124,6 +129,7 @@ internal fun NotificationCardList(
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
         emptyStateText = emptyStateText,
+        emptyStateIcon = emptyStateIcon,
         modifier = modifier,
         onDelete = onDelete,
         onRemoveFromFavorites = onRemoveFromFavorites,
@@ -156,6 +162,7 @@ internal fun NotificationCardList(
 internal fun NotificationCardPagingList(
     items: LazyPagingItems<NotificationListItem>,
     emptyStateText: String,
+    emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     favoritesScreen: Boolean = false,
@@ -173,6 +180,7 @@ internal fun NotificationCardPagingList(
     NotificationCardListScaffold(
         isEmpty = isEmpty,
         emptyStateText = emptyStateText,
+        emptyStateIcon = emptyStateIcon,
         modifier = modifier,
         onDelete = onDelete,
         onRemoveFromFavorites = onRemoveFromFavorites,
@@ -206,6 +214,7 @@ internal fun NotificationCardPagingList(
 private fun NotificationCardListScaffold(
     isEmpty: Boolean,
     emptyStateText: String,
+    emptyStateIcon: ImageVector,
     modifier: Modifier,
     onDelete: (NotificationListItem) -> Unit,
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
@@ -221,7 +230,7 @@ private fun NotificationCardListScaffold(
         Crossfade(targetState = isEmpty, label = "notification_list_empty_state") { empty ->
             if (empty) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(text = emptyStateText)
+                    EmptyState(text = emptyStateText, icon = emptyStateIcon)
                 }
             } else {
                 content(
