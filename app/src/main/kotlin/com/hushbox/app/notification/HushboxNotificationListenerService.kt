@@ -61,7 +61,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // содержимого — каждое дочернее уведомление и так приходит отдельным onNotificationPosted.
         // Обрабатывать summary наравне с детьми означало бы задваивать счётчики/статистику и
         // N+1-кратно тренировать affinity/классификатор на одном и том же пользовательском событии.
-        if (isGroupSummary(sbn.notification.flags)) return
+        // Но некоторые приложения (особенно на старых Android) шлют ТОЛЬКО summary без раскрытых
+        // детей — тогда это единственное представление события, и его нужно обработать как обычное
+        // уведомление, а не выбросить вникуда.
+        if (isGroupSummary(sbn.notification.flags) &&
+            hasSiblingGroupChildren(sbn.toActiveNotificationInfo(), activeNotifications.toGroupInfoList())
+        ) {
+            return
+        }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
         // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
         // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
@@ -251,6 +258,43 @@ internal fun isUnhideable(flags: Int): Boolean =
  */
 internal fun isGroupSummary(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0
+
+/** Минимум полей StatusBarNotification, нужный для [hasSiblingGroupChildren] — без Android-типов, чтобы легко тестировать. */
+internal data class GroupNotificationInfo(
+    val key: String,
+    val packageName: String,
+    val groupKey: String?,
+    val isGroupSummary: Boolean,
+)
+
+private fun StatusBarNotification.toActiveNotificationInfo(): GroupNotificationInfo =
+    GroupNotificationInfo(
+        key = key,
+        packageName = packageName,
+        groupKey = notification.group,
+        isGroupSummary = isGroupSummary(notification.flags),
+    )
+
+private fun Array<StatusBarNotification>?.toGroupInfoList(): List<GroupNotificationInfo> =
+    this?.map { it.toActiveNotificationInfo() } ?: emptyList()
+
+/**
+ * true, если среди активных уведомлений есть настоящий (не-summary) дочерний элемент той же
+ * группы того же приложения — тогда summary из [current] избыточен и его можно проигнорировать
+ * (см. [isGroupSummary] в onNotificationPosted). Если детей нет, summary — единственное
+ * представление события и должен быть обработан как обычное уведомление.
+ */
+internal fun hasSiblingGroupChildren(
+    current: GroupNotificationInfo,
+    active: List<GroupNotificationInfo>,
+): Boolean =
+    current.groupKey != null &&
+        active.any { other ->
+            other.key != current.key &&
+                other.packageName == current.packageName &&
+                other.groupKey == current.groupKey &&
+                !other.isGroupSummary
+        }
 
 /**
  * Пока пользователь явно не включит переключатель в Настройках, уведомления от телефона/SMS/календарей

@@ -42,6 +42,20 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `a summary is redundant only when a real sibling child of the same group is active`() {
+        val summary = GroupNotificationInfo(key = "summary", packageName = "com.example.chat", groupKey = "chat-1", isGroupSummary = true)
+        val child = GroupNotificationInfo(key = "child", packageName = "com.example.chat", groupKey = "chat-1", isGroupSummary = false)
+        val otherAppChild = GroupNotificationInfo(key = "other", packageName = "com.example.other", groupKey = "chat-1", isGroupSummary = false)
+        val anotherSummary = GroupNotificationInfo(key = "summary2", packageName = "com.example.chat", groupKey = "chat-1", isGroupSummary = true)
+
+        assertTrue(hasSiblingGroupChildren(summary, listOf(child)))
+        assertFalse(hasSiblingGroupChildren(summary, listOf(otherAppChild)))
+        assertFalse(hasSiblingGroupChildren(summary, listOf(anotherSummary)))
+        assertFalse(hasSiblingGroupChildren(summary, emptyList()))
+        assertFalse(hasSiblingGroupChildren(summary.copy(groupKey = null), listOf(child)))
+    }
+
+    @Test
     fun `LOW priority notifications are hidden from the shade`() {
         val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
