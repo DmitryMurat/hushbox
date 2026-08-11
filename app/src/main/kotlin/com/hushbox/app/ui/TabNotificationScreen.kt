@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -80,6 +82,7 @@ fun TabNotificationScreen(
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
+    onAddToFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardList(
@@ -91,6 +94,7 @@ fun TabNotificationScreen(
         onRevert = onRevert,
         onDelete = onDelete,
         onCreateRule = onCreateRule,
+        onAddToFavorites = onAddToFavorites,
         contentIntentFor = contentIntentFor,
     )
 }
@@ -111,6 +115,7 @@ internal fun NotificationCardList(
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
+    onAddToFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardListScaffold(
@@ -129,6 +134,7 @@ internal fun NotificationCardList(
                     onRevertClick = { onRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
+                    onAddToFavoritesClick = { onAddToFavorites(item) },
                     contentIntent = contentIntentFor(item),
                 )
             }
@@ -147,11 +153,14 @@ internal fun NotificationCardPagingList(
     emptyStateText: String,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    favoritesScreen: Boolean = false,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
+    onAddToFavorites: (NotificationListItem) -> Unit = {},
+    onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
 ) {
     // Пустой список показываем только когда первая загрузка завершилась без ошибок и без данных —
     // иначе на старте (пока идёт первый рефреш) на мгновение мелькает текст "пусто".
@@ -168,11 +177,14 @@ internal fun NotificationCardPagingList(
                 NotificationCard(
                     item,
                     modifier = Modifier.animateItem(),
+                    favoritesScreen = favoritesScreen,
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
+                    onAddToFavoritesClick = { onAddToFavorites(item) },
+                    onRemoveFromFavoritesClick = { onRemoveFromFavorites(item) },
                 )
             }
         }
@@ -240,6 +252,9 @@ internal fun NotificationCard(
     onDeleteClick: () -> Unit,
     onCreateRuleClick: () -> Unit,
     modifier: Modifier = Modifier,
+    favoritesScreen: Boolean = false,
+    onAddToFavoritesClick: () -> Unit = {},
+    onRemoveFromFavoritesClick: () -> Unit = {},
     contentIntent: PendingIntent? = null,
 ) {
     val notification = item.notification
@@ -334,6 +349,18 @@ internal fun NotificationCard(
                             },
                         )
                     }
+                    // Экран "Избранное" убирает пункт целиком — там снятие пометки идёт через
+                    // отдельный пункт "Убрать из избранного" ниже, а не через повторное добавление.
+                    if (!favoritesScreen && !notification.isFavorite) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_add_to_favorite)) },
+                            leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onAddToFavoritesClick()
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_copy_text)) },
                         leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
@@ -360,10 +387,12 @@ internal fun NotificationCard(
                                 },
                             )
                         }
+                        // Экран "Избранное" показывает урезанное меню без реклассификации приоритета
+                        // (см. вопрос про область ограничения в описании фичи "Избранное").
                         // На вкладке "Критичные" пункты "Пометить как важное"/"Пометить как
                         // скрытое" не показываем — критичный приоритет задаётся жёстким
                         // оверрайдом пакета и не подлежит ручной реклассификации.
-                        if (item.priority != Priority.CRITICAL) {
+                        if (!favoritesScreen && item.priority != Priority.CRITICAL) {
                             val isCurrentlyImportant = item.priority == Priority.IMPORTANT
                             val wasManuallyMoved = notification.correctedPriority != null
                             val reclassifyText = when {
@@ -387,6 +416,16 @@ internal fun NotificationCard(
                                 )
                             }
                         }
+                    }
+                    if (favoritesScreen) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_remove_from_favorite)) },
+                            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onRemoveFromFavoritesClick()
+                            },
+                        )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_delete_from_list)) },

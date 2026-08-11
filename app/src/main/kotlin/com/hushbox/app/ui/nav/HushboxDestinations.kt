@@ -6,6 +6,7 @@ object HushboxDestinations {
     const val EVENT_STATS = "event_stats"
     const val APP_RULES = "app_rules"
     const val HISTORY = "history"
+    const val FAVORITES = "favorites"
     const val SETTINGS = "settings"
     const val DEBUG = "debug"
     const val ABOUT = "about"

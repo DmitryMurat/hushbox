@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -71,6 +72,7 @@ private fun screenLabel(route: String): String = when (route) {
     HushboxDestinations.EVENT_STATS -> stringResource(R.string.screen_event_stats)
     HushboxDestinations.APP_RULES -> stringResource(R.string.screen_app_rules)
     HushboxDestinations.HISTORY -> stringResource(R.string.screen_history)
+    HushboxDestinations.FAVORITES -> stringResource(R.string.screen_favorites)
     HushboxDestinations.SETTINGS -> stringResource(R.string.screen_settings)
     HushboxDestinations.DEBUG -> stringResource(R.string.screen_debug)
     HushboxDestinations.ABOUT -> stringResource(R.string.screen_about)
@@ -193,6 +195,12 @@ fun MainScreen(
                     onClick = { navigateFromDrawer(HushboxDestinations.MAIN) },
                 )
                 NavigationDrawerItem(
+                    label = { Text(screenLabel(HushboxDestinations.FAVORITES)) },
+                    icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                    selected = currentRoute == HushboxDestinations.FAVORITES,
+                    onClick = { navigateFromDrawer(HushboxDestinations.FAVORITES) },
+                )
+                NavigationDrawerItem(
                     label = { Text(screenLabel(HushboxDestinations.EVENT_STATS)) },
                     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
                     selected = currentRoute == HushboxDestinations.EVENT_STATS,
@@ -278,6 +286,17 @@ fun MainScreen(
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
                     NotificationHistoryScreen(
+                        modifier = Modifier.padding(paddingValues),
+                        onCreateRule = { item -> openRuleFor(item) },
+                    )
+                }
+            }
+            composable(HushboxDestinations.FAVORITES) {
+                ScreenScaffold(
+                    title = screenLabel(HushboxDestinations.FAVORITES),
+                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                ) { paddingValues ->
+                    FavoritesScreen(
                         modifier = Modifier.padding(paddingValues),
                         onCreateRule = { item -> openRuleFor(item) },
                     )

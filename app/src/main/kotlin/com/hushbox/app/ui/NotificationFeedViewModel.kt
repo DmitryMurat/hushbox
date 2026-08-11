@@ -117,6 +117,35 @@ class NotificationFeedViewModel @Inject constructor(
         historyFilter.value = historyFilter.value.copy(packageName = packageName)
     }
 
+    private val favoritesFilter = MutableStateFlow(HistoryFilter())
+
+    /** Постраничная версия [notifications] для экрана «Избранное» — те же фильтры по
+     * пакету/тексту, что и [historyItems], но источник — [NotificationRepository.pagingSourceFavorites]. */
+    val favoriteItems: Flow<PagingData<NotificationListItem>> =
+        combine(favoritesFilter, enrichmentContext) { filter, ctx -> filter to ctx }
+            .flatMapLatest { (filter, ctx) ->
+                Pager(PagingConfig(pageSize = 40, enablePlaceholders = false)) {
+                    repository.pagingSourceFavorites(filter.packageName, filter.query?.trim()?.ifBlank { null })
+                }.flow.map { pagingData -> pagingData.map { entity -> enricher.toListItem(entity, ctx) } }
+            }
+            .cachedIn(viewModelScope)
+
+    fun setFavoritesQuery(query: String) {
+        favoritesFilter.value = favoritesFilter.value.copy(query = query)
+    }
+
+    fun setFavoritesPackage(packageName: String?) {
+        favoritesFilter.value = favoritesFilter.value.copy(packageName = packageName)
+    }
+
+    fun addToFavorites(item: NotificationListItem) {
+        viewModelScope.launch { repository.setFavorite(item.notification.id, true) }
+    }
+
+    fun removeFromFavorites(item: NotificationListItem) {
+        viewModelScope.launch { repository.setFavorite(item.notification.id, false) }
+    }
+
     /**
      * На первом прочтении LOW/IMPORTANT-уведомления внутри приложения (не через клик в шторке —
      * тот уже даёт полноценный [com.hushbox.app.data.local.NotificationEventType.OPENED]) заодно

@@ -72,6 +72,7 @@ fun NotificationHistoryScreen(
             onRevert = { viewModel.revertCorrection(it) },
             onDelete = { viewModel.delete(it) },
             onCreateRule = onCreateRule,
+            onAddToFavorites = { viewModel.addToFavorites(it) },
         )
     }
 }

@@ -183,6 +183,7 @@ fun HomeTabsScreen(
                 onRevert = { item -> viewModel.revertCorrection(item) },
                 onDelete = { item -> viewModel.delete(item) },
                 onCreateRule = onCreateRule,
+                onAddToFavorites = { item -> viewModel.addToFavorites(item) },
                 contentIntentFor = viewModel::contentIntentFor,
             )
         }
