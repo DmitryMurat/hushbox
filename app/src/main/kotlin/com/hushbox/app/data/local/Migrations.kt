@@ -265,6 +265,14 @@ object Migrations {
         }
     }
 
+    /** Расширение вендорского покрытия: Huawei/Honor/Meizu (CALENDAR), Huawei/Honor/MIUI/oplus (CLOCK),
+     * Huawei/Honor (SMS), Honor/Motorola/MIUI (PHONE), Почта Банк/Росбанк/Хоум Кредит/ПСБ (BANKING). */
+    val MIGRATION_21_22: Migration = object : Migration(21, 22) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -284,6 +292,7 @@ object Migrations {
         MIGRATION_18_19,
         MIGRATION_19_20,
         MIGRATION_20_21,
+        MIGRATION_21_22,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
@@ -311,7 +320,8 @@ object Migrations {
      * [MIGRATION_13_14] (добавление дозвонщиков и доп. вендорских будильников/календарей/SMS),
      * [MIGRATION_16_17] (добавление банковских приложений, тип BANKING),
      * [MIGRATION_17_18] (расширение BANKING: Райффайзенбанк, ОТП Банк, МТС Банк, Ozon Банк),
-     * [MIGRATION_18_19] (расширение BANKING: Совкомбанк/«Халва») и из
+     * [MIGRATION_18_19] (расширение BANKING: Совкомбанк/«Халва»),
+     * [MIGRATION_21_22] (расширение вендорского покрытия CALENDAR/CLOCK/SMS/PHONE и BANKING) и из
      * `RoomDatabase.Callback.onCreate` в [com.hushbox.app.di.DatabaseModule] (свежая установка —
      * Room создаёт таблицу сразу по Entity, минуя миграции, так что её тоже нужно наполнить).
      * `INSERT OR IGNORE` делает вызов идемпотентным на случай повторного срабатывания.
@@ -369,6 +379,22 @@ object Migrations {
             "ru.mts.money" to "BANKING",
             "ru.ozon.fintech.finance" to "BANKING",
             "ru.sovcomcard.halva.v1" to "BANKING",
+            "com.huawei.calendar" to "CALENDAR",
+            "com.hihonor.calendar" to "CALENDAR",
+            "com.meizu.calendar" to "CALENDAR",
+            "com.huawei.deskclock" to "CLOCK",
+            "com.hihonor.deskclock" to "CLOCK",
+            "com.miui.clock" to "CLOCK",
+            "com.oplus.alarmclock" to "CLOCK",
+            "com.huawei.message" to "SMS",
+            "com.hihonor.message" to "SMS",
+            "com.hihonor.contacts" to "PHONE",
+            "com.motorola.dialer" to "PHONE",
+            "com.miui.contacts" to "PHONE",
+            "ru.pochtabank" to "BANKING",
+            "ru.rosbank.android" to "BANKING",
+            "ru.homecredit.mobile" to "BANKING",
+            "ru.psb.app" to "BANKING",
         )
         for ((packageName, appType) in defaults) {
             db.execSQL(
