@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -42,6 +43,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 private data class MainTab(val priority: Priority, val labelRes: Int, val icon: ImageVector)
@@ -99,8 +101,13 @@ fun HomeTabsScreen(
     }
     // Запоминаем последнюю выбранную вкладку (свайп или тап по NavigationBar) — используется
     // при следующем открытии из шторки, если на тот момент нет непрочитанных «Скрытых».
-    LaunchedEffect(pagerState.currentPage) {
-        onTabSelected(TABS[pagerState.currentPage].priority)
+    // drop(1) пропускает начальное значение currentPage при первой композиции — иначе на
+    // обычном запуске (initialPage всегда 0 = Критичные) эффект тут же перезаписывал бы
+    // сохранённую вкладку значением "Критичные", хотя пользователь её не выбирал.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .drop(1)
+            .collect { page -> onTabSelected(TABS[page].priority) }
     }
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
