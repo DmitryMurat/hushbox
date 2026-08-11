@@ -381,7 +381,8 @@ internal fun NotificationCard(
                         // Уже покрыто включённым правилом (см. item.matchesRule) — "Создать правило"
                         // избыточен, а "Пометить как скрытое" молча не сработал бы: правило
                         // продолжало бы форсировать IMPORTANT при следующей постановке уведомления.
-                        if (!item.matchesRule) {
+                        // На экране "Избранное" пункт тоже скрыт — урезанное меню без реклассификации.
+                        if (!favoritesScreen && !item.matchesRule) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_create_rule)) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.Rule, contentDescription = null) },
