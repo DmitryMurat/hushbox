@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +41,9 @@ import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.launch
 
 private data class MainTab(val priority: Priority, val labelRes: Int, val icon: ImageVector)
+
+/** Тег для точки-индикатора непрочитанных на вкладке — используется в UI-тестах. */
+internal fun unreadBadgeTestTag(priority: Priority) = "unread_badge_${priority.name}"
 
 private val TABS = listOf(
     MainTab(Priority.CRITICAL, R.string.tab_critical, Icons.Filled.Star),
@@ -104,6 +109,13 @@ fun HomeTabsScreen(
     val notificationsByPriority by remember {
         derivedStateOf { groupNotificationsByPriority(notifications, showAll) }
     }
+    // Счётчик непрочитанных для точки на вкладке — считаем от полного списка, а не от
+    // notificationsByPriority, чтобы точка не зависела от переключателя showAll в TopAppBar.
+    val unreadCounts by remember {
+        derivedStateOf {
+            notifications.filter { !it.notification.isRead }.groupingBy { it.priority }.eachCount()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -135,7 +147,15 @@ fun HomeTabsScreen(
                         onClick = {
                             coroutineScope.launch { pagerState.animateScrollToPage(index) }
                         },
-                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                        icon = {
+                            BadgedBox(badge = {
+                                if ((unreadCounts[tab.priority] ?: 0) > 0) {
+                                    Badge(modifier = Modifier.testTag(unreadBadgeTestTag(tab.priority)))
+                                }
+                            }) {
+                                Icon(tab.icon, contentDescription = stringResource(tab.labelRes))
+                            }
+                        },
                         label = { Text(stringResource(tab.labelRes)) },
                     )
                 }
