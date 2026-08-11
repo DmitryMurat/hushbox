@@ -7,11 +7,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +46,7 @@ private data class MainTab(val priority: Priority, val labelRes: Int, val icon: 
 internal fun unreadBadgeTestTag(priority: Priority) = "unread_badge_${priority.name}"
 
 private val TABS = listOf(
-    MainTab(Priority.CRITICAL, R.string.tab_critical, Icons.Filled.Star),
+    MainTab(Priority.CRITICAL, R.string.tab_critical, Icons.Filled.Flag),
     MainTab(Priority.IMPORTANT, R.string.tab_important, Icons.Filled.Inbox),
     MainTab(Priority.LOW, R.string.tab_low, Icons.Filled.Archive),
     MainTab(Priority.SYSTEM, R.string.tab_system, Icons.Filled.Shield),
