@@ -219,6 +219,13 @@ object Migrations {
         }
     }
 
+    /** Флаг «избранное» (см. [NotificationEntity.isFavorite]) — избранные уведомления исключаются из ретеншна. */
+    val MIGRATION_15_16: Migration = object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -232,6 +239,7 @@ object Migrations {
         MIGRATION_12_13,
         MIGRATION_13_14,
         MIGRATION_14_15,
+        MIGRATION_15_16,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

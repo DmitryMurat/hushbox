@@ -157,10 +157,14 @@ interface NotificationDao {
      * Ретеншн (см. [com.hushbox.app.notification.NotificationRetentionRunner]): удаляет записи
      * старше горизонта хранения. `notification_features`/`notification_events` этих строк
      * удаляются автоматически через `ON DELETE CASCADE` (см. соответствующие Entity) — отдельных
-     * запросов на них не нужно.
+     * запросов на них не нужно. Избранные уведомления (см. [NotificationEntity.isFavorite])
+     * ретеншном не затрагиваются.
      */
-    @Query("DELETE FROM notifications WHERE postedAt < :threshold")
+    @Query("DELETE FROM notifications WHERE postedAt < :threshold AND isFavorite = 0")
     suspend fun deleteOlderThan(threshold: Long): Int
+
+    @Query("UPDATE notifications SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
 
     @Query("UPDATE notifications SET correctedPriority = :priority, isRead = 1 WHERE id = :id")
     suspend fun updateCorrectedPriority(id: Long, priority: Priority)
@@ -191,6 +195,22 @@ interface NotificationDao {
         """,
     )
     fun pagingSource(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
+
+    /**
+     * Постраничный источник для экрана «Избранное» — то же, что [pagingSource], но только
+     * уведомления с [NotificationEntity.isFavorite] = true.
+     */
+    @Query(
+        """
+        SELECT * FROM notifications
+        WHERE isFavorite = 1
+          AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+          AND (:packageName IS NULL OR packageName = :packageName)
+          AND (:query IS NULL OR title LIKE '%' || :query || '%' OR text LIKE '%' || :query || '%')
+        ORDER BY postedAt DESC
+        """,
+    )
+    fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
 
     @Query(
         """

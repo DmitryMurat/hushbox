@@ -32,4 +32,7 @@ data class NotificationEntity(
      * Аналогичные недискардируемые уведомления сторонних приложений (VPN, плеер и т.п.) в БД не
      * попадают вообще. */
     val isSystem: Boolean = false,
+    /** Уведомление добавлено пользователем в избранное — исключается из ретеншна (см.
+     * [com.hushbox.app.notification.NotificationRetentionRunner]) и доступно на отдельном экране. */
+    val isFavorite: Boolean = false,
 )

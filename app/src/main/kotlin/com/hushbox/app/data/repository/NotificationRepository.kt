@@ -106,6 +106,12 @@ interface NotificationRepository {
      * см. [com.hushbox.app.data.local.NotificationDao.deleteOlderThan]). Возвращает число удалённых строк.
      */
     suspend fun pruneOlderThan(thresholdMillis: Long): Int
+
+    /** Постраничный источник для экрана «Избранное» — см. [com.hushbox.app.data.local.NotificationDao.pagingSourceFavorites]. */
+    fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
+
+    /** Помечает/снимает пометку «избранное» у уведомления (см. [NotificationEntity.isFavorite]). */
+    suspend fun setFavorite(id: Long, favorite: Boolean)
 }
 
 @Singleton
@@ -130,6 +136,11 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationDao.pagingSource(packageName, query)
 
     override fun observeDistinctPackages(): Flow<List<String>> = notificationDao.observeDistinctPackages()
+
+    override fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity> =
+        notificationDao.pagingSourceFavorites(packageName, query)
+
+    override suspend fun setFavorite(id: Long, favorite: Boolean) = notificationDao.setFavorite(id, favorite)
 
     override suspend fun upsert(entity: NotificationEntity): Long = notificationDao.upsert(entity)
 
