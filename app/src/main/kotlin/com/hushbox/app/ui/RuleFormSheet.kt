@@ -48,7 +48,9 @@ fun RuleFormSheet(
     onDismiss: () -> Unit,
     onSave: (packageName: String, channelId: String) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    // skipPartiallyExpanded — иначе перетаскивание списка приложений/каналов периодически
+    // распознаётся как жест изменения размера самой шторки, а не скролл LazyColumn.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val availableApps by viewModel.availableApps.collectAsState()
 
     var selectedPackage by remember { mutableStateOf(initial?.packageName) }

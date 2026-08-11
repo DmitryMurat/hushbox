@@ -86,7 +86,9 @@ internal fun NotificationFilterBar(
             )
         }
         if (appMenuExpanded) {
-            val sheetState = rememberModalBottomSheetState()
+            // skipPartiallyExpanded — иначе перетаскивание списка приложений периодически
+            // распознаётся как жест изменения размера самой шторки, а не скролл LazyColumn.
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             var appSearchQuery by remember { mutableStateOf("") }
             val filteredApps = remember(availableApps, appSearchQuery, resolvedLabels.toMap()) {
                 fun label(packageName: String) = resolvedLabels[packageName] ?: AppIconCache.peekLabel(packageName) ?: packageName
