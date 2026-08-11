@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.launch
@@ -152,7 +154,9 @@ fun HomeTabsScreen(
                             BadgedBox(badge = {
                                 if ((unreadCounts[tab.priority] ?: 0) > 0) {
                                     Badge(
-                                        modifier = Modifier.testTag(unreadBadgeTestTag(tab.priority)),
+                                        modifier = Modifier
+                                            .testTag(unreadBadgeTestTag(tab.priority))
+                                            .size(14.dp),
                                         containerColor = MaterialTheme.colorScheme.primary,
                                     )
                                 }
