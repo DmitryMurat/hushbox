@@ -90,6 +90,7 @@ class NotificationFeedViewModelTest {
             cancellationBus,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             actionCache,
+            context,
         )
     }
 
