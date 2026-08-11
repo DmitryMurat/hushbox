@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.app.PendingIntent
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -10,18 +11,23 @@ import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -55,6 +61,11 @@ data class NotificationListItem(
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
 
+/** Состояние кнопки "Экспортировать историю БД в XML" на экране отладки — см.
+ * [NotificationFeedViewModel.exportHistoryDump] и [com.hushbox.app.ui.FeedbackSendState] (тот же
+ * паттерн, что и у отправки обратной связи). */
+enum class HistoryExportState { IDLE, EXPORTING, EXPORTED, ERROR }
+
 /** Экран «Уведомления» (Screen.MAIN) показывает только свежие уведомления — за последние сутки. */
 private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 
@@ -70,9 +81,36 @@ class NotificationFeedViewModel @Inject constructor(
     private val cancellationBus: NotificationCancellationBus,
     private val enricher: NotificationEnricher,
     private val actionCache: NotificationActionCache,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val enrichmentContext: Flow<EnrichmentContext> = enricher.enrichmentContext
+
+    private val _historyExportState = MutableStateFlow(HistoryExportState.IDLE)
+    val historyExportState: StateFlow<HistoryExportState> = _historyExportState.asStateFlow()
+
+    /** Разовый снепшот уже накопленной в БД истории — см. [NotificationRawDumper.exportHistory]. */
+    fun exportHistoryDump() {
+        if (_historyExportState.value == HistoryExportState.EXPORTING) return
+        _historyExportState.value = HistoryExportState.EXPORTING
+        viewModelScope.launch {
+            _historyExportState.value = try {
+                val all = repository.observeAll().first()
+                val features = repository.getFeatures(all.map { it.id })
+                val entries = all.map { entity -> Triple(entity.packageName, features[entity.id]?.channelId, entity) }
+                NotificationRawDumper.exportHistory(appContext, entries)
+                HistoryExportState.EXPORTED
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HistoryExportState.ERROR
+            }
+        }
+    }
+
+    fun resetHistoryExportState() {
+        _historyExportState.value = HistoryExportState.IDLE
+    }
 
     /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]) — используется и главным
      * экраном, и экраном отладки (полный список без вкладок по приоритету). */

@@ -86,6 +86,9 @@
     <string name="favorites_empty">No favorite notifications yet</string>
 
     <!-- Debug screen -->
+    <string name="debug_export_history_action">Export DB history to XML</string>
+    <string name="debug_export_history_success">Notification history exported</string>
+    <string name="debug_export_history_error">Failed to export notification history</string>
     <string name="debug_no_notifications">No notifications yet</string>
     <string name="debug_package">app: %1$s</string>
     <string name="debug_category">category: %1$s</string>

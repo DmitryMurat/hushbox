@@ -19,9 +19,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
+import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.Priority
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,27 +65,81 @@ fun NotificationListScreen(
         itemCount = { filteredNotifications.size },
     )
 
-    Column(modifier = modifier.fillMaxSize()) {
-        NotificationFilterBar(
-            query = query,
-            onQueryChange = { query = it },
-            availableApps = distinctPackages,
-            selectedPackage = selectedPackage,
-            onPackageSelected = { selectedPackage = it },
-        )
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            NotificationFilterBar(
+                query = query,
+                onQueryChange = { query = it },
+                availableApps = distinctPackages,
+                selectedPackage = selectedPackage,
+                onPackageSelected = { selectedPackage = it },
+            )
 
-        Surface(modifier = Modifier.fillMaxSize()) {
-            if (filteredNotifications.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
-                }
-            } else {
-                LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
-                    items(items = filteredNotifications, key = { item -> item.notification.id }) { item ->
-                        NotificationRow(item)
+            Surface(modifier = Modifier.weight(1f)) {
+                if (filteredNotifications.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
+                    }
+                } else {
+                    LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
+                        items(items = filteredNotifications, key = { item -> item.notification.id }) { item ->
+                            NotificationRow(item)
+                        }
                     }
                 }
             }
+
+            ExportHistoryButton(viewModel)
+        }
+    }
+}
+
+/**
+ * Разовый экспорт уже накопленной в БД истории (пакет/канал/заголовок/текст/время) в
+ * незашифрованный XML-файл на внешнем хранилище приложения (см. [NotificationRawDumper]) —
+ * чтобы вытащить его `adb pull` без расшифровки основной (SQLCipher) БД, для разбора
+ * применимости персонализации по отправителю на реальных уведомлениях конкретных приложений.
+ * Показывается только в debug-сборке. Успех/ошибка — снекбар, тот же паттерн, что и у отправки
+ * обратной связи (см. [FeedbackScreen]).
+ */
+@Composable
+private fun ExportHistoryButton(viewModel: NotificationFeedViewModel) {
+    if (!com.hushbox.app.BuildConfig.DEBUG) return
+
+    val exportState by viewModel.historyExportState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val successMessage = stringResource(R.string.debug_export_history_success)
+    val errorMessage = stringResource(R.string.debug_export_history_error)
+
+    LaunchedEffect(exportState) {
+        when (exportState) {
+            HistoryExportState.EXPORTED -> {
+                snackbarHostState.showSnackbar(successMessage)
+                viewModel.resetHistoryExportState()
+            }
+            HistoryExportState.ERROR -> {
+                snackbarHostState.showSnackbar(errorMessage)
+                viewModel.resetHistoryExportState()
+            }
+            else -> Unit
+        }
+    }
+
+    Box {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            androidx.compose.material3.Button(
+                onClick = { viewModel.exportHistoryDump() },
+                enabled = exportState != HistoryExportState.EXPORTING,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.debug_export_history_action))
+            }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        ) { data ->
+            Snackbar { Text(data.visuals.message) }
         }
     }
 }
