@@ -354,7 +354,7 @@ internal fun NotificationCard(
                     if (!favoritesScreen && !notification.isFavorite) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_add_to_favorite)) },
-                            leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
                             onClick = {
                                 showMenu = false
                                 onAddToFavoritesClick()
@@ -420,7 +420,7 @@ internal fun NotificationCard(
                     if (favoritesScreen) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_remove_from_favorite)) },
-                            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
                             onClick = {
                                 showMenu = false
                                 onRemoveFromFavoritesClick()
