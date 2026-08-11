@@ -339,6 +339,62 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 19 to 20 adds isCallOrAlarmCategory defaulting to false without losing data`() {
+        val dbV19 = helper.createDatabase(TEST_DB, 19)
+        dbV19.execSQL(
+            """
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV19.execSQL(
+            """
+            INSERT INTO notification_features (notificationId, hasSensitiveKeyword, hourOfDay)
+            VALUES (1, 0, 12)
+            """.trimIndent(),
+        )
+        dbV19.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 20, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT isCallOrAlarmCategory FROM notification_features WHERE notificationId = 1")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
+    @Test
+    fun `migration 20 to 21 adds notificationCategory defaulting to null without losing data`() {
+        val dbV20 = helper.createDatabase(TEST_DB, 20)
+        dbV20.execSQL(
+            """
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV20.execSQL(
+            """
+            INSERT INTO notification_features (notificationId, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory)
+            VALUES (1, 0, 12, 0)
+            """.trimIndent(),
+        )
+        dbV20.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 21, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT notificationCategory FROM notification_features WHERE notificationId = 1")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertTrue(cursor.isNull(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

@@ -16,6 +16,8 @@ object NotificationFeatureExtractor {
         title: String?,
         text: String?,
         postedAt: Long,
+        isCallOrAlarmCategory: Boolean = false,
+        notificationCategory: String? = null,
     ): NotificationFeatureEntity = NotificationFeatureEntity(
         notificationId = notificationId,
         appCategory = appCategory,
@@ -23,5 +25,7 @@ object NotificationFeatureExtractor {
         channelImportance = channelImportance,
         hasSensitiveKeyword = SensitiveKeywordMatcher.matches(title, text),
         hourOfDay = hourOfDay(postedAt),
+        isCallOrAlarmCategory = isCallOrAlarmCategory,
+        notificationCategory = notificationCategory,
     )
 }

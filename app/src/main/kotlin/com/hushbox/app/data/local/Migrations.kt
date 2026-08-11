@@ -247,6 +247,24 @@ object Migrations {
         }
     }
 
+    /** Новый признак [NotificationFeatureEntity.isCallOrAlarmCategory] — жёсткий CRITICAL-оверрайд
+     * по `Notification.category` (CALL/ALARM), не завязанный на конкретный пакет. */
+    val MIGRATION_19_20: Migration = object : Migration(19, 20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE notification_features ADD COLUMN isCallOrAlarmCategory INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
+
+    /** Сырое значение `Notification.category` в [NotificationFeatureEntity.notificationCategory] —
+     * только для экрана отладки, дублирует [NotificationFeatureEntity.isCallOrAlarmCategory]. */
+    val MIGRATION_20_21: Migration = object : Migration(20, 21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notification_features ADD COLUMN notificationCategory TEXT DEFAULT NULL")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -264,6 +282,8 @@ object Migrations {
         MIGRATION_16_17,
         MIGRATION_17_18,
         MIGRATION_18_19,
+        MIGRATION_19_20,
+        MIGRATION_20_21,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

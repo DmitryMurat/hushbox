@@ -25,6 +25,19 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `call or alarm category always wins regardless of category, channel or weights`() {
+        val features = feature(
+            appCategory = ApplicationInfo.CATEGORY_GAME,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            isCallOrAlarmCategory = true,
+        )
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0),
+        )
+    }
+
+    @Test
     fun `default weights map high and default channel importance to IMPORTANT`() {
         assertEquals(
             Priority.IMPORTANT,
@@ -330,6 +343,7 @@ class NotificationClassifierTest {
         appCategory: Int? = null,
         channelImportance: Int? = null,
         hasSensitiveKeyword: Boolean = false,
+        isCallOrAlarmCategory: Boolean = false,
     ) = NotificationFeatureEntity(
         notificationId = 1,
         appCategory = appCategory,
@@ -337,5 +351,6 @@ class NotificationClassifierTest {
         channelImportance = channelImportance,
         hasSensitiveKeyword = hasSensitiveKeyword,
         hourOfDay = 12,
+        isCallOrAlarmCategory = isCallOrAlarmCategory,
     )
 }

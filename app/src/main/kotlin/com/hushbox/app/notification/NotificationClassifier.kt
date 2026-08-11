@@ -21,9 +21,10 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * (`LOW` никогда не гейтится) происходит до вызова этой функции — см.
  * [com.hushbox.app.data.repository.gateRulePriority] и вызывающий код.
  *
- * `hasSensitiveKeyword` / `isCriticalPackage` (см. [com.hushbox.app.data.local.CriticalPackageEntity])
- * — жёсткие оверрайды в CRITICAL **вне обучаемой модели**: коды подтверждения и события
- * календаря/будильника/SMS не должны пропадать из-за
+ * `hasSensitiveKeyword` / `isCallOrAlarmCategory` / `isCriticalPackage` (см.
+ * [com.hushbox.app.data.local.CriticalPackageEntity]) — жёсткие оверрайды в CRITICAL **вне обучаемой
+ * модели**: коды подтверждения, звонки/будильники (по `Notification.category`, независимо от пакета)
+ * и события календаря/будильника/SMS из seed-списка не должны пропадать из-за
  * персонализации, даже если пользователь массово смахивает уведомления этого приложения. Иначе —
  * [OnlineLogisticRegression.predict]
  * по текущим весам, порог 0.5 → IMPORTANT/LOW. Дефолтные веса ([ClassifierWeightsEntity.DEFAULT])
@@ -56,6 +57,7 @@ object NotificationClassifier {
         if (correctedPriority != null) return correctedPriority
         if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
+        if (features.isCallOrAlarmCategory) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
         val score = score(features, weights, opens, dismissals)
@@ -88,6 +90,7 @@ object NotificationClassifier {
         if (correctedPriority != null) return correctedPriority
         if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
+        if (features.isCallOrAlarmCategory) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
         // score == null — переходное состояние сразу после upsert/saveFeatures, до того как

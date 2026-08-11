@@ -26,4 +26,12 @@ data class NotificationFeatureEntity(
     val channelImportance: Int?,
     val hasSensitiveKeyword: Boolean,
     val hourOfDay: Int,
+    /** `Notification.category` совпал с CATEGORY_CALL/CATEGORY_ALARM — жёсткий CRITICAL-оверрайд в
+     * [com.hushbox.app.notification.NotificationClassifier], не завязанный на конкретный пакет (см.
+     * [com.hushbox.app.data.local.CriticalPackageEntity], который покрывает только известные заранее
+     * дозвонщики/часы). Ловит сторонние VoIP-звонки (мессенджеры) и будильники не из seed-списка. */
+    val isCallOrAlarmCategory: Boolean = false,
+    /** Сырое значение `Notification.category` (например "call", "alarm", "reminder") — только для
+     * экрана отладки, см. [isCallOrAlarmCategory] для решающего правила. */
+    val notificationCategory: String? = null,
 )

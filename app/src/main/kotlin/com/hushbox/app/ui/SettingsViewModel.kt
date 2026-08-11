@@ -30,13 +30,6 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setEnabled(enabled)
     }
 
-    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления из [com.hushbox.app.data.local.CriticalPackageEntity] (часы, календари, SMS). */
-    val criticalAppsProcessingEnabled: StateFlow<Boolean> = processingStateStore.criticalAppsProcessingEnabled
-
-    fun setCriticalAppsProcessingEnabled(enabled: Boolean) {
-        processingStateStore.setCriticalAppsProcessingEnabled(enabled)
-    }
-
     /** Переключатель на экране «Настройки» — обрабатывать ли уведомления от приложений из
      * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
     val allowlistProcessingEnabled: StateFlow<Boolean> = processingStateStore.allowlistProcessingEnabled

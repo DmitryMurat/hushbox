@@ -34,6 +34,23 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `call and alarm categories are detected regardless of package, other categories are not`() {
+        assertTrue(isCallOrAlarmCategory(Notification.CATEGORY_CALL))
+        assertTrue(isCallOrAlarmCategory(Notification.CATEGORY_ALARM))
+        assertFalse(isCallOrAlarmCategory(Notification.CATEGORY_MESSAGE))
+        assertFalse(isCallOrAlarmCategory(Notification.CATEGORY_REMINDER))
+        assertFalse(isCallOrAlarmCategory(null))
+    }
+
+    @Test
+    fun `a ringing clock alarm is only recognized for the alarm category from a clock package`() {
+        assertTrue(isRingingClockAlarm(isClockPackage = true, category = Notification.CATEGORY_ALARM))
+        assertFalse(isRingingClockAlarm(isClockPackage = true, category = null))
+        assertFalse(isRingingClockAlarm(isClockPackage = true, category = Notification.CATEGORY_REMINDER))
+        assertFalse(isRingingClockAlarm(isClockPackage = false, category = Notification.CATEGORY_ALARM))
+    }
+
+    @Test
     fun `a group summary notification is recognized, a plain notification is not`() {
         assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY))
         assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT))
@@ -134,22 +151,6 @@ class HushboxNotificationListenerServiceLogicTest {
         )
 
         assertTrue(decision.shouldHide)
-    }
-
-    @Test
-    fun `a critical app's notification is skipped while the switch is off`() {
-        assertTrue(shouldSkipCriticalAppNotification(isCriticalPackage = true, criticalAppsProcessingEnabled = false))
-    }
-
-    @Test
-    fun `a critical app's notification is not skipped once the switch is on`() {
-        assertFalse(shouldSkipCriticalAppNotification(isCriticalPackage = true, criticalAppsProcessingEnabled = true))
-    }
-
-    @Test
-    fun `a non-critical app's notification is never skipped by this check, regardless of the switch`() {
-        assertFalse(shouldSkipCriticalAppNotification(isCriticalPackage = false, criticalAppsProcessingEnabled = false))
-        assertFalse(shouldSkipCriticalAppNotification(isCriticalPackage = false, criticalAppsProcessingEnabled = true))
     }
 
     @Test

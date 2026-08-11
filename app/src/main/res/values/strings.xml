@@ -49,11 +49,8 @@
     <string name="settings_autostart_title">Autostart on boot</string>
     <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
-    <string name="settings_critical_apps_title">Phone, SMS &amp; calendar</string>
-    <string name="settings_critical_apps_description">If enabled, notifications from these apps go to Critical</string>
-
     <string name="settings_allowlist_title">Allowlisted apps</string>
-    <string name="settings_allowlist_description">Notifications from allowlisted apps go to "Important" when enabled</string>
+    <string name="settings_allowlist_description">Show notifications from allowlisted apps on the "Important" tab</string>
 
     <string name="settings_retention_title">Notification history</string>
     <string name="settings_retention_subtitle">Received notifications are kept for %1$d days</string>
@@ -91,8 +88,9 @@
     <string name="debug_export_history_error">Failed to export notification history</string>
     <string name="debug_no_notifications">No notifications yet</string>
     <string name="debug_package">app: %1$s</string>
-    <string name="debug_category">category: %1$s</string>
+    <string name="debug_category">app category: %1$s</string>
     <string name="debug_posted_at">posted at: %1$s</string>
+    <string name="debug_notification_category">notification category: %1$s</string>
     <string name="debug_channel">channel: %1$s</string>
     <string name="debug_channel_unknown">unknown</string>
     <string name="notification_no_title">(no title)</string>

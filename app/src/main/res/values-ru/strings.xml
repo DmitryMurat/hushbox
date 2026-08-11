@@ -49,11 +49,8 @@
     <string name="settings_autostart_title">Автозапуск при загрузке</string>
     <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки телефона</string>
 
-    <string name="settings_critical_apps_title">Телефон, смс, календарь</string>
-    <string name="settings_critical_apps_description">Если включено, уведомления от этих приложений попадают в «Критичные»</string>
-
     <string name="settings_allowlist_title">Приложения из белого списка</string>
-    <string name="settings_allowlist_description">Если включено, уведомления из белого списка попадают в «Важные»</string>
+    <string name="settings_allowlist_description">Отображать уведомления приложений из белого списка на вкладке «Важные»</string>
 
     <string name="settings_retention_title">История уведомлений</string>
     <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>
@@ -91,8 +88,9 @@
     <string name="debug_export_history_error">Не удалось экспортировать историю</string>
     <string name="debug_no_notifications">Уведомления пока отсутствуют</string>
     <string name="debug_package">приложение: %1$s</string>
-    <string name="debug_category">категория: %1$s</string>
+    <string name="debug_category">категория приложения: %1$s</string>
     <string name="debug_posted_at">время появления: %1$s</string>
+    <string name="debug_notification_category">категория уведомления: %1$s</string>
     <string name="debug_channel">канал: %1$s</string>
     <string name="debug_channel_unknown">неизвестен</string>
     <string name="notification_no_title">(без заголовка)</string>

@@ -186,6 +186,13 @@ private fun NotificationRow(item: NotificationListItem) {
                 text = stringResource(R.string.debug_posted_at, postedAtText),
                 style = MaterialTheme.typography.labelMedium,
             )
+            Text(
+                text = stringResource(
+                    R.string.debug_notification_category,
+                    item.notificationCategory ?: stringResource(R.string.debug_channel_unknown),
+                ),
+                style = MaterialTheme.typography.labelMedium,
+            )
             val postScoreText = notification.score.format()
             val currentScoreText = item.currentScore?.format()
             Text(

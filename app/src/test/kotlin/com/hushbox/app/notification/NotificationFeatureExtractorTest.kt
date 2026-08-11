@@ -57,6 +57,58 @@ class NotificationFeatureExtractorTest {
     }
 
     @Test
+    fun `isCallOrAlarmCategory defaults to false and passes through when set`() {
+        val default = NotificationFeatureExtractor.extract(
+            notificationId = 1L,
+            appCategory = null,
+            channelId = null,
+            channelImportance = null,
+            title = null,
+            text = null,
+            postedAt = System.currentTimeMillis(),
+        )
+        assertFalse(default.isCallOrAlarmCategory)
+
+        val callOrAlarm = NotificationFeatureExtractor.extract(
+            notificationId = 1L,
+            appCategory = null,
+            channelId = null,
+            channelImportance = null,
+            title = null,
+            text = null,
+            postedAt = System.currentTimeMillis(),
+            isCallOrAlarmCategory = true,
+        )
+        assertTrue(callOrAlarm.isCallOrAlarmCategory)
+    }
+
+    @Test
+    fun `notificationCategory defaults to null and passes through when set`() {
+        val default = NotificationFeatureExtractor.extract(
+            notificationId = 1L,
+            appCategory = null,
+            channelId = null,
+            channelImportance = null,
+            title = null,
+            text = null,
+            postedAt = System.currentTimeMillis(),
+        )
+        assertEquals(null, default.notificationCategory)
+
+        val withCategory = NotificationFeatureExtractor.extract(
+            notificationId = 1L,
+            appCategory = null,
+            channelId = null,
+            channelImportance = null,
+            title = null,
+            text = null,
+            postedAt = System.currentTimeMillis(),
+            notificationCategory = "alarm",
+        )
+        assertEquals("alarm", withCategory.notificationCategory)
+    }
+
+    @Test
     fun `hourOfDay delegates to the top-level hourOfDay function`() {
         val postedAt = System.currentTimeMillis()
 

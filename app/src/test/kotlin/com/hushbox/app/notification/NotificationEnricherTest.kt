@@ -95,6 +95,8 @@ class NotificationEnricherTest {
         channelId: String? = "channel-1",
         hasSensitiveKeyword: Boolean = false,
         channelImportance: Int? = 3,
+        isCallOrAlarmCategory: Boolean = false,
+        notificationCategory: String? = null,
     ) = NotificationFeatureEntity(
         notificationId = notificationId,
         appCategory = null,
@@ -102,6 +104,8 @@ class NotificationEnricherTest {
         channelImportance = channelImportance,
         hasSensitiveKeyword = hasSensitiveKeyword,
         hourOfDay = 12,
+        isCallOrAlarmCategory = isCallOrAlarmCategory,
+        notificationCategory = notificationCategory,
     )
 
     private fun ctx(
@@ -231,6 +235,26 @@ class NotificationEnricherTest {
         val result = enricher.toListItem(entity, ctx(), featureEntity)
 
         assertEquals(listOf("похоже на код подтверждения/OTP"), result.reasons)
+    }
+
+    @Test
+    fun `reasons show the call or alarm label when there is no rule or sensitive keyword`() {
+        val entity = notification(score = 0.9)
+        val featureEntity = features(isCallOrAlarmCategory = true)
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertEquals(listOf("похоже на звонок или будильник"), result.reasons)
+    }
+
+    @Test
+    fun `notificationCategory is populated from features for the debug screen`() {
+        val entity = notification(score = 0.9)
+        val featureEntity = features(notificationCategory = "call")
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertEquals("call", result.notificationCategory)
     }
 
     @Test

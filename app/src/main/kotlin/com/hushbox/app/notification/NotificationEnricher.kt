@@ -139,6 +139,8 @@ class NotificationEnricher @Inject constructor(
             listOf("Понижено правилом")
         } else if (features.hasSensitiveKeyword) {
             listOf("похоже на код подтверждения/OTP")
+        } else if (features.isCallOrAlarmCategory) {
+            listOf("похоже на звонок или будильник")
         } else {
             // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
             val vector = NotificationFeatureVector.from(features, opens, dismissals)
@@ -158,6 +160,7 @@ class NotificationEnricher @Inject constructor(
             matchesRule = matchesRule,
             currentScore = currentScore,
             affinityConfidence = affinityConfidence,
+            notificationCategory = features.notificationCategory,
         )
     }
 }

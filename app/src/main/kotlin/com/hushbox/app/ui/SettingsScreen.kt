@@ -39,7 +39,6 @@ fun SettingsScreen(
     onMenuClick: () -> Unit,
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
-    val criticalAppsProcessingEnabled by viewModel.criticalAppsProcessingEnabled.collectAsState()
     val allowlistProcessingEnabled by viewModel.allowlistProcessingEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
@@ -100,33 +99,6 @@ fun SettingsScreen(
                 Switch(
                     checked = autostartEnabled,
                     onCheckedChange = { viewModel.setAutostartEnabled(it) },
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 16.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_critical_apps_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_critical_apps_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Switch(
-                    checked = criticalAppsProcessingEnabled,
-                    onCheckedChange = { viewModel.setCriticalAppsProcessingEnabled(it) },
                 )
             }
             Row(

@@ -41,6 +41,8 @@ class NotificationIngestionUseCase @Inject constructor(
         channelImportance: Int?,
         rawRulePriority: Priority?,
         isCriticalPackage: Boolean,
+        isCallOrAlarmCategory: Boolean = false,
+        notificationCategory: String? = null,
     ): Boolean {
         val id = repository.upsert(
             NotificationEntity(
@@ -73,6 +75,8 @@ class NotificationIngestionUseCase @Inject constructor(
             title = title,
             text = text,
             postedAt = postedAt,
+            isCallOrAlarmCategory = isCallOrAlarmCategory,
+            notificationCategory = notificationCategory,
         )
         repository.saveFeatures(features)
 

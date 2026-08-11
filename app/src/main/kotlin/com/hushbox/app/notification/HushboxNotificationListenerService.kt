@@ -98,15 +98,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
         }
 
+        val notificationCategory = sbn.notification.category
+        val isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory)
+
         applicationScope.launch {
             // Часы — не CRITICAL-оверрайд, а всегда SYSTEM (см. isSystemNotification ниже), поэтому
-            // исключены из isCriticalPackage: иначе тумблер "Обрабатывать критичные" (который теперь
-            // называется без часов, см. settings_critical_apps_title) молча съедал бы их уведомления,
-            // пока выключен.
+            // исключены из isCriticalPackage.
             val isClockPackage = criticalPackageRepository.isClockPackage(sbn.packageName)
+            // Часы шлют два разных уведомления под одним пакетом: постоянный фоновый статус
+            // ("следующий будильник во столько") и реально звонящий будильник (category=alarm).
+            // Первое должно уйти в "Системные", как и раньше, а второе — не провалиться туда же
+            // молча, а дойти до классификатора и стать CRITICAL через isCallOrAlarmCategory ниже.
+            val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
             val isCriticalPackage = !isClockPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
-            if (shouldSkipCriticalAppNotification(isCriticalPackage, processingStateStore.criticalAppsProcessingEnabled.value)) return@launch
-            val isSystemNotification = isUnhideableNotification || isClockPackage
+            val isSystemNotification = isUnhideableNotification || (isClockPackage && !isRingingClockAlarm)
 
             val allowlistProcessingEnabled = processingStateStore.allowlistProcessingEnabled.value
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
@@ -123,6 +128,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 channelImportance = resolveChannel(rankingMap, sbn.key)?.importance,
                 rawRulePriority = rawRulePriority,
                 isCriticalPackage = isCriticalPackage,
+                isCallOrAlarmCategory = isCallOrAlarmCategory,
+                notificationCategory = notificationCategory,
             )
 
             // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
@@ -251,11 +258,28 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
  * попадают во вкладку "Системные" ([Priority.SYSTEM], см. [NotificationEntity.isSystem]), а
  * недискардируемые уведомления сторонних пакетов пропускаются целиком. Уведомления часов
  * ([CriticalAppType.CLOCK]) попадают в "Системные" независимо от этого флага — см.
- * `isClockPackage` в `onNotificationPosted`.
+ * `isClockPackage` в `onNotificationPosted` — кроме реально звонящего будильника, см.
+ * [isRingingClockAlarm].
  */
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
+
+/**
+ * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],
+ * не завязанный на конкретный пакет (в отличие от [com.hushbox.app.data.local.CriticalPackageEntity]).
+ * Ловит сторонние VoIP-звонки (мессенджеры) и будильники не из seed-списка PHONE/CLOCK.
+ */
+internal fun isCallOrAlarmCategory(category: String?): Boolean =
+    category == android.app.Notification.CATEGORY_CALL || category == android.app.Notification.CATEGORY_ALARM
+
+/**
+ * true только для реально звонящего будильника (category=alarm) из пакета часов — в отличие от
+ * постоянного фонового уведомления часов ("следующий будильник во столько"), которое остаётся
+ * [Priority.SYSTEM] как раньше. См. использование в onNotificationPosted.
+ */
+internal fun isRingingClockAlarm(isClockPackage: Boolean, category: String?): Boolean =
+    isClockPackage && category == android.app.Notification.CATEGORY_ALARM
 
 /**
  * FLAG_GROUP_SUMMARY помечает служебную "обёртку" группы (напр. "5 новых сообщений от Васи"),
@@ -303,20 +327,10 @@ internal fun hasSiblingGroupChildren(
         }
 
 /**
- * Пока пользователь явно не включит переключатель в Настройках, уведомления от телефона/SMS/календарей
- * (см. [com.hushbox.app.data.local.CriticalPackageEntity]) не должны попадать в Hushbox вообще — не
- * просто скрываться из шторки, как LOW-приоритет, а не сохраняться в БД (см. [NotificationClassifier.decidePostedNotification]).
- * Часы этим переключателем не гейтятся — их уведомления всегда SYSTEM (см. `onNotificationPosted`).
- */
-internal fun shouldSkipCriticalAppNotification(isCriticalPackage: Boolean, criticalAppsProcessingEnabled: Boolean): Boolean =
-    isCriticalPackage && !criticalAppsProcessingEnabled
-
-/**
  * Пока пользователь явно не включит переключатель "Обрабатывать уведомления от приложений из
  * белого списка" в Настройках, уведомления, совпадающие с включённым IMPORTANT-правилом (см.
  * com.hushbox.app.data.local.AppRuleEntity), не форсируются в IMPORTANT — они пропускаются
- * приложением целиком (не сохраняются в БД), как и критичные приложения выше (см.
- * [shouldSkipCriticalAppNotification]). `matchesImportantRule` — именно `rulePriority == IMPORTANT`,
+ * приложением целиком (не сохраняются в БД). `matchesImportantRule` — именно `rulePriority == IMPORTANT`,
  * а не «есть любое совпавшее правило»: LOW-правило (замена приоритета на менее важный, не эскалация)
  * этой проверкой никогда не гейтится и уведомление всегда сохраняется — иначе понижение приоритета
  * приложением превратилось бы в бесшумный пропуск, чего быть не должно.

@@ -20,7 +20,6 @@ import javax.inject.Singleton
 
 private const val PREFS_NAME = "hushbox_settings"
 private const val KEY_PROCESSING_ENABLED = "processing_enabled"
-private const val KEY_CRITICAL_APPS_PROCESSING_ENABLED = "critical_apps_processing_enabled"
 private const val KEY_ALLOWLIST_PROCESSING_ENABLED = "allowlist_processing_enabled"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 private const val KEY_APP_LANGUAGE = "app_language"
@@ -75,18 +74,6 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
     fun setEnabled(value: Boolean) {
         prefs.edit { putBoolean(KEY_PROCESSING_ENABLED, value) }
         _enabled.value = value
-    }
-
-    // По умолчанию выключено: пока пользователь явно не включит, уведомления от критичных
-    // приложений (часы/календари/SMS, см. data.local.CriticalPackageEntity) вообще не должны
-    // попадать в Hushbox.
-    private val _criticalAppsProcessingEnabled =
-        MutableStateFlow(prefs.getBoolean(KEY_CRITICAL_APPS_PROCESSING_ENABLED, false))
-    val criticalAppsProcessingEnabled: StateFlow<Boolean> = _criticalAppsProcessingEnabled.asStateFlow()
-
-    fun setCriticalAppsProcessingEnabled(value: Boolean) {
-        prefs.edit { putBoolean(KEY_CRITICAL_APPS_PROCESSING_ENABLED, value) }
-        _criticalAppsProcessingEnabled.value = value
     }
 
     // По умолчанию выключено: пока пользователь явно не включит, уведомления от приложений из

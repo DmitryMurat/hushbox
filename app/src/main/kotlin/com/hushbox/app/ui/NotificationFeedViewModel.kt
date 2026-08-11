@@ -57,6 +57,8 @@ data class NotificationListItem(
      * приложение+канал, а не на декларации (см. [com.hushbox.app.notification.AffinitySmoothing.confidence])
      * — только для экрана отладки. `null`, когда features неизвестны. */
     val affinityConfidence: Double? = null,
+    /** Сырое значение `Notification.category` (например "call", "alarm") — только для экрана отладки. */
+    val notificationCategory: String? = null,
 )
 
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)
