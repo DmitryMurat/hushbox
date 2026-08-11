@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -156,7 +157,8 @@ fun HomeTabsScreen(
                                     Badge(
                                         modifier = Modifier
                                             .testTag(unreadBadgeTestTag(tab.priority))
-                                            .size(14.dp),
+                                            .size(8.dp)
+                                            .offset(x = 5.dp, y = (-7).dp),
                                         containerColor = MaterialTheme.colorScheme.primary,
                                     )
                                 }
