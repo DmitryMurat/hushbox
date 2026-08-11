@@ -81,7 +81,6 @@ fun HomeTabsScreen(
     initialPriority: Priority?,
     onTabSelected: (Priority) -> Unit = {},
     onMenuClick: () -> Unit,
-    onCreateRule: (NotificationListItem) -> Unit,
 ) {
     val initialPage = remember(initialPriority) {
         initialPriority?.let { priority -> TABS.indexOfFirst { it.priority == priority } }?.takeIf { it >= 0 } ?: 0
@@ -196,7 +195,6 @@ fun HomeTabsScreen(
                 onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                 onRevert = { item -> viewModel.revertCorrection(item) },
                 onDelete = { item -> viewModel.delete(item) },
-                onCreateRule = onCreateRule,
                 onAddToFavorites = { item -> viewModel.addToFavorites(item) },
                 onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
                 contentIntentFor = viewModel::contentIntentFor,

@@ -25,14 +25,13 @@ import kotlinx.coroutines.flow.first
 /**
  * Уведомления, вручную отмеченные пользователем как избранные (см. [NotificationFeedViewModel.favoriteItems]).
  * Меню карточки здесь урезано ([NotificationCardPagingList] с `favoritesScreen = true`) — без
- * реклассификации приоритета и без «Создать правило», но с пунктом «Убрать из избранного».
+ * реклассификации приоритета, но с пунктом «Убрать из избранного».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationFeedViewModel = hiltViewModel(),
-    onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
     val pagedItems = viewModel.favoriteItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
@@ -74,7 +73,6 @@ fun FavoritesScreen(
             favoritesScreen = true,
             onCardClick = { viewModel.markRead(it) },
             onDelete = { viewModel.delete(it) },
-            onCreateRule = onCreateRule,
             onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
         )
     }

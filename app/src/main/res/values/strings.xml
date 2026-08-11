@@ -144,7 +144,6 @@
     <string name="dialog_remove_from_favorite_text">The notification will no longer appear on the Favorites screen.</string>
     <string name="cd_unread">Unread</string>
     <string name="cd_notification_actions">Notification actions</string>
-    <string name="action_create_rule">Create rule</string>
     <string name="action_revert_to_low">Move back to hidden</string>
     <string name="action_revert_to_important">Move back to important</string>
     <string name="action_mark_low">Mark as hidden</string>

@@ -51,8 +51,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
 
-/** Приложение+канал, с которых нужно предзаполнить форму добавления — пришедшие из пункта
- * «Создать правило» на карточке оповещения (см. [TabNotificationScreen]/[NotificationHistoryScreen]). */
+/** Приложение+канал, с которых нужно предзаполнить форму — используется при редактировании
+ * существующего правила (см. [RuleFormSheet]). */
 data class RulePrefill(val packageName: String, val channelId: String)
 
 /**
@@ -64,8 +64,6 @@ data class RulePrefill(val packageName: String, val channelId: String)
 fun RulesScreen(
     modifier: Modifier = Modifier,
     viewModel: RulesViewModel = hiltViewModel(),
-    prefill: RulePrefill? = null,
-    onPrefillConsumed: () -> Unit = {},
 ) {
     val rules by viewModel.rules.collectAsState()
     var formTarget by remember { mutableStateOf<AppRuleEntity?>(null) }
@@ -91,15 +89,6 @@ fun RulesScreen(
             compareBy<AppRuleEntity, String>(String.CASE_INSENSITIVE_ORDER) { AppIconCache.peekLabel(it.packageName) ?: it.packageName }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { channelSortKey(it.channelId, allChannelsLabel) },
         )
-    }
-
-    LaunchedEffect(prefill) {
-        if (prefill != null) {
-            formTarget = null
-            formInitial = prefill
-            showForm = true
-            onPrefillConsumed()
-        }
     }
 
     Scaffold(

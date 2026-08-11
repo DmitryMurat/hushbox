@@ -61,7 +61,6 @@ class NotificationCardActionsTest {
                 onReclassifyClick = {},
                 onRevertClick = {},
                 onDeleteClick = {},
-                onCreateRuleClick = {},
                 contentIntent = contentIntent,
             )
         }

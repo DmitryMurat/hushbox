@@ -48,7 +48,6 @@ class NotificationCardUnreadIndicatorTest {
                 onReclassifyClick = {},
                 onRevertClick = {},
                 onDeleteClick = {},
-                onCreateRuleClick = {},
             )
         }
     }

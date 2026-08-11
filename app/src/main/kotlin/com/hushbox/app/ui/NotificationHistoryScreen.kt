@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.first
 fun NotificationHistoryScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationFeedViewModel = hiltViewModel(),
-    onCreateRule: (NotificationListItem) -> Unit = {},
 ) {
     val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
@@ -74,7 +73,6 @@ fun NotificationHistoryScreen(
             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
             onRevert = { viewModel.revertCorrection(it) },
             onDelete = { viewModel.delete(it) },
-            onCreateRule = onCreateRule,
             onAddToFavorites = { viewModel.addToFavorites(it) },
             onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
         )

@@ -144,7 +144,6 @@
     <string name="dialog_remove_from_favorite_text">Уведомление больше не будет отображаться на экране «Избранное».</string>
     <string name="cd_unread">Непрочитано</string>
     <string name="cd_notification_actions">Действия с оповещением</string>
-    <string name="action_create_rule">Создать правило</string>
     <string name="action_revert_to_low">Вернуть в скрытые</string>
     <string name="action_revert_to_important">Вернуть в важные</string>
     <string name="action_mark_low">Пометить как скрытое</string>

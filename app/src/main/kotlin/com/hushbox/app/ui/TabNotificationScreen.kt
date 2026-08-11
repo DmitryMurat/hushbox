@@ -22,7 +22,6 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -84,7 +83,6 @@ fun TabNotificationScreen(
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
-    onCreateRule: (NotificationListItem) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
@@ -98,7 +96,6 @@ fun TabNotificationScreen(
         onReclassify = onReclassify,
         onRevert = onRevert,
         onDelete = onDelete,
-        onCreateRule = onCreateRule,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
         contentIntentFor = contentIntentFor,
@@ -121,7 +118,6 @@ internal fun NotificationCardList(
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
-    onCreateRule: (NotificationListItem) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
@@ -143,7 +139,6 @@ internal fun NotificationCardList(
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
                     onDeleteClick = { requestDelete(item) },
-                    onCreateRuleClick = { onCreateRule(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                     contentIntent = contentIntentFor(item),
@@ -170,7 +165,6 @@ internal fun NotificationCardPagingList(
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
     onDelete: (NotificationListItem) -> Unit = {},
-    onCreateRule: (NotificationListItem) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
 ) {
@@ -196,7 +190,6 @@ internal fun NotificationCardPagingList(
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
                     onDeleteClick = { requestDelete(item) },
-                    onCreateRuleClick = { onCreateRule(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                 )
@@ -301,7 +294,6 @@ internal fun NotificationCard(
     onReclassifyClick: (target: Priority) -> Unit,
     onRevertClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onCreateRuleClick: () -> Unit,
     modifier: Modifier = Modifier,
     favoritesScreen: Boolean = false,
     onAddToFavoritesClick: () -> Unit = {},
@@ -425,20 +417,6 @@ internal fun NotificationCard(
                     // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
                     // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
                     if (item.priority != Priority.SYSTEM) {
-                        // Уже покрыто включённым правилом (см. item.matchesRule) — "Создать правило"
-                        // избыточен, а "Пометить как скрытое" молча не сработал бы: правило
-                        // продолжало бы форсировать IMPORTANT при следующей постановке уведомления.
-                        // На экране "Избранное" пункт тоже скрыт — урезанное меню без реклассификации.
-                        if (!favoritesScreen && !item.matchesRule) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_create_rule)) },
-                                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    onCreateRuleClick()
-                                },
-                            )
-                        }
                         // Экран "Избранное" показывает урезанное меню без реклассификации приоритета
                         // (см. вопрос про область ограничения в описании фичи "Избранное").
                         // На вкладке "Критичные" пункты "Пометить как важное"/"Пометить как

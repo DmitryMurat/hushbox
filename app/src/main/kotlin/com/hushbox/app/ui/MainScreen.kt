@@ -61,7 +61,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.ui.nav.HushboxDestinations
 import kotlinx.coroutines.launch
 
@@ -95,7 +94,6 @@ fun MainScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val processingEnabled by settingsViewModel.processingEnabled.collectAsState()
     var showDisableConfirm by rememberSaveable { mutableStateOf(false) }
-    var rulePrefill by remember { mutableStateOf<RulePrefill?>(null) }
 
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
@@ -149,14 +147,6 @@ fun MainScreen(
 
     fun openFeedback() {
         navController.navigate(HushboxDestinations.FEEDBACK)
-    }
-
-    fun openRuleFor(item: NotificationListItem) {
-        rulePrefill = RulePrefill(item.notification.packageName, item.channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-        navController.navigate(HushboxDestinations.APP_RULES) {
-            popUpTo(navController.graph.id) { inclusive = true }
-            launchSingleTop = true
-        }
     }
 
     // BoxWithConstraints — чтобы знать ширину экрана и положить оверлей закрытия по тапу
@@ -257,7 +247,6 @@ fun MainScreen(
                     initialPriority = launchTarget?.priority,
                     onTabSelected = { priority -> mainViewModel.recordTab(priority) },
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                    onCreateRule = { item -> openRuleFor(item) },
                 )
             }
             composable(HushboxDestinations.EVENT_STATS) {
@@ -275,8 +264,6 @@ fun MainScreen(
                 ) { paddingValues ->
                     RulesScreen(
                         modifier = Modifier.padding(paddingValues),
-                        prefill = rulePrefill,
-                        onPrefillConsumed = { rulePrefill = null },
                     )
                 }
             }
@@ -287,7 +274,6 @@ fun MainScreen(
                 ) { paddingValues ->
                     NotificationHistoryScreen(
                         modifier = Modifier.padding(paddingValues),
-                        onCreateRule = { item -> openRuleFor(item) },
                     )
                 }
             }
@@ -298,7 +284,6 @@ fun MainScreen(
                 ) { paddingValues ->
                     FavoritesScreen(
                         modifier = Modifier.padding(paddingValues),
-                        onCreateRule = { item -> openRuleFor(item) },
                     )
                 }
             }

@@ -10,8 +10,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
@@ -19,7 +17,6 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
-import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -29,9 +26,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Навигационный каркас MainScreen (Фаза "Navigation-Compose"): переходы по боковому меню,
- * заголовки экранов, диалог отключения обработки, передача RulePrefill между главным списком
- * и экраном правил. Использует настоящий Hilt-граф (с in-memory БД вместо продовой) — иначе
- * RulesScreen/NotificationHistoryScreen/Debug-экран, сами берущие hiltViewModel(), не соберутся.
+ * заголовки экранов, диалог отключения обработки. Использует настоящий Hilt-граф (с in-memory
+ * БД вместо продовой) — иначе RulesScreen/NotificationHistoryScreen/Debug-экран, сами берущие
+ * hiltViewModel(), не соберутся.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -43,9 +40,6 @@ class MainScreenNavigationTest {
 
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<HiltTestActivity>()
-
-    @Inject
-    lateinit var repository: NotificationRepository
 
     @Inject
     lateinit var processingStateStore: ProcessingStateStore
@@ -140,32 +134,5 @@ class MainScreenNavigationTest {
             !processingStateStore.enabled.value
         }
         composeRule.onNodeWithText("🔴").assertIsDisplayed()
-    }
-
-    @Test
-    fun `creating a rule from a notification card navigates to the rules screen prefilled`() {
-        runBlocking {
-            repository.upsert(
-                NotificationEntity(
-                    notificationKey = "key-1",
-                    packageName = "com.example.app",
-                    title = "Title",
-                    text = "Text",
-                    postedAt = System.currentTimeMillis(),
-                ),
-            )
-        }
-        setContent()
-
-        // Уведомление без сохранённых признаков (saveFeatures не вызывался) по умолчанию получает
-        // Priority.IMPORTANT — см. NotificationFeedViewModel.toListItem — поэтому оно на вкладке
-        // "Important", а не на стартовой "Critical".
-        composeRule.onNodeWithText("Important").performClick()
-
-        composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Create rule").performClick()
-
-        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Allowlist"))
-        composeRule.onNodeWithText("New rule").assertIsDisplayed()
     }
 }
