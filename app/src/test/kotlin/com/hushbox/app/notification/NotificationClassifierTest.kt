@@ -275,6 +275,46 @@ class NotificationClassifierTest {
         assertEquals(posterior, score, 0.02)
     }
 
+    @Test
+    fun `informational order-status notification without a number does not become CRITICAL`() {
+        // Регресс на реальный кейс: уведомление OZON "Заказ принят" без номера заказа/трек-номера
+        // в тексте не должно триггерить hasSensitiveKeyword и всплывать как CRITICAL — см.
+        // SensitiveKeywordMatcherTest про то, почему сама фраза "номер заказа" без числа рядом
+        // больше не матчится.
+        val features = NotificationFeatureExtractor.extract(
+            notificationId = 1,
+            appCategory = ApplicationInfo.CATEGORY_SOCIAL,
+            channelId = "orders",
+            channelImportance = NotificationManager.IMPORTANCE_DEFAULT,
+            title = "Заказ принят",
+            text = "Мы получили ваш заказ и уже собираем его",
+            postedAt = System.currentTimeMillis(),
+        )
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0),
+        )
+    }
+
+    @Test
+    fun `order-status notification with a tracking number still becomes CRITICAL`() {
+        val features = NotificationFeatureExtractor.extract(
+            notificationId = 1,
+            appCategory = ApplicationInfo.CATEGORY_SOCIAL,
+            channelId = "orders",
+            channelImportance = NotificationManager.IMPORTANCE_DEFAULT,
+            title = "Заказ передан в доставку",
+            text = "Ваш трек-номер: RA123456789RU",
+            postedAt = System.currentTimeMillis(),
+        )
+
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0),
+        )
+    }
+
     private fun classify(
         appCategory: Int? = null,
         channelImportance: Int? = null,

@@ -13,8 +13,10 @@ object SensitiveKeywordMatcher {
     private val PATTERNS = listOf(
         Regex("(?iu)\\b(otp|one[- ]time (code|password)|verification code|confirmation code)\\b"),
         Regex("(?iu)(код подтверждения|одноразовый код|проверочный код|код доступа)"),
-        Regex("(?iu)\\b(order (number|#)|tracking number)\\b"),
-        Regex("(?iu)(номер заказа|номер отслеживания|трек-номер)"),
+        // Заказ/трек-номер: фраза сама по себе — не сигнал, критично только когда рядом
+        // реально стоит сам номер (цифры/буквенно-цифровой трек-код), а не общее упоминание.
+        Regex("(?iu)\\b(order (number|#)|tracking number)\\b\\s*[:#]?\\s*\\w*\\d"),
+        Regex("(?iu)(номер заказа|номер отслеживания|трек-номер)\\s*[:#№]?\\s*\\w*\\d"),
     )
 
     fun matches(title: String?, text: String?): Boolean {

@@ -32,4 +32,17 @@ class SensitiveKeywordMatcherTest {
         assertFalse(SensitiveKeywordMatcher.matches(null, null))
         assertFalse(SensitiveKeywordMatcher.matches("", ""))
     }
+
+    @Test
+    fun `does not match order phrasing without an actual number`() {
+        assertFalse(SensitiveKeywordMatcher.matches("Заказ принят", "Ваш заказ уже готовится"))
+        assertFalse(SensitiveKeywordMatcher.matches(null, "Проверьте номер заказа в приложении"))
+        assertFalse(SensitiveKeywordMatcher.matches("Order shipped", "Check your order number in the app"))
+    }
+
+    @Test
+    fun `matches order phrasing without a colon separator`() {
+        assertTrue(SensitiveKeywordMatcher.matches(null, "Ваш трек-номер RA123456789RU"))
+        assertTrue(SensitiveKeywordMatcher.matches("Order number 12345 shipped", null))
+    }
 }
