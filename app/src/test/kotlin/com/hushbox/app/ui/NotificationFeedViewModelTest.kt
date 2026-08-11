@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -571,6 +572,140 @@ class NotificationFeedViewModelTest {
         assertEquals(null, viewModel.contentIntentFor(item))
     }
 
+    // BuildConfig.DEBUG == true в testDebugUnitTest, поэтому NotificationRawDumper.exportHistory
+    // реально пишет файл — гоняем экспорт через настоящую реализацию, а не мок (в проекте нет
+    // mock-фреймворка, только реальные объекты/фейки, см. остальные тесты этого файла).
+    @Test
+    fun `exportHistoryDump exports current notifications and transitions to EXPORTED`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        viewModel.notifications.first { it.isNotEmpty() }
+
+        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
+        val exportViewModel = viewModelWithExportDir(exportDir)
+
+        exportViewModel.exportHistoryDump()
+        assertEquals(HistoryExportState.EXPORTING, exportViewModel.historyExportState.value)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(HistoryExportState.EXPORTED, exportViewModel.historyExportState.value)
+        val dumpFile = java.io.File(exportDir, "notification_history_dump.xml")
+        assertTrue(dumpFile.exists())
+        assertTrue(dumpFile.readText().contains("com.example.app"))
+
+        exportViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `exportHistoryDump transitions to ERROR when the export itself fails`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        viewModel.notifications.first { it.isNotEmpty() }
+
+        // getExternalFilesDir(null) == null -> NotificationRawDumper.exportHistory бросает
+        // IllegalStateException("External files dir unavailable") -> ViewModel ловит его и
+        // переводит состояние в ERROR (кроме CancellationException — см. exportHistoryDump).
+        val exportViewModel = viewModelWithExportDir(null)
+
+        exportViewModel.exportHistoryDump()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(HistoryExportState.ERROR, exportViewModel.historyExportState.value)
+
+        exportViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `exportHistoryDump is a no-op while already EXPORTING`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        viewModel.notifications.first { it.isNotEmpty() }
+
+        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
+        val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)
+        val exportViewModel = NotificationFeedViewModel(
+            repository,
+            cancellationBus,
+            NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
+            actionCache,
+            trackingContext,
+        )
+
+        // Второй вызов — пока первый ещё EXPORTING (диспетчер ещё не продвинут) — не должен
+        // запускать второй экспорт: getExternalFilesDir() вызывается ровно один раз.
+        exportViewModel.exportHistoryDump()
+        exportViewModel.exportHistoryDump()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(HistoryExportState.EXPORTED, exportViewModel.historyExportState.value)
+        assertEquals(1, trackingContext.getExternalFilesDirCallCount)
+
+        exportViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `resetHistoryExportState returns to IDLE from EXPORTING`() = runTest(mainDispatcher) {
+        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
+        val exportViewModel = viewModelWithExportDir(exportDir)
+
+        exportViewModel.exportHistoryDump()
+        assertEquals(HistoryExportState.EXPORTING, exportViewModel.historyExportState.value)
+
+        exportViewModel.resetHistoryExportState()
+
+        assertEquals(HistoryExportState.IDLE, exportViewModel.historyExportState.value)
+
+        mainDispatcher.scheduler.advanceUntilIdle()
+        exportViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `resetHistoryExportState returns to IDLE from EXPORTED`() = runTest(mainDispatcher) {
+        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
+        val exportViewModel = viewModelWithExportDir(exportDir)
+
+        exportViewModel.exportHistoryDump()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(HistoryExportState.EXPORTED, exportViewModel.historyExportState.value)
+
+        exportViewModel.resetHistoryExportState()
+
+        assertEquals(HistoryExportState.IDLE, exportViewModel.historyExportState.value)
+        exportViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `resetHistoryExportState returns to IDLE from ERROR`() = runTest(mainDispatcher) {
+        val exportViewModel = viewModelWithExportDir(null)
+
+        exportViewModel.exportHistoryDump()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(HistoryExportState.ERROR, exportViewModel.historyExportState.value)
+
+        exportViewModel.resetHistoryExportState()
+
+        assertEquals(HistoryExportState.IDLE, exportViewModel.historyExportState.value)
+        exportViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /** ViewModel с тем же repository/бинами, что и основной [viewModel] в setUp(), но с appContext,
+     * чей `getExternalFilesDir(null)` подменён на [exportDir] (или на `null`, чтобы форсировать
+     * ошибку в [NotificationRawDumper.exportHistory]) — единственный способ детерминированно
+     * управлять целевой директорией экспорта без mock-фреймворка. */
+    private fun viewModelWithExportDir(exportDir: java.io.File?): NotificationFeedViewModel {
+        val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)
+        return NotificationFeedViewModel(
+            repository,
+            cancellationBus,
+            NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
+            actionCache,
+            trackingContext,
+        )
+    }
+
     private fun somePendingIntent(): android.app.PendingIntent {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         return android.app.PendingIntent.getBroadcast(
@@ -591,4 +726,22 @@ class NotificationFeedViewModelTest {
         text = "Text",
         postedAt = postedAt,
     )
+}
+
+/** Оборачивает реальный Context, подменяя только `getExternalFilesDir(null)` — так тесты
+ * exportHistoryDump могут детерминированно направлять [NotificationRawDumper] в тестовую
+ * директорию или форсировать ошибку "внешнее хранилище недоступно" передав `null`, а заодно
+ * посчитать, сколько раз [com.hushbox.app.debug.NotificationRawDumper] реально пытался писать
+ * файл (для проверки, что повторный exportHistoryDump() во время EXPORTING — no-op). */
+private class ExternalFilesDirTrackingContext(
+    base: android.content.Context,
+    private val filesDir: java.io.File?,
+) : android.content.ContextWrapper(base) {
+    var getExternalFilesDirCallCount = 0
+        private set
+
+    override fun getExternalFilesDir(type: String?): java.io.File? {
+        getExternalFilesDirCallCount++
+        return filesDir
+    }
 }
