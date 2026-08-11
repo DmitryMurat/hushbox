@@ -174,7 +174,7 @@
     <string name="action_grant_permission">Разрешить</string>
 
     <!-- Уведомления системы (канал, сводка в статус-баре) -->
-    <string name="channel_status_name">Сводка %1$s</string>
+    <string name="channel_status_name">Сводка приложения</string>
     <string name="channel_status_description">Постоянная сводка по количеству непрочитанных уведомлений</string>
     <plurals name="status_hidden_today">
         <item quantity="one">Сегодня скрыто %1$d уведомление</item>

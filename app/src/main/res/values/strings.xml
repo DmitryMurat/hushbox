@@ -174,7 +174,7 @@
     <string name="action_grant_permission">Allow</string>
 
     <!-- System notifications (channel, status bar summary) -->
-    <string name="channel_status_name">%1$s summary</string>
+    <string name="channel_status_name">App summary</string>
     <string name="channel_status_description">Persistent summary of the number of unread notifications</string>
     <plurals name="status_hidden_today">
         <item quantity="one">%1$d notifications hidden today</item>

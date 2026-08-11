@@ -18,7 +18,7 @@ const val STATUS_CHANNEL_ID = "hushbox_status"
 fun ensureStatusChannel(context: Context) {
     val channel = NotificationChannel(
         STATUS_CHANNEL_ID,
-        context.getString(R.string.channel_status_name, context.getString(R.string.app_name)),
+        context.getString(R.string.channel_status_name),
         NotificationManager.IMPORTANCE_DEFAULT,
     ).apply {
         description = context.getString(R.string.channel_status_description)
