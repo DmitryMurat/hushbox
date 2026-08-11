@@ -430,27 +430,32 @@ internal fun NotificationCard(
                                 },
                             )
                         }
-                        val isCurrentlyImportant = item.priority == Priority.IMPORTANT || item.priority == Priority.CRITICAL
-                        val wasManuallyMoved = notification.correctedPriority != null
-                        val reclassifyText = when {
-                            wasManuallyMoved && isCurrentlyImportant -> stringResource(R.string.action_revert_to_low)
-                            wasManuallyMoved -> stringResource(R.string.action_revert_to_important)
-                            isCurrentlyImportant -> stringResource(R.string.action_mark_low)
-                            else -> stringResource(R.string.action_mark_important)
-                        }
-                        if (!(item.matchesRule && !wasManuallyMoved)) {
-                            DropdownMenuItem(
-                                text = { Text(reclassifyText) },
-                                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    if (wasManuallyMoved) {
-                                        onRevertClick()
-                                    } else {
-                                        onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
-                                    }
-                                },
-                            )
+                        // На вкладке "Критичные" пункты "Пометить как важное"/"Пометить как
+                        // скрытое" не показываем — критичный приоритет задаётся жёстким
+                        // оверрайдом пакета и не подлежит ручной реклассификации.
+                        if (item.priority != Priority.CRITICAL) {
+                            val isCurrentlyImportant = item.priority == Priority.IMPORTANT
+                            val wasManuallyMoved = notification.correctedPriority != null
+                            val reclassifyText = when {
+                                wasManuallyMoved && isCurrentlyImportant -> stringResource(R.string.action_revert_to_low)
+                                wasManuallyMoved -> stringResource(R.string.action_revert_to_important)
+                                isCurrentlyImportant -> stringResource(R.string.action_mark_low)
+                                else -> stringResource(R.string.action_mark_important)
+                            }
+                            if (!(item.matchesRule && !wasManuallyMoved)) {
+                                DropdownMenuItem(
+                                    text = { Text(reclassifyText) },
+                                    leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                    onClick = {
+                                        showMenu = false
+                                        if (wasManuallyMoved) {
+                                            onRevertClick()
+                                        } else {
+                                            onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                     DropdownMenuItem(
