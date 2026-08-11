@@ -149,6 +149,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
 
+        // Если это удаление summary-уведомления группы, которое мы проигнорировали в
+        // onNotificationPosted (см. isGroupSummary), для sbn.key нет строки в notifications —
+        // recordEventForKey найдёт notificationId == null и тихо не сделает ничего (не создаст
+        // событие, не тронет affinity/веса классификатора). Это и есть желаемое поведение: реальные
+        // dismissed/opened-события уже приходят по каждому child-уведомлению группы отдельно, а
+        // summary не должен добавлять ещё одно избыточное событие поверх них.
         applicationScope.launch {
             repository.recordEventForKey(
                 notificationKey = sbn.key,
