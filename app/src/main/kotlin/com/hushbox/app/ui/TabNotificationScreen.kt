@@ -1,13 +1,10 @@
 package com.hushbox.app.ui
 
-import android.app.Notification
 import android.app.PendingIntent
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -95,7 +90,6 @@ fun TabNotificationScreen(
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
-    actionsFor: (NotificationListItem) -> List<Notification.Action> = { emptyList() },
 ) {
     NotificationCardList(
         cards = items,
@@ -107,7 +101,6 @@ fun TabNotificationScreen(
         onDelete = onDelete,
         onCreateRule = onCreateRule,
         contentIntentFor = contentIntentFor,
-        actionsFor = actionsFor,
     )
 }
 
@@ -128,7 +121,6 @@ internal fun NotificationCardList(
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
-    actionsFor: (NotificationListItem) -> List<Notification.Action> = { emptyList() },
 ) {
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
@@ -147,7 +139,6 @@ internal fun NotificationCardList(
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
                     contentIntent = contentIntentFor(item),
-                    sourceActions = actionsFor(item),
                 )
             }
         }
@@ -259,7 +250,6 @@ internal fun NotificationCard(
     onCreateRuleClick: () -> Unit,
     modifier: Modifier = Modifier,
     contentIntent: PendingIntent? = null,
-    sourceActions: List<Notification.Action> = emptyList(),
 ) {
     val notification = item.notification
     val context = LocalContext.current
@@ -323,61 +313,6 @@ internal fun NotificationCard(
                                 bodyTextBottomY = position.y + it.size.height
                             },
                     )
-                    // Точное действие источника (contentIntent того самого показа уведомления) и
-                    // остальные actions уведомления (Archive/Mark as read и т.п., без Reply — см.
-                    // NotificationActionCache.put) — доступны только пока запись жива в кэше (см.
-                    // его комментарий про 24-часовой TTL и невозможность пережить перезапуск процесса).
-                    if (contentIntent != null || sourceActions.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .horizontalScroll(rememberScrollState()),
-                        ) {
-                            if (contentIntent != null) {
-                                TextButton(
-                                    onClick = {
-                                        val opened = try {
-                                            contentIntent.send()
-                                            true
-                                        } catch (e: PendingIntent.CanceledException) {
-                                            false
-                                        }
-                                        if (!opened) {
-                                            context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
-                                                context.startActivity(it)
-                                            }
-                                        }
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.OpenInNew,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(stringResource(R.string.action_open))
-                                }
-                            }
-                            sourceActions.forEach { action ->
-                                val actionIntent = action.actionIntent
-                                if (actionIntent != null) {
-                                    TextButton(
-                                        onClick = {
-                                            try {
-                                                actionIntent.send()
-                                            } catch (e: PendingIntent.CanceledException) {
-                                                // Действие протухло (например, приложение-источник
-                                                // отозвало его) — молча ничего не делаем, у этих
-                                                // actions нет разумного generic-фоллбэка.
-                                            }
-                                        },
-                                    ) {
-                                        Text(action.title?.toString() ?: "")
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
             if (!notification.isRead) {
@@ -412,8 +347,20 @@ internal fun NotificationCard(
                             leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
                             onClick = {
                                 showMenu = false
-                                context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
-                                    context.startActivity(it)
+                                // Сначала пробуем точное действие исходного уведомления (contentIntent
+                                // того самого показа, см. NotificationActionCache) — доступно, только
+                                // пока запись жива в кэше. Если его нет или оно протухло
+                                // (CanceledException), просто открываем приложение.
+                                val openedExact = contentIntent != null && try {
+                                    contentIntent.send()
+                                    true
+                                } catch (e: PendingIntent.CanceledException) {
+                                    false
+                                }
+                                if (!openedExact) {
+                                    context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
+                                        context.startActivity(it)
+                                    }
                                 }
                             },
                         )

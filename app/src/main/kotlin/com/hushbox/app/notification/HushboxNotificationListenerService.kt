@@ -63,11 +63,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
         if (isUnhideableNotification && !SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)) return
 
-        // Кнопка "Открыть" на карточке — берёт contentIntent именно этого показа уведомления,
-        // а не generic-запуск приложения. Кэшируется здесь, а не после ingest, чтобы не зависеть
-        // от async-пайплайна ниже; переживает onNotificationRemoved (пользователь может смахнуть
-        // уведомление и вернуться к действию позже), чистится только по возрасту.
-        actionCache.put(sbn.key, sbn.notification.contentIntent, sbn.notification.actions?.toList() ?: emptyList(), sbn.postTime)
+        // Пункт меню "Открыть приложение" — пытается сначала точный contentIntent именно этого
+        // показа уведомления, и только при неудаче делает generic-запуск приложения. Кэшируется
+        // здесь, а не после ingest, чтобы не зависеть от async-пайплайна ниже; переживает
+        // onNotificationRemoved (пользователь может смахнуть уведомление и вернуться к действию
+        // позже), чистится только по возрасту.
+        actionCache.put(sbn.key, sbn.notification.contentIntent, sbn.postTime)
         actionCache.purgeOlderThan(timeProvider.nowMillis() - NotificationActionCache.TTL_MILLIS)
 
         val extras = sbn.notification.extras

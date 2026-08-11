@@ -180,7 +180,6 @@ fun HomeTabsScreen(
                 onDelete = { item -> viewModel.delete(item) },
                 onCreateRule = onCreateRule,
                 contentIntentFor = viewModel::contentIntentFor,
-                actionsFor = viewModel::actionsFor,
             )
         }
     }

@@ -557,7 +557,7 @@ class NotificationFeedViewModelTest {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         val item = viewModel.notifications.first { it.isNotEmpty() }.single()
         val intent = somePendingIntent()
-        actionCache.put("key-1", intent, actions = emptyList(), postedAt = System.currentTimeMillis())
+        actionCache.put("key-1", intent, postedAt = System.currentTimeMillis())
 
         assertEquals(intent, viewModel.contentIntentFor(item))
     }
@@ -568,16 +568,6 @@ class NotificationFeedViewModelTest {
         val item = viewModel.notifications.first { it.isNotEmpty() }.single()
 
         assertEquals(null, viewModel.contentIntentFor(item))
-    }
-
-    @Test
-    fun `actionsFor looks up the cache by the item's notificationKey`() = runTest(mainDispatcher) {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
-        val action = android.app.Notification.Action.Builder(0, "Archive", somePendingIntent()).build()
-        actionCache.put("key-1", contentIntent = null, actions = listOf(action), postedAt = System.currentTimeMillis())
-
-        assertEquals(listOf(action), viewModel.actionsFor(item))
     }
 
     private fun somePendingIntent(): android.app.PendingIntent {

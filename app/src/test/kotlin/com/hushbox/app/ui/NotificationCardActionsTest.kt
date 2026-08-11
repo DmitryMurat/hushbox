@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import android.app.Notification
 import android.app.PendingIntent
 import android.content.ClipboardManager
 import android.content.Context
@@ -19,10 +18,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Кнопка "Открыть" и actions источника на карточке (P0/P1) — проверяет именно риск, который
- * не покрыт NotificationActionCacheTest: обработку PendingIntent.CanceledException на реальном
- * клике, а не просто данные в кэше. Тестируется сам NotificationCard напрямую (сделан internal),
- * без ViewModel/кэша — они уже покрыты отдельно в NotificationFeedViewModelTest.
+ * Пункт меню "Open app" (P0) — карточка сама по себе действий не показывает (см. PLAN.md),
+ * вся точная-действие/generic-фоллбэк логика собрана в этом пункте меню. Проверяет именно
+ * риск, который не покрыт NotificationActionCacheTest: обработку PendingIntent.CanceledException
+ * на реальном клике, а не просто данные в кэше.
  */
 @RunWith(RobolectricTestRunner::class)
 class NotificationCardActionsTest {
@@ -54,7 +53,7 @@ class NotificationCardActionsTest {
         channelId = null,
     )
 
-    private fun setCard(contentIntent: PendingIntent? = null, sourceActions: List<Notification.Action> = emptyList()) {
+    private fun setCard(contentIntent: PendingIntent? = null) {
         composeRule.setContent {
             NotificationCard(
                 item = sampleItem(),
@@ -64,57 +63,40 @@ class NotificationCardActionsTest {
                 onDeleteClick = {},
                 onCreateRuleClick = {},
                 contentIntent = contentIntent,
-                sourceActions = sourceActions,
             )
         }
     }
 
-    @Test
-    fun `open button is not shown without a cached content intent`() {
-        setCard(contentIntent = null)
-
-        composeRule.onNodeWithText("Open").assertDoesNotExist()
-    }
-
-    @Test
-    fun `open button appears and a valid content intent can be sent without crashing`() {
-        setCard(contentIntent = somePendingIntent())
-
-        composeRule.onNodeWithText("Open").performClick()
+    private fun openMenuAndClickOpenApp() {
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Open app").performClick()
         composeRule.waitForIdle()
     }
 
     @Test
-    fun `clicking open with a canceled content intent does not crash and falls back silently`() {
+    fun `open app with a valid content intent sends it without crashing`() {
+        setCard(contentIntent = somePendingIntent())
+
+        openMenuAndClickOpenApp()
+    }
+
+    @Test
+    fun `open app with a canceled content intent does not crash and falls back to a generic launch`() {
         val intent = somePendingIntent()
         intent.cancel()
         setCard(contentIntent = intent)
 
-        composeRule.onNodeWithText("Open").performClick()
-        composeRule.waitForIdle()
+        openMenuAndClickOpenApp()
         // getLaunchIntentForPackage("com.example.app") resolves to null in the Robolectric test
         // package (no such app installed) — a thrown CanceledException here would fail the test,
         // that's the actual regression this test guards against.
     }
 
     @Test
-    fun `a source action button renders its own title and is clickable`() {
-        val action = Notification.Action.Builder(0, "Archive", somePendingIntent()).build()
-        setCard(sourceActions = listOf(action))
+    fun `open app without a cached content intent falls back to a generic launch`() {
+        setCard(contentIntent = null)
 
-        composeRule.onNodeWithText("Archive").performClick()
-        composeRule.waitForIdle()
-    }
-
-    @Test
-    fun `a canceled source action does not crash and has no fallback`() {
-        val intent = somePendingIntent()
-        intent.cancel()
-        val action = Notification.Action.Builder(0, "Archive", intent).build()
-        setCard(sourceActions = listOf(action))
-
-        composeRule.onNodeWithText("Archive").performClick()
-        composeRule.waitForIdle()
+        openMenuAndClickOpenApp()
     }
 
     @Test

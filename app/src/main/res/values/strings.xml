@@ -146,7 +146,6 @@
     <string name="action_mark_important">Mark as important</string>
     <string name="action_delete_from_list">Delete notification</string>
     <string name="action_open_app">Open app</string>
-    <string name="action_open">Open</string>
     <string name="action_copy_text">Copy text</string>
 
     <!-- Permissions -->

@@ -146,7 +146,6 @@
     <string name="action_mark_important">Пометить как важное</string>
     <string name="action_delete_from_list">Удалить уведомление</string>
     <string name="action_open_app">Открыть приложение</string>
-    <string name="action_open">Открыть</string>
     <string name="action_copy_text">Скопировать текст</string>
 
     <!-- Разрешения -->
