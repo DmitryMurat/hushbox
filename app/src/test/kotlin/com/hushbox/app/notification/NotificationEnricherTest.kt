@@ -112,6 +112,7 @@ class NotificationEnricherTest {
         weights: ClassifierWeightsEntity = ClassifierWeightsEntity.DEFAULT,
         affinityByKey: Map<Pair<String, String>, AppAffinityEntity> = emptyMap(),
         criticalPackages: Set<String> = emptySet(),
+        emergencyPackages: Set<String> = emptySet(),
         lastReasonByNotificationId: Map<Long, Int?> = emptyMap(),
         allChannelsRulePriority: Map<String, Priority> = emptyMap(),
         channelRulePriority: Map<Pair<String, String>, Priority> = emptyMap(),
@@ -119,6 +120,7 @@ class NotificationEnricherTest {
         weights = weights,
         affinityByKey = affinityByKey,
         criticalPackages = criticalPackages,
+        emergencyPackages = emergencyPackages,
         lastReasonByNotificationId = lastReasonByNotificationId,
         allChannelsRulePriority = allChannelsRulePriority,
         channelRulePriority = channelRulePriority,
@@ -293,6 +295,24 @@ class NotificationEnricherTest {
 
         assertNull(result.affinityScore)
         assertEquals(AffinitySmoothing.confidence(0.0, 0.0), result.affinityConfidence)
+    }
+
+    @Test
+    fun `emergency package wins over correctedPriority, rule and score`() {
+        val entity = notification(packageName = "com.android.cellbroadcastreceiver", correctedPriority = Priority.LOW, score = 0.0)
+        val featureEntity = features()
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(
+                emergencyPackages = setOf("com.android.cellbroadcastreceiver"),
+                allChannelsRulePriority = mapOf("com.android.cellbroadcastreceiver" to Priority.LOW),
+            ),
+            featureEntity,
+        )
+
+        assertEquals(Priority.CRITICAL, result.priority)
+        assertEquals(listOf("экстренное оповещение (WEA/Cell Broadcast)"), result.reasons)
     }
 
     @Test

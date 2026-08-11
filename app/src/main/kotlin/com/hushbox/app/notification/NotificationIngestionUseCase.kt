@@ -43,6 +43,7 @@ class NotificationIngestionUseCase @Inject constructor(
         isCriticalPackage: Boolean,
         isCallOrAlarmCategory: Boolean = false,
         notificationCategory: String? = null,
+        isEmergencyPackage: Boolean = false,
     ): Boolean {
         val id = repository.upsert(
             NotificationEntity(
@@ -86,7 +87,14 @@ class NotificationIngestionUseCase @Inject constructor(
         // IMPORTANT при включённом тумблере, либо LOW (никогда не гейтится), либо null.
         val weights = repository.getWeights()
         val affinity = repository.getAffinity(packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        val decision = NotificationClassifier.decidePostedNotification(features, weights, affinity, rawRulePriority, isCriticalPackage)
+        val decision = NotificationClassifier.decidePostedNotification(
+            features,
+            weights,
+            affinity,
+            rawRulePriority,
+            isCriticalPackage,
+            isEmergencyPackage,
+        )
         repository.updateScore(id, decision.score)
         return decision.shouldHide
     }

@@ -143,6 +143,41 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `emergency package wins over corrected priority, rule priority, and everything else`() {
+        val features = feature(
+            appCategory = ApplicationInfo.CATEGORY_GAME,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+        )
+
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                correctedPriority = Priority.LOW,
+                rulePriority = Priority.LOW,
+                isEmergencyPackage = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `emergency override does not apply when the flag is false`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                isEmergencyPackage = false,
+            ),
+        )
+    }
+
+    @Test
     fun `rule priority wins even over the critical package override`() {
         // Как и с sensitive keyword — если пользователь явно завёл правило "Общее",
         // жёсткий пакетный оверрайд не должен продолжать переклассифицировать в CRITICAL.

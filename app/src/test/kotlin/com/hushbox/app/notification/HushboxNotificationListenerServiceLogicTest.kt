@@ -51,6 +51,62 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `an emergency package is never routed to SYSTEM, even when unhideable or a clock`() {
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = true,
+                isClockPackage = false,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = true,
+            ),
+        )
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = true,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `without the emergency flag, unhideable or non-ringing clock notifications are still SYSTEM`() {
+        assertTrue(
+            isSystemNotification(
+                isUnhideableNotification = true,
+                isClockPackage = false,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = false,
+            ),
+        )
+        assertTrue(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = true,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = false,
+            ),
+        )
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = true,
+                isRingingClockAlarm = true,
+                isEmergencyPackage = false,
+            ),
+        )
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = false,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = false,
+            ),
+        )
+    }
+
+    @Test
     fun `a group summary notification is recognized, a plain notification is not`() {
         assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY))
         assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT))
@@ -104,6 +160,20 @@ class HushboxNotificationListenerServiceLogicTest {
         )
         assertEquals(Priority.CRITICAL, critical.priority)
         assertFalse(critical.shouldHide)
+    }
+
+    @Test
+    fun `an emergency package always stays CRITICAL and visible, overriding a corrected LOW priority`() {
+        val decision = NotificationClassifier.decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            rulePriority = Priority.LOW,
+            isEmergencyPackage = true,
+        )
+
+        assertEquals(Priority.CRITICAL, decision.priority)
+        assertFalse(decision.shouldHide)
     }
 
     @Test

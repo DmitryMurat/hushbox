@@ -395,6 +395,23 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 22 to 23 seeds EMERGENCY packages into critical_packages`() {
+        helper.createDatabase(TEST_DB, 22).close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 23, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName = 'com.android.cellbroadcastreceiver'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("EMERGENCY", cursor.getString(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

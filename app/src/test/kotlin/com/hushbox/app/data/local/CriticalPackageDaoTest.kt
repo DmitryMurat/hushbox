@@ -101,6 +101,24 @@ class CriticalPackageDaoTest {
     }
 
     @Test
+    fun `containsEmergency is true only for an EMERGENCY package, not other types`() = runTest {
+        dao.upsert(CriticalPackageEntity("com.android.cellbroadcastreceiver", CriticalAppType.EMERGENCY))
+        dao.upsert(CriticalPackageEntity("com.google.android.calendar", CriticalAppType.CALENDAR))
+
+        assertTrue(dao.containsEmergency("com.android.cellbroadcastreceiver"))
+        assertFalse(dao.containsEmergency("com.google.android.calendar"))
+        assertFalse(dao.containsEmergency("com.example.other"))
+    }
+
+    @Test
+    fun `seedDefaultCriticalPackages populates the known cell broadcast receiver packages as EMERGENCY`() = runTest {
+        Migrations.seedDefaultCriticalPackages(database.openHelper.writableDatabase)
+
+        assertTrue(dao.containsEmergency("com.android.cellbroadcastreceiver"))
+        assertTrue(dao.containsEmergency("com.google.android.cellbroadcastreceiver"))
+    }
+
+    @Test
     fun `seedDefaultCriticalPackages is idempotent when called twice`() = runTest {
         // INSERT OR IGNORE — вызов сида дважды (например, при гонке между Callback.onCreate и
         // Migration) не должен падать на конфликте PK или дублировать строки.

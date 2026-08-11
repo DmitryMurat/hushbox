@@ -7,4 +7,8 @@ enum class CriticalAppType {
     SMS,
     PHONE,
     BANKING,
+    /** Системный приёмник Cell Broadcast/WEA (штормовые/эвакуационные оповещения оператора) —
+     * см. [com.hushbox.app.notification.NotificationClassifier] про то, почему это единственный
+     * оверрайд, проверяемый раньше даже ручной коррекции пользователя. */
+    EMERGENCY,
 }

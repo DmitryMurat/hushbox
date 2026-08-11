@@ -273,6 +273,14 @@ object Migrations {
         }
     }
 
+    /** Новый тип EMERGENCY в `critical_packages` — системный приёмник Cell Broadcast/WEA (штормовые/
+     * эвакуационные оповещения оператора) всегда CRITICAL, список пополняется отдельно. */
+    val MIGRATION_22_23: Migration = object : Migration(22, 23) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -293,6 +301,7 @@ object Migrations {
         MIGRATION_19_20,
         MIGRATION_20_21,
         MIGRATION_21_22,
+        MIGRATION_22_23,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
@@ -321,7 +330,8 @@ object Migrations {
      * [MIGRATION_16_17] (добавление банковских приложений, тип BANKING),
      * [MIGRATION_17_18] (расширение BANKING: Райффайзенбанк, ОТП Банк, МТС Банк, Ozon Банк),
      * [MIGRATION_18_19] (расширение BANKING: Совкомбанк/«Халва»),
-     * [MIGRATION_21_22] (расширение вендорского покрытия CALENDAR/CLOCK/SMS/PHONE и BANKING) и из
+     * [MIGRATION_21_22] (расширение вендорского покрытия CALENDAR/CLOCK/SMS/PHONE и BANKING),
+     * [MIGRATION_22_23] (новый тип EMERGENCY — системный приёмник Cell Broadcast/WEA) и из
      * `RoomDatabase.Callback.onCreate` в [com.hushbox.app.di.DatabaseModule] (свежая установка —
      * Room создаёт таблицу сразу по Entity, минуя миграции, так что её тоже нужно наполнить).
      * `INSERT OR IGNORE` делает вызов идемпотентным на случай повторного срабатывания.
@@ -395,6 +405,14 @@ object Migrations {
             "ru.rosbank.android" to "BANKING",
             "ru.homecredit.mobile" to "BANKING",
             "ru.psb.app" to "BANKING",
+            // Системный приёмник Cell Broadcast/WEA — публикует штормовые/эвакуационные оповещения
+            // оператора как обычное Notification (в дополнение к полноэкранному алерту с сиреной).
+            // См. EMERGENCY-оверрайд в NotificationClassifier: единственный тип, который не глушится
+            // ни персонализацией, ни ручной коррекцией пользователя.
+            "com.android.cellbroadcastreceiver" to "EMERGENCY",
+            "com.google.android.cellbroadcastreceiver" to "EMERGENCY",
+            "com.android.cellbroadcastservice" to "EMERGENCY",
+            "com.google.android.cellbroadcastservice" to "EMERGENCY",
         )
         for ((packageName, appType) in defaults) {
             db.execSQL(

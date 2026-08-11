@@ -120,6 +120,32 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
+    fun `an emergency package is classified CRITICAL and never hidden, even on a low-importance channel`() = runTest {
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.android.cellbroadcastreceiver",
+            channelId = "alerts",
+            postedAt = 1_000,
+            title = "Штормовое предупреждение",
+            text = "Эвакуируйте прибрежную зону",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isEmergencyPackage = true,
+        )
+
+        assertFalse(shouldHide)
+        val stored = repository.observeAll().first().single()
+        val priority = NotificationClassifier.classifyFromScore(
+            repository.getFeatures(stored.id)!!,
+            stored.score,
+            isEmergencyPackage = true,
+        )
+        assertEquals(Priority.CRITICAL, priority)
+    }
+
+    @Test
     fun `an IMPORTANT rule keeps a notification that would otherwise be hidden`() = runTest {
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",

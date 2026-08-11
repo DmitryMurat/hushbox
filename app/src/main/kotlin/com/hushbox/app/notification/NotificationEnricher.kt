@@ -25,6 +25,10 @@ data class EnrichmentContext(
     val weights: ClassifierWeightsEntity,
     val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
     val criticalPackages: Set<String>,
+    /** Cell Broadcast/WEA-приёмники ([CriticalAppType.EMERGENCY]) — отдельно от [criticalPackages],
+     * т.к. это единственный оверрайд, который [NotificationClassifier.classifyFromScore] обязан
+     * проверить раньше даже `correctedPriority`. */
+    val emergencyPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
     /** Приоритет из включённого правила «Все каналы» (см. [AppRuleEntity.ALL_CHANNELS_ID]) — уже
      * гейтится тумблером `allowlistProcessingEnabled` для IMPORTANT (см. [gateRulePriority]). */
@@ -65,6 +69,7 @@ class NotificationEnricher @Inject constructor(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
+            emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
             lastReasonByNotificationId = lastReasons.associate { it.notificationId to it.reasonCode },
             allChannelsRulePriority = gatedRules
                 .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
@@ -125,15 +130,25 @@ class NotificationEnricher @Inject constructor(
         // иначе обучение модели на одной ручной коррекции задним числом меняло бы видимый тип
         // у других уже показанных уведомлений, включая уведомления других приложений.
         val isCriticalPackage = packageName in ctx.criticalPackages
+        val isEmergencyPackage = packageName in ctx.emergencyPackages
         val rulePriority = ctx.channelRulePriority[packageName to channelId] ?: ctx.allChannelsRulePriority[packageName]
         val matchesRule = rulePriority != null
-        val priority = NotificationClassifier.classifyFromScore(features, score, rulePriority, correctedPriority, isCriticalPackage)
+        val priority = NotificationClassifier.classifyFromScore(
+            features,
+            score,
+            rulePriority,
+            correctedPriority,
+            isCriticalPackage,
+            isEmergencyPackage,
+        )
         // Только для экрана отладки: во что превратился бы скор этого же уведомления по текущим
         // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,
         // см. комментарий про NotificationClassifier.classifyFromScore.
         val currentScore = NotificationClassifier.score(features, weights, opens, dismissals)
         val affinityConfidence = AffinitySmoothing.confidence(opens, dismissals)
-        val originalReasons = if (rulePriority == Priority.IMPORTANT) {
+        val originalReasons = if (isEmergencyPackage) {
+            listOf("экстренное оповещение (WEA/Cell Broadcast)")
+        } else if (rulePriority == Priority.IMPORTANT) {
             listOf("Совпадает с правилом «Показывать всегда»")
         } else if (rulePriority == Priority.LOW) {
             listOf("Понижено правилом")

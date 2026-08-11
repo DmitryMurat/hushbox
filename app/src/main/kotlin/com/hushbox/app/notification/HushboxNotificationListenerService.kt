@@ -102,6 +102,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory)
 
         applicationScope.launch {
+            // Cell Broadcast/WEA-приёмник — единственный пакетный тип, который должен пробить даже
+            // ветку SYSTEM/isUnhideable ниже (см. isSystemNotification и NotificationClassifier про
+            // то, почему это самый первый оверрайд из всех).
+            val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(sbn.packageName)
             // Часы — не CRITICAL-оверрайд, а всегда SYSTEM (см. isSystemNotification ниже), поэтому
             // исключены из isCriticalPackage.
             val isClockPackage = criticalPackageRepository.isClockPackage(sbn.packageName)
@@ -110,8 +114,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             // Первое должно уйти в "Системные", как и раньше, а второе — не провалиться туда же
             // молча, а дойти до классификатора и стать CRITICAL через isCallOrAlarmCategory ниже.
             val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
-            val isCriticalPackage = !isClockPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
-            val isSystemNotification = isUnhideableNotification || (isClockPackage && !isRingingClockAlarm)
+            val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
+            val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage)
 
             val allowlistProcessingEnabled = processingStateStore.allowlistProcessingEnabled.value
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
@@ -130,6 +134,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isCriticalPackage = isCriticalPackage,
                 isCallOrAlarmCategory = isCallOrAlarmCategory,
                 notificationCategory = notificationCategory,
+                isEmergencyPackage = isEmergencyPackage,
             )
 
             // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
@@ -264,6 +269,21 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
+
+/**
+ * `isEmergencyPackage` (Cell Broadcast/WEA-приёмник, [CriticalAppType.EMERGENCY]) исключён из этой
+ * ветки на верхнем уровне (`!isEmergencyPackage &&`), а не только из [NotificationClassifier]: сам
+ * приёмник — системный пакет ([SystemPackageResolver.isSystemPackage]), и его алерты по WEA-гайдлайнам
+ * обычно не смахиваемы (`FLAG_ONGOING_EVENT`/`FLAG_NO_CLEAR`), то есть без этого исключения они бы
+ * попали сюда как `isUnhideableNotification` и молча ушли в SYSTEM/пропуск классификации — тогда как
+ * они должны дойти до классификатора и стать CRITICAL, см. `isEmergencyPackage` в [NotificationClassifier].
+ */
+internal fun isSystemNotification(
+    isUnhideableNotification: Boolean,
+    isClockPackage: Boolean,
+    isRingingClockAlarm: Boolean,
+    isEmergencyPackage: Boolean,
+): Boolean = !isEmergencyPackage && (isUnhideableNotification || (isClockPackage && !isRingingClockAlarm))
 
 /**
  * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],

@@ -7,9 +7,19 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
 
 /**
+ * `isEmergencyPackage` (см. [com.hushbox.app.notification.CriticalAppType.EMERGENCY]) — системный
+ * приёмник Cell Broadcast/WEA (штормовые/эвакуационные оповещения оператора). Проверяется САМОЙ
+ * первой, даже раньше `correctedPriority` — это единственный оверрайд во всём классификаторе с таким
+ * приоритетом. Обоснование: WEA — сигнал о непосредственной угрозе жизни, у которого не может быть
+ * "ложного" ручного понижения задним числом (правило/коррекция, заведённые пользователем по этому
+ * пакету/каналу когда-то раньше по другой причине, не должны тихо погасить оповещение об эвакуации).
+ * См. также [HushboxNotificationListenerService.onNotificationPosted], где `isEmergencyPackage`
+ * дополнительно исключает уведомление из ветки SYSTEM/`isUnhideable`, чтобы оно вообще доходило до
+ * классификатора, а не пропускалось как обычный ongoing-статус системного пакета.
+ *
  * `correctedPriority` — ручная коррекция классификации для конкретного оповещения (см.
- * `NotificationEntity.correctedPriority`), проверяется первой и перекрывает всё остальное:
- * это самое явное и самое недавнее намерение пользователя. Помимо оверрайда вывода для этого
+ * `NotificationEntity.correctedPriority`), проверяется следующей и перекрывает всё остальное кроме
+ * emergency: это самое явное и самое недавнее намерение пользователя. Помимо оверрайда вывода для этого
  * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
  * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
  *
@@ -53,7 +63,9 @@ object NotificationClassifier {
         dismissals: Double = 0.0,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
+        isEmergencyPackage: Boolean = false,
     ): Priority {
+        if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
         if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
@@ -86,7 +98,9 @@ object NotificationClassifier {
         rulePriority: Priority? = null,
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
+        isEmergencyPackage: Boolean = false,
     ): Priority {
+        if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
         if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
@@ -141,6 +155,7 @@ object NotificationClassifier {
         affinity: AppAffinityEntity?,
         rulePriority: Priority?,
         isCriticalPackage: Boolean = false,
+        isEmergencyPackage: Boolean = false,
     ): PostedNotificationDecision {
         val priority = classify(
             features,
@@ -149,6 +164,7 @@ object NotificationClassifier {
             rulePriority,
             affinity?.dismissals ?: 0.0,
             isCriticalPackage = isCriticalPackage,
+            isEmergencyPackage = isEmergencyPackage,
         )
         val score = score(features, weights, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0)
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
