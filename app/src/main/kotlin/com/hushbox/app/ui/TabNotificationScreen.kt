@@ -83,6 +83,7 @@ fun TabNotificationScreen(
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
+    onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardList(
@@ -95,6 +96,7 @@ fun TabNotificationScreen(
         onDelete = onDelete,
         onCreateRule = onCreateRule,
         onAddToFavorites = onAddToFavorites,
+        onRemoveFromFavorites = onRemoveFromFavorites,
         contentIntentFor = contentIntentFor,
     )
 }
@@ -116,6 +118,7 @@ internal fun NotificationCardList(
     onDelete: (NotificationListItem) -> Unit = {},
     onCreateRule: (NotificationListItem) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
+    onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardListScaffold(
@@ -135,6 +138,7 @@ internal fun NotificationCardList(
                     onDeleteClick = { requestDelete(item) },
                     onCreateRuleClick = { onCreateRule(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
+                    onRemoveFromFavoritesClick = { onRemoveFromFavorites(item) },
                     contentIntent = contentIntentFor(item),
                 )
             }
@@ -417,7 +421,7 @@ internal fun NotificationCard(
                             }
                         }
                     }
-                    if (favoritesScreen) {
+                    if (favoritesScreen || notification.isFavorite) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_remove_from_favorite)) },
                             leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },

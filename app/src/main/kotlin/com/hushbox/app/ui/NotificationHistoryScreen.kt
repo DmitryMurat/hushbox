@@ -73,6 +73,7 @@ fun NotificationHistoryScreen(
             onDelete = { viewModel.delete(it) },
             onCreateRule = onCreateRule,
             onAddToFavorites = { viewModel.addToFavorites(it) },
+            onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
         )
     }
 }

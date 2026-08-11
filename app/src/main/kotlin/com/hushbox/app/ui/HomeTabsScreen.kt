@@ -184,6 +184,7 @@ fun HomeTabsScreen(
                 onDelete = { item -> viewModel.delete(item) },
                 onCreateRule = onCreateRule,
                 onAddToFavorites = { item -> viewModel.addToFavorites(item) },
+                onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
                 contentIntentFor = viewModel::contentIntentFor,
             )
         }
