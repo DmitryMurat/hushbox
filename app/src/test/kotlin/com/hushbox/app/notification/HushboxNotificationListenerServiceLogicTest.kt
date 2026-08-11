@@ -34,6 +34,14 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `a group summary notification is recognized, a plain notification is not`() {
+        assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY))
+        assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT))
+        assertFalse(isGroupSummary(0))
+        assertFalse(isGroupSummary(Notification.FLAG_ONGOING_EVENT))
+    }
+
+    @Test
     fun `LOW priority notifications are hidden from the shade`() {
         val decision = NotificationClassifier.decidePostedNotification(
             features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),

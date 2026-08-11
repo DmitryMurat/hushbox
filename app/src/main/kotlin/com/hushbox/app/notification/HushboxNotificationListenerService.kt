@@ -57,6 +57,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
+        // Сводное уведомление группы (например "5 новых сообщений от Васи") не несёт своего
+        // содержимого — каждое дочернее уведомление и так приходит отдельным onNotificationPosted.
+        // Обрабатывать summary наравне с детьми означало бы задваивать счётчики/статистику и
+        // N+1-кратно тренировать affinity/классификатор на одном и том же пользовательском событии.
+        if (isGroupSummary(sbn.notification.flags)) return
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
         // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
         // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
@@ -238,6 +243,14 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
+
+/**
+ * FLAG_GROUP_SUMMARY помечает служебную "обёртку" группы (напр. "5 новых сообщений от Васи"),
+ * которую Android формирует поверх уже показанных дочерних уведомлений — своего содержимого
+ * она не несёт. См. [HushboxNotificationListenerService.onNotificationPosted].
+ */
+internal fun isGroupSummary(flags: Int): Boolean =
+    (flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0
 
 /**
  * Пока пользователь явно не включит переключатель в Настройках, уведомления от телефона/SMS/календарей
