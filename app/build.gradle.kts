@@ -85,6 +85,9 @@ dependencies {
     implementation(libs.room.paging)
     ksp(libs.room.compiler)
 
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
+
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.androidx.paging.runtime.ktx)

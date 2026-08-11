@@ -9,6 +9,8 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.CriticalPackageDao
+import com.hushbox.app.data.local.DatabaseEncryptionMigrator
+import com.hushbox.app.data.local.DatabaseKeyProvider
 import com.hushbox.app.data.local.Migrations
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
@@ -19,6 +21,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -26,8 +29,17 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "hushbox.db")
+    fun provideAppDatabase(
+        @ApplicationContext context: Context,
+        keyProvider: DatabaseKeyProvider,
+    ): AppDatabase {
+        val passphrase = keyProvider.getOrCreatePassphrase()
+        // Существующие установки хранили hushbox.db нешифрованной. Конвертация
+        // выполняется один раз, до первого открытия БД самим Room.
+        DatabaseEncryptionMigrator.migrateIfNeeded(context.getDatabasePath("hushbox.db"), passphrase)
+
+        return Room.databaseBuilder(context, AppDatabase::class.java, "hushbox.db")
+            .openHelperFactory(SupportOpenHelperFactory(passphrase))
             // Начиная с version = 3 любое изменение схемы обязано сопровождаться
             // Migration в Migrations.kt, чтобы сохранённые оповещения переносились,
             // а не терялись.
@@ -43,6 +55,7 @@ object DatabaseModule {
                 },
             )
             .build()
+    }
 
     @Provides
     fun provideNotificationDao(db: AppDatabase): NotificationDao = db.notificationDao()
