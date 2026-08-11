@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
+import com.hushbox.app.notification.Priority
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,8 +150,19 @@ private fun NotificationRow(item: NotificationListItem) {
             item.reasons.forEach { reason ->
                 Text(text = reason, style = MaterialTheme.typography.bodySmall)
             }
+            Text(
+                text = stringResource(R.string.debug_classification, stringResource(item.priority.tabLabelRes())),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
+}
+
+private fun Priority.tabLabelRes(): Int = when (this) {
+    Priority.CRITICAL -> R.string.tab_critical
+    Priority.IMPORTANT -> R.string.tab_important
+    Priority.LOW -> R.string.tab_low
+    Priority.SYSTEM -> R.string.tab_system
 }
 
 private fun Int?.categoryLabel(context: android.content.Context): String = when (this) {
