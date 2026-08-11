@@ -276,7 +276,7 @@ private fun NotificationCardListScaffold(
                         onRemoveFromFavorites(item)
                         removeFavoriteDialogFor = null
                     },
-                ) { Text(stringResource(R.string.action_remove_from_favorite)) }
+                ) { Text(stringResource(R.string.action_remove)) }
             },
             dismissButton = {
                 TextButton(onClick = { removeFavoriteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }

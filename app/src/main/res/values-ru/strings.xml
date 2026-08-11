@@ -152,6 +152,7 @@
     <string name="action_open_app">Открыть приложение</string>
     <string name="action_add_to_favorite">Добавить в избранное</string>
     <string name="action_remove_from_favorite">Убрать из избранного</string>
+    <string name="action_remove">Убрать</string>
     <string name="action_copy_text">Скопировать текст</string>
 
     <!-- Разрешения -->

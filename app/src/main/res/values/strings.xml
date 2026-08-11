@@ -152,6 +152,7 @@
     <string name="action_open_app">Open app</string>
     <string name="action_add_to_favorite">Add to favorites</string>
     <string name="action_remove_from_favorite">Remove from favorites</string>
+    <string name="action_remove">Remove</string>
     <string name="action_copy_text">Copy text</string>
 
     <!-- Permissions -->
