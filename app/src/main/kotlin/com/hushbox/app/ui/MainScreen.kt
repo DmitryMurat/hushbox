@@ -93,6 +93,10 @@ fun MainScreen(
     mainViewModel: MainViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
+    // Захватываем маршрут только на момент первой композиции: launchTarget может измениться
+    // позже (см. LaunchedEffect ниже) — в NavHost это должен передаваться как стартовый экран
+    // графа, а не как повод обновлять startDestination повторно (Navigation-Compose этого не умеет).
+    val startRoute = remember { launchTarget?.route ?: HushboxDestinations.MAIN }
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val processingEnabled by settingsViewModel.processingEnabled.collectAsState()
@@ -245,7 +249,7 @@ fun MainScreen(
     ) {
         NavHost(
             navController = navController,
-            startDestination = HushboxDestinations.MAIN,
+            startDestination = startRoute,
             enterTransition = { slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn() },
             exitTransition = { fadeOut() },
             popEnterTransition = { fadeIn() },

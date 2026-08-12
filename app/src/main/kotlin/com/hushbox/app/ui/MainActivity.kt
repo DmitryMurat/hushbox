@@ -112,14 +112,19 @@ class MainActivity : ComponentActivity() {
             launchTarget = null
             return
         }
+        // Синхронная часть (SharedPreferences) резолвится сразу, ещё до setContent — иначе
+        // NavHost успевает смонтироваться на MAIN («Уведомления») по умолчанию и лишь потом,
+        // после асинхронного запроса ниже, перескакивает на сохранённый экран: пользователь
+        // на кадр-другой видит не тот экран, который открывал в прошлый раз.
+        launchTarget = LaunchTarget(
+            route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
+            priority = lastScreenStore.getLastTabPriority(),
+        )
+        // Проверка непрочитанных «Скрытых» требует похода в БД — оставляем асинхронной и,
+        // если они есть, переопределяем цель на вкладку «Скрытые» уже поверх того, что решили выше.
         lifecycleScope.launch {
-            launchTarget = if (statusNotifier.hasUnreadHidden()) {
-                LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
-            } else {
-                LaunchTarget(
-                    route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
-                    priority = lastScreenStore.getLastTabPriority(),
-                )
+            if (statusNotifier.hasUnreadHidden()) {
+                launchTarget = LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
             }
         }
     }
