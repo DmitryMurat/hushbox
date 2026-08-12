@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -51,30 +53,39 @@ fun NotificationHistoryScreen(
         },
     )
 
-    Column(modifier = modifier.fillMaxSize()) {
-        NotificationFilterBar(
-            query = query,
-            onQueryChange = { query = it },
-            availableApps = distinctPackages,
-            selectedPackage = selectedPackage,
-            onPackageSelected = { selectedPackage = it },
-        )
+    // Когда истории нет вовсе (независимо от фильтра — фильтровать всё равно нечего), строку
+    // фильтра тоже прячем и центрируем заглушку по всему экрану, а не только в области под фильтром.
+    val isBaseEmpty = pagedItems.itemCount == 0 &&
+        pagedItems.loadState.refresh !is LoadState.Loading &&
+        query.isBlank() && selectedPackage == null
 
-        NotificationCardPagingList(
-            items = pagedItems,
-            emptyStateText = if (query.isBlank() && selectedPackage == null) {
-                stringResource(R.string.history_empty)
-            } else {
-                stringResource(R.string.nothing_found)
-            },
-            emptyStateIcon = Icons.Filled.History,
-            listState = listState,
-            onCardClick = { viewModel.markRead(it) },
-            onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
-            onRevert = { viewModel.revertCorrection(it) },
-            onDelete = { viewModel.delete(it) },
-            onAddToFavorites = { viewModel.addToFavorites(it) },
-            onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
-        )
+    if (isBaseEmpty) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            EmptyState(text = stringResource(R.string.history_empty), icon = Icons.Filled.History)
+        }
+    } else {
+        Column(modifier = modifier.fillMaxSize()) {
+            NotificationFilterBar(
+                query = query,
+                onQueryChange = { query = it },
+                availableApps = distinctPackages,
+                selectedPackage = selectedPackage,
+                onPackageSelected = { selectedPackage = it },
+            )
+
+            NotificationCardPagingList(
+                items = pagedItems,
+                emptyStateText = stringResource(R.string.nothing_found),
+                emptyStateIcon = Icons.Filled.History,
+                modifier = Modifier.weight(1f),
+                listState = listState,
+                onCardClick = { viewModel.markRead(it) },
+                onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
+                onRevert = { viewModel.revertCorrection(it) },
+                onDelete = { viewModel.delete(it) },
+                onAddToFavorites = { viewModel.addToFavorites(it) },
+                onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
+            )
+        }
     }
 }

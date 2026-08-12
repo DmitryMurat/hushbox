@@ -48,7 +48,9 @@ fun NotificationListScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationFeedViewModel = hiltViewModel(),
 ) {
-    val notifications by viewModel.debugNotifications.collectAsState()
+    val notificationsState by viewModel.debugNotifications.collectAsState()
+    val notifications = notificationsState.valueOrNull().orEmpty()
+    val isLoading = notificationsState is LoadState.Loading
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
@@ -65,31 +67,44 @@ fun NotificationListScreen(
         itemCount = { filteredNotifications.size },
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            NotificationFilterBar(
-                query = query,
-                onQueryChange = { query = it },
-                availableApps = distinctPackages,
-                selectedPackage = selectedPackage,
-                onPackageSelected = { selectedPackage = it },
-            )
+    // Когда уведомлений за окно отладки нет вовсе (независимо от фильтра — фильтровать всё равно
+    // нечего), строку фильтра тоже прячем и центрируем заглушку по всему экрану, а не только в
+    // области под фильтром.
+    val isBaseEmpty = !isLoading && notifications.isEmpty()
 
-            Surface(modifier = Modifier.weight(1f)) {
-                if (filteredNotifications.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
-                    }
-                } else {
-                    LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
-                        items(items = filteredNotifications, key = { item -> item.notification.id }) { item ->
-                            NotificationRow(item)
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isBaseEmpty) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                NotificationFilterBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                    availableApps = distinctPackages,
+                    selectedPackage = selectedPackage,
+                    onPackageSelected = { selectedPackage = it },
+                )
+
+                Surface(modifier = Modifier.weight(1f)) {
+                    if (isLoading) {
+                        Box(modifier = Modifier.fillMaxSize())
+                    } else if (filteredNotifications.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
+                        }
+                    } else {
+                        LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
+                            items(items = filteredNotifications, key = { item -> item.notification.id }) { item ->
+                                NotificationRow(item)
+                            }
                         }
                     }
                 }
-            }
 
-            ExportHistoryButton(viewModel)
+                ExportHistoryButton(viewModel)
+            }
         }
     }
 }

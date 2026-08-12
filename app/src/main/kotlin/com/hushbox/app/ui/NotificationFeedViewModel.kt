@@ -120,7 +120,7 @@ class NotificationFeedViewModel @Inject constructor(
     /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]), без фильтра по whitelisted —
      * используется экраном отладки ([debugNotifications]) напрямую и главным экраном ([notifications])
      * как основа, поверх которой дополнительно фильтруется тумблер `ignoreAllowlistNotifications`. */
-    private val enrichedRecentNotifications: StateFlow<List<NotificationListItem>> = combine(
+    private val enrichedRecentNotifications: StateFlow<LoadState<List<NotificationListItem>>> = combine(
         repository.observeAll(),
         enrichmentContext,
     ) { list, ctx ->
@@ -129,23 +129,23 @@ class NotificationFeedViewModel @Inject constructor(
         val featuresById = repository.getFeatures(filtered.map { it.id })
         filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateInLoadable(viewModelScope)
 
     /** Главный экран — как [enrichedRecentNotifications], но при включённом тумблере
      * `ignoreAllowlistNotifications` дополнительно скрывает уведомления от приложений из белого
      * списка (см. [NotificationEntity.isWhitelisted]): они всё равно сохранены в БД, просто не
      * показаны здесь. */
-    val notifications: StateFlow<List<NotificationListItem>> = combine(
+    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = combine(
         enrichedRecentNotifications,
         processingStateStore.ignoreAllowlistNotifications,
-    ) { items, ignoreAllowlistNotifications ->
-        items.filterNot { it.notification.isHiddenByAllowlistToggle(ignoreAllowlistNotifications) }
+    ) { state, ignoreAllowlistNotifications ->
+        state.map { items -> items.filterNot { it.notification.isHiddenByAllowlistToggle(ignoreAllowlistNotifications) } }
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     /** Экран «Отладка» показывает тот же список, что и главный экран, но без фильтра по whitelisted —
      * whitelisted-уведомления здесь видны всегда, независимо от тумблера `ignoreAllowlistNotifications`. */
-    val debugNotifications: StateFlow<List<NotificationListItem>> = enrichedRecentNotifications
+    val debugNotifications: StateFlow<LoadState<List<NotificationListItem>>> = enrichedRecentNotifications
 
     private val historyFilter = MutableStateFlow(HistoryFilter())
 
@@ -230,7 +230,7 @@ class NotificationFeedViewModel @Inject constructor(
      * как и при ручном клике в отдельное уведомление.
      */
     fun markAllRead(priority: Priority) {
-        val items = notifications.value.filter { it.priority == priority && !it.notification.isRead }
+        val items = notifications.value.valueOrNull().orEmpty().filter { it.priority == priority && !it.notification.isRead }
         if (items.isEmpty()) return
         viewModelScope.launch {
             val timestamp = System.currentTimeMillis()

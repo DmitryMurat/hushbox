@@ -12,7 +12,6 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
-import com.hushbox.app.notification.EventStats
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
@@ -88,8 +87,8 @@ class EventStatsViewModelTest {
     }
 
     @Test
-    fun `starts with empty stats before any data loads`() = runTest(mainDispatcher) {
-        assertEquals(EventStats.EMPTY, viewModel.stats.value)
+    fun `starts in loading state before any data loads`() = runTest(mainDispatcher) {
+        assertEquals(LoadState.Loading, viewModel.stats.value)
     }
 
     @Test
@@ -100,7 +99,7 @@ class EventStatsViewModelTest {
             sampleNotification(key = "stale", packageName = "com.example.app", postedAt = now - THIRTY_DAYS_MS - 60_000),
         )
 
-        val stats = viewModel.stats.first { it.topApps.isNotEmpty() }
+        val stats = (viewModel.stats.first { it is LoadState.Loaded && it.value.topApps.isNotEmpty() } as LoadState.Loaded).value
         assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 
@@ -113,7 +112,7 @@ class EventStatsViewModelTest {
             sampleNotification(key = "beyond-retention", packageName = "com.example.app", postedAt = now - 10 * 24 * 60 * 60 * 1000),
         )
 
-        val stats = viewModel.stats.first { it.windowDays == 7 }
+        val stats = (viewModel.stats.first { it is LoadState.Loaded && it.value.windowDays == 7 } as LoadState.Loaded).value
         assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 
@@ -122,7 +121,7 @@ class EventStatsViewModelTest {
         repository.upsert(sampleNotification(key = "blank", packageName = "com.example.app").copy(title = null, text = null))
         repository.upsert(sampleNotification(key = "visible", packageName = "com.example.app"))
 
-        val stats = viewModel.stats.first { it.topApps.isNotEmpty() }
+        val stats = (viewModel.stats.first { it is LoadState.Loaded && it.value.topApps.isNotEmpty() } as LoadState.Loaded).value
         assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 

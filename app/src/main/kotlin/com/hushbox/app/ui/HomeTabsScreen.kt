@@ -111,19 +111,22 @@ fun HomeTabsScreen(
     // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
     // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
     var showAll by remember { mutableStateOf(false) }
-    val notifications by viewModel.notifications.collectAsState()
+    val notificationsState by viewModel.notifications.collectAsState()
+    val isLoading = notificationsState is LoadState.Loading
     // Считаем фильтрацию по приоритету/прочитанности один раз на все 4 вкладки, а не заново в
     // каждой из них при каждой рекомпозиции (HorizontalPager с beyondViewportPageCount = 1 держит
     // 3 страницы скомпонованными одновременно) — derivedStateOf кеширует результат, пока не
-    // изменится notifications или showAll.
+    // изменится notificationsState или showAll. Внутри лямбды читаем notificationsState (а не
+    // вынесенный локальный val) — иначе derivedStateOf, будучи создан один раз через remember без
+    // ключей, замкнётся на первое (пустое, Loading) значение и никогда не пересчитается.
     val notificationsByPriority by remember {
-        derivedStateOf { groupNotificationsByPriority(notifications, showAll) }
+        derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
     }
     // Счётчик непрочитанных для точки на вкладке — считаем от полного списка, а не от
     // notificationsByPriority, чтобы точка не зависела от переключателя showAll в TopAppBar.
     val unreadCounts by remember {
         derivedStateOf {
-            notifications.filter { !it.notification.isRead }.groupingBy { it.priority }.eachCount()
+            notificationsState.valueOrNull().orEmpty().filter { !it.notification.isRead }.groupingBy { it.priority }.eachCount()
         }
     }
 
@@ -191,6 +194,7 @@ fun HomeTabsScreen(
                 items = notificationsByPriority[TABS[page].priority] ?: emptyList(),
                 showAll = showAll,
                 emptyStateIcon = TABS[page].icon,
+                isLoading = isLoading,
                 onCardClick = { item -> viewModel.markRead(item) },
                 onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                 onRevert = { item -> viewModel.revertCorrection(item) },

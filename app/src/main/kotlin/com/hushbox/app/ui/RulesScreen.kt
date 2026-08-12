@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -65,7 +66,8 @@ fun RulesScreen(
     modifier: Modifier = Modifier,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
-    val rules by viewModel.rules.collectAsState()
+    val rulesState by viewModel.rules.collectAsState()
+    val rules = rulesState.valueOrNull().orEmpty()
     var formTarget by remember { mutableStateOf<AppRuleEntity?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
@@ -106,13 +108,18 @@ fun RulesScreen(
             }
         },
     ) { paddingValues ->
-        Crossfade(targetState = sortedRules.isEmpty(), label = "rules_empty_state") { empty ->
-            if (empty) {
-                Box(modifier = Modifier.padding(paddingValues).fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(text = stringResource(R.string.rules_empty))
+        val rulesPhase = when {
+            rulesState is LoadState.Loading -> "loading"
+            sortedRules.isEmpty() -> "empty"
+            else -> "data"
+        }
+        Crossfade(targetState = rulesPhase, label = "rules_empty_state") { phase ->
+            when (phase) {
+                "loading" -> Box(modifier = Modifier.padding(paddingValues).fillMaxSize())
+                "empty" -> Box(modifier = Modifier.padding(paddingValues).fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(text = stringResource(R.string.rules_empty), icon = Icons.Filled.Checklist)
                 }
-            } else {
-                LazyColumn(
+                else -> LazyColumn(
                     modifier = Modifier.padding(paddingValues).fillMaxSize(),
                     contentPadding = PaddingValues(all = 8.dp),
                 ) {

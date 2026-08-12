@@ -21,6 +21,7 @@ import com.hushbox.app.notification.ProcessingStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -34,6 +35,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+
+private suspend fun StateFlow<LoadState<List<NotificationListItem>>>.firstList(
+    predicate: (List<NotificationListItem>) -> Boolean,
+): List<NotificationListItem> =
+    (first { it is LoadState.Loaded && predicate(it.value) } as LoadState.Loaded).value
 
 /**
  * Регрессия для бага: affinity на экране отладки не пересчитывался после дисмисса уведомления
@@ -113,32 +119,32 @@ class NotificationFeedViewModelTest {
     @Test
     fun `affinity update without a notifications table write is reflected in the list`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val initial = viewModel.notifications.first { it.isNotEmpty() }
+        val initial = viewModel.notifications.firstList { it.isNotEmpty() }
         assertEquals(null, initial.single().affinityScore)
 
         // Simulates the dismiss path (recordEventForKey): only app_affinity is written,
         // the notifications row itself is left untouched.
         repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
 
-        val updated = viewModel.notifications.first { it.single().affinityScore != null }
+        val updated = viewModel.notifications.firstList { it.single().affinityScore != null }
         assertEquals(0.0, updated.single().affinityScore)
     }
 
     @Test
     fun `multiple affinity updates for the same package keep refreshing the score`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.first { it.isNotEmpty() }
+        viewModel.notifications.firstList { it.isNotEmpty() }
 
         repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
-        viewModel.notifications.first { it.singleOrNull()?.affinityScore == 0.0 }
+        viewModel.notifications.firstList { it.singleOrNull()?.affinityScore == 0.0 }
 
         repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app"))
-        viewModel.notifications.first { it.size == 2 }
+        viewModel.notifications.firstList { it.size == 2 }
         repository.recordEventForKey("key-2", NotificationEventType.OPENED, timestamp = 2_000)
 
         // Ровно 0.5 не гарантировано: opens/dismissals decay-ятся друг относительно друга по
         // прошедшему времени между событиями (см. AffinityDecay), поэтому сравнение с допуском.
-        val updated = viewModel.notifications.first { list -> list.all { kotlin.math.abs(it.affinityScore!! - 0.5) < 0.0001 } }
+        val updated = viewModel.notifications.firstList { list -> list.all { kotlin.math.abs(it.affinityScore!! - 0.5) < 0.0001 } }
         val affinities = updated.associate { it.notification.notificationKey to it.affinityScore }
         assertEquals(0.5, affinities.getValue("key-1")!!, 0.0001)
         assertEquals(0.5, affinities.getValue("key-2")!!, 0.0001)
@@ -156,7 +162,7 @@ class NotificationFeedViewModelTest {
             ),
         )
 
-        val list = viewModel.notifications.first { it.isNotEmpty() }
+        val list = viewModel.notifications.firstList { it.isNotEmpty() }
         assertEquals(listOf("recent"), list.map { it.notification.notificationKey })
     }
 
@@ -171,11 +177,11 @@ class NotificationFeedViewModelTest {
         )
         repository.upsert(sampleNotification(key = "important-1", packageName = "com.example.important"))
 
-        viewModel.notifications.first { it.size == 2 }
+        viewModel.notifications.firstList { it.size == 2 }
 
         viewModel.markAllRead(Priority.IMPORTANT)
 
-        val updated = viewModel.notifications.first { list ->
+        val updated = viewModel.notifications.firstList { list ->
             list.single { it.notification.notificationKey == "important-1" }.notification.isRead
         }
         val critical = updated.single { it.notification.notificationKey == "critical-1" }
@@ -206,7 +212,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        viewModel.notifications.first { it.size == 2 }
+        viewModel.notifications.firstList { it.size == 2 }
 
         viewModel.markAllRead(Priority.IMPORTANT)
         mainDispatcher.scheduler.advanceUntilIdle()
@@ -230,7 +236,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        val firstItem = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val firstItem = viewModel.notifications.firstList { it.isNotEmpty() }.single()
         viewModel.markRead(firstItem)
         mainDispatcher.scheduler.advanceUntilIdle()
 
@@ -247,7 +253,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        viewModel.notifications.first { it.size == 2 }
+        viewModel.notifications.firstList { it.size == 2 }
 
         viewModel.markAllRead(Priority.IMPORTANT)
         mainDispatcher.scheduler.advanceUntilIdle()
@@ -298,7 +304,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        val items = viewModel.notifications.first { it.size == 2 }
+        val items = viewModel.notifications.firstList { it.size == 2 }
         assertEquals(true, items.all { it.priority == Priority.LOW })
         val weightsBeforeRead = repository.getWeights()
 
@@ -331,12 +337,12 @@ class NotificationFeedViewModelTest {
             ),
         )
         val weightsBeforeRead = repository.getWeights()
-        viewModel.notifications.first { it.isNotEmpty() }
+        viewModel.notifications.firstList { it.isNotEmpty() }
 
         viewModel.markAllRead(Priority.CRITICAL)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val updated = viewModel.notifications.first { it.single().notification.isRead }
+        val updated = viewModel.notifications.firstList { it.single().notification.isRead }
         assertEquals(true, updated.single().notification.isRead)
         assertEquals(null, repository.getAffinity("com.example.critical", "alerts"))
         assertEquals(weightsBeforeRead, repository.getWeights())
@@ -345,7 +351,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `marking as hidden requests cancellation of the already-posted notification`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
 
         val received = async(mainDispatcher) { cancellationBus.cancellations.first() }
         mainDispatcher.scheduler.advanceUntilIdle()
@@ -359,7 +365,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `marking as important does not request cancellation`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
 
         var received: String? = null
         val collector = launch(mainDispatcher) { cancellationBus.cancellations.collect { received = it } }
@@ -396,7 +402,7 @@ class NotificationFeedViewModelTest {
         )
         repository.updateScore(id, 0.0)
 
-        val list = viewModel.notifications.first { it.isNotEmpty() }
+        val list = viewModel.notifications.firstList { it.isNotEmpty() }
 
         val item = list.single()
         assertEquals(Priority.IMPORTANT, item.priority)
@@ -426,7 +432,7 @@ class NotificationFeedViewModelTest {
         )
         repository.updateScore(id, 0.0)
 
-        val list = viewModel.notifications.first { it.isNotEmpty() }
+        val list = viewModel.notifications.firstList { it.isNotEmpty() }
 
         val item = list.single()
         assertEquals(false, item.matchesRule)
@@ -459,7 +465,7 @@ class NotificationFeedViewModelTest {
         )
         repository.updateScore(id, 1.0)
 
-        val list = viewModel.notifications.first { it.isNotEmpty() }
+        val list = viewModel.notifications.firstList { it.isNotEmpty() }
 
         val item = list.single()
         assertEquals(Priority.LOW, item.priority)
@@ -479,7 +485,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
         assertEquals(Priority.IMPORTANT, item.priority)
 
         viewModel.markRead(item)
@@ -503,11 +509,11 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        val firstItem = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val firstItem = viewModel.notifications.firstList { it.isNotEmpty() }.single()
 
         viewModel.markRead(firstItem)
         mainDispatcher.scheduler.advanceUntilIdle()
-        val reReadItem = viewModel.notifications.first { it.single().notification.isRead }.single()
+        val reReadItem = viewModel.notifications.firstList { it.single().notification.isRead }.single()
         viewModel.markRead(reReadItem)
         mainDispatcher.scheduler.advanceUntilIdle()
 
@@ -541,7 +547,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
         assertEquals(Priority.LOW, item.priority)
         assertEquals(false, item.notification.isRead)
         val weightsBeforeRead = repository.getWeights()
@@ -558,7 +564,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `contentIntentFor looks up the cache by the item's notificationKey`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
         val intent = somePendingIntent()
         actionCache.put("key-1", intent, postedAt = System.currentTimeMillis())
 
@@ -568,7 +574,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `contentIntentFor returns null when nothing is cached for this item`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.first { it.isNotEmpty() }.single()
+        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
 
         assertEquals(null, viewModel.contentIntentFor(item))
     }
@@ -579,7 +585,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `exportHistoryDump exports current notifications and transitions to EXPORTED`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.first { it.isNotEmpty() }
+        viewModel.notifications.firstList { it.isNotEmpty() }
 
         val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
         val exportViewModel = viewModelWithExportDir(exportDir)
@@ -600,7 +606,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `exportHistoryDump transitions to ERROR when the export itself fails`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.first { it.isNotEmpty() }
+        viewModel.notifications.firstList { it.isNotEmpty() }
 
         // getExternalFilesDir(null) == null -> NotificationRawDumper.exportHistory бросает
         // IllegalStateException("External files dir unavailable") -> ViewModel ловит его и
@@ -619,7 +625,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `exportHistoryDump is a no-op while already EXPORTING`() = runTest(mainDispatcher) {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.first { it.isNotEmpty() }
+        viewModel.notifications.firstList { it.isNotEmpty() }
 
         val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
         val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)

@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.paging.LoadState
+import androidx.paging.LoadState as PagingLoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
@@ -79,6 +79,7 @@ fun TabNotificationScreen(
     showAll: Boolean,
     emptyStateIcon: ImageVector,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
@@ -92,6 +93,7 @@ fun TabNotificationScreen(
         emptyStateText = emptyStateText(showAll),
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
+        isLoading = isLoading,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
         onRevert = onRevert,
@@ -113,6 +115,7 @@ internal fun NotificationCardList(
     emptyStateText: String,
     emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
@@ -124,6 +127,7 @@ internal fun NotificationCardList(
 ) {
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
+        isLoading = isLoading,
         emptyStateText = emptyStateText,
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
@@ -170,7 +174,7 @@ internal fun NotificationCardPagingList(
 ) {
     // Пустой список показываем только когда первая загрузка завершилась без ошибок и без данных —
     // иначе на старте (пока идёт первый рефреш) на мгновение мелькает текст "пусто".
-    val isEmpty = items.itemCount == 0 && items.loadState.refresh !is LoadState.Loading
+    val isEmpty = items.itemCount == 0 && items.loadState.refresh !is PagingLoadState.Loading
     NotificationCardListScaffold(
         isEmpty = isEmpty,
         emptyStateText = emptyStateText,
@@ -210,6 +214,7 @@ private fun NotificationCardListScaffold(
     emptyStateIcon: ImageVector,
     modifier: Modifier,
     onDelete: (NotificationListItem) -> Unit,
+    isLoading: Boolean = false,
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     content: @Composable (
         requestDelete: (NotificationListItem) -> Unit,
@@ -220,13 +225,14 @@ private fun NotificationCardListScaffold(
     var removeFavoriteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
 
     Surface(modifier = modifier.fillMaxSize()) {
-        Crossfade(targetState = isEmpty, label = "notification_list_empty_state") { empty ->
-            if (empty) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val phase = when { isLoading -> "loading"; isEmpty -> "empty"; else -> "data" }
+        Crossfade(targetState = phase, label = "notification_list_empty_state") { p ->
+            when (p) {
+                "loading" -> Unit // ничего не показываем, пока не пришла первая реальная эмиссия
+                "empty" -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(text = emptyStateText, icon = emptyStateIcon)
                 }
-            } else {
-                content(
+                else -> content(
                     { item -> deleteDialogFor = item },
                     { item -> removeFavoriteDialogFor = item },
                 )

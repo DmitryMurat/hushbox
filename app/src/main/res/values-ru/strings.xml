@@ -80,7 +80,7 @@
     <string name="search_app_placeholder">Поиск приложения</string>
     <string name="nothing_found">Ничего не найдено</string>
     <string name="history_empty">История оповещений пуста</string>
-    <string name="favorites_empty">Пока нет избранных уведомлений</string>
+    <string name="favorites_empty">Избранные уведомления отсутствуют</string>
 
     <!-- Экран отладки -->
     <string name="debug_export_history_action">Экспортировать историю БД в XML</string>

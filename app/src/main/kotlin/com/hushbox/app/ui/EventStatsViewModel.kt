@@ -8,10 +8,8 @@ import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.notification.aggregateEventStats
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 private const val STATS_WINDOW_DAYS = 30
@@ -32,7 +30,7 @@ class EventStatsViewModel @Inject constructor(
     private val retentionStore: RetentionStore,
 ) : ViewModel() {
 
-    val stats: StateFlow<EventStats?> = combine(
+    val stats: StateFlow<LoadState<EventStats>> = combine(
         repository.observeAll(),
         enricher.enrichmentContext,
         retentionStore.retentionDays,
@@ -44,5 +42,5 @@ class EventStatsViewModel @Inject constructor(
         val featuresById = repository.getFeatures(filtered.map { it.id })
         val items = filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
         aggregateEventStats(items, windowDays, affinities = affinities)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateInLoadable(viewModelScope)
 }

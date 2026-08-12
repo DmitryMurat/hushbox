@@ -17,8 +17,8 @@ class RulesViewModel @Inject constructor(
     private val repository: AppRuleRepository,
 ) : ViewModel() {
 
-    val rules: StateFlow<List<AppRuleEntity>> = repository.observeRules()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val rules: StateFlow<LoadState<List<AppRuleEntity>>> = repository.observeRules()
+        .stateInLoadable(viewModelScope)
 
     val availableApps: StateFlow<List<String>> = repository.observeDistinctPackagesForRules()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

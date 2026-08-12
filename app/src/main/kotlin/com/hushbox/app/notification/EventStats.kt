@@ -23,11 +23,7 @@ data class EventStats(
     val topApps: List<AppCount>,
     val topDismissedChannels: List<DismissedChannel>,
     val windowDays: Int,
-) {
-    companion object {
-        val EMPTY = EventStats(topApps = emptyList(), topDismissedChannels = emptyList(), windowDays = DEFAULT_RETENTION_DAYS)
-    }
-}
+)
 
 private const val TOP_APPS_LIMIT = 10
 private const val TOP_DISMISSED_CHANNELS_LIMIT = 10

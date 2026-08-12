@@ -80,7 +80,7 @@
     <string name="search_app_placeholder">Search for an app</string>
     <string name="nothing_found">Nothing found</string>
     <string name="history_empty">Notification history is empty</string>
-    <string name="favorites_empty">No favorite notifications yet</string>
+    <string name="favorites_empty">No favorite notifications</string>
 
     <!-- Debug screen -->
     <string name="debug_export_history_action">Export DB history to XML</string>
