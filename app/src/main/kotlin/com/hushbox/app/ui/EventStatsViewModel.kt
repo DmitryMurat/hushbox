@@ -32,7 +32,7 @@ class EventStatsViewModel @Inject constructor(
     private val retentionStore: RetentionStore,
 ) : ViewModel() {
 
-    val stats: StateFlow<EventStats> = combine(
+    val stats: StateFlow<EventStats?> = combine(
         repository.observeAll(),
         enricher.enrichmentContext,
         retentionStore.retentionDays,
@@ -44,5 +44,5 @@ class EventStatsViewModel @Inject constructor(
         val featuresById = repository.getFeatures(filtered.map { it.id })
         val items = filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
         aggregateEventStats(items, windowDays, affinities = affinities)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventStats.EMPTY)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

@@ -45,15 +45,18 @@ fun EventStatsScreen(
 ) {
     val stats by viewModel.stats.collectAsState()
 
-    if (stats.topApps.isEmpty()) {
-        EmptyState(text = stringResource(R.string.stats_empty, stats.windowDays), modifier = modifier.fillMaxSize())
-    } else {
-        Column(
-            modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            TopAppsChart(stats.topApps)
-            TopDismissedChannelsChart(stats.topDismissedChannels)
+    when (val currentStats = stats) {
+        null -> Box(modifier = modifier.fillMaxSize())
+        else -> if (currentStats.topApps.isEmpty()) {
+            EmptyState(text = stringResource(R.string.stats_empty, currentStats.windowDays), modifier = modifier.fillMaxSize())
+        } else {
+            Column(
+                modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                TopAppsChart(currentStats.topApps)
+                TopDismissedChannelsChart(currentStats.topDismissedChannels)
+            }
         }
     }
 }

@@ -69,6 +69,7 @@ fun FavoritesScreen(
                 stringResource(R.string.nothing_found)
             },
             emptyStateIcon = Icons.Filled.Star,
+            modifier = Modifier.weight(1f),
             listState = listState,
             favoritesScreen = true,
             onCardClick = { viewModel.markRead(it) },
