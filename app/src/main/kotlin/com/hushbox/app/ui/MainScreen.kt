@@ -167,7 +167,7 @@ fun MainScreen(
         drawerState = drawerState,
         gesturesEnabled = false,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.75f)) {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(16.dp),
