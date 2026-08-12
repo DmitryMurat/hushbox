@@ -183,6 +183,31 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `a low-scored whitelisted notification is not counted while the allowlist toggle hides it, matching the tabs`() = runTest {
+        // По умолчанию ignoreAllowlistNotifications = true (скрывать) — то же самое, что фильтрует
+        // NotificationFeedViewModel.notifications из вкладок по isWhitelisted.
+        val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .copy(isWhitelisted = true)
+
+        notifier.updateNotification(listOf(whitelistedLow))
+
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
+        assertNull(statusNotificationSecondLine())
+    }
+
+    @Test
+    fun `a low-scored whitelisted notification is counted once the allowlist toggle is off, matching the tabs`() = runTest {
+        processingStateStore.setIgnoreAllowlistNotifications(false)
+        val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .copy(isWhitelisted = true)
+
+        notifier.updateNotification(listOf(whitelistedLow))
+
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
+    }
+
+    @Test
     fun `notifications without title or text are excluded, matching the in-app list`() = runTest {
         val blankEntity = sampleNotification(key = "blank").copy(title = null, text = " ")
         val blankId = repository.upsert(blankEntity)

@@ -100,6 +100,7 @@
     <string name="debug_confidence">уверенность в оценке: %1$d%%</string>
     <string name="debug_action">действие: %1$s</string>
     <string name="debug_classification">классификация: %1$s</string>
+    <string name="debug_classification_whitelist">Белый список</string>
     <string name="debug_category_unknown">неизвестно (приложение удалено)</string>
     <string name="debug_category_undefined">не задана</string>
     <string name="debug_category_game">игра</string>

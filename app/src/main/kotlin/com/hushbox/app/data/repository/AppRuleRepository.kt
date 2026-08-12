@@ -3,6 +3,7 @@ package com.hushbox.app.data.repository
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationDao
+import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,17 @@ import javax.inject.Singleton
  */
 fun gateRulePriority(rulePriority: Priority?, ignoreAllowlistNotifications: Boolean): Priority? =
     if (rulePriority == Priority.IMPORTANT && ignoreAllowlistNotifications) null else rulePriority
+
+/**
+ * Уведомление из белого списка (см. [com.hushbox.app.data.local.NotificationEntity.isWhitelisted])
+ * целиком скрыто тумблером `ignoreAllowlistNotifications` — единственная точка, которую должны
+ * использовать все потребители, решающие «показывать ли это уведомление вообще» (вкладки/история —
+ * см. `NotificationFeedViewModel.notifications` — и сводный счётчик в статус-баре, см.
+ * `HushboxStatusNotifier.countLow`), чтобы не разойтись друг с другом, как это уже один раз
+ * произошло: счётчик считал уведомление, которое вкладки уже прятали.
+ */
+fun NotificationEntity.isHiddenByAllowlistToggle(ignoreAllowlistNotifications: Boolean): Boolean =
+    isWhitelisted && ignoreAllowlistNotifications
 
 /** Правила приоритета «пакет(+канал) → IMPORTANT» — см. [AppRuleEntity]. */
 interface AppRuleRepository {

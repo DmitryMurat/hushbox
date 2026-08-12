@@ -11,6 +11,7 @@ import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.isHiddenByAllowlistToggle
 import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationActionCache
@@ -138,7 +139,7 @@ class NotificationFeedViewModel @Inject constructor(
         enrichedRecentNotifications,
         processingStateStore.ignoreAllowlistNotifications,
     ) { items, ignoreAllowlistNotifications ->
-        if (ignoreAllowlistNotifications) items.filter { !it.notification.isWhitelisted } else items
+        items.filterNot { it.notification.isHiddenByAllowlistToggle(ignoreAllowlistNotifications) }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

@@ -219,7 +219,14 @@ private fun NotificationRow(item: NotificationListItem) {
                 Text(text = reason, style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                text = stringResource(R.string.debug_classification, stringResource(item.priority.tabLabelRes())),
+                text = stringResource(
+                    R.string.debug_classification,
+                    if (notification.isWhitelisted) {
+                        stringResource(R.string.debug_classification_whitelist)
+                    } else {
+                        stringResource(item.priority.tabLabelRes())
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
