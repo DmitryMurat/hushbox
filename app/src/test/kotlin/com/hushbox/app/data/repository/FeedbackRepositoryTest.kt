@@ -26,7 +26,7 @@ class FeedbackRepositoryTest {
     @Test
     fun `collectDeviceStats includes every user-facing setting`() {
         processingStateStore.setEnabled(false)
-        processingStateStore.setAllowlistProcessingEnabled(true)
+        processingStateStore.setIgnoreAllowlistNotifications(true)
         processingStateStore.setAutostartEnabled(true)
         processingStateStore.setAppLanguage(LANGUAGE_EN)
         retentionStore.setRetentionDays(90)
@@ -38,7 +38,7 @@ class FeedbackRepositoryTest {
         )
 
         assertEquals(false, stats["processingEnabled"])
-        assertEquals(true, stats["allowlistProcessingEnabled"])
+        assertEquals(true, stats["ignoreAllowlistNotifications"])
         assertEquals(true, stats["autostartEnabled"])
         assertEquals(LANGUAGE_EN, stats["appLanguage"])
         assertEquals(90, stats["retentionDays"])
@@ -53,7 +53,7 @@ class FeedbackRepositoryTest {
         )
 
         assertEquals(true, stats["processingEnabled"])
-        assertEquals(false, stats["allowlistProcessingEnabled"])
+        assertEquals(true, stats["ignoreAllowlistNotifications"])
         assertEquals(false, stats["autostartEnabled"])
         assertEquals(30, stats["retentionDays"])
     }

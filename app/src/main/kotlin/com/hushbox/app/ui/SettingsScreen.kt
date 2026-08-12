@@ -39,7 +39,7 @@ fun SettingsScreen(
     onMenuClick: () -> Unit,
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
-    val allowlistProcessingEnabled by viewModel.allowlistProcessingEnabled.collectAsState()
+    val ignoreAllowlistNotifications by viewModel.ignoreAllowlistNotifications.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
     val activity = LocalContext.current as? Activity
@@ -124,8 +124,8 @@ fun SettingsScreen(
                     )
                 }
                 Switch(
-                    checked = allowlistProcessingEnabled,
-                    onCheckedChange = { viewModel.setAllowlistProcessingEnabled(it) },
+                    checked = ignoreAllowlistNotifications,
+                    onCheckedChange = { viewModel.setIgnoreAllowlistNotifications(it) },
                 )
             }
             Column(

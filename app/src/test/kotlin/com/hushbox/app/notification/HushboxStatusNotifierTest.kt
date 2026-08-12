@@ -170,7 +170,7 @@ class HushboxStatusNotifierTest {
     @Test
     fun `a LOW rule overrides the auto classifier, matching the in-app list, without needing the allowlist switch`() = runTest {
         // LOW-правило — прямой потомок старого pinnedPriority: в отличие от IMPORTANT-правил,
-        // никогда не гейтится тумблером allowlistProcessingEnabled (оставлен выключенным по умолчанию).
+        // никогда не гейтится тумблером ignoreAllowlistNotifications (оставлен включённым по умолчанию).
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appRuleRepository.upsertRule(
             AppRuleEntity(pinnedToLow.packageName, AppRuleEntity.ALL_CHANNELS_ID, Priority.LOW, enabled = true, createdAt = 2_000),

@@ -373,7 +373,7 @@ class NotificationFeedViewModelTest {
 
     @Test
     fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item`() = runTest(mainDispatcher) {
-        processingStateStore.setAllowlistProcessingEnabled(true)
+        processingStateStore.setIgnoreAllowlistNotifications(false)
         appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
@@ -403,7 +403,7 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
-    fun `an enabled rule is ignored while allowlistProcessingEnabled is off by default`() = runTest(mainDispatcher) {
+    fun `an enabled rule is ignored while ignoreAllowlistNotifications is on by default`() = runTest(mainDispatcher) {
         appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",
@@ -432,10 +432,10 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
-    fun `a LOW rule applies even while allowlistProcessingEnabled is off, unlike an IMPORTANT rule`() = runTest(mainDispatcher) {
+    fun `a LOW rule applies even while ignoreAllowlistNotifications is on, unlike an IMPORTANT rule`() = runTest(mainDispatcher) {
         // LOW — прямой потомок старого ungated pinnedPriority (Фаза 4), а не эскалация вроде
-        // IMPORTANT, поэтому не должен зависеть от тумблера "Обрабатывать уведомления из белого
-        // списка" (см. gateRulePriority).
+        // IMPORTANT, поэтому не должен зависеть от тумблера "Уведомления из белого списка"
+        // (см. gateRulePriority).
         appRuleRepository.upsertRule(
             com.hushbox.app.data.local.AppRuleEntity(
                 packageName = "com.example.app",

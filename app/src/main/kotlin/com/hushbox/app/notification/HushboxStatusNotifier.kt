@@ -142,7 +142,7 @@ class HushboxStatusNotifier @Inject constructor(
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
-        val allowlistProcessingEnabled = processingStateStore.allowlistProcessingEnabled.value
+        val ignoreAllowlistNotifications = processingStateStore.ignoreAllowlistNotifications.value
 
         var lowToday = 0
         var lowTodayUnread = 0
@@ -156,7 +156,7 @@ class HushboxStatusNotifier @Inject constructor(
             val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(notification.packageName, features?.channelId)
-            val rulePriority = gateRulePriority(rawRulePriority, allowlistProcessingEnabled)
+            val rulePriority = gateRulePriority(rawRulePriority, ignoreAllowlistNotifications)
             val priority = if (features == null) {
                 notification.correctedPriority ?: rulePriority ?: Priority.IMPORTANT
             } else {

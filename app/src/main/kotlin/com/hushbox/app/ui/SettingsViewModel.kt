@@ -30,12 +30,12 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setEnabled(enabled)
     }
 
-    /** Переключатель на экране «Настройки» — обрабатывать ли уведомления от приложений из
+    /** Переключатель на экране «Настройки» — игнорировать ли уведомления от приложений из
      * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
-    val allowlistProcessingEnabled: StateFlow<Boolean> = processingStateStore.allowlistProcessingEnabled
+    val ignoreAllowlistNotifications: StateFlow<Boolean> = processingStateStore.ignoreAllowlistNotifications
 
-    fun setAllowlistProcessingEnabled(enabled: Boolean) {
-        processingStateStore.setAllowlistProcessingEnabled(enabled)
+    fun setIgnoreAllowlistNotifications(enabled: Boolean) {
+        processingStateStore.setIgnoreAllowlistNotifications(enabled)
     }
 
     /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */

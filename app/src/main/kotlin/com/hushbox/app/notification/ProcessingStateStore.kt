@@ -20,7 +20,7 @@ import javax.inject.Singleton
 
 private const val PREFS_NAME = "hushbox_settings"
 private const val KEY_PROCESSING_ENABLED = "processing_enabled"
-private const val KEY_ALLOWLIST_PROCESSING_ENABLED = "allowlist_processing_enabled"
+private const val KEY_IGNORE_ALLOWLIST_NOTIFICATIONS = "ignore_allowlist_notifications"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 private const val KEY_APP_LANGUAGE = "app_language"
 private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
@@ -76,16 +76,16 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
         _enabled.value = value
     }
 
-    // По умолчанию выключено: пока пользователь явно не включит, уведомления от приложений из
+    // По умолчанию включено: пока пользователь явно не выключит, уведомления от приложений из
     // белого списка (см. data.local.AppRuleEntity) не форсируются в IMPORTANT правилом, а
     // пропускаются приложением целиком — как и для критичных приложений выше.
-    private val _allowlistProcessingEnabled =
-        MutableStateFlow(prefs.getBoolean(KEY_ALLOWLIST_PROCESSING_ENABLED, false))
-    val allowlistProcessingEnabled: StateFlow<Boolean> = _allowlistProcessingEnabled.asStateFlow()
+    private val _ignoreAllowlistNotifications =
+        MutableStateFlow(prefs.getBoolean(KEY_IGNORE_ALLOWLIST_NOTIFICATIONS, true))
+    val ignoreAllowlistNotifications: StateFlow<Boolean> = _ignoreAllowlistNotifications.asStateFlow()
 
-    fun setAllowlistProcessingEnabled(value: Boolean) {
-        prefs.edit { putBoolean(KEY_ALLOWLIST_PROCESSING_ENABLED, value) }
-        _allowlistProcessingEnabled.value = value
+    fun setIgnoreAllowlistNotifications(value: Boolean) {
+        prefs.edit { putBoolean(KEY_IGNORE_ALLOWLIST_NOTIFICATIONS, value) }
+        _ignoreAllowlistNotifications.value = value
     }
 
     // Тумблер "Автозапуск" на экране Настроек. По умолчанию выключено, как и сам BootCompletedReceiver

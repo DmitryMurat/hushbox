@@ -31,7 +31,7 @@ data class EnrichmentContext(
     val emergencyPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
     /** Приоритет из включённого правила «Все каналы» (см. [AppRuleEntity.ALL_CHANNELS_ID]) — уже
-     * гейтится тумблером `allowlistProcessingEnabled` для IMPORTANT (см. [gateRulePriority]). */
+     * гейтится тумблером `ignoreAllowlistNotifications` для IMPORTANT (см. [gateRulePriority]). */
     val allChannelsRulePriority: Map<String, Priority>,
     /** Приоритет из включённого правила на конкретный канал — специфичнее, чем «Все каналы». */
     val channelRulePriority: Map<Pair<String, String>, Priority>,
@@ -57,14 +57,14 @@ class NotificationEnricher @Inject constructor(
         repository.observeLastReasons(),
         criticalPackageRepository.observeCriticalPackages(),
         appRuleRepository.observeRules(),
-        processingStateStore.allowlistProcessingEnabled,
-    ) { affinities, lastReasons, criticalPackages, rules, allowlistProcessingEnabled ->
+        processingStateStore.ignoreAllowlistNotifications,
+    ) { affinities, lastReasons, criticalPackages, rules, ignoreAllowlistNotifications ->
         // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
         // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
         // отбрасывается целиком, как будто его не было.
         val gatedRules = rules
             .filter { it.enabled }
-            .mapNotNull { rule -> gateRulePriority(rule.priority, allowlistProcessingEnabled)?.let { rule to it } }
+            .mapNotNull { rule -> gateRulePriority(rule.priority, ignoreAllowlistNotifications)?.let { rule to it } }
         EnrichmentContext(
             weights = repository.getWeights(),
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
