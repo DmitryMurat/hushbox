@@ -50,7 +50,7 @@
     <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки телефона</string>
 
     <string name="settings_allowlist_title">Уведомления из белого списка</string>
-    <string name="settings_allowlist_description">Скрывать уведомления приложений из белого списка из общих вкладок (доступны на экране «Отладка»)</string>
+    <string name="settings_allowlist_description">Игнорировать уведомления приложений из белого списка</string>
 
     <string name="settings_retention_title">История уведомлений</string>
     <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>
