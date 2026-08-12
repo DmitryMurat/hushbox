@@ -91,6 +91,7 @@ class NotificationFeedViewModelTest {
             cancellationBus,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             actionCache,
+            processingStateStore,
             context,
         )
     }
@@ -627,6 +628,7 @@ class NotificationFeedViewModelTest {
             cancellationBus,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
+            processingStateStore,
             trackingContext,
         )
 
@@ -702,6 +704,7 @@ class NotificationFeedViewModelTest {
             cancellationBus,
             NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
+            processingStateStore,
             trackingContext,
         )
     }

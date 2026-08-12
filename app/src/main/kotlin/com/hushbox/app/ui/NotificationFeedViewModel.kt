@@ -17,6 +17,7 @@ import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -83,6 +84,7 @@ class NotificationFeedViewModel @Inject constructor(
     private val cancellationBus: NotificationCancellationBus,
     private val enricher: NotificationEnricher,
     private val actionCache: NotificationActionCache,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -114,9 +116,10 @@ class NotificationFeedViewModel @Inject constructor(
         _historyExportState.value = HistoryExportState.IDLE
     }
 
-    /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]) — используется и главным
-     * экраном, и экраном отладки (полный список без вкладок по приоритету). */
-    val notifications: StateFlow<List<NotificationListItem>> = combine(
+    /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]), без фильтра по whitelisted —
+     * используется экраном отладки ([debugNotifications]) напрямую и главным экраном ([notifications])
+     * как основа, поверх которой дополнительно фильтруется тумблер `ignoreAllowlistNotifications`. */
+    private val enrichedRecentNotifications: StateFlow<List<NotificationListItem>> = combine(
         repository.observeAll(),
         enrichmentContext,
     ) { list, ctx ->
@@ -127,8 +130,21 @@ class NotificationFeedViewModel @Inject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Экран «Отладка» показывает тот же список, что и главный экран. */
-    val debugNotifications: StateFlow<List<NotificationListItem>> = notifications
+    /** Главный экран — как [enrichedRecentNotifications], но при включённом тумблере
+     * `ignoreAllowlistNotifications` дополнительно скрывает уведомления от приложений из белого
+     * списка (см. [NotificationEntity.isWhitelisted]): они всё равно сохранены в БД, просто не
+     * показаны здесь. */
+    val notifications: StateFlow<List<NotificationListItem>> = combine(
+        enrichedRecentNotifications,
+        processingStateStore.ignoreAllowlistNotifications,
+    ) { items, ignoreAllowlistNotifications ->
+        if (ignoreAllowlistNotifications) items.filter { !it.notification.isWhitelisted } else items
+    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Экран «Отладка» показывает тот же список, что и главный экран, но без фильтра по whitelisted —
+     * whitelisted-уведомления здесь видны всегда, независимо от тумблера `ignoreAllowlistNotifications`. */
+    val debugNotifications: StateFlow<List<NotificationListItem>> = enrichedRecentNotifications
 
     private val historyFilter = MutableStateFlow(HistoryFilter())
 
@@ -138,10 +154,12 @@ class NotificationFeedViewModel @Inject constructor(
      * пакету/тексту уходит в SQL через [NotificationRepository.pagingSource].
      */
     val historyItems: Flow<PagingData<NotificationListItem>> =
-        combine(historyFilter, enrichmentContext) { filter, ctx -> filter to ctx }
-            .flatMapLatest { (filter, ctx) ->
+        combine(historyFilter, enrichmentContext, processingStateStore.ignoreAllowlistNotifications) { filter, ctx, hideWhitelisted ->
+            Triple(filter, ctx, hideWhitelisted)
+        }
+            .flatMapLatest { (filter, ctx, hideWhitelisted) ->
                 Pager(PagingConfig(pageSize = 40, enablePlaceholders = false)) {
-                    repository.pagingSource(filter.packageName, filter.query?.trim()?.ifBlank { null })
+                    repository.pagingSource(filter.packageName, filter.query?.trim()?.ifBlank { null }, hideWhitelisted)
                 }.flow.map { pagingData -> pagingData.map { entity -> enricher.toListItem(entity, ctx) } }
             }
             .cachedIn(viewModelScope)

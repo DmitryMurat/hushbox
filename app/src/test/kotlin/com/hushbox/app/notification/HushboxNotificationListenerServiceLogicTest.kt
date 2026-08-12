@@ -224,22 +224,6 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
-    fun `an IMPORTANT-rule-matching notification is skipped while the allowlist switch is on`() {
-        assertTrue(shouldSkipAllowlistNotification(matchesImportantRule = true, ignoreAllowlistNotifications = true))
-    }
-
-    @Test
-    fun `an IMPORTANT-rule-matching notification is not skipped once the allowlist switch is off`() {
-        assertFalse(shouldSkipAllowlistNotification(matchesImportantRule = true, ignoreAllowlistNotifications = false))
-    }
-
-    @Test
-    fun `a non-matching notification is never skipped by the allowlist check, regardless of the switch`() {
-        assertFalse(shouldSkipAllowlistNotification(matchesImportantRule = false, ignoreAllowlistNotifications = true))
-        assertFalse(shouldSkipAllowlistNotification(matchesImportantRule = false, ignoreAllowlistNotifications = false))
-    }
-
-    @Test
     fun `own status notification swiped by the user should be restored`() {
         assertTrue(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_CANCEL))
         assertTrue(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED))

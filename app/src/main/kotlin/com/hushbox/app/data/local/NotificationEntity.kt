@@ -35,4 +35,9 @@ data class NotificationEntity(
     /** Уведомление добавлено пользователем в избранное — исключается из ретеншна (см.
      * [com.hushbox.app.notification.NotificationRetentionRunner]) и доступно на отдельном экране. */
     val isFavorite: Boolean = false,
+    /** Совпало с включённым IMPORTANT-правилом белого списка (см. [com.hushbox.app.data.local.AppRuleEntity])
+     * на момент постановки — независимо от тумблера `ignoreAllowlistNotifications` такие уведомления
+     * всегда сохраняются, но скрываются из общих вкладок (Уведомления, История), когда тумблер включён,
+     * и всегда видны на экране «Отладка». */
+    val isWhitelisted: Boolean = false,
 )

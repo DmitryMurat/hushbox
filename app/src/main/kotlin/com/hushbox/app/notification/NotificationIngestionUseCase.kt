@@ -53,6 +53,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 text = text,
                 postedAt = postedAt,
                 isSystem = isSystemNotification,
+                isWhitelisted = rawRulePriority == Priority.IMPORTANT,
             ),
         )
         repository.recordEvent(
@@ -81,10 +82,11 @@ class NotificationIngestionUseCase @Inject constructor(
         )
         repository.saveFeatures(features)
 
-        // rawRulePriority уже безопасен использовать напрямую: если это IMPORTANT при выключенном
-        // тумблере, вызывающая сторона отфильтровала бы уведомление раньше (см.
-        // HushboxNotificationListenerService.shouldSkipAllowlistNotification) — сюда доходит либо
-        // IMPORTANT при включённом тумблере, либо LOW (никогда не гейтится), либо null.
+        // rawRulePriority передаётся классификатору как есть, без учёта тумблера
+        // ignoreAllowlistNotifications: он управляет только видимостью whitelisted-уведомлений в
+        // общих вкладках (см. NotificationEntity.isWhitelisted и NotificationDao.pagingSource), а не
+        // их классификацией — совпадение с IMPORTANT-правилом форсирует приоритет независимо от того,
+        // показывается ли уведомление в общих вкладках или только на экране «Отладка».
         val weights = repository.getWeights()
         val affinity = repository.getAffinity(packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         val decision = NotificationClassifier.decidePostedNotification(

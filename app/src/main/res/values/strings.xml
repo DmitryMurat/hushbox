@@ -50,7 +50,7 @@
     <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
     <string name="settings_allowlist_title">Allowlisted notifications</string>
-    <string name="settings_allowlist_description">Ignore notifications from allowlisted apps</string>
+    <string name="settings_allowlist_description">Hide allowlisted apps\' notifications from the general tabs (still visible on the Debug screen)</string>
 
     <string name="settings_retention_title">Notification history</string>
     <string name="settings_retention_subtitle">Received notifications are kept for %1$d days</string>

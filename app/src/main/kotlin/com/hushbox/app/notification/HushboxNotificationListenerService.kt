@@ -117,9 +117,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
             val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage)
 
-            val ignoreAllowlistNotifications = processingStateStore.ignoreAllowlistNotifications.value
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
-            if (shouldSkipAllowlistNotification(rawRulePriority == Priority.IMPORTANT, ignoreAllowlistNotifications)) return@launch
 
             val shouldHide = ingestionUseCase.ingest(
                 notificationKey = sbn.key,
@@ -345,16 +343,4 @@ internal fun hasSiblingGroupChildren(
                 other.groupKey == current.groupKey &&
                 !other.isGroupSummary
         }
-
-/**
- * Пока пользователь явно не выключит переключатель "Уведомления из белого списка" в Настройках,
- * уведомления, совпадающие с включённым IMPORTANT-правилом (см. com.hushbox.app.data.local.AppRuleEntity),
- * не форсируются в IMPORTANT — они пропускаются приложением целиком (не сохраняются в БД).
- * `matchesImportantRule` — именно `rulePriority == IMPORTANT`, а не «есть любое совпавшее правило»:
- * LOW-правило (замена приоритета на менее важный, не эскалация) этой проверкой никогда не гейтится
- * и уведомление всегда сохраняется — иначе понижение приоритета приложением превратилось бы в
- * бесшумный пропуск, чего быть не должно.
- */
-internal fun shouldSkipAllowlistNotification(matchesImportantRule: Boolean, ignoreAllowlistNotifications: Boolean): Boolean =
-    matchesImportantRule && ignoreAllowlistNotifications
 

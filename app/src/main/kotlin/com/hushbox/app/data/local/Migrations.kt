@@ -281,6 +281,18 @@ object Migrations {
         }
     }
 
+    /**
+     * Флаг «совпало с allowlist-правилом на момент постановки» (см. [NotificationEntity.isWhitelisted]) —
+     * whitelisted-уведомления теперь всегда сохраняются в БД (см. [HushboxNotificationListenerService]),
+     * но скрываются из общих вкладок тумблером `ignoreAllowlistNotifications` и всегда видны на экране
+     * «Отладка».
+     */
+    val MIGRATION_23_24: Migration = object : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN isWhitelisted INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -302,6 +314,7 @@ object Migrations {
         MIGRATION_20_21,
         MIGRATION_21_22,
         MIGRATION_22_23,
+        MIGRATION_23_24,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
