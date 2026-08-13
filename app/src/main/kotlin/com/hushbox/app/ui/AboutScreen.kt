@@ -38,36 +38,38 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .background(
+                    color = colorResource(R.color.ic_launcher_background),
+                    shape = RoundedCornerShape(24.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_about_icon),
+                contentDescription = null,
+                modifier = Modifier.size(96.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.about_title),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .background(
-                        color = colorResource(R.color.ic_launcher_background),
-                        shape = RoundedCornerShape(24.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_about_icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(96.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.about_title),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
             Text(
                 text = stringResource(R.string.about_body_1),
                 modifier = Modifier.fillMaxWidth(),
