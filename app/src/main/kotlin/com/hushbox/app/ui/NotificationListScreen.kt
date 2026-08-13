@@ -238,6 +238,8 @@ private fun NotificationRow(item: NotificationListItem) {
                     R.string.debug_classification,
                     if (notification.isWhitelisted) {
                         stringResource(R.string.debug_classification_whitelist)
+                    } else if (notification.isBlacklisted) {
+                        stringResource(R.string.debug_classification_blacklist)
                     } else {
                         stringResource(item.priority.tabLabelRes())
                     },

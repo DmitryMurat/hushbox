@@ -106,6 +106,7 @@
     <string name="debug_action">action: %1$s</string>
     <string name="debug_classification">classification: %1$s</string>
     <string name="debug_classification_whitelist">Whitelist</string>
+    <string name="debug_classification_blacklist">Blacklist</string>
     <string name="debug_category_unknown">unknown (app removed)</string>
     <string name="debug_category_undefined">not set</string>
     <string name="debug_category_game">game</string>
