@@ -22,6 +22,7 @@ private const val PREFS_NAME = "hushbox_settings"
 private const val KEY_PROCESSING_ENABLED = "processing_enabled"
 private const val KEY_IGNORE_ALLOWLIST_NOTIFICATIONS = "ignore_allowlist_notifications"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
+private const val KEY_SHOW_READ_NOTIFICATIONS = "show_read_notifications"
 private const val KEY_APP_LANGUAGE = "app_language"
 private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
@@ -103,6 +104,16 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
         prefs.edit { putBoolean(KEY_AUTOSTART_ENABLED, value) }
         _autostartEnabled.value = value
         applyAutostartComponentState(value)
+    }
+
+    // Тумблер "Видимость прочитанных" на экране Настроек. По умолчанию выключено — Screen.MAIN
+    // открывается с показом только новых уведомлений; включение задаёт для него дефолт "показывать всё".
+    private val _showReadNotifications = MutableStateFlow(prefs.getBoolean(KEY_SHOW_READ_NOTIFICATIONS, false))
+    val showReadNotifications: StateFlow<Boolean> = _showReadNotifications.asStateFlow()
+
+    fun setShowReadNotifications(value: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_READ_NOTIFICATIONS, value) }
+        _showReadNotifications.value = value
     }
 
     // Хранимое значение — null, пока пользователь ни разу не выбрал язык явно (тогда язык

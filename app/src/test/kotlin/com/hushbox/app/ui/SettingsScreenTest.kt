@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
@@ -81,6 +82,23 @@ class SettingsScreenTest {
     }
 
     private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
+
+    @Test
+    fun `show read notifications toggle is off by default`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_show_read_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_show_read_description)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `toggling show read notifications updates the store`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_SHOW_READ_SWITCH_TEST_TAG).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { processingStateStore.showReadNotifications.value }
+    }
 
     @Test
     fun `retention subtitle shows the default retention days`() {

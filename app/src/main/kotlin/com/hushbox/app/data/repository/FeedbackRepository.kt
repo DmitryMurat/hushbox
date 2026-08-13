@@ -34,6 +34,7 @@ internal fun collectDeviceStats(
         "processingEnabled" to processingStateStore.enabled.value,
         "ignoreAllowlistNotifications" to processingStateStore.ignoreAllowlistNotifications.value,
         "autostartEnabled" to processingStateStore.autostartEnabled.value,
+        "showReadNotifications" to processingStateStore.showReadNotifications.value,
         "retentionDays" to retentionStore.retentionDays.value,
     )
 }

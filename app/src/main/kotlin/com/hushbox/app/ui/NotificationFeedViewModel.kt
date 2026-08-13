@@ -88,6 +88,10 @@ class NotificationFeedViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
+    /** Дефолт кнопки "Показать все/только новые" в TopAppBar главного экрана — см. тумблер
+     * «Видимость прочитанных» на экране «Настройки» ([SettingsViewModel.showReadNotifications]). */
+    val showReadNotifications: StateFlow<Boolean> = processingStateStore.showReadNotifications
+
     private val enrichmentContext: Flow<EnrichmentContext> = enricher.enrichmentContext
 
     private val _historyExportState = MutableStateFlow(HistoryExportState.IDLE)

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
@@ -41,6 +42,9 @@ class HomeTabsBadgeTest {
     @Inject
     lateinit var repository: NotificationRepository
 
+    @Inject
+    lateinit var processingStateStore: ProcessingStateStore
+
     @Before
     fun setUp() {
         hiltRule.inject()
@@ -66,6 +70,21 @@ class HomeTabsBadgeTest {
                 postedAt = System.currentTimeMillis(),
             ),
         )
+    }
+
+    @Test
+    fun `show all toggle starts off when show read notifications setting is disabled`() {
+        setContent()
+
+        composeRule.onNodeWithContentDescription("Show all").assertExists()
+    }
+
+    @Test
+    fun `show all toggle starts on when show read notifications setting is enabled`() {
+        processingStateStore.setShowReadNotifications(true)
+        setContent()
+
+        composeRule.onNodeWithContentDescription("Show unread only").assertExists()
     }
 
     @Test

@@ -25,12 +25,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
+
+/** Тег переключателя «Видимость прочитанных» — используется в UI-тестах. */
+const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
 
 /** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.SETTINGS]). */
 @Composable
@@ -39,6 +43,7 @@ fun SettingsScreen(
     onMenuClick: () -> Unit,
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
+    val showReadNotifications by viewModel.showReadNotifications.collectAsState()
     val ignoreAllowlistNotifications by viewModel.ignoreAllowlistNotifications.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
@@ -99,6 +104,34 @@ fun SettingsScreen(
                 Switch(
                     checked = autostartEnabled,
                     onCheckedChange = { viewModel.setAutostartEnabled(it) },
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_show_read_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_show_read_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Switch(
+                    checked = showReadNotifications,
+                    onCheckedChange = { viewModel.setShowReadNotifications(it) },
+                    modifier = Modifier.testTag(SETTINGS_SHOW_READ_SWITCH_TEST_TAG),
                 )
             }
             Row(

@@ -49,6 +49,9 @@
     <string name="settings_autostart_title">Автозапуск при загрузке</string>
     <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки телефона</string>
 
+    <string name="settings_show_read_title">Видимость прочитанных</string>
+    <string name="settings_show_read_description">Показывать прочитанные уведомления на основном экране приложения</string>
+
     <string name="settings_allowlist_title">Уведомления из белого списка</string>
     <string name="settings_allowlist_description">Игнорировать уведомления приложений из белого списка</string>
 

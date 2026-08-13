@@ -49,6 +49,9 @@
     <string name="settings_autostart_title">Autostart on boot</string>
     <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
 
+    <string name="settings_show_read_title">Show read notifications</string>
+    <string name="settings_show_read_description">Show read notifications on the app\'s main screen</string>
+
     <string name="settings_allowlist_title">Allowlisted notifications</string>
     <string name="settings_allowlist_description">Ignore notifications from allowlisted apps</string>
 

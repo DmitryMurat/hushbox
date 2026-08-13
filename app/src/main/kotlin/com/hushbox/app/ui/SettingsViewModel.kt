@@ -30,6 +30,14 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setEnabled(enabled)
     }
 
+    /** Переключатель на экране «Настройки» — показывать ли уже прочитанные уведомления по
+     * умолчанию на главном экране (см. [com.hushbox.app.ui.HomeTabsScreen]). */
+    val showReadNotifications: StateFlow<Boolean> = processingStateStore.showReadNotifications
+
+    fun setShowReadNotifications(enabled: Boolean) {
+        processingStateStore.setShowReadNotifications(enabled)
+    }
+
     /** Переключатель на экране «Настройки» — игнорировать ли уведомления от приложений из
      * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
     val ignoreAllowlistNotifications: StateFlow<Boolean> = processingStateStore.ignoreAllowlistNotifications

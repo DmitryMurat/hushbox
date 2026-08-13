@@ -28,6 +28,7 @@ class FeedbackRepositoryTest {
         processingStateStore.setEnabled(false)
         processingStateStore.setIgnoreAllowlistNotifications(true)
         processingStateStore.setAutostartEnabled(true)
+        processingStateStore.setShowReadNotifications(true)
         processingStateStore.setAppLanguage(LANGUAGE_EN)
         retentionStore.setRetentionDays(90)
 
@@ -40,6 +41,7 @@ class FeedbackRepositoryTest {
         assertEquals(false, stats["processingEnabled"])
         assertEquals(true, stats["ignoreAllowlistNotifications"])
         assertEquals(true, stats["autostartEnabled"])
+        assertEquals(true, stats["showReadNotifications"])
         assertEquals(LANGUAGE_EN, stats["appLanguage"])
         assertEquals(90, stats["retentionDays"])
     }
@@ -55,6 +57,7 @@ class FeedbackRepositoryTest {
         assertEquals(true, stats["processingEnabled"])
         assertEquals(true, stats["ignoreAllowlistNotifications"])
         assertEquals(false, stats["autostartEnabled"])
+        assertEquals(false, stats["showReadNotifications"])
         assertEquals(30, stats["retentionDays"])
     }
 

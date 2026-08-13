@@ -108,9 +108,12 @@ fun HomeTabsScreen(
             .drop(1)
             .collect { page -> onTabSelected(TABS[page].priority) }
     }
-    // По умолчанию на вкладках видно только непрочитанное; переключатель в TopAppBar открывает
-    // полный список, включая уже прочитанные — общий для всех четырёх вкладок.
-    var showAll by remember { mutableStateOf(false) }
+    // Начальное состояние переключателя в TopAppBar берётся из тумблера «Видимость прочитанных»
+    // на экране «Настройки» (по умолчанию выключен — видно только непрочитанное); переключатель
+    // открывает/скрывает уже прочитанные, независимо от настройки, до следующего открытия экрана —
+    // общий для всех четырёх вкладок.
+    val showReadNotificationsSetting by viewModel.showReadNotifications.collectAsState()
+    var showAll by remember { mutableStateOf(showReadNotificationsSetting) }
     val notificationsState by viewModel.notifications.collectAsState()
     val isLoading = notificationsState is LoadState.Loading
     // Считаем фильтрацию по приоритету/прочитанности один раз на все 4 вкладки, а не заново в
