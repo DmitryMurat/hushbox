@@ -149,7 +149,9 @@ class NotificationEnricher @Inject constructor(
         val originalReasons = if (isEmergencyPackage) {
             listOf("экстренное оповещение (WEA/Cell Broadcast)")
         } else if (rulePriority == Priority.IMPORTANT) {
-            listOf("Совпадает с правилом «Показывать всегда»")
+            // Не дублируем: совпадение с правилом «Показывать всегда» и так видно по полю
+            // «Классификация» (приоритет становится IMPORTANT).
+            emptyList()
         } else if (rulePriority == Priority.LOW) {
             listOf("Понижено правилом")
         } else if (features.hasSensitiveKeyword) {

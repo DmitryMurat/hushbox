@@ -202,7 +202,7 @@ class NotificationEnricherTest {
     }
 
     @Test
-    fun `reasons show the allowlist rule label when rule priority is IMPORTANT`() {
+    fun `reasons are empty when rule priority is IMPORTANT (already shown via classification)`() {
         val entity = notification(score = 0.9)
         val featureEntity = features()
 
@@ -212,7 +212,7 @@ class NotificationEnricherTest {
             featureEntity,
         )
 
-        assertEquals(listOf("Совпадает с правилом «Показывать всегда»"), result.reasons)
+        assertEquals(emptyList<String>(), result.reasons)
     }
 
     @Test
