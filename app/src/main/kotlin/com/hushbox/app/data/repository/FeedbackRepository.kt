@@ -32,7 +32,7 @@ internal fun collectDeviceStats(
         "screenHeightPx" to displayMetrics.heightPixels,
         "screenDensityDpi" to displayMetrics.densityDpi,
         "processingEnabled" to processingStateStore.enabled.value,
-        "ignoreAllowlistNotifications" to processingStateStore.ignoreAllowlistNotifications.value,
+        "processRuleNotifications" to processingStateStore.processRuleNotifications.value,
         "autostartEnabled" to processingStateStore.autostartEnabled.value,
         "showReadNotifications" to processingStateStore.showReadNotifications.value,
         "retentionDays" to retentionStore.retentionDays.value,

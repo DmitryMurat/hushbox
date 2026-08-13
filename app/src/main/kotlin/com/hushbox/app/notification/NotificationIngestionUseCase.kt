@@ -90,8 +90,8 @@ class NotificationIngestionUseCase @Inject constructor(
         )
         repository.saveFeatures(features)
 
-        // rawRulePriority передаётся классификатору как есть, без учёта тумблера
-        // ignoreAllowlistNotifications: он управляет только видимостью whitelisted-уведомлений в
+        // rawRulePriority передаётся классификатору как есть, без учёта тумблера «Обработка правил»
+        // (processRuleNotifications): он управляет только видимостью whitelisted-уведомлений в
         // общих вкладках (см. NotificationEntity.isWhitelisted и NotificationDao.pagingSource), а не
         // их классификацией — совпадение с IMPORTANT-правилом форсирует приоритет независимо от того,
         // показывается ли уведомление в общих вкладках или только на экране «Отладка».

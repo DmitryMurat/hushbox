@@ -90,8 +90,8 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `ignoreAllowlistNotifications defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
-        assertEquals(true, viewModel.ignoreAllowlistNotifications.first())
+    fun `processRuleNotifications defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(true, viewModel.processRuleNotifications.first())
     }
 
     @Test

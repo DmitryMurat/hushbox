@@ -52,8 +52,8 @@
     <string name="settings_show_read_title">Show read notifications</string>
     <string name="settings_show_read_description">Show read notifications on the app\'s main screen</string>
 
-    <string name="settings_allowlist_title">Allowlisted notifications</string>
-    <string name="settings_allowlist_description">Ignore notifications from allowlisted apps</string>
+    <string name="settings_process_rules_title">Rule processing</string>
+    <string name="settings_process_rules_description">Show notifications from the allowlist and blocklist in notification history</string>
 
     <string name="settings_retention_title">Notification history</string>
     <string name="settings_retention_subtitle">Received notifications are kept for %1$d days</string>

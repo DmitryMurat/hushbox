@@ -284,7 +284,7 @@ object Migrations {
     /**
      * Флаг «совпало с allowlist-правилом на момент постановки» (см. [NotificationEntity.isWhitelisted]) —
      * whitelisted-уведомления теперь всегда сохраняются в БД (см. [HushboxNotificationListenerService]),
-     * но скрываются из общих вкладок тумблером `ignoreAllowlistNotifications` и всегда видны на экране
+     * но скрываются из общих вкладок тумблером `processRuleNotifications` и всегда видны на экране
      * «Отладка».
      */
     val MIGRATION_23_24: Migration = object : Migration(23, 24) {

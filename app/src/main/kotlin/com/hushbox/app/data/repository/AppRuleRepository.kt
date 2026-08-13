@@ -10,18 +10,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Приоритет из включённого allowlist-правила [gateRulePriority] с учётом тумблера
- * `ignoreAllowlistNotifications` — гейтится только `IMPORTANT`: это эскалация («форсировать
- * важно»), которая должна оставаться выключенной, пока пользователь явно не выключит игнорирование
- * уведомлений из белого списка (то же самое поведение, что было раньше). Форма правил больше не
- * даёт выбрать `LOW`, но у правил, заведённых до этого, значение в БД могло остаться `LOW`
- * (миграция старых записей не делалась) — для них поведение прежнее: `LOW` никогда не гейтится,
- * иначе при включённом тумблере уведомление, которое пользователь явно понизил, тихо потеряло бы
- * этот оверрайд (не «пропало бы» совсем — это касается только отображаемого приоритета, не
- * сохранения в БД, — но вернулось бы к обычной классификации без предупреждения).
+ * Приоритет из включённого allowlist-правила [gateRulePriority] с учётом тумблера "Обработка
+ * правил" (`processRuleNotifications`) — гейтится только `IMPORTANT`: это эскалация («форсировать
+ * важно»), которая работает, только пока тумблер включён (то же самое поведение, что было раньше,
+ * под старым названием и обратной полярностью). Форма правил больше не даёт выбрать `LOW`, но у
+ * правил, заведённых до этого, значение в БД могло остаться `LOW` (миграция старых записей не
+ * делалась) — для них поведение прежнее: `LOW` никогда не гейтится, иначе при выключенном тумблере
+ * уведомление, которое пользователь явно понизил, тихо потеряло бы этот оверрайд (не «пропало бы»
+ * совсем — это касается только отображаемого приоритета, не сохранения в БД, — но вернулось бы к
+ * обычной классификации без предупреждения).
  */
-fun gateRulePriority(rulePriority: Priority?, ignoreAllowlistNotifications: Boolean): Priority? =
-    if (rulePriority == Priority.IMPORTANT && ignoreAllowlistNotifications) null else rulePriority
+fun gateRulePriority(rulePriority: Priority?, processRuleNotifications: Boolean): Priority? =
+    if (rulePriority == Priority.IMPORTANT && !processRuleNotifications) null else rulePriority
 
 /** Правила приоритета «пакет(+канал) → IMPORTANT» — см. [AppRuleEntity]. */
 interface AppRuleRepository {
@@ -32,7 +32,7 @@ interface AppRuleRepository {
 
     /**
      * Приоритет включённого правила для (packageName, channelId) — точным каналом либо «Все
-     * каналы» — БЕЗ учёта тумблера `ignoreAllowlistNotifications` (см. [gateRulePriority] для
+     * каналы» — БЕЗ учёта тумблера `processRuleNotifications` (см. [gateRulePriority] для
      * гейтящей версии). `null`, если подходящего правила нет.
      */
     suspend fun findEnabledRulePriority(packageName: String?, channelId: String?): Priority?

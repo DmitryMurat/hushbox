@@ -169,9 +169,9 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `a LOW rule overrides the auto classifier, matching the in-app list, without needing the allowlist switch`() = runTest {
+    fun `a LOW rule overrides the auto classifier, matching the in-app list, without needing the rule-processing switch`() = runTest {
         // LOW-правило — прямой потомок старого pinnedPriority: в отличие от IMPORTANT-правил,
-        // никогда не гейтится тумблером ignoreAllowlistNotifications (оставлен включённым по умолчанию).
+        // никогда не гейтится тумблером processRuleNotifications (оставлен включённым по умолчанию).
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appRuleRepository.upsertRule(
             AppRuleEntity(pinnedToLow.packageName, AppRuleEntity.ALL_CHANNELS_ID, Priority.LOW, enabled = true, createdAt = 2_000),
@@ -184,9 +184,9 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `a low-scored whitelisted notification is not counted while the allowlist toggle hides it, matching the tabs`() = runTest {
-        // По умолчанию ignoreAllowlistNotifications = true (скрывать) — то же самое, что фильтрует
-        // NotificationFeedViewModel.notifications из вкладок по isWhitelisted.
+    fun `a low-scored whitelisted notification is not counted by default, matching the tabs`() = runTest {
+        // Вкладки всегда прячут whitelisted-уведомления независимо от тумблера processRuleNotifications
+        // (см. NotificationFeedViewModel.notifications) — счётчик сводки должен вести себя так же.
         val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
             .copy(isWhitelisted = true)
 
@@ -197,11 +197,11 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `a low-scored whitelisted notification stays uncounted even when the allowlist toggle is off, matching the tabs`() = runTest {
+    fun `a low-scored whitelisted notification stays uncounted even when the rule-processing toggle is off, matching the tabs`() = runTest {
         // Начиная с "Скрыть Белый список на главном экране независимо от тумблера" вкладки всегда
-        // прячут whitelisted-уведомления, а тумблер ignoreAllowlistNotifications управляет только
+        // прячут whitelisted-уведомления, а тумблер processRuleNotifications управляет только
         // «Историей» — счётчик сводки должен вести себя так же независимо от состояния тумблера.
-        processingStateStore.setIgnoreAllowlistNotifications(false)
+        processingStateStore.setProcessRuleNotifications(false)
         val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
             .copy(isWhitelisted = true)
 

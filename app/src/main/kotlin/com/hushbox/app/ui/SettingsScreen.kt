@@ -44,7 +44,7 @@ fun SettingsScreen(
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val showReadNotifications by viewModel.showReadNotifications.collectAsState()
-    val ignoreAllowlistNotifications by viewModel.ignoreAllowlistNotifications.collectAsState()
+    val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
     val activity = LocalContext.current as? Activity
@@ -147,18 +147,18 @@ fun SettingsScreen(
                         .padding(end = 16.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_allowlist_title),
+                        text = stringResource(R.string.settings_process_rules_title),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        text = stringResource(R.string.settings_allowlist_description),
+                        text = stringResource(R.string.settings_process_rules_description),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 Switch(
-                    checked = ignoreAllowlistNotifications,
-                    onCheckedChange = { viewModel.setIgnoreAllowlistNotifications(it) },
+                    checked = processRuleNotifications,
+                    onCheckedChange = { viewModel.setProcessRuleNotifications(it) },
                 )
             }
             Column(

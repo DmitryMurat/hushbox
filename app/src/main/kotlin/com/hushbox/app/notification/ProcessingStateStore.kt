@@ -21,6 +21,7 @@ import javax.inject.Singleton
 private const val PREFS_NAME = "hushbox_settings"
 private const val KEY_PROCESSING_ENABLED = "processing_enabled"
 private const val KEY_IGNORE_ALLOWLIST_NOTIFICATIONS = "ignore_allowlist_notifications"
+private const val KEY_PROCESS_RULE_NOTIFICATIONS = "process_rule_notifications"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 private const val KEY_SHOW_READ_NOTIFICATIONS = "show_read_notifications"
 private const val KEY_APP_LANGUAGE = "app_language"
@@ -77,16 +78,31 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
         _enabled.value = value
     }
 
-    // По умолчанию включено: пока пользователь явно не выключит, уведомления от приложений из
-    // белого списка (см. data.local.AppRuleEntity) не форсируются в IMPORTANT правилом, а
-    // пропускаются приложением целиком — как и для критичных приложений выше.
-    private val _ignoreAllowlistNotifications =
-        MutableStateFlow(prefs.getBoolean(KEY_IGNORE_ALLOWLIST_NOTIFICATIONS, true))
-    val ignoreAllowlistNotifications: StateFlow<Boolean> = _ignoreAllowlistNotifications.asStateFlow()
+    // Тумблер "Обработка правил" на экране Настроек — true: уведомления из белого и чёрного
+    // списков форсируют/скрывают приоритет и видны в "Истории"; false: гейтятся везде, как будто
+    // правил нет. По умолчанию включено. Полярность обратная старому `ignore_allowlist_notifications`
+    // (там true значило "скрывать/гасить") — при первом чтении после апгрейда переносим старое
+    // значение инвертированным, чтобы фактическое поведение для уже сделанного пользователем
+    // выбора не изменилось молча.
+    private val _processRuleNotifications = MutableStateFlow(readInitialProcessRuleNotifications())
+    val processRuleNotifications: StateFlow<Boolean> = _processRuleNotifications.asStateFlow()
 
-    fun setIgnoreAllowlistNotifications(value: Boolean) {
-        prefs.edit { putBoolean(KEY_IGNORE_ALLOWLIST_NOTIFICATIONS, value) }
-        _ignoreAllowlistNotifications.value = value
+    fun setProcessRuleNotifications(value: Boolean) {
+        prefs.edit { putBoolean(KEY_PROCESS_RULE_NOTIFICATIONS, value) }
+        _processRuleNotifications.value = value
+    }
+
+    private fun readInitialProcessRuleNotifications(): Boolean {
+        if (prefs.contains(KEY_PROCESS_RULE_NOTIFICATIONS)) {
+            return prefs.getBoolean(KEY_PROCESS_RULE_NOTIFICATIONS, true)
+        }
+        val migrated = if (prefs.contains(KEY_IGNORE_ALLOWLIST_NOTIFICATIONS)) {
+            !prefs.getBoolean(KEY_IGNORE_ALLOWLIST_NOTIFICATIONS, true)
+        } else {
+            true
+        }
+        prefs.edit { putBoolean(KEY_PROCESS_RULE_NOTIFICATIONS, migrated) }
+        return migrated
     }
 
     // Тумблер "Автозапуск" на экране Настроек. По умолчанию выключено, как и сам BootCompletedReceiver

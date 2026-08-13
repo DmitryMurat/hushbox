@@ -142,7 +142,7 @@ class HushboxStatusNotifier @Inject constructor(
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
-        val ignoreAllowlistNotifications = processingStateStore.ignoreAllowlistNotifications.value
+        val processRuleNotifications = processingStateStore.processRuleNotifications.value
 
         var lowToday = 0
         var lowTodayUnread = 0
@@ -152,15 +152,15 @@ class HushboxStatusNotifier @Inject constructor(
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
             if (notification.isSystem) continue
             if (notification.postedAt < startOfDayMillis) continue
-            // Уведомления из белого списка на главном экране скрыты целиком всегда (см.
+            // Уведомления из белого и чёрного списков на главном экране скрыты целиком всегда (см.
             // NotificationFeedViewModel.notifications) — счётчик сводки не должен считать их
             // "Скрытыми", иначе шторка сообщает о непрочитанном, которого нет ни на одной вкладке.
-            if (notification.isWhitelisted) continue
+            if (notification.isWhitelisted || notification.isBlacklisted) continue
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(notification.packageName, features?.channelId)
-            val rulePriority = gateRulePriority(rawRulePriority, ignoreAllowlistNotifications)
+            val rulePriority = gateRulePriority(rawRulePriority, processRuleNotifications)
             val priority = if (features == null) {
                 notification.correctedPriority ?: rulePriority ?: Priority.IMPORTANT
             } else {

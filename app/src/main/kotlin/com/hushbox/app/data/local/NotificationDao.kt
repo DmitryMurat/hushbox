@@ -185,9 +185,10 @@ interface NotificationDao {
      * Поиск по названию приложения (в отличие от старой in-memory реализации) не покрывает — оно не
      * хранится в БД, а достаётся из PackageManager; для этого есть отдельный фильтр по пакету в UI.
      *
-     * [hideWhitelisted] — управляется тумблером `ignoreAllowlistNotifications`: whitelisted-уведомления
-     * (см. [NotificationEntity.isWhitelisted]) всегда есть в таблице, но при `true` не попадают в эту
-     * выборку (экран «Отладка» использует [observeAll], который такого условия не знает).
+     * [showRuleNotifications] — управляется тумблером «Обработка правил»: уведомления из белого и
+     * чёрного списков (см. [NotificationEntity.isWhitelisted]/[NotificationEntity.isBlacklisted])
+     * всегда есть в таблице, но при `false` не попадают в эту выборку (экран «Отладка» использует
+     * [observeAll], который такого условия не знает).
      */
     @Query(
         """
@@ -195,11 +196,11 @@ interface NotificationDao {
         WHERE ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
           AND (:packageName IS NULL OR packageName = :packageName)
           AND (:query IS NULL OR title LIKE '%' || :query || '%' OR text LIKE '%' || :query || '%')
-          AND (:hideWhitelisted = 0 OR isWhitelisted = 0)
+          AND (:showRuleNotifications = 1 OR (isWhitelisted = 0 AND isBlacklisted = 0))
         ORDER BY postedAt DESC
         """,
     )
-    fun pagingSource(packageName: String?, query: String?, hideWhitelisted: Boolean): PagingSource<Int, NotificationEntity>
+    fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity>
 
     /**
      * Постраничный источник для экрана «Избранное» — то же, что [pagingSource], но только

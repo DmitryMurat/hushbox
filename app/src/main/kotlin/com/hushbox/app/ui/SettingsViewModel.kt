@@ -38,12 +38,13 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setShowReadNotifications(enabled)
     }
 
-    /** Переключатель на экране «Настройки» — игнорировать ли уведомления от приложений из
-     * белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]). */
-    val ignoreAllowlistNotifications: StateFlow<Boolean> = processingStateStore.ignoreAllowlistNotifications
+    /** Переключатель «Обработка правил» на экране «Настройки» — показывать ли уведомления из
+     * белого и чёрного списков (см. [com.hushbox.app.data.local.AppRuleEntity]/
+     * [com.hushbox.app.data.local.AppBlacklistRuleEntity]) в «Истории». */
+    val processRuleNotifications: StateFlow<Boolean> = processingStateStore.processRuleNotifications
 
-    fun setIgnoreAllowlistNotifications(enabled: Boolean) {
-        processingStateStore.setIgnoreAllowlistNotifications(enabled)
+    fun setProcessRuleNotifications(enabled: Boolean) {
+        processingStateStore.setProcessRuleNotifications(enabled)
     }
 
     /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */

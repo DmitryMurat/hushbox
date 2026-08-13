@@ -52,8 +52,8 @@
     <string name="settings_show_read_title">Видимость прочитанных</string>
     <string name="settings_show_read_description">Показывать прочитанные уведомления на основном экране приложения</string>
 
-    <string name="settings_allowlist_title">Уведомления из белого списка</string>
-    <string name="settings_allowlist_description">Игнорировать уведомления приложений из белого списка</string>
+    <string name="settings_process_rules_title">Обработка правил</string>
+    <string name="settings_process_rules_description">Показывать уведомления из белого и чёрного списков в истории уведомлений</string>
 
     <string name="settings_retention_title">История уведомлений</string>
     <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>

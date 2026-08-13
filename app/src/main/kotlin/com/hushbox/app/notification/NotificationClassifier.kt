@@ -28,7 +28,7 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * экран «Правила»), проверяется следующим. Только `IMPORTANT`/`LOW` — сюда никогда не передают
  * `CRITICAL` (это ручной пользовательский оверрайд, а не жёсткий продуктовый вроде
  * `hasSensitiveKeyword`/`isCriticalPackage`) и не `null`, если правило вообще не совпало. Разрешение
- * «канал специфичнее, чем весь пакет» и гейтинг `IMPORTANT`-правил тумблером `ignoreAllowlistNotifications`
+ * «канал специфичнее, чем весь пакет» и гейтинг `IMPORTANT`-правил тумблером `processRuleNotifications`
  * (`LOW` никогда не гейтится) происходит до вызова этой функции — см.
  * [com.hushbox.app.data.repository.gateRulePriority] и вызывающий код.
  *
