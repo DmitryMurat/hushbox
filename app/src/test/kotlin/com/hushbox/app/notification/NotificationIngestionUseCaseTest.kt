@@ -200,4 +200,42 @@ class NotificationIngestionUseCaseTest {
         val stored = repository.observeAll().first().single()
         assertFalse(stored.isWhitelisted)
     }
+
+    @Test
+    fun `an IMPORTANT rule marks the stored notification as already read`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = Priority.IMPORTANT,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertTrue(stored.isRead)
+    }
+
+    @Test
+    fun `a LOW rule leaves the stored notification unread`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = Priority.LOW,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertFalse(stored.isRead)
+    }
 }
