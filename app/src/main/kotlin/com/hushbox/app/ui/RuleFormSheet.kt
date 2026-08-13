@@ -21,7 +21,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,43 +30,51 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppRuleEntity
+
+/** «Все каналы» этого пакета — тот же сентинел, что [com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID]
+ * и [com.hushbox.app.data.local.AppBlacklistRuleEntity.ALL_CHANNELS_ID] (форма от конкретной сущности не зависит). */
+private const val ALL_CHANNELS_ID = ""
 
 /**
- * Форма добавления/редактирования правила. `original` — редактируемая запись (`null` при
- * создании нового правила). `initial` задаёт приложение/канал, с которых форма открывается уже
- * заполненной — используется при редактировании (см. [RulePrefill]).
+ * Форма добавления/редактирования правила — общая и для белого, и для чёрного списка (оба
+ * состоят только из пары приложение+канал). `isEditing` — редактируется существующая запись, а не
+ * создаётся новая (влияет только на заголовок). `initial` задаёт приложение/канал, с которых форма
+ * открывается уже заполненной — используется при редактировании (см. [RulePrefill]).
+ * `availableApps`/`channelsFor`/`isDuplicate` приходят от вызывающей стороны (её конкретного
+ * ViewModel — [RulesViewModel] или [BlacklistRulesViewModel]), чтобы сама форма не знала, какой
+ * именно список правил редактируется.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RuleFormSheet(
-    viewModel: RulesViewModel,
-    original: AppRuleEntity?,
+    isEditing: Boolean,
+    availableApps: List<String>,
     initial: RulePrefill?,
+    channelsFor: suspend (packageName: String) -> List<String>,
+    isDuplicate: suspend (packageName: String, channelId: String) -> Boolean,
     onDismiss: () -> Unit,
     onSave: (packageName: String, channelId: String) -> Unit,
 ) {
     // skipPartiallyExpanded — иначе перетаскивание списка приложений/каналов периодически
     // распознаётся как жест изменения размера самой шторки, а не скролл LazyColumn.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val availableApps by viewModel.availableApps.collectAsState()
 
     var selectedPackage by remember { mutableStateOf(initial?.packageName) }
     var selectedChannel by remember { mutableStateOf(initial?.channelId) }
     var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
-    var isDuplicate by remember { mutableStateOf(false) }
+    var isDuplicateState by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedPackage) {
         val packageName = selectedPackage
-        seenChannels = if (packageName != null) viewModel.channelsFor(packageName) else emptyList()
+        seenChannels = if (packageName != null) channelsFor(packageName) else emptyList()
     }
 
     LaunchedEffect(selectedPackage, selectedChannel) {
         val packageName = selectedPackage
         val channelId = selectedChannel
-        isDuplicate = if (packageName != null && channelId != null) {
-            viewModel.isDuplicate(original, packageName, channelId)
+        isDuplicateState = if (packageName != null && channelId != null) {
+            isDuplicate(packageName, channelId)
         } else {
             false
         }
@@ -76,7 +83,7 @@ fun RuleFormSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                text = if (original != null) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
+                text = if (isEditing) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
@@ -123,7 +130,7 @@ fun RuleFormSheet(
                 }
             }
 
-            if (isDuplicate) {
+            if (isDuplicateState) {
                 Text(
                     text = stringResource(R.string.rule_duplicate_error),
                     style = MaterialTheme.typography.bodySmall,
@@ -134,7 +141,7 @@ fun RuleFormSheet(
 
             Button(
                 onClick = { onSave(selectedPackage!!, selectedChannel!!) },
-                enabled = selectedPackage != null && selectedChannel != null && !isDuplicate,
+                enabled = selectedPackage != null && selectedChannel != null && !isDuplicateState,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {
                 Text(stringResource(R.string.action_save))
@@ -161,7 +168,7 @@ private fun ChannelPicker(channels: List<String>, onSelect: (String) -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).padding(vertical = 8.dp)) {
         item(key = "all") {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(AppRuleEntity.ALL_CHANNELS_ID) }.padding(vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onSelect(ALL_CHANNELS_ID) }.padding(vertical = 12.dp),
             ) {
                 Text(stringResource(R.string.all_channels), style = MaterialTheme.typography.bodyLarge)
             }

@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -64,10 +66,13 @@ class RuleFormSheetTest {
     ) {
         composeRule.setContent {
             HushboxTheme {
+                val availableApps by viewModel.availableApps.collectAsState()
                 RuleFormSheet(
-                    viewModel = viewModel,
-                    original = original,
+                    isEditing = original != null,
+                    availableApps = availableApps,
                     initial = initial,
+                    channelsFor = { packageName -> viewModel.channelsFor(packageName) },
+                    isDuplicate = { packageName, channelId -> viewModel.isDuplicate(original, packageName, channelId) },
                     onDismiss = {},
                     onSave = onSave,
                 )

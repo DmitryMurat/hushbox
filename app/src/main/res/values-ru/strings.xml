@@ -10,7 +10,9 @@
 
     <string name="screen_main">Уведомления</string>
     <string name="screen_event_stats">Статистика</string>
-    <string name="screen_app_rules">Белый список</string>
+    <string name="screen_app_rules">Правила</string>
+    <string name="tab_allowlist">Белый список</string>
+    <string name="tab_blocklist">Чёрный список</string>
     <string name="screen_history">История</string>
     <string name="screen_favorites">Избранное</string>
     <string name="screen_settings">Настройки</string>

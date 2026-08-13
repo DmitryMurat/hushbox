@@ -10,7 +10,9 @@
 
     <string name="screen_main">Notifications</string>
     <string name="screen_event_stats">Statistics</string>
-    <string name="screen_app_rules">Allowlist</string>
+    <string name="screen_app_rules">Rules</string>
+    <string name="tab_allowlist">Allowlist</string>
+    <string name="tab_blocklist">Blocklist</string>
     <string name="screen_history">History</string>
     <string name="screen_favorites">Favorites</string>
     <string name="screen_settings">Settings</string>
