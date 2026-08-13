@@ -1,0 +1,62 @@
+package com.hushbox.app.data.repository
+
+import com.hushbox.app.data.local.AppBlacklistRuleDao
+import com.hushbox.app.data.local.AppBlacklistRuleEntity
+import com.hushbox.app.data.local.NotificationDao
+import com.hushbox.app.data.local.NotificationFeatureDao
+import kotlinx.coroutines.flow.Flow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Правила скрытия «пакет(+канал) → всегда скрывать» — см. [AppBlacklistRuleEntity]. */
+interface AppBlacklistRuleRepository {
+    fun observeRules(): Flow<List<AppBlacklistRuleEntity>>
+    suspend fun upsertRule(entity: AppBlacklistRuleEntity)
+    suspend fun deleteRule(packageName: String, channelId: String)
+    suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean)
+
+    /** Есть ли включённое правило чёрного списка для (packageName, channelId) — точным каналом либо «Все каналы». */
+    suspend fun isRuleEnabled(packageName: String?, channelId: String?): Boolean
+
+    /** Существует ли уже правило с точно такой парой (packageName, channelId). */
+    suspend fun ruleExists(packageName: String, channelId: String): Boolean
+
+    /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
+    fun observeDistinctPackagesForRules(): Flow<List<String>>
+
+    /** Уникальные каналы данного пакета, уже встречавшиеся в истории оповещений — источник для выбора канала в форме правила. */
+    suspend fun getChannelsSeenFor(packageName: String): List<String>
+}
+
+@Singleton
+class AppBlacklistRuleRepositoryImpl @Inject constructor(
+    private val appBlacklistRuleDao: AppBlacklistRuleDao,
+    private val notificationDao: NotificationDao,
+    private val notificationFeatureDao: NotificationFeatureDao,
+) : AppBlacklistRuleRepository {
+
+    override fun observeRules(): Flow<List<AppBlacklistRuleEntity>> = appBlacklistRuleDao.observeAll()
+
+    override suspend fun upsertRule(entity: AppBlacklistRuleEntity) = appBlacklistRuleDao.upsert(entity)
+
+    override suspend fun deleteRule(packageName: String, channelId: String) =
+        appBlacklistRuleDao.delete(packageName, channelId)
+
+    override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
+        appBlacklistRuleDao.setEnabled(packageName, channelId, enabled)
+
+    override suspend fun isRuleEnabled(packageName: String?, channelId: String?): Boolean =
+        if (packageName == null) {
+            false
+        } else {
+            appBlacklistRuleDao.isEnabled(packageName, channelId ?: AppBlacklistRuleEntity.ALL_CHANNELS_ID)
+        }
+
+    override suspend fun ruleExists(packageName: String, channelId: String): Boolean =
+        appBlacklistRuleDao.exists(packageName, channelId)
+
+    override fun observeDistinctPackagesForRules(): Flow<List<String>> = notificationDao.observeDistinctPackages()
+
+    override suspend fun getChannelsSeenFor(packageName: String): List<String> =
+        notificationFeatureDao.findDistinctChannelsForPackage(packageName)
+}

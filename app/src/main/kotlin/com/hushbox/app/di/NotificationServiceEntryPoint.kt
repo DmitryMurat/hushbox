@@ -1,5 +1,6 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
@@ -24,6 +25,7 @@ interface NotificationServiceEntryPoint {
     fun notificationRepository(): NotificationRepository
     fun criticalPackageRepository(): CriticalPackageRepository
     fun appRuleRepository(): AppRuleRepository
+    fun appBlacklistRuleRepository(): AppBlacklistRuleRepository
     fun ingestionUseCase(): NotificationIngestionUseCase
 
     @ApplicationScope
