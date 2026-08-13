@@ -32,6 +32,13 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * (`LOW` никогда не гейтится) происходит до вызова этой функции — см.
  * [com.hushbox.app.data.repository.gateRulePriority] и вызывающий код.
  *
+ * `isBlacklisted` — включённое правило чёрного списка по пакету(+каналу), опционально сузенное
+ * текстовым условием (см. `AppBlacklistRuleEntity`, экран «Правила»), проверяется следующим и
+ * форсирует `LOW` — то есть перебивает `hasSensitiveKeyword`/`isCallOrAlarmCategory`/`isCriticalPackage`
+ * (пользователь может осознанно скрыть даже критичный источник, например коды от неиспользуемого
+ * банка), но не `isEmergencyPackage` — экстренные оповещения (WEA/Cell Broadcast) не перебиваются
+ * никаким пользовательским правилом ни при каких условиях.
+ *
  * `hasSensitiveKeyword` / `isCallOrAlarmCategory` / `isCriticalPackage` (см.
  * [com.hushbox.app.data.local.CriticalPackageEntity]) — жёсткие оверрайды в CRITICAL **вне обучаемой
  * модели**: коды подтверждения, звонки/будильники (по `Notification.category`, независимо от пакета)
@@ -65,11 +72,13 @@ object NotificationClassifier {
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
         isEmergencyPackage: Boolean = false,
+        isBlacklisted: Boolean = false,
         pairWeights: ClassifierWeightsPairEntity? = null,
     ): Priority {
         if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
         if (rulePriority != null) return rulePriority
+        if (isBlacklisted) return Priority.LOW
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (features.isCallOrAlarmCategory) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
@@ -175,6 +184,7 @@ object NotificationClassifier {
         rulePriority: Priority?,
         isCriticalPackage: Boolean = false,
         isEmergencyPackage: Boolean = false,
+        isBlacklisted: Boolean = false,
         pairWeights: ClassifierWeightsPairEntity? = null,
     ): PostedNotificationDecision {
         val priority = classify(
@@ -185,6 +195,7 @@ object NotificationClassifier {
             affinity?.dismissals ?: 0.0,
             isCriticalPackage = isCriticalPackage,
             isEmergencyPackage = isEmergencyPackage,
+            isBlacklisted = isBlacklisted,
             pairWeights = pairWeights,
         )
         val score = score(features, weights, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0, pairWeights)

@@ -72,9 +72,11 @@ class NotificationIngestionUseCase @Inject constructor(
             ),
         )
 
-        // Системные (isUnhideable) не классифицируем и не пытаемся скрыть — cancelNotification()
-        // для них молча ничего не делает (см. isUnhideable), поэтому дальше в пайплайн не идём.
-        if (isSystemNotification) return false
+        // Системные не классифицируем моделью — но явное правило чёрного списка (в т.ч. с текстовым
+        // условием) должно суметь скрыть часть системных уведомлений, которые реально можно смахнуть.
+        // Для по-настоящему несмахиваемых (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR) cancelNotification() и
+        // так молча ничего не делает (см. isUnhideable) — отдельно различать эти случаи здесь не нужно.
+        if (isSystemNotification) return isBlacklisted
 
         val appCategory = AppCategoryResolver.resolve(context, packageName)
         val features = NotificationFeatureExtractor.extract(
@@ -106,6 +108,7 @@ class NotificationIngestionUseCase @Inject constructor(
             rawRulePriority,
             isCriticalPackage,
             isEmergencyPackage,
+            isBlacklisted,
             pairWeights,
         )
         repository.updateScore(id, decision.score)
