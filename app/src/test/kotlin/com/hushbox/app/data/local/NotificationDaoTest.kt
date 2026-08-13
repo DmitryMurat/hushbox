@@ -294,9 +294,11 @@ class NotificationDaoTest {
 
     @Test
     fun `pagingSource hides whitelisted and blacklisted rows when showRuleNotifications is false, shows them when true`() = runTest {
-        dao.upsert(sampleNotification(key = "key-plain"))
-        dao.upsert(sampleNotification(key = "key-whitelisted").copy(isWhitelisted = true))
-        dao.upsert(sampleNotification(key = "key-blacklisted").copy(isBlacklisted = true))
+        // Разное title — иначе upsert() схлопнул бы записи в одну по дедупликации содержимого
+        // (см. NotificationDao.upsert/findRecentDuplicateByContent).
+        dao.upsert(sampleNotification(key = "key-plain", title = "Plain"))
+        dao.upsert(sampleNotification(key = "key-whitelisted", title = "Whitelisted").copy(isWhitelisted = true))
+        dao.upsert(sampleNotification(key = "key-blacklisted", title = "Blacklisted").copy(isBlacklisted = true))
 
         val hidden = dao.pagingSource(packageName = null, query = null, showRuleNotifications = false).load(
             androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),

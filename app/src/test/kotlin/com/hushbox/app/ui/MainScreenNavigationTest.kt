@@ -93,14 +93,14 @@ class MainScreenNavigationTest {
         setContent()
 
         composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Notifications"))
-        composeRule.onNodeWithText("Allowlist").assertIsNotDisplayed()
+        composeRule.onNodeWithText("Rules").assertIsNotDisplayed()
     }
 
     @Test
     fun `drawer navigation updates the screen title for every destination`() {
         setContent()
 
-        val destinations = listOf("Allowlist", "History", "Settings", "About", "Debug")
+        val destinations = listOf("Rules", "History", "Settings", "About", "Debug")
         for (menuLabel in destinations) {
             composeRule.onNodeWithContentDescription("Menu").performClick()
             clickDrawerItem(menuLabel)

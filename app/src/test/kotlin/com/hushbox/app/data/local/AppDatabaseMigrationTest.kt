@@ -432,8 +432,8 @@ class AppDatabaseMigrationTest {
         val dbV25 = helper.createDatabase(TEST_DB, 25)
         dbV25.execSQL(
             """
-            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite)
-            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0)
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite, isWhitelisted)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0, 0)
             """.trimIndent(),
         )
         dbV25.close()
