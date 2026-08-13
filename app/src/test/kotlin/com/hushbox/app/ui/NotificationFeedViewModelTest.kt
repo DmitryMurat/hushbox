@@ -474,6 +474,17 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
+    fun `notifications always excludes whitelisted and blacklisted items, regardless of any matching rule`() = runTest(mainDispatcher) {
+        val plainId = repository.upsert(sampleNotification(key = "key-plain", packageName = "com.example.plain"))
+        repository.upsert(sampleNotification(key = "key-whitelisted", packageName = "com.example.white").copy(isWhitelisted = true))
+        repository.upsert(sampleNotification(key = "key-blacklisted", packageName = "com.example.black").copy(isBlacklisted = true))
+
+        val list = viewModel.notifications.firstList { it.isNotEmpty() }
+
+        assertEquals(listOf(plainId), list.map { it.notification.id })
+    }
+
+    @Test
     fun `markRead on a first-read IMPORTANT item applies a weak positive affinity signal`() = runTest(mainDispatcher) {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         repository.saveFeatures(
