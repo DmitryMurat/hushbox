@@ -319,6 +319,28 @@ object Migrations {
         }
     }
 
+    /**
+     * Новая таблица `app_blacklist_rules` — зеркало `app_rules` (см. [MIGRATION_19_20]), но для
+     * скрытия уведомлений вместо принудительного повышения приоритета; плюс колонка `isBlacklisted`
+     * на `notifications` — зеркало `isWhitelisted` из [MIGRATION_23_24].
+     */
+    val MIGRATION_25_26: Migration = object : Migration(25, 26) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS app_blacklist_rules (
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL,
+                    PRIMARY KEY(packageName, channelId)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL("ALTER TABLE notifications ADD COLUMN isBlacklisted INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -342,6 +364,7 @@ object Migrations {
         MIGRATION_22_23,
         MIGRATION_23_24,
         MIGRATION_24_25,
+        MIGRATION_25_26,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

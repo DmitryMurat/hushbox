@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.hushbox.app.data.local.AppAffinityDao
+import com.hushbox.app.data.local.AppBlacklistRuleDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
@@ -81,4 +82,7 @@ object DatabaseModule {
 
     @Provides
     fun provideAppRuleDao(db: AppDatabase): AppRuleDao = db.appRuleDao()
+
+    @Provides
+    fun provideAppBlacklistRuleDao(db: AppDatabase): AppBlacklistRuleDao = db.appBlacklistRuleDao()
 }

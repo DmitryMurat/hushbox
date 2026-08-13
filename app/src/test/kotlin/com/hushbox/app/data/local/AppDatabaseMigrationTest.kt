@@ -427,6 +427,36 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 25 to 26 creates an empty app_blacklist_rules table and adds isBlacklisted defaulting to false`() {
+        val dbV25 = helper.createDatabase(TEST_DB, 25)
+        dbV25.execSQL(
+            """
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV25.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 26, true, *Migrations.ALL)
+
+        val ruleCursor = db.query("SELECT COUNT(*) FROM app_blacklist_rules")
+        ruleCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(0, ruleCursor.getInt(0))
+        } finally {
+            ruleCursor.close()
+        }
+
+        val notificationCursor = db.query("SELECT isBlacklisted FROM notifications WHERE notificationKey = 'key-1'")
+        notificationCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(0, notificationCursor.getInt(0))
+        } finally {
+            notificationCursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
