@@ -212,6 +212,31 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `a low-scored blacklisted notification is not counted by default, matching the tabs`() = runTest {
+        // Зеркало whitelisted-теста выше — чёрный список тоже безусловно скрыт со вкладок
+        // (см. NotificationFeedViewModel.notifications), счётчик сводки должен вести себя так же.
+        val blacklistedLow = insertNotification(key = "blacklisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .copy(isBlacklisted = true)
+
+        notifier.updateNotification(listOf(blacklistedLow))
+
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
+        assertNull(statusNotificationSecondLine())
+    }
+
+    @Test
+    fun `a low-scored blacklisted notification stays uncounted even when the rule-processing toggle is off, matching the tabs`() = runTest {
+        processingStateStore.setProcessRuleNotifications(false)
+        val blacklistedLow = insertNotification(key = "blacklisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .copy(isBlacklisted = true)
+
+        notifier.updateNotification(listOf(blacklistedLow))
+
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
+        assertNull(statusNotificationSecondLine())
+    }
+
+    @Test
     fun `notifications without title or text are excluded, matching the in-app list`() = runTest {
         val blankEntity = sampleNotification(key = "blank").copy(title = null, text = " ")
         val blankId = repository.upsert(blankEntity)
