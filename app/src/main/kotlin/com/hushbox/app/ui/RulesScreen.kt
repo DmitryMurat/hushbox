@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -304,7 +305,10 @@ private fun RuleRow(
             Box(modifier = Modifier.padding(start = 12.dp).size(32.dp)) {
                 AppIconImage(icon = iconBitmap, size = 32.dp)
             }
-            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+            Column(
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(channelLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!item.textPattern.isNullOrBlank()) {

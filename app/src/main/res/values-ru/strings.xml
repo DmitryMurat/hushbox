@@ -140,9 +140,8 @@
     <string name="label_naming">Наименование</string>
     <string name="label_channel">Канал</string>
     <string name="label_text_pattern">Содержит текст (необязательно)</string>
-    <string name="rule_form_text_pattern_hint">например, слово из заголовка или текста</string>
     <string name="rule_form_critical_warning">Это приложение считается критичным (звонки, коды, банк). Это правило всё равно сможет скрыть его уведомления из шторки.</string>
-    <string name="rule_row_text_pattern_prefix">содержит: %1$s</string>
+    <string name="rule_row_text_pattern_prefix">Содержит: %1$s</string>
     <string name="action_change">Изменить</string>
     <string name="action_save">Сохранить</string>
 

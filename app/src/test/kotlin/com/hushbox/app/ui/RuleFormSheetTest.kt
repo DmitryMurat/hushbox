@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -192,7 +193,7 @@ class RuleFormSheetTest {
 
         composeRule.onNodeWithText("com.example.app").performClick()
         composeRule.onNodeWithText("messages").performClick()
-        composeRule.onNodeWithText(string(R.string.rule_form_text_pattern_hint)).performTextInput("код")
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
         waitForSaveEnabled()
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 

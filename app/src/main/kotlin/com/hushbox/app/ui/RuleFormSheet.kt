@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
@@ -37,6 +38,9 @@ import com.hushbox.app.R
 /** «Все каналы» этого пакета — тот же сентинел, что [com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID]
  * и [com.hushbox.app.data.local.AppBlacklistRuleEntity.ALL_CHANNELS_ID] (форма от конкретной сущности не зависит). */
 private const val ALL_CHANNELS_ID = ""
+
+/** Тег для поиска поля текстового условия в UI-тестах (плейсхолдера в поле больше нет). */
+const val TextPatternFieldTestTag = "rule_form_text_pattern_field"
 
 /**
  * Форма добавления/редактирования правила — общая и для белого, и для чёрного списка (оба
@@ -150,9 +154,8 @@ fun RuleFormSheet(
                 OutlinedTextField(
                     value = textPattern,
                     onValueChange = { textPattern = it },
-                    placeholder = { Text(stringResource(R.string.rule_form_text_pattern_hint)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag(TextPatternFieldTestTag),
                 )
             }
 
