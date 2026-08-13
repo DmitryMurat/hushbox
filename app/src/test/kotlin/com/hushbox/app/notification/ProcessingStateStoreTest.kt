@@ -145,6 +145,86 @@ class ProcessingStateStoreTest {
     }
 
     @Test
+    fun `processRuleNotifications defaults to true before anything was ever saved`() {
+        val store = ProcessingStateStore(context)
+
+        assertEquals(true, store.processRuleNotifications.value)
+    }
+
+    @Test
+    fun `setProcessRuleNotifications updates the in-memory flow`() {
+        val store = ProcessingStateStore(context)
+
+        store.setProcessRuleNotifications(false)
+
+        assertEquals(false, store.processRuleNotifications.value)
+    }
+
+    @Test
+    fun `the saved processRuleNotifications value survives recreating the store, simulating a process restart`() {
+        val store = ProcessingStateStore(context)
+        store.setProcessRuleNotifications(false)
+
+        val recreated = ProcessingStateStore(context)
+
+        assertEquals(false, recreated.processRuleNotifications.value)
+    }
+
+    /**
+     * До переименования тумблера в "Обработка правил" ключ назывался `ignore_allowlist_notifications`
+     * с обратной полярностью (true = скрывать/гасить правила). При первом чтении после апгрейда
+     * старое значение должно перенестись инвертированным в новый ключ, чтобы фактическое поведение
+     * для уже сделанного пользователем выбора не изменилось молча (см. ProcessingStateStore.kt).
+     */
+    @Test
+    fun `a legacy ignore_allowlist_notifications=true migrates to processRuleNotifications=false`() {
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit()
+            .putBoolean("ignore_allowlist_notifications", true)
+            .commit()
+
+        val store = ProcessingStateStore(context)
+
+        assertEquals(false, store.processRuleNotifications.value)
+    }
+
+    @Test
+    fun `a legacy ignore_allowlist_notifications=false migrates to processRuleNotifications=true`() {
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit()
+            .putBoolean("ignore_allowlist_notifications", false)
+            .commit()
+
+        val store = ProcessingStateStore(context)
+
+        assertEquals(true, store.processRuleNotifications.value)
+    }
+
+    @Test
+    fun `the migrated value is persisted so a later change to the legacy key has no further effect`() {
+        val prefs = context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("ignore_allowlist_notifications", true).commit()
+        ProcessingStateStore(context) // первое чтение — переносит инвертированное значение (false)
+
+        // Даже если легаси-ключ теперь говорит "false" (что смигрировало бы в true), уже
+        // сохранённый новый ключ не должен пересчитываться заново.
+        prefs.edit().putBoolean("ignore_allowlist_notifications", false).commit()
+        val recreated = ProcessingStateStore(context)
+
+        assertEquals(false, recreated.processRuleNotifications.value)
+    }
+
+    @Test
+    fun `without any legacy value, processRuleNotifications defaults to true`() {
+        val store = ProcessingStateStore(context)
+
+        assertEquals(true, store.processRuleNotifications.value)
+        assertEquals(
+            true,
+            context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
+                .getBoolean("process_rule_notifications", false),
+        )
+    }
+
+    @Test
     fun `resolveEffectiveLanguage returns the explicit choice regardless of system locale`() {
         RuntimeEnvironment.setQualifiers("+de")
 
