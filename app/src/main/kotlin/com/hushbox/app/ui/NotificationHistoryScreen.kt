@@ -79,6 +79,7 @@ fun NotificationHistoryScreen(
                 emptyStateIcon = Icons.Filled.History,
                 modifier = Modifier.weight(1f),
                 listState = listState,
+                showReclassifyAction = false,
                 onCardClick = { viewModel.markRead(it) },
                 onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                 onRevert = { viewModel.revertCorrection(it) },

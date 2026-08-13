@@ -165,6 +165,7 @@ internal fun NotificationCardPagingList(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     favoritesScreen: Boolean = false,
+    showReclassifyAction: Boolean = true,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
@@ -190,6 +191,7 @@ internal fun NotificationCardPagingList(
                     item,
                     modifier = Modifier.animateItem(),
                     favoritesScreen = favoritesScreen,
+                    showReclassifyAction = showReclassifyAction,
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
@@ -302,6 +304,7 @@ internal fun NotificationCard(
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
     favoritesScreen: Boolean = false,
+    showReclassifyAction: Boolean = true,
     onAddToFavoritesClick: () -> Unit = {},
     onRemoveFromFavoritesClick: () -> Unit = {},
     contentIntent: PendingIntent? = null,
@@ -425,10 +428,12 @@ internal fun NotificationCard(
                     if (item.priority != Priority.SYSTEM) {
                         // Экран "Избранное" показывает урезанное меню без реклассификации приоритета
                         // (см. вопрос про область ограничения в описании фичи "Избранное").
+                        // Экран "История" тоже не показывает реклассификацию — там нет вкладок
+                        // приоритета, к которым она привязана (showReclassifyAction = false).
                         // На вкладке "Критичные" пункты "Пометить как важное"/"Пометить как
                         // скрытое" не показываем — критичный приоритет задаётся жёстким
                         // оверрайдом пакета и не подлежит ручной реклассификации.
-                        if (!favoritesScreen && item.priority != Priority.CRITICAL) {
+                        if (!favoritesScreen && showReclassifyAction && item.priority != Priority.CRITICAL) {
                             val isCurrentlyImportant = item.priority == Priority.IMPORTANT
                             val wasManuallyMoved = notification.correctedPriority != null
                             val reclassifyText = when {
