@@ -17,6 +17,10 @@ import com.hushbox.app.notification.Priority
  * `LOW` в этом поле возможен только у правил, заведённых до отключения выбора приоритета — миграция
  * старых записей не делалась, поэтому чтение и [com.hushbox.app.data.repository.gateRulePriority]
  * по-прежнему обрабатывают и его.
+ *
+ * [textPattern] — необязательное доп. условие: правило применяется, только если заголовок или текст
+ * уведомления содержат эту подстроку (регистронезависимо). `null` — прежнее поведение, правило
+ * зависит только от пакета+канала.
  */
 @Entity(tableName = "app_rules", primaryKeys = ["packageName", "channelId"])
 data class AppRuleEntity(
@@ -25,6 +29,7 @@ data class AppRuleEntity(
     val priority: Priority = Priority.IMPORTANT,
     val enabled: Boolean,
     val createdAt: Long,
+    val textPattern: String? = null,
 ) {
     companion object {
         /** «Все каналы» этого пакета. */

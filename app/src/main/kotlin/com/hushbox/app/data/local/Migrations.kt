@@ -341,6 +341,19 @@ object Migrations {
         }
     }
 
+    /**
+     * Опциональное текстовое условие правил (см. `AppRuleEntity.textPattern`,
+     * `AppBlacklistRuleEntity.textPattern`) — правило применяется, только если заголовок/текст
+     * уведомления содержат заданную подстроку. `NULL` по умолчанию — прежнее поведение (правило
+     * зависит только от пакета+канала).
+     */
+    val MIGRATION_26_27: Migration = object : Migration(26, 27) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE app_rules ADD COLUMN textPattern TEXT")
+            db.execSQL("ALTER TABLE app_blacklist_rules ADD COLUMN textPattern TEXT")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -365,6 +378,7 @@ object Migrations {
         MIGRATION_23_24,
         MIGRATION_24_25,
         MIGRATION_25_26,
+        MIGRATION_26_27,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

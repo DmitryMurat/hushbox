@@ -457,6 +457,46 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 26 to 27 adds textPattern defaulting to null on app_rules and app_blacklist_rules without losing data`() {
+        val dbV26 = helper.createDatabase(TEST_DB, 26)
+        dbV26.execSQL(
+            """
+            INSERT INTO app_rules (packageName, channelId, priority, enabled, createdAt)
+            VALUES ('com.example.app', 'messages', 'IMPORTANT', 1, 1000)
+            """.trimIndent(),
+        )
+        dbV26.execSQL(
+            """
+            INSERT INTO app_blacklist_rules (packageName, channelId, enabled, createdAt)
+            VALUES ('com.example.spam', '', 1, 2000)
+            """.trimIndent(),
+        )
+        dbV26.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 27, true, *Migrations.ALL)
+
+        val ruleCursor = db.query(
+            "SELECT textPattern FROM app_rules WHERE packageName = 'com.example.app' AND channelId = 'messages'",
+        )
+        ruleCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertTrue(ruleCursor.isNull(0))
+        } finally {
+            ruleCursor.close()
+        }
+
+        val blacklistCursor = db.query(
+            "SELECT textPattern FROM app_blacklist_rules WHERE packageName = 'com.example.spam' AND channelId = ''",
+        )
+        blacklistCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertTrue(blacklistCursor.isNull(0))
+        } finally {
+            blacklistCursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

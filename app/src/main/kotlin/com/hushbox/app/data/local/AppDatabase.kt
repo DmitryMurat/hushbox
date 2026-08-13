@@ -16,7 +16,7 @@ import androidx.room.TypeConverters
         AppRuleEntity::class,
         AppBlacklistRuleEntity::class,
     ],
-    version = 26,
+    version = 27,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
