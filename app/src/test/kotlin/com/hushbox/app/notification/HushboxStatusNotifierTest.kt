@@ -196,15 +196,18 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `a low-scored whitelisted notification is counted once the allowlist toggle is off, matching the tabs`() = runTest {
+    fun `a low-scored whitelisted notification stays uncounted even when the allowlist toggle is off, matching the tabs`() = runTest {
+        // Начиная с "Скрыть Белый список на главном экране независимо от тумблера" вкладки всегда
+        // прячут whitelisted-уведомления, а тумблер ignoreAllowlistNotifications управляет только
+        // «Историей» — счётчик сводки должен вести себя так же независимо от состояния тумблера.
         processingStateStore.setIgnoreAllowlistNotifications(false)
         val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
             .copy(isWhitelisted = true)
 
         notifier.updateNotification(listOf(whitelistedLow))
 
-        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
+        assertEquals("Сегодня скрыто 0 уведомлений", statusNotificationText())
+        assertNull(statusNotificationSecondLine())
     }
 
     @Test
