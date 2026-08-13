@@ -56,7 +56,7 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    painter = painterResource(R.drawable.ic_about_icon),
                     contentDescription = null,
                     modifier = Modifier.size(96.dp),
                 )
