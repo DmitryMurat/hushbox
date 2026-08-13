@@ -101,6 +101,24 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `process rules toggle is on by default`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_process_rules_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_process_rules_description)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) { processingStateStore.processRuleNotifications.value }
+    }
+
+    @Test
+    fun `toggling process rules off updates the store`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { !processingStateStore.processRuleNotifications.value }
+    }
+
+    @Test
     fun `retention subtitle shows the default retention days`() {
         setContent()
 
