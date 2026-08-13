@@ -1,0 +1,23 @@
+package com.hushbox.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ClassifierWeightsPairDao {
+
+    @Query("SELECT * FROM classifier_weights_pair WHERE packageName = :packageName AND channelId = :channelId")
+    suspend fun get(packageName: String, channelId: String): ClassifierWeightsPairEntity?
+
+    @Query("SELECT * FROM classifier_weights_pair")
+    fun observeAll(): Flow<List<ClassifierWeightsPairEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ClassifierWeightsPairEntity)
+
+    @Query("DELETE FROM classifier_weights_pair")
+    suspend fun deleteAll()
+}

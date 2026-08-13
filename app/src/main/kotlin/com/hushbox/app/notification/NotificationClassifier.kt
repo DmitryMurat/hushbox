@@ -2,6 +2,7 @@ package com.hushbox.app.notification
 
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 
 data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
@@ -64,6 +65,7 @@ object NotificationClassifier {
         correctedPriority: Priority? = null,
         isCriticalPackage: Boolean = false,
         isEmergencyPackage: Boolean = false,
+        pairWeights: ClassifierWeightsPairEntity? = null,
     ): Priority {
         if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
@@ -72,7 +74,7 @@ object NotificationClassifier {
         if (features.isCallOrAlarmCategory) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
-        val score = score(features, weights, opens, dismissals)
+        val score = score(features, weights, opens, dismissals, pairWeights)
         return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
     }
 
@@ -128,18 +130,35 @@ object NotificationClassifier {
      * ровно текущая модель, а по мере накопления реальных событий предсказание всё сильнее
      * определяется тем, что пользователь реально делает с этим приложением+каналом, а не тем, что
      * оно продекларировало о своей важности/категории.
+     *
+     * Сама "модель" здесь тоже блендинг двух весов, если передан [pairWeights]: общей singleton-
+     * модели ([weights]) и персонализированной под конкретную пару пакет+канал
+     * ([ClassifierWeightsPairEntity]). Вес блендинга — `pairWeights.updateCount / N`, где N —
+     * порог "надёжности" пары ([PAIR_CONFIDENCE_UPDATE_COUNT_THRESHOLD]): при `pairWeights == null`
+     * или `updateCount == 0` (связка встретилась впервые) это строго общая модель — новые связки
+     * приложение+канал классифицируются точно так же, как и до появления персонализации, а не
+     * скрываются агрессивнее из-за отсутствия истории. По мере накопления `updateCount`
+     * предсказание всё сильнее опирается на веса, обученные именно на этой связке.
      */
     fun score(
         features: NotificationFeatureEntity,
         weights: ClassifierWeightsEntity,
         opens: Double = 0.0,
         dismissals: Double = 0.0,
+        pairWeights: ClassifierWeightsPairEntity? = null,
     ): Double {
         val vector = NotificationFeatureVector.from(features, opens, dismissals)
         val globalModelScore = OnlineLogisticRegression.predict(vector, weights)
+        val modelScore = if (pairWeights != null && pairWeights.updateCount > 0) {
+            val pairConfidence = (pairWeights.updateCount.toDouble() / PAIR_CONFIDENCE_UPDATE_COUNT_THRESHOLD).coerceIn(0.0, 1.0)
+            val pairModelScore = OnlineLogisticRegression.predict(vector, pairWeights.toWeights())
+            pairModelScore * pairConfidence + globalModelScore * (1 - pairConfidence)
+        } else {
+            globalModelScore
+        }
         val confidence = AffinitySmoothing.confidence(opens, dismissals)
         val posteriorScore = AffinitySmoothing.smoothedScore(opens, dismissals)
-        return posteriorScore * confidence + globalModelScore * (1 - confidence)
+        return posteriorScore * confidence + modelScore * (1 - confidence)
     }
 
     /**
@@ -156,6 +175,7 @@ object NotificationClassifier {
         rulePriority: Priority?,
         isCriticalPackage: Boolean = false,
         isEmergencyPackage: Boolean = false,
+        pairWeights: ClassifierWeightsPairEntity? = null,
     ): PostedNotificationDecision {
         val priority = classify(
             features,
@@ -165,8 +185,13 @@ object NotificationClassifier {
             affinity?.dismissals ?: 0.0,
             isCriticalPackage = isCriticalPackage,
             isEmergencyPackage = isEmergencyPackage,
+            pairWeights = pairWeights,
         )
-        val score = score(features, weights, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0)
+        val score = score(features, weights, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0, pairWeights)
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
     }
+
+    /** Порог `updateCount` парной модели, при котором блендинг в [score] полностью доверяет ей
+     *  (`pairConfidence = 1.0`) — ниже он линейно растёт от 0. См. комментарий к [score]. */
+    private const val PAIR_CONFIDENCE_UPDATE_COUNT_THRESHOLD = 15
 }

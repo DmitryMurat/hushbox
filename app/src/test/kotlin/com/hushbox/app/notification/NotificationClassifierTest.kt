@@ -3,8 +3,10 @@ package com.hushbox.app.notification
 import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class NotificationClassifierTest {
@@ -324,6 +326,107 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `pairWeights null matches pure global model exactly, same as a brand-new app+channel pair`() {
+        // Инвариант из плана расширения на per-(app, channel) веса: новая связка (нет строки в
+        // classifier_weights_pair) не должна классифицироваться строже/иначе, чем сейчас — иначе
+        // пользователь молча перестанет видеть уведомления новых приложений.
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        val vector = NotificationFeatureVector.from(features, opens = 0.0, dismissals = 0.0)
+        val expectedGlobalScore = OnlineLogisticRegression.predict(vector, defaultWeights)
+
+        assertEquals(
+            expectedGlobalScore,
+            NotificationClassifier.score(features, defaultWeights, opens = 0.0, dismissals = 0.0, pairWeights = null),
+            1e-9,
+        )
+    }
+
+    @Test
+    fun `pairWeights with updateCount zero matches pure global model exactly`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        val vector = NotificationFeatureVector.from(features, opens = 0.0, dismissals = 0.0)
+        val expectedGlobalScore = OnlineLogisticRegression.predict(vector, defaultWeights)
+        // Веса пары намеренно сильно отличаются от глобальных — если бы updateCount=0 не давал
+        // строго нулевой confidence, эта строка потянула бы скор в сторону pair-модели.
+        val freshPair = pairWeights(updateCount = 0, wBias = 8.0, wChannelImportance = -8.0)
+
+        assertEquals(
+            expectedGlobalScore,
+            NotificationClassifier.score(features, defaultWeights, opens = 0.0, dismissals = 0.0, pairWeights = freshPair),
+            1e-9,
+        )
+    }
+
+    @Test
+    fun `pairWeights fully trusted once updateCount reaches the confidence threshold`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        val vector = NotificationFeatureVector.from(features, opens = 0.0, dismissals = 0.0)
+        // Веса пары откалиброваны так, чтобы предсказание модели по ним было далеко от глобального.
+        val trustedPair = pairWeights(updateCount = 100, wBias = 8.0, wChannelImportance = -8.0)
+        val expectedPairScore = OnlineLogisticRegression.predict(vector, trustedPair.toWeights())
+        val expectedGlobalScore = OnlineLogisticRegression.predict(vector, defaultWeights)
+
+        val score = NotificationClassifier.score(features, defaultWeights, opens = 0.0, dismissals = 0.0, pairWeights = trustedPair)
+
+        assertEquals(expectedPairScore, score, 1e-9)
+        assertNotEquals(expectedGlobalScore, score, 1e-6)
+    }
+
+    @Test
+    fun `pairWeights below the confidence threshold blend proportionally with the global model`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        val vector = NotificationFeatureVector.from(features, opens = 0.0, dismissals = 0.0)
+        // Порог уверенности пары — 15 (см. PAIR_CONFIDENCE_UPDATE_COUNT_THRESHOLD); при updateCount=3
+        // ожидаемая доля доверия к паре — 3/15 = 0.2.
+        val partialPair = pairWeights(updateCount = 3, wBias = 8.0, wChannelImportance = -8.0)
+        val expectedPairScore = OnlineLogisticRegression.predict(vector, partialPair.toWeights())
+        val expectedGlobalScore = OnlineLogisticRegression.predict(vector, defaultWeights)
+        val expectedBlend = expectedPairScore * 0.2 + expectedGlobalScore * 0.8
+
+        val score = NotificationClassifier.score(features, defaultWeights, opens = 0.0, dismissals = 0.0, pairWeights = partialPair)
+
+        assertEquals(expectedBlend, score, 1e-9)
+    }
+
+    @Test
+    fun `classify (not just score) flips Priority once a trusted pair model disagrees with the global one`() {
+        // score() уже покрыт тестами про блендинг выше — этот тест фиксирует именно проброс
+        // pairWeights через classify()/decidePostedNotification в итоговый Priority, а не только
+        // в число: параметр может потеряться при рефакторинге classify() без падения тестов score().
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val trustedPair = pairWeights(updateCount = 100, wBias = -8.0, wChannelImportance = -8.0)
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, pairWeights = null),
+        )
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(features, defaultWeights, opens = 0.0, pairWeights = trustedPair),
+        )
+    }
+
+    @Test
+    fun `decidePostedNotification threads pairWeights into both the priority and the shouldHide flag`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val trustedPair = pairWeights(updateCount = 100, wBias = -8.0, wChannelImportance = -8.0)
+
+        val withoutPair = NotificationClassifier.decidePostedNotification(features, defaultWeights, affinity = null, rulePriority = null)
+        val withPair = NotificationClassifier.decidePostedNotification(
+            features,
+            defaultWeights,
+            affinity = null,
+            rulePriority = null,
+            pairWeights = trustedPair,
+        )
+
+        assertEquals(Priority.IMPORTANT, withoutPair.priority)
+        assertEquals(false, withoutPair.shouldHide)
+        assertEquals(Priority.LOW, withPair.priority)
+        assertEquals(true, withPair.shouldHide)
+    }
+
+    @Test
     fun `informational order-status notification without a number does not become CRITICAL`() {
         // Регресс на реальный кейс: уведомление OZON "Заказ принят" без номера заказа/трек-номера
         // в тексте не должно триггерить hasSensitiveKeyword и всплывать как CRITICAL — см.
@@ -372,6 +475,23 @@ class NotificationClassifierTest {
         defaultWeights,
         opens = 0.0,
         dismissals = dismissals,
+    )
+
+    private fun pairWeights(
+        updateCount: Int,
+        wBias: Double = defaultWeights.wBias,
+        wChannelImportance: Double = defaultWeights.wChannelImportance,
+        wCategoryPrior: Double = defaultWeights.wCategoryPrior,
+        wAffinity: Double = defaultWeights.wAffinity,
+    ) = ClassifierWeightsPairEntity(
+        packageName = "com.example.app",
+        channelId = "channel-1",
+        wBias = wBias,
+        wChannelImportance = wChannelImportance,
+        wCategoryPrior = wCategoryPrior,
+        wAffinity = wAffinity,
+        updateCount = updateCount,
+        updatedAt = 0L,
     )
 
     private fun feature(

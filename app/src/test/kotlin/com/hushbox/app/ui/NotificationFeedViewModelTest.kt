@@ -81,7 +81,8 @@ class NotificationFeedViewModelTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
-            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
+            database.classifierWeightsPairDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())

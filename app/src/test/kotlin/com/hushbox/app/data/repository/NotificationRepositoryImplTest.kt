@@ -44,7 +44,8 @@ class NotificationRepositoryImplTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
-            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
+            database.classifierWeightsPairDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
     }
 
@@ -431,6 +432,19 @@ class NotificationRepositoryImplTest {
         repository.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
         assertEquals(null, repository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+    }
+
+    @Test
+    fun `clearAllData resets pair weights along with global weights and affinity`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        repository.saveFeatures(sampleFeatures(id, channelId = "channel-1"))
+        repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        assertNotEquals(null, repository.getPairWeights("com.example.app", "channel-1"))
+
+        repository.clearAllData()
+
+        assertEquals(null, repository.getPairWeights("com.example.app", "channel-1"))
+        assertEquals(ClassifierWeightsEntity.DEFAULT, repository.getWeights())
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

@@ -412,6 +412,21 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 24 to 25 creates an empty classifier_weights_pair table`() {
+        helper.createDatabase(TEST_DB, 24).close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 25, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT COUNT(*) FROM classifier_weights_pair")
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

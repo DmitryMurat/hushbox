@@ -1,11 +1,13 @@
 package com.hushbox.app.notification
 
+import android.app.NotificationManager
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
@@ -14,6 +16,7 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,7 +49,11 @@ class NotificationEnricherTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        val classifierFeedback = ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao())
+        val classifierFeedback = ClassifierFeedbackUseCase(
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         enricher = NotificationEnricher(
             repository = NotificationRepositoryImpl(
                 notificationDao = database.notificationDao(),
@@ -54,6 +61,7 @@ class NotificationEnricherTest {
                 notificationFeatureDao = database.notificationFeatureDao(),
                 appAffinityDao = database.appAffinityDao(),
                 classifierWeightsDao = database.classifierWeightsDao(),
+                classifierWeightsPairDao = database.classifierWeightsPairDao(),
                 classifierFeedback = classifierFeedback,
             ),
             criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
@@ -110,6 +118,7 @@ class NotificationEnricherTest {
 
     private fun ctx(
         weights: ClassifierWeightsEntity = ClassifierWeightsEntity.DEFAULT,
+        pairWeightsByKey: Map<Pair<String, String>, ClassifierWeightsPairEntity> = emptyMap(),
         affinityByKey: Map<Pair<String, String>, AppAffinityEntity> = emptyMap(),
         criticalPackages: Set<String> = emptySet(),
         emergencyPackages: Set<String> = emptySet(),
@@ -118,6 +127,7 @@ class NotificationEnricherTest {
         channelRulePriority: Map<Pair<String, String>, Priority> = emptyMap(),
     ) = EnrichmentContext(
         weights = weights,
+        pairWeightsByKey = pairWeightsByKey,
         affinityByKey = affinityByKey,
         criticalPackages = criticalPackages,
         emergencyPackages = emergencyPackages,
@@ -323,5 +333,33 @@ class NotificationEnricherTest {
         val result = enricher.toListItem(entity, ctx(), featureEntity)
 
         assertNotNull(result.currentScore)
+    }
+
+    @Test
+    fun `currentScore uses the pair weights from ctx pairWeightsByKey when the key matches, not just the global model`() {
+        // Регресс на прокидывание весов пары через EnrichmentContext (см. NotificationEnricher.toListItem):
+        // если lookup по ключу packageName+channelId сломан (например, перепутан порядок или не читается
+        // ctx.pairWeightsByKey вовсе), currentScore тихо откатится к чистой глобальной модели.
+        val entity = notification(packageName = "com.example.app", score = 0.9)
+        val featureEntity = features(channelId = "channel-1", channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+        val trustedPair = ClassifierWeightsPairEntity(
+            packageName = "com.example.app",
+            channelId = "channel-1",
+            wBias = 8.0,
+            wChannelImportance = -8.0,
+            wCategoryPrior = ClassifierWeightsEntity.DEFAULT.wCategoryPrior,
+            wAffinity = ClassifierWeightsEntity.DEFAULT.wAffinity,
+            updateCount = 100,
+            updatedAt = 0L,
+        )
+
+        val globalOnly = enricher.toListItem(entity, ctx(), featureEntity).currentScore!!
+        val withPair = enricher.toListItem(
+            entity,
+            ctx(pairWeightsByKey = mapOf(("com.example.app" to "channel-1") to trustedPair)),
+            featureEntity,
+        ).currentScore!!
+
+        assertNotEquals(globalOnly, withPair, 1e-6)
     }
 }

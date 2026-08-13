@@ -293,6 +293,32 @@ object Migrations {
         }
     }
 
+    /**
+     * Новая таблица `classifier_weights_pair` — веса онлайн-классификатора, персонализированные
+     * под пару пакет+канал (см. [ClassifierWeightsPairEntity]), в дополнение к общей singleton-
+     * модели `classifier_weights`. Строки создаются лениво при первом обучении конкретной пары,
+     * поэтому миграция только создаёт пустую таблицу.
+     */
+    val MIGRATION_24_25: Migration = object : Migration(24, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `classifier_weights_pair` (
+                    `packageName` TEXT NOT NULL,
+                    `channelId` TEXT NOT NULL,
+                    `wBias` REAL NOT NULL,
+                    `wChannelImportance` REAL NOT NULL,
+                    `wCategoryPrior` REAL NOT NULL,
+                    `wAffinity` REAL NOT NULL,
+                    `updateCount` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`packageName`, `channelId`)
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -315,6 +341,7 @@ object Migrations {
         MIGRATION_21_22,
         MIGRATION_22_23,
         MIGRATION_23_24,
+        MIGRATION_24_25,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5

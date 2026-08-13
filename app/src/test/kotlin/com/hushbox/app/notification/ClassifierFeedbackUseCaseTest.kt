@@ -35,7 +35,7 @@ class ClassifierFeedbackUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        useCase = ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao())
+        useCase = ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
     }
 
     @After
@@ -137,6 +137,131 @@ class ClassifierFeedbackUseCaseTest {
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `first apply for a new pair seeds it from the current global weights, not DEFAULT`() = runTest {
+        // Общая модель уже отклонилась от DEFAULT (например, из-за коррекций других приложений) —
+        // новая пара должна унаследовать это состояние, а не начинать с нуля.
+        val driftedGlobal = ClassifierWeightsEntity.DEFAULT.copy(wBias = -4.0, updatedAt = 500)
+        database.classifierWeightsDao().upsert(driftedGlobal)
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = "channel-1",
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+
+        val pair = database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!
+        // wBias после одного SGD-шага сдвигается от wBias сидированной строки (driftedGlobal.wBias),
+        // а не от ClassifierWeightsEntity.DEFAULT.wBias — проверяем это косвенно: итоговый wBias
+        // заметно ближе к driftedGlobal.wBias + шаг, чем к DEFAULT.wBias + тот же шаг.
+        // apply() инкрементирует affinity ДО чтения вектора, поэтому к моменту SGD-шага opens уже 1.0.
+        val vector = NotificationFeatureVector.from(features, opens = 1.0, dismissals = 0.0)
+        val seededFromDefault = OnlineLogisticRegression.update(
+            vector,
+            ClassifierWeightsEntity.DEFAULT,
+            label = 1,
+            timestamp = 1_000,
+        )
+        val seededFromDrifted = OnlineLogisticRegression.update(
+            vector,
+            driftedGlobal,
+            label = 1,
+            timestamp = 1_000,
+        )
+        assertEquals(seededFromDrifted.wBias, pair.wBias, 0.0001)
+        assertNotEquals(seededFromDefault.wBias, pair.wBias, 0.0001)
+    }
+
+    @Test
+    fun `updateCount increments on apply and does not go below zero on revert`() = runTest {
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = "channel-1",
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        assertEquals(1, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 2_000)
+        assertEquals(2, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 3_000, revert = true)
+        assertEquals(1, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 4_000, revert = true)
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 5_000, revert = true)
+        assertEquals(0, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
+    }
+
+    @Test
+    fun `apply moves both the global and the pair weights, pair with the full multiplier and global with a fraction`() = runTest {
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = "channel-1",
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+        val globalBefore = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+
+        val globalAfter = database.classifierWeightsDao().get()!!
+        val pairAfter = database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!
+        val globalDelta = globalAfter.wBias - globalBefore.wBias
+        val pairDelta = pairAfter.wBias - globalBefore.wBias
+
+        // Пара обучается с полным шагом, общая модель — заметно медленнее (GLOBAL_UPDATE_FRACTION < 1).
+        assertNotEquals(0.0, pairDelta, 0.0001)
+        assertNotEquals(0.0, globalDelta, 0.0001)
+        org.junit.Assert.assertTrue(kotlin.math.abs(globalDelta) < kotlin.math.abs(pairDelta))
+    }
+
+    @Test
+    fun `updateWeights false does not touch the pair weights either`() = runTest {
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = "channel-1",
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
+
+        assertEquals(null, database.classifierWeightsPairDao().get("com.example.app", "channel-1"))
+    }
+
+    @Test
+    fun `revert on a pair that was never trained seeds it from global and clamps updateCount at zero`() = runTest {
+        // В обычном пайплайне revert всегда следует за предшествующей коррекцией той же пары
+        // (см. NotificationRepositoryImpl.revertCorrection), но метод сам по себе не должен падать
+        // или уходить в отрицательный updateCount, если его вызвать в изоляции на "чистой" паре.
+        val features = NotificationFeatureEntity(
+            notificationId = 1,
+            appCategory = null,
+            channelId = "channel-1",
+            channelImportance = null,
+            hasSensitiveKeyword = false,
+            hourOfDay = 10,
+        )
+
+        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 1_000, revert = true)
+
+        val pair = database.classifierWeightsPairDao().get("com.example.app", "channel-1")
+        assertEquals(0, pair?.updateCount)
     }
 
     @Test

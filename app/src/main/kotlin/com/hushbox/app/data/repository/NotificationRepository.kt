@@ -5,6 +5,8 @@ import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairDao
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.LastReasonRow
@@ -55,6 +57,13 @@ interface NotificationRepository {
     fun observeAffinities(): Flow<List<AppAffinityEntity>>
     suspend fun getWeights(): ClassifierWeightsEntity
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
+
+    /** Персонализированные веса конкретной пары пакет+канал (см. [ClassifierWeightsPairEntity]) —
+     *  `null`, если пара ещё не участвовала в обучении (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]). */
+    suspend fun getPairWeights(packageName: String, channelId: String): ClassifierWeightsPairEntity?
+
+    /** Все пары сразу — для обогащения списка уведомлений, по аналогии с [observeAffinities]. */
+    fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>>
     suspend fun markRead(notificationId: Long)
     suspend fun markRead(notificationIds: List<Long>)
 
@@ -121,6 +130,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationFeatureDao: NotificationFeatureDao,
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
+    private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val classifierFeedback: ClassifierFeedbackUseCase,
 ) : NotificationRepository {
 
@@ -193,6 +203,11 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun getWeights(): ClassifierWeightsEntity = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
 
     override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
+
+    override suspend fun getPairWeights(packageName: String, channelId: String): ClassifierWeightsPairEntity? =
+        classifierWeightsPairDao.get(packageName, channelId)
+
+    override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)
@@ -272,6 +287,7 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationEventDao.deleteAll()
         appAffinityDao.deleteAll()
         classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
+        classifierWeightsPairDao.deleteAll()
     }
 
     override suspend fun pruneOlderThan(thresholdMillis: Long): Int = notificationDao.deleteOlderThan(thresholdMillis)

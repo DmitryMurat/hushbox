@@ -57,7 +57,8 @@ class SettingsViewModelTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
-            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
+            database.classifierWeightsPairDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
         val appRuleRepository: AppRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository: CriticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())

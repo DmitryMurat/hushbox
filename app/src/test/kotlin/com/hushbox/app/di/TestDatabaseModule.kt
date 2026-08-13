@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
+import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.CriticalPackageDao
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
@@ -45,6 +46,9 @@ object TestDatabaseModule {
 
     @Provides
     fun provideClassifierWeightsDao(db: AppDatabase): ClassifierWeightsDao = db.classifierWeightsDao()
+
+    @Provides
+    fun provideClassifierWeightsPairDao(db: AppDatabase): ClassifierWeightsPairDao = db.classifierWeightsPairDao()
 
     @Provides
     fun provideCriticalPackageDao(db: AppDatabase): CriticalPackageDao = db.criticalPackageDao()

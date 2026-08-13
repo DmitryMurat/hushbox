@@ -93,8 +93,10 @@ class NotificationIngestionUseCase @Inject constructor(
         // общих вкладках (см. NotificationEntity.isWhitelisted и NotificationDao.pagingSource), а не
         // их классификацией — совпадение с IMPORTANT-правилом форсирует приоритет независимо от того,
         // показывается ли уведомление в общих вкладках или только на экране «Отладка».
+        val resolvedChannelId = channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val weights = repository.getWeights()
-        val affinity = repository.getAffinity(packageName, channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        val pairWeights = repository.getPairWeights(packageName, resolvedChannelId)
+        val affinity = repository.getAffinity(packageName, resolvedChannelId)
         val decision = NotificationClassifier.decidePostedNotification(
             features,
             weights,
@@ -102,6 +104,7 @@ class NotificationIngestionUseCase @Inject constructor(
             rawRulePriority,
             isCriticalPackage,
             isEmergencyPackage,
+            pairWeights,
         )
         repository.updateScore(id, decision.score)
         return decision.shouldHide

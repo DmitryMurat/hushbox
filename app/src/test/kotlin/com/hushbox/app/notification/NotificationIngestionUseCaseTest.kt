@@ -4,6 +4,8 @@ import android.app.NotificationManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
@@ -46,7 +48,8 @@ class NotificationIngestionUseCaseTest {
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
-            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao()),
+            database.classifierWeightsPairDao(),
+            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
         useCase = NotificationIngestionUseCase(repository, ApplicationProvider.getApplicationContext())
     }
@@ -117,6 +120,43 @@ class NotificationIngestionUseCaseTest {
         assertTrue(shouldHide)
         val stored = repository.observeAll().first().single()
         assertEquals(false, repository.getFeatures(stored.id) == null)
+    }
+
+    @Test
+    fun `a trusted pair weights row for packageName+channelId overrides the global model's verdict`() = runTest {
+        // Регресс на прокидывание весов пары в ingest() (см. NotificationIngestionUseCase.ingest ->
+        // repository.getPairWeights -> NotificationClassifier.decidePostedNotification): без этого
+        // ingest() всегда классифицировал бы по чистой глобальной модели, даже если для этой связки
+        // уже накоплена персонализация.
+        database.classifierWeightsPairDao().upsert(
+            ClassifierWeightsPairEntity(
+                packageName = "com.example.app",
+                channelId = "messages",
+                wBias = -8.0,
+                wChannelImportance = -8.0,
+                wCategoryPrior = ClassifierWeightsEntity.DEFAULT.wCategoryPrior,
+                wAffinity = ClassifierWeightsEntity.DEFAULT.wAffinity,
+                updateCount = 100,
+                updatedAt = 0L,
+            ),
+        )
+
+        // channelImportance = HIGH классифицировался бы IMPORTANT (shouldHide = false) по чистой
+        // глобальной модели — см. `saves the notification and a POSTED event` с тем же importance.
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertTrue(shouldHide)
     }
 
     @Test

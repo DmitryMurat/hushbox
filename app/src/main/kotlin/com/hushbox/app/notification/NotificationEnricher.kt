@@ -4,6 +4,9 @@ import android.content.Context
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.CriticalPackageEntity
+import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
@@ -23,6 +26,9 @@ import javax.inject.Singleton
  * списка, так и для постраничной истории (см. [NotificationEnricher]). */
 data class EnrichmentContext(
     val weights: ClassifierWeightsEntity,
+    /** Персонализированные веса по паре пакет+канал (см. [ClassifierWeightsPairEntity]) — блендятся
+     *  с [weights] в [NotificationClassifier.score] по мере накопления `updateCount` для пары. */
+    val pairWeightsByKey: Map<Pair<String, String>, ClassifierWeightsPairEntity>,
     val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
     val criticalPackages: Set<String>,
     /** Cell Broadcast/WEA-приёмники ([CriticalAppType.EMERGENCY]) — отдельно от [criticalPackages],
@@ -54,11 +60,28 @@ class NotificationEnricher @Inject constructor(
      * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel. */
     val enrichmentContext: Flow<EnrichmentContext> = combine(
         repository.observeAffinities(),
+        repository.observePairWeights(),
         repository.observeLastReasons(),
         criticalPackageRepository.observeCriticalPackages(),
         appRuleRepository.observeRules(),
         processingStateStore.ignoreAllowlistNotifications,
-    ) { affinities, lastReasons, criticalPackages, rules, ignoreAllowlistNotifications ->
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val affinities = values[0] as List<AppAffinityEntity>
+
+        @Suppress("UNCHECKED_CAST")
+        val pairWeights = values[1] as List<ClassifierWeightsPairEntity>
+
+        @Suppress("UNCHECKED_CAST")
+        val lastReasons = values[2] as List<LastReasonRow>
+
+        @Suppress("UNCHECKED_CAST")
+        val criticalPackages = values[3] as List<CriticalPackageEntity>
+
+        @Suppress("UNCHECKED_CAST")
+        val rules = values[4] as List<AppRuleEntity>
+        val ignoreAllowlistNotifications = values[5] as Boolean
+
         // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
         // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
         // отбрасывается целиком, как будто его не было.
@@ -67,6 +90,7 @@ class NotificationEnricher @Inject constructor(
             .mapNotNull { rule -> gateRulePriority(rule.priority, ignoreAllowlistNotifications)?.let { rule to it } }
         EnrichmentContext(
             weights = repository.getWeights(),
+            pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
             emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
@@ -144,7 +168,8 @@ class NotificationEnricher @Inject constructor(
         // Только для экрана отладки: во что превратился бы скор этого же уведомления по текущим
         // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,
         // см. комментарий про NotificationClassifier.classifyFromScore.
-        val currentScore = NotificationClassifier.score(features, weights, opens, dismissals)
+        val pairWeights = ctx.pairWeightsByKey[packageName to channelId]
+        val currentScore = NotificationClassifier.score(features, weights, opens, dismissals, pairWeights)
         val affinityConfidence = AffinitySmoothing.confidence(opens, dismissals)
         val originalReasons = if (isEmergencyPackage) {
             listOf("экстренное оповещение (WEA/Cell Broadcast)")
