@@ -145,6 +145,54 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `a blacklisted rule hides the notification even over a critical package, sensitive keyword or call-alarm category`() {
+        val features = feature(hasSensitiveKeyword = true)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                isCriticalPackage = true,
+                isBlacklisted = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `a blacklisted rule does not hide an emergency package notification`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                isEmergencyPackage = true,
+                isBlacklisted = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `an allowlist rule still wins over a blacklist match`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                rulePriority = Priority.IMPORTANT,
+                isBlacklisted = true,
+            ),
+        )
+    }
+
+    @Test
     fun `emergency package wins over corrected priority, rule priority, and everything else`() {
         val features = feature(
             appCategory = ApplicationInfo.CATEGORY_GAME,
@@ -424,6 +472,22 @@ class NotificationClassifierTest {
         assertEquals(false, withoutPair.shouldHide)
         assertEquals(Priority.LOW, withPair.priority)
         assertEquals(true, withPair.shouldHide)
+    }
+
+    @Test
+    fun `decidePostedNotification hides a blacklisted notification that would otherwise stay IMPORTANT`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+
+        val decision = NotificationClassifier.decidePostedNotification(
+            features,
+            defaultWeights,
+            affinity = null,
+            rulePriority = null,
+            isBlacklisted = true,
+        )
+
+        assertEquals(Priority.LOW, decision.priority)
+        assertEquals(true, decision.shouldHide)
     }
 
     @Test

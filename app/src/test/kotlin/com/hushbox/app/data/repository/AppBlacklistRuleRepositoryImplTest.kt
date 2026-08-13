@@ -80,6 +80,16 @@ class AppBlacklistRuleRepositoryImplTest {
     }
 
     @Test
+    fun `a rule with a textPattern only applies when the title or text contains it, case-insensitively`() = runTest {
+        repository.upsertRule(
+            AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000, textPattern = "промо"),
+        )
+
+        assertFalse(repository.isRuleEnabled("com.example.app", "messages", title = "Доставка", text = "Ваш заказ в пути"))
+        assertTrue(repository.isRuleEnabled("com.example.app", "messages", title = "ПРОМОкод недели", text = null))
+    }
+
+    @Test
     fun `deleteRule removes it from observeRules`() = runTest {
         repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
 

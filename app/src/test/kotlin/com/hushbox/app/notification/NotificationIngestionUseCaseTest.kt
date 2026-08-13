@@ -103,6 +103,28 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
+    fun `a blacklisted system notification is still hidden from the shade`() = runTest {
+        // Дискардируемое системное уведомление (например "Нет интернета"), под которое явно
+        // заведено правило чёрного списка — должно скрываться, несмотря на то, что системные
+        // не проходят через ML-классификатор (см. NotificationIngestionUseCase.ingest).
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "android",
+            channelId = "network_status",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = true,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isBlacklisted = true,
+        )
+
+        assertTrue(shouldHide)
+    }
+
+    @Test
     fun `a low-importance channel is classified LOW and reported as shouldHide`() = runTest {
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",

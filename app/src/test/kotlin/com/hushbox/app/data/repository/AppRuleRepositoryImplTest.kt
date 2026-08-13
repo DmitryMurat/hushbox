@@ -66,6 +66,33 @@ class AppRuleRepositoryImplTest {
     }
 
     @Test
+    fun `a rule with a textPattern only applies when the title or text contains it, case-insensitively`() = runTest {
+        repository.upsertRule(
+            AppRuleEntity("com.example.app", "messages", Priority.IMPORTANT, enabled = true, createdAt = 1_000, textPattern = "КОД"),
+        )
+
+        assertNull(repository.findEnabledRulePriority("com.example.app", "messages", title = "Заказ", text = "Собираем"))
+        assertEquals(
+            Priority.IMPORTANT,
+            repository.findEnabledRulePriority("com.example.app", "messages", title = "Ваш код подтверждения", text = null),
+        )
+        assertEquals(
+            Priority.IMPORTANT,
+            repository.findEnabledRulePriority("com.example.app", "messages", title = null, text = "код: 1234"),
+        )
+    }
+
+    @Test
+    fun `a rule without a textPattern applies regardless of title and text`() = runTest {
+        repository.upsertRule(AppRuleEntity("com.example.app", "messages", Priority.IMPORTANT, enabled = true, createdAt = 1_000))
+
+        assertEquals(
+            Priority.IMPORTANT,
+            repository.findEnabledRulePriority("com.example.app", "messages", title = "anything", text = "at all"),
+        )
+    }
+
+    @Test
     fun `deleteRule removes it from observeRules`() = runTest {
         repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
 
