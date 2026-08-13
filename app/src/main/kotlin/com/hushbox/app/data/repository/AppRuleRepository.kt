@@ -33,9 +33,11 @@ interface AppRuleRepository {
     /**
      * Приоритет включённого правила для (packageName, channelId) — точным каналом либо «Все
      * каналы» — БЕЗ учёта тумблера `processRuleNotifications` (см. [gateRulePriority] для
-     * гейтящей версии). `null`, если подходящего правила нет.
+     * гейтящей версии). Если у подходящего правила задан [AppRuleEntity.textPattern], оно
+     * применяется, только когда [title]/[text] содержат эту подстроку (см. [matchesTextPattern]) —
+     * иначе как будто правила нет вовсе. `null`, если подходящего правила нет.
      */
-    suspend fun findEnabledRulePriority(packageName: String?, channelId: String?): Priority?
+    suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Priority?
 
     /** Существует ли уже правило с точно такой парой (packageName, channelId). */
     suspend fun ruleExists(packageName: String, channelId: String): Boolean
@@ -63,8 +65,11 @@ class AppRuleRepositoryImpl @Inject constructor(
     override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
         appRuleDao.setEnabled(packageName, channelId, enabled)
 
-    override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?): Priority? =
-        if (packageName == null) null else appRuleDao.findEnabledPriority(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+    override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String?, text: String?): Priority? {
+        if (packageName == null) return null
+        val candidates = appRuleDao.findEnabledCandidates(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+        return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }?.priority
+    }
 
     override suspend fun ruleExists(packageName: String, channelId: String): Boolean =
         appRuleDao.exists(packageName, channelId)

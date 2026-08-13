@@ -15,8 +15,12 @@ interface AppBlacklistRuleRepository {
     suspend fun deleteRule(packageName: String, channelId: String)
     suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean)
 
-    /** Есть ли включённое правило чёрного списка для (packageName, channelId) — точным каналом либо «Все каналы». */
-    suspend fun isRuleEnabled(packageName: String?, channelId: String?): Boolean
+    /**
+     * Есть ли включённое правило чёрного списка для (packageName, channelId) — точным каналом либо
+     * «Все каналы». Если у подходящего правила задан [AppBlacklistRuleEntity.textPattern], оно
+     * применяется, только когда [title]/[text] содержат эту подстроку (см. [matchesTextPattern]).
+     */
+    suspend fun isRuleEnabled(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Boolean
 
     /** Существует ли уже правило с точно такой парой (packageName, channelId). */
     suspend fun ruleExists(packageName: String, channelId: String): Boolean
@@ -45,12 +49,11 @@ class AppBlacklistRuleRepositoryImpl @Inject constructor(
     override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
         appBlacklistRuleDao.setEnabled(packageName, channelId, enabled)
 
-    override suspend fun isRuleEnabled(packageName: String?, channelId: String?): Boolean =
-        if (packageName == null) {
-            false
-        } else {
-            appBlacklistRuleDao.isEnabled(packageName, channelId ?: AppBlacklistRuleEntity.ALL_CHANNELS_ID)
-        }
+    override suspend fun isRuleEnabled(packageName: String?, channelId: String?, title: String?, text: String?): Boolean {
+        if (packageName == null) return false
+        val candidates = appBlacklistRuleDao.findEnabledCandidates(packageName, channelId ?: AppBlacklistRuleEntity.ALL_CHANNELS_ID)
+        return candidates.any { matchesTextPattern(it.textPattern, title, text) }
+    }
 
     override suspend fun ruleExists(packageName: String, channelId: String): Boolean =
         appBlacklistRuleDao.exists(packageName, channelId)

@@ -159,7 +159,12 @@ class HushboxStatusNotifier @Inject constructor(
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
-            val rawRulePriority = appRuleRepository.findEnabledRulePriority(notification.packageName, features?.channelId)
+            val rawRulePriority = appRuleRepository.findEnabledRulePriority(
+                notification.packageName,
+                features?.channelId,
+                notification.title,
+                notification.text,
+            )
             val rulePriority = gateRulePriority(rawRulePriority, processRuleNotifications)
             val priority = if (features == null) {
                 notification.correctedPriority ?: rulePriority ?: Priority.IMPORTANT

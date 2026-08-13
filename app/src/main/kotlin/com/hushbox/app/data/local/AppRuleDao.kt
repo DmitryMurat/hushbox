@@ -14,20 +14,21 @@ interface AppRuleDao {
     fun observeAll(): Flow<List<AppRuleEntity>>
 
     /**
-     * Приоритет включённого правила для пары пакет+канал — `channelId = ''`, сентинел «Все каналы»
+     * Включённые правила-кандидаты для пары пакет+канал — `channelId = ''`, сентинел «Все каналы»
      * (см. [AppRuleEntity.ALL_CHANNELS_ID]), тоже подходит, но конкретный канал приоритетнее: `ORDER BY`
-     * сортирует точное совпадение канала первым, `LIMIT 1` берёт его, если оно есть, иначе — «Все каналы».
-     * `null`, если подходящего включённого правила нет вовсе.
+     * сортирует точное совпадение канала первым. Не более двух строк (по одной на канал), т.к.
+     * (packageName, channelId) — первичный ключ. Финальный выбор (учёт [AppRuleEntity.textPattern])
+     * делает [com.hushbox.app.data.repository.AppRuleRepositoryImpl] — сравнение подстроки с
+     * заголовком/текстом уведомления не выразить чисто в SQL (регистронезависимость для кириллицы).
      */
     @Query(
         """
-        SELECT priority FROM app_rules
+        SELECT * FROM app_rules
         WHERE packageName = :packageName AND enabled = 1 AND (channelId = :channelId OR channelId = '')
         ORDER BY (channelId = :channelId) DESC
-        LIMIT 1
         """,
     )
-    suspend fun findEnabledPriority(packageName: String, channelId: String): Priority?
+    suspend fun findEnabledCandidates(packageName: String, channelId: String): List<AppRuleEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM app_rules WHERE packageName = :packageName AND channelId = :channelId)")
     suspend fun exists(packageName: String, channelId: String): Boolean

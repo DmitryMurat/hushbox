@@ -13,18 +13,20 @@ interface AppBlacklistRuleDao {
     fun observeAll(): Flow<List<AppBlacklistRuleEntity>>
 
     /**
-     * Есть ли включённое правило чёрного списка для пары пакет+канал — `channelId = ''`, сентинел
-     * «Все каналы» (см. [AppBlacklistRuleEntity.ALL_CHANNELS_ID]), тоже подходит.
+     * Включённые правила-кандидаты для пары пакет+канал — `channelId = ''`, сентинел «Все каналы»
+     * (см. [AppBlacklistRuleEntity.ALL_CHANNELS_ID]), тоже подходит, конкретный канал приоритетнее.
+     * Финальный выбор (учёт [AppBlacklistRuleEntity.textPattern]) делает
+     * [com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl] — см. комментарий к
+     * [AppRuleDao.findEnabledCandidates].
      */
     @Query(
         """
-        SELECT EXISTS(
-            SELECT 1 FROM app_blacklist_rules
-            WHERE packageName = :packageName AND enabled = 1 AND (channelId = :channelId OR channelId = '')
-        )
+        SELECT * FROM app_blacklist_rules
+        WHERE packageName = :packageName AND enabled = 1 AND (channelId = :channelId OR channelId = '')
+        ORDER BY (channelId = :channelId) DESC
         """,
     )
-    suspend fun isEnabled(packageName: String, channelId: String): Boolean
+    suspend fun findEnabledCandidates(packageName: String, channelId: String): List<AppBlacklistRuleEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM app_blacklist_rules WHERE packageName = :packageName AND channelId = :channelId)")
     suspend fun exists(packageName: String, channelId: String): Boolean

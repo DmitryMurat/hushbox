@@ -121,8 +121,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
             val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage, isSystemPackage)
 
-            val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
-            val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(sbn.packageName, channelId)
+            val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId, title, text)
+            val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(sbn.packageName, channelId, title, text)
 
             val shouldHide = ingestionUseCase.ingest(
                 notificationKey = sbn.key,
