@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -43,7 +44,7 @@ class BlacklistRulesViewModelTest {
             database.notificationDao(),
             database.notificationFeatureDao(),
         )
-        viewModel = BlacklistRulesViewModel(repository)
+        viewModel = BlacklistRulesViewModel(repository, CriticalPackageRepositoryImpl(database.criticalPackageDao()))
     }
 
     @After

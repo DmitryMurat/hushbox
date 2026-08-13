@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BlacklistRulesViewModel @Inject constructor(
     private val repository: AppBlacklistRuleRepository,
+    private val criticalPackageRepository: CriticalPackageRepository,
 ) : ViewModel() {
 
     val rules: StateFlow<LoadState<List<AppBlacklistRuleEntity>>> = repository.observeRules()
@@ -24,6 +26,9 @@ class BlacklistRulesViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     suspend fun channelsFor(packageName: String): List<String> = repository.getChannelsSeenFor(packageName)
+
+    /** Показать в форме предупреждение, что правило сможет скрыть уведомления критичного источника (см. [RuleFormSheet]). */
+    suspend fun isCriticalPackage(packageName: String): Boolean = criticalPackageRepository.isCriticalPackage(packageName)
 
     /** Есть ли уже правило с такой парой приложение+канал, отличное от редактируемого (`original`). */
     suspend fun isDuplicate(original: AppBlacklistRuleEntity?, packageName: String, channelId: String): Boolean {
@@ -36,7 +41,7 @@ class BlacklistRulesViewModel @Inject constructor(
      * `null` при создании нового. Если пользователь в форме сменил приложение/канал, старая запись
      * удаляется отдельно — составной ключ (packageName, channelId) не позволяет "переехать" upsert'ом.
      */
-    fun save(original: AppBlacklistRuleEntity?, packageName: String, channelId: String) {
+    fun save(original: AppBlacklistRuleEntity?, packageName: String, channelId: String, textPattern: String? = null) {
         viewModelScope.launch {
             if (original != null && (original.packageName != packageName || original.channelId != channelId)) {
                 repository.deleteRule(original.packageName, original.channelId)
@@ -47,6 +52,7 @@ class BlacklistRulesViewModel @Inject constructor(
                     channelId = channelId,
                     enabled = original?.enabled ?: true,
                     createdAt = original?.createdAt ?: System.currentTimeMillis(),
+                    textPattern = textPattern,
                 ),
             )
         }

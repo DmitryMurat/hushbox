@@ -62,7 +62,7 @@ class RuleFormSheetTest {
     private fun setContent(
         original: AppRuleEntity? = null,
         initial: RulePrefill? = null,
-        onSave: (String, String) -> Unit = { _, _ -> },
+        onSave: (String, String, String?) -> Unit = { _, _, _ -> },
     ) {
         composeRule.setContent {
             HushboxTheme {
@@ -136,7 +136,7 @@ class RuleFormSheetTest {
         seedNotificationWithChannel("com.example.app", "messages")
         var saved: Pair<String, String>? = null
 
-        setContent(onSave = { packageName, channelId -> saved = packageName to channelId })
+        setContent(onSave = { packageName, channelId, _ -> saved = packageName to channelId })
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("com.example.app").performClick()
@@ -152,7 +152,7 @@ class RuleFormSheetTest {
         seedNotificationWithChannel("com.example.app", "messages")
         var saved: Pair<String, String>? = null
 
-        setContent(onSave = { packageName, channelId -> saved = packageName to channelId })
+        setContent(onSave = { packageName, channelId, _ -> saved = packageName to channelId })
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("com.example.app").performClick()

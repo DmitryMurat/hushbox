@@ -56,13 +56,13 @@ import com.hushbox.app.R
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.AppRuleEntity
 
-/** Приложение+канал, с которых нужно предзаполнить форму — используется при редактировании
- * существующего правила (см. [RuleFormSheet]). */
-data class RulePrefill(val packageName: String, val channelId: String)
+/** Приложение+канал(+текстовое условие), с которых нужно предзаполнить форму — используется при
+ * редактировании существующего правила (см. [RuleFormSheet]). */
+data class RulePrefill(val packageName: String, val channelId: String, val textPattern: String? = null)
 
 /** Минимум, нужный для отрисовки строки правила в списке — не зависит от того, из белого или
  * чёрного списка пришла запись (см. [AppRuleEntity]/[AppBlacklistRuleEntity]). */
-private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean)
+private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean, val textPattern: String? = null)
 
 /**
  * Экран «Правила» (Screen.APP_RULES в [MainScreen]): две вкладки-зеркала друг друга — «Белый
@@ -109,9 +109,9 @@ private fun AllowlistTab(modifier: Modifier = Modifier, viewModel: RulesViewMode
         modifier = modifier,
         phase = rulePhase(rulesState, sortedRules),
         items = sortedRules,
-        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled) },
+        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
-        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId); showForm = true },
+        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
         onDeleteRequest = { rule -> deleteDialogFor = rule },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
     )
@@ -124,8 +124,8 @@ private fun AllowlistTab(modifier: Modifier = Modifier, viewModel: RulesViewMode
             channelsFor = { packageName -> viewModel.channelsFor(packageName) },
             isDuplicate = { packageName, channelId -> viewModel.isDuplicate(formTarget, packageName, channelId) },
             onDismiss = { showForm = false },
-            onSave = { packageName, channelId ->
-                viewModel.save(formTarget, packageName, channelId)
+            onSave = { packageName, channelId, textPattern ->
+                viewModel.save(formTarget, packageName, channelId, textPattern)
                 showForm = false
             },
         )
@@ -154,9 +154,9 @@ private fun BlocklistTab(modifier: Modifier = Modifier, viewModel: BlacklistRule
         modifier = modifier,
         phase = rulePhase(rulesState, sortedRules),
         items = sortedRules,
-        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled) },
+        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
-        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId); showForm = true },
+        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
         onDeleteRequest = { rule -> deleteDialogFor = rule },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
     )
@@ -168,9 +168,10 @@ private fun BlocklistTab(modifier: Modifier = Modifier, viewModel: BlacklistRule
             initial = formInitial,
             channelsFor = { packageName -> viewModel.channelsFor(packageName) },
             isDuplicate = { packageName, channelId -> viewModel.isDuplicate(formTarget, packageName, channelId) },
+            isCriticalPackage = { packageName -> viewModel.isCriticalPackage(packageName) },
             onDismiss = { showForm = false },
-            onSave = { packageName, channelId ->
-                viewModel.save(formTarget, packageName, channelId)
+            onSave = { packageName, channelId, textPattern ->
+                viewModel.save(formTarget, packageName, channelId, textPattern)
                 showForm = false
             },
         )
@@ -306,6 +307,14 @@ private fun RuleRow(
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(channelLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!item.textPattern.isNullOrBlank()) {
+                    Text(
+                        stringResource(R.string.rule_row_text_pattern_prefix, item.textPattern),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Box {
                 IconButton(onClick = { showMenu = true }) {

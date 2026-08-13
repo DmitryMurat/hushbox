@@ -37,7 +37,7 @@ class RulesViewModel @Inject constructor(
      * удаляется отдельно — составной ключ (packageName, channelId) не позволяет "переехать" upsert'ом.
      * Приоритет правилам белого списка больше не выбирается — они всегда поднимают уведомление до IMPORTANT.
      */
-    fun save(original: AppRuleEntity?, packageName: String, channelId: String) {
+    fun save(original: AppRuleEntity?, packageName: String, channelId: String, textPattern: String? = null) {
         viewModelScope.launch {
             if (original != null && (original.packageName != packageName || original.channelId != channelId)) {
                 repository.deleteRule(original.packageName, original.channelId)
@@ -49,6 +49,7 @@ class RulesViewModel @Inject constructor(
                     priority = Priority.IMPORTANT,
                     enabled = original?.enabled ?: true,
                     createdAt = original?.createdAt ?: System.currentTimeMillis(),
+                    textPattern = textPattern,
                 ),
             )
         }

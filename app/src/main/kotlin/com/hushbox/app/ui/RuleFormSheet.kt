@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,6 +44,12 @@ private const val ALL_CHANNELS_ID = ""
  * `availableApps`/`channelsFor`/`isDuplicate` приходят от вызывающей стороны (её конкретного
  * ViewModel — [RulesViewModel] или [BlacklistRulesViewModel]), чтобы сама форма не знала, какой
  * именно список правил редактируется.
+ *
+ * `textPattern` в [onSave] — необязательное доп. условие: правило применяется, только если
+ * заголовок или текст уведомления содержат эту подстроку (см. `AppRuleEntity.textPattern`,
+ * `AppBlacklistRuleEntity.textPattern`). `isCriticalPackage` (по умолчанию всегда `false`)
+ * используется только вкладкой «Чёрный список» — показывает предупреждение, что правило сможет
+ * скрыть уведомления критичного источника (звонки/коды/банк), даже без текстового условия.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,8 +59,9 @@ fun RuleFormSheet(
     initial: RulePrefill?,
     channelsFor: suspend (packageName: String) -> List<String>,
     isDuplicate: suspend (packageName: String, channelId: String) -> Boolean,
+    isCriticalPackage: suspend (packageName: String) -> Boolean = { false },
     onDismiss: () -> Unit,
-    onSave: (packageName: String, channelId: String) -> Unit,
+    onSave: (packageName: String, channelId: String, textPattern: String?) -> Unit,
 ) {
     // skipPartiallyExpanded — иначе перетаскивание списка приложений/каналов периодически
     // распознаётся как жест изменения размера самой шторки, а не скролл LazyColumn.
@@ -61,13 +69,16 @@ fun RuleFormSheet(
 
     var selectedPackage by remember { mutableStateOf(initial?.packageName) }
     var selectedChannel by remember { mutableStateOf(initial?.channelId) }
+    var textPattern by remember { mutableStateOf(initial?.textPattern ?: "") }
     var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
     var isDuplicateState by remember { mutableStateOf(false) }
+    var isCriticalState by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedPackage) {
         val packageName = selectedPackage
         seenChannels = if (packageName != null) channelsFor(packageName) else emptyList()
+        isCriticalState = packageName != null && isCriticalPackage(packageName)
     }
 
     LaunchedEffect(selectedPackage, selectedChannel) {
@@ -130,6 +141,26 @@ fun RuleFormSheet(
                 }
             }
 
+            if (currentPackage != null && selectedChannel != null) {
+                Text(stringResource(R.string.label_text_pattern), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+                OutlinedTextField(
+                    value = textPattern,
+                    onValueChange = { textPattern = it },
+                    placeholder = { Text(stringResource(R.string.rule_form_text_pattern_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
+
+            if (isCriticalState) {
+                Text(
+                    text = stringResource(R.string.rule_form_critical_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+
             if (isDuplicateState) {
                 Text(
                     text = stringResource(R.string.rule_duplicate_error),
@@ -140,7 +171,7 @@ fun RuleFormSheet(
             }
 
             Button(
-                onClick = { onSave(selectedPackage!!, selectedChannel!!) },
+                onClick = { onSave(selectedPackage!!, selectedChannel!!, textPattern.trim().ifBlank { null }) },
                 enabled = selectedPackage != null && selectedChannel != null && !isDuplicateState,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {
