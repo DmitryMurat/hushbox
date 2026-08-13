@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -118,6 +119,12 @@ class RulesScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("com.example.app").performClick()
         composeRule.onNodeWithText(string(R.string.all_channels)).performClick()
+        // Кнопка "Сохранить" включается асинхронно (suspend-проверка на дубликат и на критичный
+        // пакет уходят в репозиторий) — один waitForIdle() не всегда успевает дождаться под
+        // Robolectric, поэтому ждём именно enabled-состояния перед кликом.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching { composeRule.onNodeWithText(string(R.string.action_save)).assertIsEnabled() }.isSuccess
+        }
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {

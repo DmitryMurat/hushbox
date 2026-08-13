@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -141,7 +142,8 @@ class RuleFormSheetTest {
 
         composeRule.onNodeWithText("com.example.app").performClick()
         composeRule.onNodeWithText(string(R.string.all_channels)).performClick()
-        composeRule.onNodeWithText(string(R.string.action_save)).assertExists().performClick()
+        waitForSaveEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
         assert(saved == ("com.example.app" to AppRuleEntity.ALL_CHANNELS_ID))
@@ -157,10 +159,23 @@ class RuleFormSheetTest {
 
         composeRule.onNodeWithText("com.example.app").performClick()
         composeRule.onNodeWithText("messages").performClick()
+        waitForSaveEnabled()
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
         assert(saved == ("com.example.app" to "messages"))
+    }
+
+    /**
+     * Кнопка "Сохранить" включается асинхронно (см. LaunchedEffect(selectedPackage, selectedChannel)
+     * в RuleFormSheet — проверка на дубликат уходит в репозиторий) — один waitForIdle() не всегда
+     * успевает дождаться этой suspend-проверки под Robolectric, из-за чего клик по кнопке иногда
+     * попадал на ещё не включённую кнопку. Явно ждём именно enabled-состояния перед кликом.
+     */
+    private fun waitForSaveEnabled() {
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching { composeRule.onNodeWithText(string(R.string.action_save)).assertIsEnabled() }.isSuccess
+        }
     }
 
     @Test
