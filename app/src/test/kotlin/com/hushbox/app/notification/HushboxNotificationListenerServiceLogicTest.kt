@@ -58,6 +58,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isClockPackage = false,
                 isRingingClockAlarm = false,
                 isEmergencyPackage = true,
+                isSystemPackage = true,
             ),
         )
         assertFalse(
@@ -66,6 +67,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isClockPackage = true,
                 isRingingClockAlarm = false,
                 isEmergencyPackage = true,
+                isSystemPackage = true,
             ),
         )
     }
@@ -78,6 +80,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isClockPackage = false,
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
+                isSystemPackage = false,
             ),
         )
         assertTrue(
@@ -86,6 +89,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isClockPackage = true,
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
+                isSystemPackage = false,
             ),
         )
         assertFalse(
@@ -94,6 +98,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isClockPackage = true,
                 isRingingClockAlarm = true,
                 isEmergencyPackage = false,
+                isSystemPackage = false,
             ),
         )
         assertFalse(
@@ -102,6 +107,31 @@ class HushboxNotificationListenerServiceLogicTest {
                 isClockPackage = false,
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
+                isSystemPackage = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `a dismissible system-package notification is still routed to SYSTEM, unless it's a ringing alarm`() {
+        // Пример: "No internet" от pkg=android, channel=NETWORK_STATUS — закрываемое, без
+        // FLAG_ONGOING_EVENT/FLAG_NO_CLEAR, но должно попасть в "Системные", а не в ML-классификатор.
+        assertTrue(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = false,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = false,
+                isSystemPackage = true,
+            ),
+        )
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = true,
+                isRingingClockAlarm = true,
+                isEmergencyPackage = false,
+                isSystemPackage = true,
             ),
         )
     }

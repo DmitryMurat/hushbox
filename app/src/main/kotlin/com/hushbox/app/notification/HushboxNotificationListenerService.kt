@@ -70,10 +70,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             return
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
+        val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
         // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
         // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
         // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
-        if (isUnhideableNotification && !SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)) return
+        if (isUnhideableNotification && !isSystemPackage) return
 
         // Пункт меню "Открыть приложение" — пытается сначала точный contentIntent именно этого
         // показа уведомления, и только при неудаче делает generic-запуск приложения. Кэшируется
@@ -115,7 +116,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             // молча, а дойти до классификатора и стать CRITICAL через isCallOrAlarmCategory ниже.
             val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
             val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
-            val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage)
+            val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage, isSystemPackage)
 
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
 
@@ -257,9 +258,10 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
  * и т.п.) — вызов молча ничего не делает. Сам по себе этот флаг не отличает системный компонент ОС
  * от стороннего приложения с постоянным foreground-статусом (VPN, плеер, навигация) — для этого
  * в [HushboxNotificationListenerService.onNotificationPosted] результат комбинируется с
- * [SystemPackageResolver.isSystemPackage]: только недискардируемые уведомления системных пакетов
- * попадают во вкладку "Системные" ([Priority.SYSTEM], см. [NotificationEntity.isSystem]), а
- * недискардируемые уведомления сторонних пакетов пропускаются целиком. Уведомления часов
+ * [SystemPackageResolver.isSystemPackage]: недискардируемые уведомления сторонних (не системных)
+ * пакетов пропускаются целиком, а любые уведомления системных пакетов (дискардируемые или нет —
+ * см. [isSystemNotification]) попадают во вкладку "Системные" ([Priority.SYSTEM], см.
+ * [NotificationEntity.isSystem]). Уведомления часов
  * ([CriticalAppType.CLOCK]) попадают в "Системные" независимо от этого флага — см.
  * `isClockPackage` в `onNotificationPosted` — кроме реально звонящего будильника, см.
  * [isRingingClockAlarm].
@@ -275,13 +277,23 @@ internal fun isUnhideable(flags: Int): Boolean =
  * обычно не смахиваемы (`FLAG_ONGOING_EVENT`/`FLAG_NO_CLEAR`), то есть без этого исключения они бы
  * попали сюда как `isUnhideableNotification` и молча ушли в SYSTEM/пропуск классификации — тогда как
  * они должны дойти до классификатора и стать CRITICAL, см. `isEmergencyPackage` в [NotificationClassifier].
+ *
+ * `isSystemPackage` — любое уведомление системного пакета ОС ([SystemPackageResolver.isSystemPackage]),
+ * а не только недискардируемое: например "No internet"/"Нет интернета" от пакета `android`
+ * (канал `NETWORK_STATUS`) закрываемо (без `FLAG_ONGOING_EVENT`/`FLAG_NO_CLEAR`), но всё равно должно
+ * попасть в "Системные", а не пройти через ML-классификатор, где уведомления с низкой важностью канала
+ * (`IMPORTANCE_LOW`/`IMPORTANCE_MIN`, как у `NETWORK_STATUS`) получают `Priority.LOW` и оседают в
+ * "Скрытых". `!isRingingClockAlarm` по-прежнему исключает реально звонящий будильник, даже если сам
+ * пакет часов системный — он должен дойти до классификатора и стать CRITICAL через
+ * [isCallOrAlarmCategory], а не молча уйти в SYSTEM.
  */
 internal fun isSystemNotification(
     isUnhideableNotification: Boolean,
     isClockPackage: Boolean,
     isRingingClockAlarm: Boolean,
     isEmergencyPackage: Boolean,
-): Boolean = !isEmergencyPackage && (isUnhideableNotification || (isClockPackage && !isRingingClockAlarm))
+    isSystemPackage: Boolean,
+): Boolean = !isEmergencyPackage && !isRingingClockAlarm && (isUnhideableNotification || isClockPackage || isSystemPackage)
 
 /**
  * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],
