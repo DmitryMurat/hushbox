@@ -4,6 +4,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
@@ -18,6 +19,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var repository: NotificationRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
+    private lateinit var appBlacklistRuleRepository: AppBlacklistRuleRepository
     private lateinit var ingestionUseCase: NotificationIngestionUseCase
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
@@ -33,6 +35,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         repository = entryPoint.notificationRepository()
         criticalPackageRepository = entryPoint.criticalPackageRepository()
         appRuleRepository = entryPoint.appRuleRepository()
+        appBlacklistRuleRepository = entryPoint.appBlacklistRuleRepository()
         ingestionUseCase = entryPoint.ingestionUseCase()
         applicationScope = entryPoint.applicationScope()
         timeProvider = entryPoint.timeProvider()
@@ -119,6 +122,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage, isSystemPackage)
 
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId)
+            val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(sbn.packageName, channelId)
 
             val shouldHide = ingestionUseCase.ingest(
                 notificationKey = sbn.key,
@@ -134,6 +138,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isCallOrAlarmCategory = isCallOrAlarmCategory,
                 notificationCategory = notificationCategory,
                 isEmergencyPackage = isEmergencyPackage,
+                isBlacklisted = isBlacklisted,
             )
 
             // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом

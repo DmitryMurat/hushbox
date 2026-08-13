@@ -44,6 +44,7 @@ class NotificationIngestionUseCase @Inject constructor(
         isCallOrAlarmCategory: Boolean = false,
         notificationCategory: String? = null,
         isEmergencyPackage: Boolean = false,
+        isBlacklisted: Boolean = false,
     ): Boolean {
         val isWhitelisted = rawRulePriority == Priority.IMPORTANT
         val id = repository.upsert(
@@ -55,11 +56,12 @@ class NotificationIngestionUseCase @Inject constructor(
                 postedAt = postedAt,
                 isSystem = isSystemNotification,
                 isWhitelisted = isWhitelisted,
-                // Уведомления из белого списка скрыты на главном экране всегда (см.
+                isBlacklisted = isBlacklisted,
+                // Уведомления из белого и чёрного списков скрыты на главном экране всегда (см.
                 // NotificationFeedViewModel.notifications) — пользователь их там не видит и не может
                 // тапнуть, поэтому помечаем прочитанными сразу, иначе они бесконечно висят
                 // непрочитанными в "Истории".
-                isRead = isWhitelisted,
+                isRead = isWhitelisted || isBlacklisted,
             ),
         )
         repository.recordEvent(
