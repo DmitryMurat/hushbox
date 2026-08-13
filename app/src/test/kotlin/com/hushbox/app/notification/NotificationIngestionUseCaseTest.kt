@@ -278,4 +278,46 @@ class NotificationIngestionUseCaseTest {
         val stored = repository.observeAll().first().single()
         assertFalse(stored.isRead)
     }
+
+    @Test
+    fun `a blacklist match marks the stored notification as blacklisted and already read`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isBlacklisted = true,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertTrue(stored.isBlacklisted)
+        assertTrue(stored.isRead)
+    }
+
+    @Test
+    fun `no blacklist match leaves the stored notification unmarked and unread`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isBlacklisted = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertFalse(stored.isBlacklisted)
+        assertFalse(stored.isRead)
+    }
 }

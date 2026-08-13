@@ -292,6 +292,26 @@ class NotificationDaoTest {
         assertEquals(emptyList<String>(), afterUnset.data.map { it.notificationKey })
     }
 
+    @Test
+    fun `pagingSource hides whitelisted and blacklisted rows when showRuleNotifications is false, shows them when true`() = runTest {
+        dao.upsert(sampleNotification(key = "key-plain"))
+        dao.upsert(sampleNotification(key = "key-whitelisted").copy(isWhitelisted = true))
+        dao.upsert(sampleNotification(key = "key-blacklisted").copy(isBlacklisted = true))
+
+        val hidden = dao.pagingSource(packageName = null, query = null, showRuleNotifications = false).load(
+            androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
+        ) as androidx.paging.PagingSource.LoadResult.Page
+        assertEquals(listOf("key-plain"), hidden.data.map { it.notificationKey })
+
+        val shown = dao.pagingSource(packageName = null, query = null, showRuleNotifications = true).load(
+            androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
+        ) as androidx.paging.PagingSource.LoadResult.Page
+        assertEquals(
+            setOf("key-plain", "key-whitelisted", "key-blacklisted"),
+            shown.data.map { it.notificationKey }.toSet(),
+        )
+    }
+
     private fun sampleNotification(
         key: String,
         title: String? = "Title",
