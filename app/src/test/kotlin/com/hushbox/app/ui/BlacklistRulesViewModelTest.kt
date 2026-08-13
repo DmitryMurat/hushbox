@@ -4,15 +4,19 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import com.hushbox.app.notification.CriticalAppType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -88,6 +92,24 @@ class BlacklistRulesViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(repository.ruleExists("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `save persists the textPattern onto the entity`() = runTest(mainDispatcher) {
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "промо")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("промо", repository.observeRules().first().single().textPattern)
+    }
+
+    @Test
+    fun `isCriticalPackage delegates to CriticalPackageRepository`() = runTest(mainDispatcher) {
+        // Seed-данные critical_packages вставляются Room-миграцией (MIGRATION_16_17), а не при
+        // создании свежей in-memory БД — заводим запись напрямую через DAO.
+        database.criticalPackageDao().upsert(CriticalPackageEntity("ru.example.bank", CriticalAppType.BANKING))
+
+        assertTrue(viewModel.isCriticalPackage("ru.example.bank"))
+        assertFalse(viewModel.isCriticalPackage("com.example.app"))
     }
 
     @Test

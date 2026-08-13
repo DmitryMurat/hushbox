@@ -184,6 +184,28 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `a rule with a textPattern only overrides the classifier for notifications whose title matches`() = runTest {
+        // Оба уведомления на один пакет+ALL_CHANNELS правило, но textPattern сужает его действие —
+        // счётчик должен отличать совпавшее (title содержит "секрет") от несовпавшего.
+        val matching = insertNotification(key = "секрет-код", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val nonMatching = insertNotification(key = "обычное", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        appRuleRepository.upsertRule(
+            AppRuleEntity(
+                matching.packageName,
+                AppRuleEntity.ALL_CHANNELS_ID,
+                Priority.LOW,
+                enabled = true,
+                createdAt = 2_000,
+                textPattern = "секрет",
+            ),
+        )
+
+        notifier.updateNotification(listOf(matching, nonMatching))
+
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+    }
+
+    @Test
     fun `a low-scored whitelisted notification is not counted by default, matching the tabs`() = runTest {
         // Вкладки всегда прячут whitelisted-уведомления независимо от тумблера processRuleNotifications
         // (см. NotificationFeedViewModel.notifications) — счётчик сводки должен вести себя так же.

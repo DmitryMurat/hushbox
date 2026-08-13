@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
@@ -63,6 +65,7 @@ class RuleFormSheetTest {
     private fun setContent(
         original: AppRuleEntity? = null,
         initial: RulePrefill? = null,
+        isCriticalPackage: suspend (String) -> Boolean = { false },
         onSave: (String, String, String?) -> Unit = { _, _, _ -> },
     ) {
         composeRule.setContent {
@@ -74,6 +77,7 @@ class RuleFormSheetTest {
                     initial = initial,
                     channelsFor = { packageName -> viewModel.channelsFor(packageName) },
                     isDuplicate = { packageName, channelId -> viewModel.isDuplicate(original, packageName, channelId) },
+                    isCriticalPackage = isCriticalPackage,
                     onDismiss = {},
                     onSave = onSave,
                 )
@@ -176,6 +180,51 @@ class RuleFormSheetTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runCatching { composeRule.onNodeWithText(string(R.string.action_save)).assertIsEnabled() }.isSuccess
         }
+    }
+
+    @Test
+    fun `typing a text pattern and saving passes it through to onSave`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        var savedPattern: String? = null
+
+        setContent(onSave = { _, _, textPattern -> savedPattern = textPattern })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText("messages").performClick()
+        composeRule.onNodeWithText(string(R.string.rule_form_text_pattern_hint)).performTextInput("код")
+        waitForSaveEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { savedPattern != null }
+        assert(savedPattern == "код")
+    }
+
+    @Test
+    fun `critical package warning shows once isCriticalPackage resolves true for the selected app`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+
+        setContent(isCriticalPackage = { true })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(string(R.string.rule_form_critical_warning)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(string(R.string.rule_form_critical_warning)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `critical package warning stays hidden when isCriticalPackage resolves false`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+
+        setContent(isCriticalPackage = { false })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText(string(R.string.rule_form_critical_warning)).assertCountEquals(0)
     }
 
     @Test

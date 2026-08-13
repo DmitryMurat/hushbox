@@ -8,6 +8,7 @@ import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -89,6 +90,14 @@ class RulesViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(repository.ruleExists("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `save persists the textPattern onto the entity`() = runTest(mainDispatcher) {
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "код")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("код", repository.observeRules().first().single().textPattern)
     }
 
     @Test
