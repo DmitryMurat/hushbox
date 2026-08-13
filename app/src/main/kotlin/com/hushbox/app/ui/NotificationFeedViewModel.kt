@@ -11,7 +11,6 @@ import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.data.repository.isHiddenByAllowlistToggle
 import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationActionCache
@@ -131,16 +130,12 @@ class NotificationFeedViewModel @Inject constructor(
     }
         .stateInLoadable(viewModelScope)
 
-    /** Главный экран — как [enrichedRecentNotifications], но при включённом тумблере
-     * `ignoreAllowlistNotifications` дополнительно скрывает уведомления от приложений из белого
-     * списка (см. [NotificationEntity.isWhitelisted]): они всё равно сохранены в БД, просто не
-     * показаны здесь. */
-    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = combine(
-        enrichedRecentNotifications,
-        processingStateStore.ignoreAllowlistNotifications,
-    ) { state, ignoreAllowlistNotifications ->
-        state.map { items -> items.filterNot { it.notification.isHiddenByAllowlistToggle(ignoreAllowlistNotifications) } }
-    }
+    /** Главный экран — как [enrichedRecentNotifications], но всегда (независимо от тумблера
+     * `ignoreAllowlistNotifications`) скрывает уведомления от приложений из белого списка
+     * (см. [NotificationEntity.isWhitelisted]): они всё равно сохранены в БД и видны в «Истории»,
+     * просто не показаны здесь. */
+    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = enrichedRecentNotifications
+        .map { state -> state.map { items -> items.filterNot { it.notification.isWhitelisted } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     /** Экран «Отладка» показывает тот же список, что и главный экран, но без фильтра по whitelisted —

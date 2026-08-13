@@ -36,8 +36,8 @@ data class NotificationEntity(
      * [com.hushbox.app.notification.NotificationRetentionRunner]) и доступно на отдельном экране. */
     val isFavorite: Boolean = false,
     /** Совпало с включённым IMPORTANT-правилом белого списка (см. [com.hushbox.app.data.local.AppRuleEntity])
-     * на момент постановки — независимо от тумблера `ignoreAllowlistNotifications` такие уведомления
-     * всегда сохраняются, но скрываются из общих вкладок (Уведомления, История), когда тумблер включён,
-     * и всегда видны на экране «Отладка». */
+     * на момент постановки — такие уведомления всегда сохраняются, но на главном экране
+     * (вкладка «Уведомления») скрыты всегда, независимо от тумблера `ignoreAllowlistNotifications`;
+     * в «Истории» скрываются только когда тумблер включён; на экране «Отладка» видны всегда. */
     val isWhitelisted: Boolean = false,
 )

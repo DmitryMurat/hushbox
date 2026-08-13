@@ -13,7 +13,6 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.gateRulePriority
-import com.hushbox.app.data.repository.isHiddenByAllowlistToggle
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
@@ -153,10 +152,10 @@ class HushboxStatusNotifier @Inject constructor(
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
             if (notification.isSystem) continue
             if (notification.postedAt < startOfDayMillis) continue
-            // Уведомления из белого списка при включённом тумблере скрыты целиком (см.
+            // Уведомления из белого списка на главном экране скрыты целиком всегда (см.
             // NotificationFeedViewModel.notifications) — счётчик сводки не должен считать их
             // "Скрытыми", иначе шторка сообщает о непрочитанном, которого нет ни на одной вкладке.
-            if (notification.isHiddenByAllowlistToggle(ignoreAllowlistNotifications)) continue
+            if (notification.isWhitelisted) continue
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
             val features = repository.getFeatures(notification.id)
