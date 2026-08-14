@@ -3,20 +3,24 @@ package com.hushbox.app.notification
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.ui.NotificationListItem
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EventStatsTest {
 
-    private fun item(packageName: String, hour: Int, priority: Priority): NotificationListItem {
+    private val zoneId = ZoneId.systemDefault()
+
+    private fun item(packageName: String, hour: Int, priority: Priority, day: Int = 1): NotificationListItem {
         val postedAt = Calendar.getInstance().apply {
-            set(2026, Calendar.JANUARY, 1, hour, 0, 0)
+            set(2026, Calendar.JANUARY, day, hour, 0, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val entity = NotificationEntity(
             id = 0,
-            notificationKey = "$packageName-$hour-${priority.name}",
+            notificationKey = "$packageName-$day-$hour-${priority.name}",
             packageName = packageName,
             title = "title",
             text = "text",
@@ -34,6 +38,11 @@ class EventStatsTest {
             channelId = null,
         )
     }
+
+    private fun millisOn(day: Int, hour: Int = 12) = Calendar.getInstance().apply {
+        set(2026, Calendar.JANUARY, day, hour, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 
     private fun affinity(packageName: String, channelId: String, opens: Double, dismissals: Double) =
         AppAffinityEntity(
@@ -94,5 +103,35 @@ class EventStatsTest {
         )
         val stats = aggregateEventStats(items, topAppsLimit = 2)
         assertEquals(listOf(AppCount("a", 3), AppCount("b", 2)), stats.topApps)
+    }
+
+    @Test
+    fun `hidden per day counts only LOW priority items and fills days without events with zero`() {
+        val items = listOf(
+            item("a", hour = 9, priority = Priority.LOW, day = 1),
+            item("a", hour = 10, priority = Priority.LOW, day = 1),
+            item("b", hour = 9, priority = Priority.LOW, day = 3),
+            item("a", hour = 9, priority = Priority.IMPORTANT, day = 2),
+            item("a", hour = 9, priority = Priority.SYSTEM, day = 2),
+            item("a", hour = 9, priority = Priority.CRITICAL, day = 2),
+        )
+        val now = millisOn(day = 3)
+
+        val stats = aggregateEventStats(items, windowDays = 3, now = now, zoneId = zoneId)
+
+        assertEquals(
+            listOf(
+                DailyHiddenCount(LocalDate.of(2026, 1, 1), 2),
+                DailyHiddenCount(LocalDate.of(2026, 1, 2), 0),
+                DailyHiddenCount(LocalDate.of(2026, 1, 3), 1),
+            ),
+            stats.hiddenPerDay,
+        )
+    }
+
+    @Test
+    fun `hidden per day is empty list only when window has no days`() {
+        val stats = aggregateEventStats(emptyList(), windowDays = 1, now = millisOn(day = 1), zoneId = zoneId)
+        assertEquals(listOf(DailyHiddenCount(LocalDate.of(2026, 1, 1), 0)), stats.hiddenPerDay)
     }
 }

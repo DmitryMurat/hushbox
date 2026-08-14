@@ -12,31 +12,45 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.notification.AppCount
+import com.hushbox.app.notification.DailyHiddenCount
 import com.hushbox.app.notification.DismissedChannel
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+
+private val STATS_TABS = listOf(R.string.stats_tab_apps, R.string.stats_tab_dismissed, R.string.stats_tab_hidden)
 
 /**
  * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям за
  * последние 30 дней (или меньше, если короче горизонт хранения — см. [EventStatsViewModel]) — на
- * основе уже накопленных `notifications`, без сбора новой телеметрии.
+ * основе уже накопленных `notifications`, без сбора новой телеметрии. Три графика разнесены по
+ * вкладкам, а не идут одной длинной колонкой — иначе топ-10 приложений и топ-10 каналов вместе
+ * не помещаются на экран без скролла.
  */
 @Composable
 fun EventStatsScreen(
@@ -52,12 +66,30 @@ fun EventStatsScreen(
             if (currentStats.topApps.isEmpty()) {
                 EmptyState(text = stringResource(R.string.stats_empty, currentStats.windowDays), modifier = modifier.fillMaxSize())
             } else {
-                Column(
-                    modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    TopAppsChart(currentStats.topApps)
-                    TopDismissedChannelsChart(currentStats.topDismissedChannels)
+                val pagerState = rememberPagerState(pageCount = { STATS_TABS.size })
+                val coroutineScope = rememberCoroutineScope()
+
+                Column(modifier = modifier.fillMaxSize()) {
+                    TabRow(selectedTabIndex = pagerState.currentPage) {
+                        STATS_TABS.forEachIndexed { index, labelRes ->
+                            Tab(
+                                selected = pagerState.currentPage == index,
+                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                                text = { Text(stringResource(labelRes)) },
+                            )
+                        }
+                    }
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                        Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                        ) {
+                            when (page) {
+                                0 -> TopAppsChart(currentStats.topApps)
+                                1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
+                                else -> HiddenPerDayChart(currentStats.hiddenPerDay)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -138,6 +170,51 @@ private fun DismissedChannelRow(channel: DismissedChannel) {
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = 12.dp).width(40.dp),
         )
+    }
+}
+
+@Composable
+private fun HiddenPerDayChart(hiddenPerDay: List<DailyHiddenCount>) {
+    ChartCard(title = stringResource(R.string.stats_hidden_per_day_title)) {
+        if (hiddenPerDay.isEmpty() || hiddenPerDay.all { it.count == 0 }) {
+            Text(
+                text = stringResource(R.string.stats_hidden_per_day_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val maxCount = hiddenPerDay.maxOf { it.count }.coerceAtLeast(1)
+            val dateFormatter = remember { DateTimeFormatter.ofPattern("d.MM") }
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth().height(96.dp),
+            ) {
+                hiddenPerDay.forEach { day ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(day.count.toFloat() / maxCount)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text(
+                    text = hiddenPerDay.first().date.format(dateFormatter),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = hiddenPerDay.last().date.format(dateFormatter),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
     }
 }
 

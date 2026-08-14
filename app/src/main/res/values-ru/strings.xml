@@ -26,6 +26,11 @@
     <string name="stats_top_dismissed_channels_title">Топ-10 смахиваемых каналов</string>
     <string name="stats_top_dismissed_channels_empty">Пока недостаточно данных — нужно хотя бы несколько реакций на канал</string>
     <string name="stats_unknown_channel">Без канала</string>
+    <string name="stats_hidden_per_day_title">Скрыто уведомлений по дням</string>
+    <string name="stats_hidden_per_day_empty">За этот период ещё ничего не скрывалось</string>
+    <string name="stats_tab_apps">Приложения</string>
+    <string name="stats_tab_dismissed">Каналы</string>
+    <string name="stats_tab_hidden">По дням</string>
 
     <!-- Экран "О приложении" -->
     <string name="about_title">Чёткий фокус</string>

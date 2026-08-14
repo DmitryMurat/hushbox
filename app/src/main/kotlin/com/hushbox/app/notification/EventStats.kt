@@ -2,8 +2,15 @@ package com.hushbox.app.notification
 
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.ui.NotificationListItem
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class AppCount(val packageName: String, val count: Int)
+
+/** Число уведомлений с приоритетом [Priority.LOW] («Скрытые»), полученных за конкретный день —
+ *  для графика тренда на экране «Статистика по событиям». */
+data class DailyHiddenCount(val date: LocalDate, val count: Int)
 
 /** Пара приложение+канал среди тех, что чаще всего смахивают не открывая — кандидат на правило
  *  в RulesScreen. Источник — уже накопленный [AppAffinityEntity], без сбора новой телеметрии. */
@@ -23,6 +30,7 @@ data class EventStats(
     val topApps: List<AppCount>,
     val topDismissedChannels: List<DismissedChannel>,
     val windowDays: Int,
+    val hiddenPerDay: List<DailyHiddenCount>,
 )
 
 private const val TOP_APPS_LIMIT = 10
@@ -43,6 +51,8 @@ fun aggregateEventStats(
     affinities: List<AppAffinityEntity> = emptyList(),
     topDismissedChannelsLimit: Int = TOP_DISMISSED_CHANNELS_LIMIT,
     minDismissals: Double = MIN_DISMISSALS,
+    now: Long = System.currentTimeMillis(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
 ): EventStats {
     val topApps = items
         .groupingBy { it.notification.packageName }
@@ -58,5 +68,16 @@ fun aggregateEventStats(
         .sortedWith(compareByDescending<DismissedChannel> { it.dismissRate }.thenByDescending { it.dismissals })
         .take(topDismissedChannelsLimit)
 
-    return EventStats(topApps, topDismissedChannels, windowDays)
+    val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
+    val firstDay = today.minusDays((windowDays.coerceAtLeast(1) - 1).toLong())
+    val hiddenByDay = items
+        .filter { it.priority == Priority.LOW }
+        .groupingBy { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
+        .eachCount()
+    val hiddenPerDay = generateSequence(firstDay) { it.plusDays(1) }
+        .takeWhile { !it.isAfter(today) }
+        .map { date -> DailyHiddenCount(date, hiddenByDay[date] ?: 0) }
+        .toList()
+
+    return EventStats(topApps, topDismissedChannels, windowDays, hiddenPerDay)
 }
