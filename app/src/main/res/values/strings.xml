@@ -59,11 +59,11 @@
     <string name="settings_show_read_title">Read notifications</string>
     <string name="settings_show_read_description">Show read notifications on the main screen by default</string>
 
-    <string name="settings_process_rules_title">Rule processing</string>
+    <string name="settings_process_rules_title">Rule application</string>
     <string name="settings_process_rules_description">Show notifications from the allowlist and blocklist in notification history</string>
 
     <string name="settings_retention_title">Notification history</string>
-    <string name="settings_retention_subtitle">Keep received notifications in the database for %1$d days</string>
+    <string name="settings_retention_subtitle">Keep received notifications in the app database for %1$d days</string>
     <string name="settings_retention_days">%1$d days</string>
 
     <string name="settings_backup_subtitle_frequency">Backup %1$s</string>
