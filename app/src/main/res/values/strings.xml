@@ -80,6 +80,10 @@
     <string name="settings_backup_interval_7d">Every 7 days</string>
     <string name="settings_backup_export_action">Save snapshot to file</string>
     <string name="settings_backup_import_action">Load snapshot from file</string>
+    <string name="settings_backup_export_success">Snapshot saved</string>
+    <string name="settings_backup_export_error">Failed to save snapshot</string>
+    <string name="settings_backup_import_success">Snapshot loaded</string>
+    <string name="settings_backup_import_error">Failed to load snapshot</string>
 
     <string name="settings_clear_data_title">Clear app data</string>
     <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>

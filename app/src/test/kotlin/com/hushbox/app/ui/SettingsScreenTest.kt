@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.net.Uri
 import android.text.format.DateFormat
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -264,6 +265,33 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText(string(R.string.settings_backup_export_action)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_import_action)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a successful export shows a success snackbar`() {
+        setContent()
+        val file = java.io.File.createTempFile("export-snackbar-test", ".json")
+        file.deleteOnExit()
+
+        viewModel.exportSnapshotTo(Uri.fromFile(file))
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_backup_export_success)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `a failed import shows an error snackbar`() {
+        setContent()
+        val file = java.io.File.createTempFile("import-snackbar-test", ".json")
+        file.deleteOnExit()
+        file.writeText("not valid json")
+
+        viewModel.importSnapshotFrom(Uri.fromFile(file))
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_backup_import_error)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

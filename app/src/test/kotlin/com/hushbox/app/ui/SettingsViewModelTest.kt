@@ -206,6 +206,30 @@ class SettingsViewModelTest {
 
         val snapshot = com.hushbox.app.backup.BackupSnapshotSerializer.fromJson(file.readText())
         assertEquals(listOf("com.example.app"), snapshot.whitelistRules.map { it.packageName })
+        assertEquals(BackupTransferState.SUCCESS, viewModel.exportState.first())
+    }
+
+    @Test
+    fun `exportSnapshotTo sets exportState to ERROR when the uri cannot be written`() = runTest(mainDispatcher) {
+        val invalidUri = android.net.Uri.fromFile(java.io.File("/nonexistent-dir/does-not-exist.json"))
+
+        viewModel.exportSnapshotTo(invalidUri)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(BackupTransferState.ERROR, viewModel.exportState.first())
+    }
+
+    @Test
+    fun `resetExportState resets exportState back to IDLE`() = runTest(mainDispatcher) {
+        val file = java.io.File.createTempFile("export-reset-test", ".json")
+        file.deleteOnExit()
+        viewModel.exportSnapshotTo(android.net.Uri.fromFile(file))
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(BackupTransferState.SUCCESS, viewModel.exportState.first())
+
+        viewModel.resetExportState()
+
+        assertEquals(BackupTransferState.IDLE, viewModel.exportState.first())
     }
 
     @Test
@@ -237,5 +261,32 @@ class SettingsViewModelTest {
 
         val rules = database.appRuleDao().observeAll().first()
         assertEquals(listOf("com.example.imported"), rules.map { it.packageName })
+        assertEquals(BackupTransferState.SUCCESS, viewModel.importState.first())
+    }
+
+    @Test
+    fun `importSnapshotFrom sets importState to ERROR when the file contains invalid JSON`() = runTest(mainDispatcher) {
+        val file = java.io.File.createTempFile("import-invalid-test", ".json")
+        file.deleteOnExit()
+        file.writeText("not valid json")
+
+        viewModel.importSnapshotFrom(android.net.Uri.fromFile(file))
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(BackupTransferState.ERROR, viewModel.importState.first())
+    }
+
+    @Test
+    fun `resetImportState resets importState back to IDLE`() = runTest(mainDispatcher) {
+        val file = java.io.File.createTempFile("import-reset-test", ".json")
+        file.deleteOnExit()
+        file.writeText("not valid json")
+        viewModel.importSnapshotFrom(android.net.Uri.fromFile(file))
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(BackupTransferState.ERROR, viewModel.importState.first())
+
+        viewModel.resetImportState()
+
+        assertEquals(BackupTransferState.IDLE, viewModel.importState.first())
     }
 }

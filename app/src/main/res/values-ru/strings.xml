@@ -80,6 +80,10 @@
     <string name="settings_backup_interval_7d">Каждые 7 суток</string>
     <string name="settings_backup_export_action">Сохранить снапшот в файл</string>
     <string name="settings_backup_import_action">Загрузить снапшот из файла</string>
+    <string name="settings_backup_export_success">Снапшот сохранён</string>
+    <string name="settings_backup_export_error">Не удалось сохранить снапшот</string>
+    <string name="settings_backup_import_success">Снапшот загружен</string>
+    <string name="settings_backup_import_error">Не удалось загрузить снапшот</string>
 
     <string name="settings_clear_data_title">Очистка данных приложения</string>
     <string name="settings_clear_data_description">Удаляет все уведомления и сбрасывает веса приложений, классификация начнётся заново</string>

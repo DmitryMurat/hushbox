@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,10 +18,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,12 +74,19 @@ fun SettingsScreen(
     val backupIntervalHours by viewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by viewModel.lastSnapshotAt.collectAsState()
     val lastRestoredSnapshotAt by viewModel.lastRestoredSnapshotAt.collectAsState()
+    val exportState by viewModel.exportState.collectAsState()
+    val importState by viewModel.importState.collectAsState()
     val activity = LocalContext.current as? Activity
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showRetentionDialog by remember { mutableStateOf(false) }
     var showBackupIntervalDialog by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val exportSuccessMessage = stringResource(R.string.settings_backup_export_success)
+    val exportErrorMessage = stringResource(R.string.settings_backup_export_error)
+    val importSuccessMessage = stringResource(R.string.settings_backup_import_success)
+    val importErrorMessage = stringResource(R.string.settings_backup_import_error)
 
     val exportSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { viewModel.exportSnapshotTo(it) }
@@ -83,10 +95,41 @@ fun SettingsScreen(
         if (uri != null) pendingImportUri = uri
     }
 
+    LaunchedEffect(exportState) {
+        when (exportState) {
+            BackupTransferState.SUCCESS -> {
+                snackbarHostState.showSnackbar(exportSuccessMessage)
+                viewModel.resetExportState()
+            }
+            BackupTransferState.ERROR -> {
+                snackbarHostState.showSnackbar(exportErrorMessage)
+                viewModel.resetExportState()
+            }
+            BackupTransferState.IDLE -> Unit
+        }
+    }
+    LaunchedEffect(importState) {
+        when (importState) {
+            BackupTransferState.SUCCESS -> {
+                snackbarHostState.showSnackbar(importSuccessMessage)
+                viewModel.resetImportState()
+            }
+            BackupTransferState.ERROR -> {
+                snackbarHostState.showSnackbar(importErrorMessage)
+                viewModel.resetImportState()
+            }
+            BackupTransferState.IDLE -> Unit
+        }
+    }
+
     ScreenScaffold(title = stringResource(R.string.screen_settings), onMenuClick = onMenuClick) { paddingValues ->
-        Column(
+        Box(
             modifier = Modifier
                 .padding(paddingValues)
+                .fillMaxSize(),
+        ) {
+        Column(
+            modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
@@ -291,6 +334,13 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        ) { data ->
+            Snackbar { Text(data.visuals.message) }
+        }
         }
     }
 

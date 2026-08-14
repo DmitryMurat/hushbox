@@ -15,9 +15,16 @@ import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
+
+/** Результат ручного экспорта/импорта снапшота — см. [SettingsViewModel.exportState]/[SettingsViewModel.importState]. */
+enum class BackupTransferState { IDLE, SUCCESS, ERROR }
 
 /**
  * Глобальные переключатели перехвата и параметры приложения (экран «Настройки», а также
@@ -114,14 +121,34 @@ class SettingsViewModel @Inject constructor(
     /** `createdAt` снапшота, восстановленного при обнаружении свежей установки — 0, если ещё не срабатывало. */
     val lastRestoredSnapshotAt: StateFlow<Long> = backupSettingsStore.lastRestoredSnapshotAt
 
+    private val _exportState = MutableStateFlow(BackupTransferState.IDLE)
+    val exportState: StateFlow<BackupTransferState> = _exportState.asStateFlow()
+
+    fun resetExportState() {
+        _exportState.value = BackupTransferState.IDLE
+    }
+
+    private val _importState = MutableStateFlow(BackupTransferState.IDLE)
+    val importState: StateFlow<BackupTransferState> = _importState.asStateFlow()
+
+    fun resetImportState() {
+        _importState.value = BackupTransferState.IDLE
+    }
+
     /** Кнопка «Сохранить снапшот в файл» — независимая от автоматического [backupSnapshotRunner]
      *  копия снапшота в месте, которое явно выбрал пользователь (SAF), поэтому переживает удаление
      *  приложения гарантированно, а не в зависимости от того, успел ли сработать Android Auto Backup. */
     fun exportSnapshotTo(uri: Uri) {
         viewModelScope.launch {
-            val snapshot = backupRepository.buildSnapshot(System.currentTimeMillis())
-            context.contentResolver.openOutputStream(uri)?.use { output ->
-                output.write(BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8))
+            _exportState.value = try {
+                val snapshot = backupRepository.buildSnapshot(System.currentTimeMillis())
+                val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("openOutputStream returned null for $uri")
+                output.use { it.write(BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)) }
+                BackupTransferState.SUCCESS
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                BackupTransferState.ERROR
             }
         }
     }
@@ -130,10 +157,18 @@ class SettingsViewModel @Inject constructor(
      *  выбранного пользователем файла (после подтверждения в UI). */
     fun importSnapshotFrom(uri: Uri) {
         viewModelScope.launch {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@launch
-            val snapshot = BackupSnapshotSerializer.fromJson(String(bytes, Charsets.UTF_8))
-            backupRepository.applySnapshot(snapshot)
-            statusNotifier.refresh()
+            _importState.value = try {
+                val input = context.contentResolver.openInputStream(uri) ?: throw IOException("openInputStream returned null for $uri")
+                val bytes = input.use { it.readBytes() }
+                val snapshot = BackupSnapshotSerializer.fromJson(String(bytes, Charsets.UTF_8))
+                backupRepository.applySnapshot(snapshot)
+                statusNotifier.refresh()
+                BackupTransferState.SUCCESS
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                BackupTransferState.ERROR
+            }
         }
     }
 }
