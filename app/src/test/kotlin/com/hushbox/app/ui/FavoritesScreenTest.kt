@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * [FavoritesScreen] — как [NotificationHistoryScreenTest], но для избранного: пустое состояние
+ * [FavoritesScreen] — как [HistoryScreenTest], но для избранного: пустое состояние
  * по умолчанию и появление карточки после [NotificationRepository.setFavorite].
  */
 @HiltAndroidTest

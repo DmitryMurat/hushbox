@@ -9,7 +9,7 @@ import javax.inject.Singleton
  * Действия над карточкой уведомления (прочитать, удалить, ручная коррекция приоритета,
  * избранное) — общие для всех списков (главный экран, история, избранное), которые их
  * используют. Вынесены в отдельный use case, а не продублированы в каждом из
- * [com.hushbox.app.ui.NotificationFeedViewModel]/[com.hushbox.app.ui.NotificationHistoryViewModel]/
+ * [com.hushbox.app.ui.NotificationFeedViewModel]/[com.hushbox.app.ui.HistoryViewModel]/
  * [com.hushbox.app.ui.FavoritesViewModel].
  */
 @Singleton

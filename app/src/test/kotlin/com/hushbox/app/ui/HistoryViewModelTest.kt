@@ -30,17 +30,17 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Экран «История оповещений» — выделен из [NotificationFeedViewModelTest] вместе с
- * [NotificationHistoryViewModel]. Действия над карточкой покрыты отдельно в
+ * [HistoryViewModel]. Действия над карточкой покрыты отдельно в
  * [com.hushbox.app.notification.NotificationCardActionsUseCaseTest]; сам постраничный список
- * (`historyItems`) — сквозным UI-тестом [NotificationHistoryScreenTest] через `collectAsLazyPagingItems()`.
+ * (`historyItems`) — сквозным UI-тестом [HistoryScreenTest] через `collectAsLazyPagingItems()`.
  * Здесь — только фильтры/флаги, которые ViewModel считает сама.
  */
 @RunWith(RobolectricTestRunner::class)
-class NotificationHistoryViewModelTest {
+class HistoryViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepositoryImpl
-    private lateinit var viewModel: NotificationHistoryViewModel
+    private lateinit var viewModel: HistoryViewModel
 
     private val mainDispatcher = StandardTestDispatcher()
 
@@ -85,7 +85,7 @@ class NotificationHistoryViewModelTest {
         val processingStateStore = ProcessingStateStore(context)
         val cardActions = NotificationCardActionsUseCase(repository, classifierFeedback, NotificationCancellationBus())
         val enricher = NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context)
-        viewModel = NotificationHistoryViewModel(repository, cardActions, enricher, processingStateStore)
+        viewModel = HistoryViewModel(repository, cardActions, enricher, processingStateStore)
     }
 
     @After

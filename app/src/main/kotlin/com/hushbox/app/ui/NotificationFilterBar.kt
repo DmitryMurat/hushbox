@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Панель фильтра по тексту и приложению — изначально с экрана «История оповещений»
- * ([NotificationHistoryScreen]), вынесена сюда, чтобы переиспользовать на экране отладки
+ * ([HistoryScreen]), вынесена сюда, чтобы переиспользовать на экране отладки
  * ([NotificationListScreen]).
  */
 @OptIn(ExperimentalMaterial3Api::class)

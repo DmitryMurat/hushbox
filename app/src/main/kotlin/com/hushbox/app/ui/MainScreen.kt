@@ -294,7 +294,7 @@ fun MainScreen(
                     title = screenLabel(HushboxDestinations.HISTORY),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
-                    NotificationHistoryScreen(
+                    HistoryScreen(
                         modifier = Modifier.padding(paddingValues),
                     )
                 }

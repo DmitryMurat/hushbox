@@ -38,7 +38,7 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 
 /**
  * Главный экран и экран «Отладка» — делят один и тот же расчёт [enrichedRecentNotifications], поэтому
- * держатся в одном ViewModel. Постраничная история и избранное — в [NotificationHistoryViewModel] и
+ * держатся в одном ViewModel. Постраничная история и избранное — в [HistoryViewModel] и
  * [FavoritesViewModel], действия над карточкой (прочитать/удалить/коррекция/избранное) — общие для
  * всех трёх, см. [NotificationCardActionsUseCase]. Настройки перехвата — в [SettingsViewModel]. Само
  * обогащение сущности до [NotificationListItem] — в [NotificationEnricher].

@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 
 /**
  * [NotificationFilterBar] — панель поиска по тексту и фильтра по приложению, переиспользуемая
- * [NotificationHistoryScreen]/[NotificationListScreen]. `internal` — доступна из тестового
+ * [HistoryScreen]/[NotificationListScreen]. `internal` — доступна из тестового
  * сорс-сета так же, как [groupNotificationsByPriority][HomeTabsScreenGroupingTest].
  */
 @HiltAndroidTest

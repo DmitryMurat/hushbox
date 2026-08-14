@@ -24,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Действия над карточкой уведомления — общие для главного экрана, истории и избранного
- * ([com.hushbox.app.ui.NotificationFeedViewModel]/[com.hushbox.app.ui.NotificationHistoryViewModel]/
+ * ([com.hushbox.app.ui.NotificationFeedViewModel]/[com.hushbox.app.ui.HistoryViewModel]/
  * [com.hushbox.app.ui.FavoritesViewModel]), раньше были продублированы в одном ViewModel на все три экрана.
  */
 @RunWith(RobolectricTestRunner::class)

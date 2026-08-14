@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 /**
  * Навигационный каркас MainScreen (Фаза "Navigation-Compose"): переходы по боковому меню,
  * заголовки экранов, диалог отключения обработки. Использует настоящий Hilt-граф (с in-memory
- * БД вместо продовой) — иначе RulesScreen/NotificationHistoryScreen/Debug-экран, сами берущие
+ * БД вместо продовой) — иначе RulesScreen/HistoryScreen/Debug-экран, сами берущие
  * hiltViewModel(), не соберутся.
  */
 @HiltAndroidTest

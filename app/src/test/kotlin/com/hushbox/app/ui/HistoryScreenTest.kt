@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * [NotificationHistoryScreen] сам берёт [NotificationHistoryViewModel] через `hiltViewModel()` (в
+ * [HistoryScreen] сам берёт [HistoryViewModel] через `hiltViewModel()` (в
  * отличие от [SettingsScreen], которому viewModel передают параметром) — поэтому единственный
  * способ прогнать её реальную empty/non-empty-ветку целиком, как в проде, это настоящий Hilt-граф
  * с in-memory БД, по образцу [MainScreenNavigationTest].
@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
-class NotificationHistoryScreenTest {
+class HistoryScreenTest {
 
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
@@ -49,7 +49,7 @@ class NotificationHistoryScreenTest {
     private fun setContent() {
         composeRule.setContent {
             HushboxTheme {
-                NotificationHistoryScreen()
+                HistoryScreen()
             }
         }
     }

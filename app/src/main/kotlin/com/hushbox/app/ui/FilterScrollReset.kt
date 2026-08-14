@@ -6,7 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 
 /**
  * Скроллит [listState] наверх при смене [query] или [selectedPackage] — общая логика для
- * [NotificationListScreen] и [NotificationHistoryScreen]. Нужна отдельным эффектом (а не сразу в
+ * [NotificationListScreen] и [HistoryScreen]. Нужна отдельным эффектом (а не сразу в
  * обработчике очистки фильтра в [NotificationFilterBar]), потому что LazyColumn с key-based
  * items сам старается сохранить позицию на элементе, который был виден до смены фильтра — если
  * скроллить раньше, чем список пересчитается/подгрузится, Compose откатит скролл обратно.

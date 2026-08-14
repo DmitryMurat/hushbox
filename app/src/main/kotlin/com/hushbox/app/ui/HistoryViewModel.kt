@@ -33,7 +33,7 @@ import javax.inject.Inject
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class NotificationHistoryViewModel @Inject constructor(
+class HistoryViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val cardActions: NotificationCardActionsUseCase,
     private val enricher: NotificationEnricher,
@@ -43,7 +43,7 @@ class NotificationHistoryViewModel @Inject constructor(
     private val historyFilter = MutableStateFlow(HistoryFilter())
 
     /** Есть ли вообще уведомления в истории (без учёта фильтров по пакету/тексту) — `null`, пока
-     * ответ БД ещё не пришёл. [NotificationHistoryScreen] использует это, чтобы сразу решить,
+     * ответ БД ещё не пришёл. [HistoryScreen] использует это, чтобы сразу решить,
      * показывать строку фильтра или заглушку, не дожидаясь состояния пейджинга (иначе фильтр на
      * миг показывается и тут же сменяется заглушкой). */
     val hasHistory: StateFlow<Boolean?> = processingStateStore.processRuleNotifications

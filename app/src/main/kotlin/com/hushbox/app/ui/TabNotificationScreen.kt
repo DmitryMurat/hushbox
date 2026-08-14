@@ -107,7 +107,7 @@ fun TabNotificationScreen(
 
 /**
  * Список карточек уведомлений с диалогами пометки/переклассификации/удаления — общая часть
- * для [TabNotificationScreen] (отфильтровано по вкладке) и [NotificationHistoryScreen]
+ * для [TabNotificationScreen] (отфильтровано по вкладке) и [HistoryScreen]
  * (отфильтровано по приложению/тексту поиска).
  */
 @Composable
