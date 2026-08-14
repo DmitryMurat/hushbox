@@ -59,6 +59,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = false,
                 isEmergencyPackage = true,
                 isSystemPackage = true,
+                isCriticalPackage = false,
             ),
         )
         assertFalse(
@@ -68,6 +69,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = false,
                 isEmergencyPackage = true,
                 isSystemPackage = true,
+                isCriticalPackage = false,
             ),
         )
     }
@@ -81,6 +83,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
                 isSystemPackage = false,
+                isCriticalPackage = false,
             ),
         )
         assertTrue(
@@ -90,6 +93,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
                 isSystemPackage = false,
+                isCriticalPackage = false,
             ),
         )
         assertFalse(
@@ -99,6 +103,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = true,
                 isEmergencyPackage = false,
                 isSystemPackage = false,
+                isCriticalPackage = false,
             ),
         )
         assertFalse(
@@ -108,6 +113,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
                 isSystemPackage = false,
+                isCriticalPackage = false,
             ),
         )
     }
@@ -123,6 +129,7 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = false,
                 isEmergencyPackage = false,
                 isSystemPackage = true,
+                isCriticalPackage = false,
             ),
         )
         assertFalse(
@@ -132,6 +139,34 @@ class HushboxNotificationListenerServiceLogicTest {
                 isRingingClockAlarm = true,
                 isEmergencyPackage = false,
                 isSystemPackage = true,
+                isCriticalPackage = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `a critical package notification is never routed to SYSTEM, even when it's also a system package`() {
+        // Пример: предустановленный com.google.android.calendar или com.android.mms — лежит в
+        // /system (isSystemPackage=true), но это critical-пакет и должен дойти до классификатора
+        // и стать CRITICAL, а не молча уйти в "Системные".
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = false,
+                isClockPackage = false,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = false,
+                isSystemPackage = true,
+                isCriticalPackage = true,
+            ),
+        )
+        assertFalse(
+            isSystemNotification(
+                isUnhideableNotification = true,
+                isClockPackage = false,
+                isRingingClockAlarm = false,
+                isEmergencyPackage = false,
+                isSystemPackage = true,
+                isCriticalPackage = true,
             ),
         )
     }

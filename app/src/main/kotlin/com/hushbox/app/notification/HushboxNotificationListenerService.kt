@@ -119,7 +119,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             // молча, а дойти до классификатора и стать CRITICAL через isCallOrAlarmCategory ниже.
             val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
             val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(sbn.packageName)
-            val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage, isSystemPackage)
+            val isSystemNotification = isSystemNotification(isUnhideableNotification, isClockPackage, isRingingClockAlarm, isEmergencyPackage, isSystemPackage, isCriticalPackage)
 
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(sbn.packageName, channelId, title, text)
             val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(sbn.packageName, channelId, title, text)
@@ -291,6 +291,11 @@ internal fun isUnhideable(flags: Int): Boolean =
  * "Скрытых". `!isRingingClockAlarm` по-прежнему исключает реально звонящий будильник, даже если сам
  * пакет часов системный — он должен дойти до классификатора и стать CRITICAL через
  * [isCallOrAlarmCategory], а не молча уйти в SYSTEM.
+ *
+ * `!isCriticalPackage` исключает предустановленные OEM-приложения календаря/SMS/телефона/банкинга:
+ * они часто лежат в `/system` и потому проходят [SystemPackageResolver.isSystemPackage], но по смыслу
+ * это критические пакеты — они должны дойти до классификатора и стать CRITICAL, а не молча уйти
+ * в SYSTEM в обход [NotificationClassifier].
  */
 internal fun isSystemNotification(
     isUnhideableNotification: Boolean,
@@ -298,7 +303,9 @@ internal fun isSystemNotification(
     isRingingClockAlarm: Boolean,
     isEmergencyPackage: Boolean,
     isSystemPackage: Boolean,
-): Boolean = !isEmergencyPackage && !isRingingClockAlarm && (isUnhideableNotification || isClockPackage || isSystemPackage)
+    isCriticalPackage: Boolean,
+): Boolean = !isEmergencyPackage && !isRingingClockAlarm && !isCriticalPackage &&
+    (isUnhideableNotification || isClockPackage || isSystemPackage)
 
 /**
  * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],
