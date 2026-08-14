@@ -27,7 +27,11 @@ enum class NotificationEventType {
  */
 @Entity(
     tableName = "notification_events",
-    indices = [Index(value = ["notificationId"])],
+    // Составной индекс, а не отдельный по notificationId: notificationId — его строгий префикс
+    // (покрывает и FK, и observeFor), а reasonCode+timestamp дополнительно ускоряют коррелированный
+    // MAX(timestamp)-подзапрос в NotificationEventDao.observeLastReasonByNotificationId, который
+    // иначе full-scan'ит эту таблицу при каждом обновлении (append-only лог, растёт неограниченно).
+    indices = [Index(value = ["notificationId", "reasonCode", "timestamp"])],
     foreignKeys = [
         ForeignKey(
             entity = NotificationEntity::class,

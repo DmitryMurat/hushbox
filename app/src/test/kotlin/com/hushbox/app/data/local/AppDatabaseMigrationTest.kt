@@ -529,6 +529,53 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 28 to 29 replaces the notificationId index with a composite notificationId+reasonCode+timestamp index`() {
+        val dbV28 = helper.createDatabase(TEST_DB, 28)
+        dbV28.execSQL(
+            """
+            INSERT INTO notifications (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite, isWhitelisted, isBlacklisted)
+            VALUES ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV28.execSQL(
+            """
+            INSERT INTO notification_events (notificationId, eventType, timestamp, reasonCode)
+            VALUES (1, 'POSTED', 1000, NULL), (1, 'DISMISSED', 2000, 4)
+            """.trimIndent(),
+        )
+        dbV28.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 29, true, *Migrations.ALL)
+
+        val indexNames = mutableListOf<String>()
+        val indexCursor = db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'notification_events'")
+        try {
+            while (indexCursor.moveToNext()) {
+                indexNames.add(indexCursor.getString(0))
+            }
+        } finally {
+            indexCursor.close()
+        }
+        org.junit.Assert.assertFalse(indexNames.contains("index_notification_events_notificationId"))
+        org.junit.Assert.assertTrue(
+            indexNames.contains("index_notification_events_notificationId_reasonCode_timestamp"),
+        )
+
+        val cursor = db.query("SELECT eventType, reasonCode FROM notification_events WHERE notificationId = 1 ORDER BY timestamp")
+        try {
+            org.junit.Assert.assertEquals(2, cursor.count)
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals("POSTED", cursor.getString(0))
+            org.junit.Assert.assertTrue(cursor.isNull(1))
+            cursor.moveToNext()
+            org.junit.Assert.assertEquals("DISMISSED", cursor.getString(0))
+            org.junit.Assert.assertEquals(4, cursor.getInt(1))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

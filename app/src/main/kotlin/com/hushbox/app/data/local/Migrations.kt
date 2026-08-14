@@ -364,6 +364,22 @@ object Migrations {
         }
     }
 
+    /**
+     * Заменяет одиночный индекс по notificationId на составной (notificationId, reasonCode,
+     * timestamp) — см. NotificationEventEntity.indices. Старый индекс — строгий префикс нового,
+     * держать оба избыточно.
+     */
+    val MIGRATION_28_29: Migration = object : Migration(28, 29) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP INDEX IF EXISTS index_notification_events_notificationId")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS " +
+                    "index_notification_events_notificationId_reasonCode_timestamp " +
+                    "ON notification_events(notificationId, reasonCode, timestamp)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -390,6 +406,7 @@ object Migrations {
         MIGRATION_25_26,
         MIGRATION_26_27,
         MIGRATION_27_28,
+        MIGRATION_28_29,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
