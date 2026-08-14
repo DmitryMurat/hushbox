@@ -185,28 +185,28 @@ private fun NotificationRow(item: NotificationListItem) {
             HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
             Text(
                 text = stringResource(R.string.debug_package, notification.packageName),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
             )
             Text(
                 text = stringResource(R.string.debug_category, item.appCategory.categoryLabel(context)),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
             )
             Text(
                 text = stringResource(R.string.debug_channel, item.channelId ?: stringResource(R.string.debug_channel_unknown)),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(R.string.debug_posted_at, postedAtText),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
             )
             Text(
                 text = stringResource(
                     R.string.debug_notification_category,
                     item.notificationCategory ?: stringResource(R.string.debug_channel_unknown),
                 ),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
             )
             val postScoreText = notification.score.format()
             val currentScoreText = item.currentScore?.format()
