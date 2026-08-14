@@ -76,6 +76,7 @@ class SettingsScreenTest {
     lateinit var backupRepository: BackupRepository
 
     private lateinit var viewModel: SettingsViewModel
+    private lateinit var backupViewModel: BackupViewModel
 
     @Before
     fun setUp() {
@@ -94,9 +95,12 @@ class SettingsScreenTest {
             retentionStore,
             repository,
             statusNotifier,
+        )
+        backupViewModel = BackupViewModel(
             backupSettingsStore,
             backupSnapshotRunner,
             backupRepository,
+            statusNotifier,
             context,
         )
     }
@@ -109,7 +113,7 @@ class SettingsScreenTest {
     private fun setContent() {
         composeRule.setContent {
             HushboxTheme {
-                SettingsScreen(viewModel = viewModel, onMenuClick = {})
+                SettingsScreen(viewModel = viewModel, backupViewModel = backupViewModel, onMenuClick = {})
             }
         }
     }
@@ -273,7 +277,7 @@ class SettingsScreenTest {
         val file = java.io.File.createTempFile("export-snackbar-test", ".json")
         file.deleteOnExit()
 
-        viewModel.exportSnapshotTo(Uri.fromFile(file))
+        backupViewModel.exportSnapshotTo(Uri.fromFile(file))
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(string(R.string.settings_backup_export_success)).fetchSemanticsNodes().isNotEmpty()
@@ -287,7 +291,7 @@ class SettingsScreenTest {
         val file = java.io.File.createTempFile("export-subtitle-test", ".json")
         file.deleteOnExit()
 
-        viewModel.exportSnapshotTo(Uri.fromFile(file))
+        backupViewModel.exportSnapshotTo(Uri.fromFile(file))
 
         composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
         composeRule.onAllNodesWithText(string(R.string.settings_backup_subtitle_never)).assertCountEquals(0)
@@ -300,7 +304,7 @@ class SettingsScreenTest {
         file.deleteOnExit()
         file.writeText("not valid json")
 
-        viewModel.importSnapshotFrom(Uri.fromFile(file))
+        backupViewModel.importSnapshotFrom(Uri.fromFile(file))
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(string(R.string.settings_backup_import_error)).fetchSemanticsNodes().isNotEmpty()

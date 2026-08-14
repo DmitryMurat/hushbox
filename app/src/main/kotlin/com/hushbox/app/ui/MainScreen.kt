@@ -91,6 +91,7 @@ fun MainScreen(
     onLaunchTargetConsumed: () -> Unit = {},
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel(),
     mainViewModel: MainViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
@@ -311,6 +312,7 @@ fun MainScreen(
             composable(HushboxDestinations.SETTINGS) {
                 SettingsScreen(
                     viewModel = settingsViewModel,
+                    backupViewModel = backupViewModel,
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 )
             }

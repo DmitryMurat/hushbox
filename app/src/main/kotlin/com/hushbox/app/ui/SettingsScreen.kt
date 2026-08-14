@@ -65,6 +65,7 @@ const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switc
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    backupViewModel: BackupViewModel,
     onMenuClick: () -> Unit,
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
@@ -72,11 +73,11 @@ fun SettingsScreen(
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
-    val backupIntervalHours by viewModel.backupIntervalHours.collectAsState()
-    val lastSnapshotAt by viewModel.lastSnapshotAt.collectAsState()
-    val lastRestoredSnapshotAt by viewModel.lastRestoredSnapshotAt.collectAsState()
-    val exportState by viewModel.exportState.collectAsState()
-    val importState by viewModel.importState.collectAsState()
+    val backupIntervalHours by backupViewModel.backupIntervalHours.collectAsState()
+    val lastSnapshotAt by backupViewModel.lastSnapshotAt.collectAsState()
+    val lastRestoredSnapshotAt by backupViewModel.lastRestoredSnapshotAt.collectAsState()
+    val exportState by backupViewModel.exportState.collectAsState()
+    val importState by backupViewModel.importState.collectAsState()
     val activity = LocalContext.current as? Activity
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -90,7 +91,7 @@ fun SettingsScreen(
     val importErrorMessage = stringResource(R.string.settings_backup_import_error)
 
     val exportSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let { viewModel.exportSnapshotTo(it) }
+        uri?.let { backupViewModel.exportSnapshotTo(it) }
     }
     val importSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingImportUri = uri
@@ -100,11 +101,11 @@ fun SettingsScreen(
         when (exportState) {
             BackupTransferState.SUCCESS -> {
                 snackbarHostState.showSnackbar(exportSuccessMessage)
-                viewModel.resetExportState()
+                backupViewModel.resetExportState()
             }
             BackupTransferState.ERROR -> {
                 snackbarHostState.showSnackbar(exportErrorMessage)
-                viewModel.resetExportState()
+                backupViewModel.resetExportState()
             }
             BackupTransferState.IDLE -> Unit
         }
@@ -113,11 +114,11 @@ fun SettingsScreen(
         when (importState) {
             BackupTransferState.SUCCESS -> {
                 snackbarHostState.showSnackbar(importSuccessMessage)
-                viewModel.resetImportState()
+                backupViewModel.resetImportState()
             }
             BackupTransferState.ERROR -> {
                 snackbarHostState.showSnackbar(importErrorMessage)
-                viewModel.resetImportState()
+                backupViewModel.resetImportState()
             }
             BackupTransferState.IDLE -> Unit
         }
@@ -461,14 +462,14 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clickable {
                                     showBackupIntervalDialog = false
-                                    if (hours != backupIntervalHours) viewModel.setBackupIntervalHours(hours)
+                                    if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
                                 },
                         ) {
                             RadioButton(
                                 selected = backupIntervalHours == hours,
                                 onClick = {
                                     showBackupIntervalDialog = false
-                                    if (hours != backupIntervalHours) viewModel.setBackupIntervalHours(hours)
+                                    if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
                                 },
                             )
                             Text(stringResource(backupIntervalLabelRes(hours)))
@@ -494,7 +495,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.importSnapshotFrom(uri)
+                        backupViewModel.importSnapshotFrom(uri)
                         pendingImportUri = null
                     },
                 ) {
