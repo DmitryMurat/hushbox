@@ -1,0 +1,77 @@
+package com.hushbox.app.notification
+
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Результат гейтинга [HushboxNotificationListenerService.onNotificationPosted] — всё, что
+ * [NotificationIngestionUseCase.ingest] не может определить сам по значениям
+ * `StatusBarNotification`/`RankingMap`, а требует похода в [CriticalPackageRepository]/
+ * [AppRuleRepository]/[AppBlacklistRuleRepository].
+ */
+data class PostedNotificationGateResult(
+    val isSystemNotification: Boolean,
+    val isCriticalPackage: Boolean,
+    val isEmergencyPackage: Boolean,
+    val isCallOrAlarmCategory: Boolean,
+    val rawRulePriority: Priority?,
+    val isBlacklisted: Boolean,
+)
+
+/**
+ * Вынесен из [HushboxNotificationListenerService] — определение системности/критичности пакета,
+ * совпадения с allowlist/blacklist-правилом. Раньше жило прямо в `onNotificationPosted`, смешивая
+ * бизнес-правила (какие пакеты critical/emergency/clock, как это комбинируется в SYSTEM) с разбором
+ * `StatusBarNotification` и вызовом [NotificationIngestionUseCase] — из-за чего этот путь нельзя было
+ * протестировать иначе, чем через отдельные чистые функции ([isSystemNotification], [isRingingClockAlarm]).
+ */
+@Singleton
+class PostedNotificationGate @Inject constructor(
+    private val criticalPackageRepository: CriticalPackageRepository,
+    private val appRuleRepository: AppRuleRepository,
+    private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
+) {
+    suspend fun resolve(
+        packageName: String,
+        channelId: String?,
+        title: String?,
+        text: String?,
+        notificationCategory: String?,
+        isUnhideableNotification: Boolean,
+        isSystemPackage: Boolean,
+    ): PostedNotificationGateResult {
+        // Cell Broadcast/WEA-приёмник — единственный пакетный тип, который должен пробить даже
+        // ветку SYSTEM/isUnhideable (см. isSystemNotification — самый первый оверрайд из всех).
+        val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(packageName)
+        // Часы — не CRITICAL-оверрайд, а всегда SYSTEM, поэтому исключены из isCriticalPackage.
+        val isClockPackage = criticalPackageRepository.isClockPackage(packageName)
+        // Часы шлют два разных уведомления под одним пакетом: постоянный фоновый статус ("следующий
+        // будильник во столько") и реально звонящий будильник (category=alarm). Первое уходит в
+        // "Системные", второе — доходит до классификатора и становится CRITICAL через isCallOrAlarmCategory.
+        val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
+        val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(packageName)
+        val isSystemNotification = isSystemNotification(
+            isUnhideableNotification,
+            isClockPackage,
+            isRingingClockAlarm,
+            isEmergencyPackage,
+            isSystemPackage,
+            isCriticalPackage,
+        )
+
+        val rawRulePriority = appRuleRepository.findEnabledRulePriority(packageName, channelId, title, text)
+        val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(packageName, channelId, title, text)
+
+        return PostedNotificationGateResult(
+            isSystemNotification = isSystemNotification,
+            isCriticalPackage = isCriticalPackage,
+            isEmergencyPackage = isEmergencyPackage,
+            isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory),
+            rawRulePriority = rawRulePriority,
+            isBlacklisted = isBlacklisted,
+        )
+    }
+}

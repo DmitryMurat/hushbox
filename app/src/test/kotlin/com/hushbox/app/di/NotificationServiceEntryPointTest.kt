@@ -39,9 +39,7 @@ class NotificationServiceEntryPointTest {
         val entryPoint = NotificationServiceEntryPoint.resolve(ApplicationProvider.getApplicationContext())
 
         assertNotNull(entryPoint.notificationRepository())
-        assertNotNull(entryPoint.criticalPackageRepository())
-        assertNotNull(entryPoint.appRuleRepository())
-        assertNotNull(entryPoint.appBlacklistRuleRepository())
+        assertNotNull(entryPoint.postedNotificationGate())
         assertNotNull(entryPoint.ingestionUseCase())
         assertNotNull(entryPoint.applicationScope())
         assertNotNull(entryPoint.timeProvider())

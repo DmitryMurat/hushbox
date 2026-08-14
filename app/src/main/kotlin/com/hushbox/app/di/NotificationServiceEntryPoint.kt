@@ -1,13 +1,11 @@
 package com.hushbox.app.di
 
-import com.hushbox.app.data.repository.AppBlacklistRuleRepository
-import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationIngestionUseCase
+import com.hushbox.app.notification.PostedNotificationGate
 import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
@@ -23,9 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 @InstallIn(SingletonComponent::class)
 interface NotificationServiceEntryPoint {
     fun notificationRepository(): NotificationRepository
-    fun criticalPackageRepository(): CriticalPackageRepository
-    fun appRuleRepository(): AppRuleRepository
-    fun appBlacklistRuleRepository(): AppBlacklistRuleRepository
+    fun postedNotificationGate(): PostedNotificationGate
     fun ingestionUseCase(): NotificationIngestionUseCase
 
     @ApplicationScope

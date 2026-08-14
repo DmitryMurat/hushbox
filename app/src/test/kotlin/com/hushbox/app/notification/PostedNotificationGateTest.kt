@@ -1,0 +1,243 @@
+package com.hushbox.app.notification
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppBlacklistRuleEntity
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.CriticalPackageEntity
+import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Гейтинг [HushboxNotificationListenerService.onNotificationPosted], вынесенный в
+ * [PostedNotificationGate] — раньше проверялся только косвенно, через отдельные чистые функции
+ * ([isSystemNotification], [isRingingClockAlarm]); здесь — сквозной прогон с реальными (in-memory)
+ * репозиториями правил/критичных пакетов.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PostedNotificationGateTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var gate: PostedNotificationGate
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        gate = PostedNotificationGate(
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            AppBlacklistRuleRepositoryImpl(database.appBlacklistRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `a plain package with no rules resolves to a non-system, non-critical, non-blacklisted result`() = runTest {
+        val result = gate.resolve(
+            packageName = "com.example.app",
+            channelId = "messages",
+            title = "Title",
+            text = "Text",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertFalse(result.isSystemNotification)
+        assertFalse(result.isCriticalPackage)
+        assertFalse(result.isEmergencyPackage)
+        assertFalse(result.isCallOrAlarmCategory)
+        assertEquals(null, result.rawRulePriority)
+        assertFalse(result.isBlacklisted)
+    }
+
+    @Test
+    fun `an unhideable notification from a non-critical system package is SYSTEM`() = runTest {
+        val result = gate.resolve(
+            packageName = "android",
+            channelId = "network_status",
+            title = null,
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = true,
+            isSystemPackage = true,
+        )
+
+        assertTrue(result.isSystemNotification)
+    }
+
+    @Test
+    fun `a critical package is never SYSTEM even when it's also an unhideable system package`() = runTest {
+        database.criticalPackageDao().upsert(CriticalPackageEntity("com.android.calendar", CriticalAppType.CALENDAR))
+
+        val result = gate.resolve(
+            packageName = "com.android.calendar",
+            channelId = "events",
+            title = null,
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = true,
+            isSystemPackage = true,
+        )
+
+        assertFalse(result.isSystemNotification)
+        assertTrue(result.isCriticalPackage)
+    }
+
+    @Test
+    fun `an emergency package is never SYSTEM, even when unhideable and a system package`() = runTest {
+        database.criticalPackageDao().upsert(CriticalPackageEntity("com.android.cellbroadcastreceiver", CriticalAppType.EMERGENCY))
+
+        val result = gate.resolve(
+            packageName = "com.android.cellbroadcastreceiver",
+            channelId = "alerts",
+            title = "Штормовое предупреждение",
+            text = "Эвакуируйте прибрежную зону",
+            notificationCategory = null,
+            isUnhideableNotification = true,
+            isSystemPackage = true,
+        )
+
+        assertFalse(result.isSystemNotification)
+        assertTrue(result.isEmergencyPackage)
+        assertFalse(result.isCriticalPackage)
+    }
+
+    @Test
+    fun `a clock package's background status is SYSTEM, but its ringing alarm is not`() = runTest {
+        database.criticalPackageDao().upsert(CriticalPackageEntity("com.android.deskclock", CriticalAppType.CLOCK))
+
+        val backgroundStatus = gate.resolve(
+            packageName = "com.android.deskclock",
+            channelId = "clock",
+            title = null,
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+        val ringingAlarm = gate.resolve(
+            packageName = "com.android.deskclock",
+            channelId = "alarm",
+            title = null,
+            text = null,
+            notificationCategory = android.app.Notification.CATEGORY_ALARM,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertTrue(backgroundStatus.isSystemNotification)
+        assertFalse(ringingAlarm.isSystemNotification)
+        assertTrue(ringingAlarm.isCallOrAlarmCategory)
+    }
+
+    @Test
+    fun `call and alarm categories are detected regardless of package`() = runTest {
+        val result = gate.resolve(
+            packageName = "com.example.voip",
+            channelId = "calls",
+            title = null,
+            text = null,
+            notificationCategory = android.app.Notification.CATEGORY_CALL,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertTrue(result.isCallOrAlarmCategory)
+    }
+
+    @Test
+    fun `an enabled allowlist rule surfaces its priority`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                packageName = "com.example.app",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.IMPORTANT,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.app",
+            channelId = "promo",
+            title = null,
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertEquals(Priority.IMPORTANT, result.rawRulePriority)
+    }
+
+    @Test
+    fun `a disabled allowlist rule is not surfaced`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                packageName = "com.example.app",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.IMPORTANT,
+                enabled = false,
+                createdAt = 0,
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.app",
+            channelId = "promo",
+            title = null,
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertEquals(null, result.rawRulePriority)
+    }
+
+    @Test
+    fun `an enabled blacklist rule marks the result as blacklisted`() = runTest {
+        database.appBlacklistRuleDao().upsert(
+            AppBlacklistRuleEntity(
+                packageName = "com.example.spammy",
+                channelId = AppBlacklistRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.spammy",
+            channelId = "promo",
+            title = null,
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertTrue(result.isBlacklisted)
+    }
+}
