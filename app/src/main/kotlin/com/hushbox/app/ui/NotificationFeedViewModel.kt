@@ -150,6 +150,14 @@ class NotificationFeedViewModel @Inject constructor(
 
     private val historyFilter = MutableStateFlow(HistoryFilter())
 
+    /** Есть ли вообще уведомления в истории (без учёта фильтров по пакету/тексту) — `null`, пока
+     * ответ БД ещё не пришёл. [NotificationHistoryScreen] использует это, чтобы сразу решить,
+     * показывать строку фильтра или заглушку, не дожидаясь состояния пейджинга (иначе фильтр на
+     * миг показывается и тут же сменяется заглушкой). */
+    val hasHistory: StateFlow<Boolean?> = processingStateStore.processRuleNotifications
+        .flatMapLatest { showRuleNotifications -> repository.observeHasHistory(showRuleNotifications) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /**
      * Постраничная версия [notifications] для экрана «История оповещений» — в отличие от него,
      * не грузит весь `notifications` в память (история копится бесконечно), фильтрация по

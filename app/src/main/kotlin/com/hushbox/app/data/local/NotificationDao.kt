@@ -203,6 +203,22 @@ interface NotificationDao {
     fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity>
 
     /**
+     * Есть ли вообще уведомления в истории (без учёта фильтров по пакету/тексту, но с учётом
+     * тумблера «Обработка правил») — используется экраном «История оповещений», чтобы сразу решить,
+     * показывать строку фильтра или заглушку, не дожидаясь состояния пейджинга.
+     */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM notifications
+            WHERE ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+              AND (:showRuleNotifications = 1 OR (isWhitelisted = 0 AND isBlacklisted = 0))
+        )
+        """,
+    )
+    fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean>
+
+    /**
      * Постраничный источник для экрана «Избранное» — то же, что [pagingSource], но только
      * уведомления с [NotificationEntity.isFavorite] = true.
      */

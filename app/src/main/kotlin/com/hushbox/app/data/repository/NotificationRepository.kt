@@ -33,6 +33,9 @@ interface NotificationRepository {
 
     /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
     fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity>
+
+    /** Есть ли вообще уведомления в истории — см. [com.hushbox.app.data.local.NotificationDao.observeHasHistory]. */
+    fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean>
     fun observeDistinctPackages(): Flow<List<String>>
 
     suspend fun upsert(entity: NotificationEntity): Long
@@ -152,6 +155,9 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity> =
         notificationDao.pagingSource(packageName, query, showRuleNotifications)
+
+    override fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean> =
+        notificationDao.observeHasHistory(showRuleNotifications)
 
     override fun observeDistinctPackages(): Flow<List<String>> = notificationDao.observeDistinctPackages()
 

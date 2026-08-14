@@ -36,6 +36,7 @@ fun NotificationHistoryScreen(
 ) {
     val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
+    val hasHistory by viewModel.hasHistory.collectAsState()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
@@ -55,39 +56,42 @@ fun NotificationHistoryScreen(
 
     // Когда истории нет вовсе (независимо от фильтра — фильтровать всё равно нечего), строку
     // фильтра тоже прячем и центрируем заглушку по всему экрану, а не только в области под фильтром.
-    val isBaseEmpty = pagedItems.itemCount == 0 &&
-        pagedItems.loadState.refresh !is LoadState.Loading &&
-        query.isBlank() && selectedPackage == null
-
-    if (isBaseEmpty) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(text = stringResource(R.string.history_empty), icon = Icons.Filled.History)
+    // Источник истины — прямой флоу из БД ([NotificationFeedViewModel.hasHistory]), а не состояние
+    // пейджинга: оно приходит быстрее и не мигает фильтром перед заглушкой. Пока ответ БД не пришёл
+    // (null), фильтр/заглушку вообще не рисуем — рисовать нечего.
+    when (hasHistory) {
+        null -> Unit
+        false -> {
+            Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(text = stringResource(R.string.history_empty), icon = Icons.Filled.History)
+            }
         }
-    } else {
-        Column(modifier = modifier.fillMaxSize()) {
-            NotificationFilterBar(
-                query = query,
-                onQueryChange = { query = it },
-                availableApps = distinctPackages,
-                selectedPackage = selectedPackage,
-                onPackageSelected = { selectedPackage = it },
-            )
+        true -> {
+            Column(modifier = modifier.fillMaxSize()) {
+                NotificationFilterBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                    availableApps = distinctPackages,
+                    selectedPackage = selectedPackage,
+                    onPackageSelected = { selectedPackage = it },
+                )
 
-            NotificationCardPagingList(
-                items = pagedItems,
-                emptyStateText = stringResource(R.string.nothing_found),
-                emptyStateIcon = Icons.Filled.History,
-                modifier = Modifier.weight(1f),
-                listState = listState,
-                showReclassifyAction = false,
-                showListStatusIcon = true,
-                onCardClick = { viewModel.markRead(it) },
-                onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
-                onRevert = { viewModel.revertCorrection(it) },
-                onDelete = { viewModel.delete(it) },
-                onAddToFavorites = { viewModel.addToFavorites(it) },
-                onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
-            )
+                NotificationCardPagingList(
+                    items = pagedItems,
+                    emptyStateText = stringResource(R.string.nothing_found),
+                    emptyStateIcon = Icons.Filled.History,
+                    modifier = Modifier.weight(1f),
+                    listState = listState,
+                    showReclassifyAction = false,
+                    showListStatusIcon = true,
+                    onCardClick = { viewModel.markRead(it) },
+                    onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
+                    onRevert = { viewModel.revertCorrection(it) },
+                    onDelete = { viewModel.delete(it) },
+                    onAddToFavorites = { viewModel.addToFavorites(it) },
+                    onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
+                )
+            }
         }
     }
 }
