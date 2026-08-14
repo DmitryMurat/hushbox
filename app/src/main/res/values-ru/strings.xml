@@ -78,8 +78,8 @@
     <string name="settings_backup_interval_1d">Каждые сутки</string>
     <string name="settings_backup_interval_3d">Каждые 3 суток</string>
     <string name="settings_backup_interval_7d">Каждые 7 суток</string>
-    <string name="settings_backup_export_action">Сохранить в файл</string>
-    <string name="settings_backup_import_action">Загрузить из файла</string>
+    <string name="settings_backup_export_action">Сохранить…</string>
+    <string name="settings_backup_import_action">Загрузить…</string>
     <string name="settings_backup_export_success">Снапшот успешно сохранён</string>
     <string name="settings_backup_export_error">Не удалось сохранить снапшот</string>
     <string name="settings_backup_import_success">Снапшот успешно загружен</string>
