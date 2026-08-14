@@ -24,10 +24,10 @@
     <string name="stats_empty">No notifications in the last %1$d days yet</string>
     <string name="stats_top_apps_title">Top 10 noisiest apps</string>
     <string name="stats_top_dismissed_channels_title">Top 10 dismissed channels</string>
-    <string name="stats_top_dismissed_channels_empty">Not enough data yet — need at least a few reactions per channel</string>
+    <string name="stats_top_dismissed_channels_empty">Gather more data for the chart</string>
     <string name="stats_unknown_channel">No channel</string>
     <string name="stats_hidden_per_day_title">Hidden notifications in the last 30 days</string>
-    <string name="stats_hidden_per_day_empty">Nothing hidden in this period yet</string>
+    <string name="stats_hidden_per_day_empty">Gather more data for the chart</string>
     <string name="stats_tab_apps">Apps</string>
     <string name="stats_tab_dismissed">Channels</string>
     <string name="stats_tab_hidden">30 days</string>
