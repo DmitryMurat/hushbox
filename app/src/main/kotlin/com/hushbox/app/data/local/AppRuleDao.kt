@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AppRuleDao {
 
-    @Query("SELECT * FROM app_rules ORDER BY createdAt DESC")
+    @Query("SELECT * FROM app_whitelist_rules ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<AppRuleEntity>>
 
     /**
@@ -23,22 +23,22 @@ interface AppRuleDao {
      */
     @Query(
         """
-        SELECT * FROM app_rules
+        SELECT * FROM app_whitelist_rules
         WHERE packageName = :packageName AND enabled = 1 AND (channelId = :channelId OR channelId = '')
         ORDER BY (channelId = :channelId) DESC
         """,
     )
     suspend fun findEnabledCandidates(packageName: String, channelId: String): List<AppRuleEntity>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM app_rules WHERE packageName = :packageName AND channelId = :channelId)")
+    @Query("SELECT EXISTS(SELECT 1 FROM app_whitelist_rules WHERE packageName = :packageName AND channelId = :channelId)")
     suspend fun exists(packageName: String, channelId: String): Boolean
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: AppRuleEntity)
 
-    @Query("DELETE FROM app_rules WHERE packageName = :packageName AND channelId = :channelId")
+    @Query("DELETE FROM app_whitelist_rules WHERE packageName = :packageName AND channelId = :channelId")
     suspend fun delete(packageName: String, channelId: String)
 
-    @Query("UPDATE app_rules SET enabled = :enabled WHERE packageName = :packageName AND channelId = :channelId")
+    @Query("UPDATE app_whitelist_rules SET enabled = :enabled WHERE packageName = :packageName AND channelId = :channelId")
     suspend fun setEnabled(packageName: String, channelId: String, enabled: Boolean)
 }

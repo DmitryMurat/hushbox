@@ -22,7 +22,7 @@ import com.hushbox.app.notification.Priority
  * уведомления содержат эту подстроку (регистронезависимо). `null` — прежнее поведение, правило
  * зависит только от пакета+канала.
  */
-@Entity(tableName = "app_rules", primaryKeys = ["packageName", "channelId"])
+@Entity(tableName = "app_whitelist_rules", primaryKeys = ["packageName", "channelId"])
 data class AppRuleEntity(
     val packageName: String,
     val channelId: String,

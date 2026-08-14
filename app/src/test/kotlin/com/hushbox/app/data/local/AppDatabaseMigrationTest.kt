@@ -497,6 +497,38 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 27 to 28 renames app_rules to app_whitelist_rules without losing data`() {
+        val dbV27 = helper.createDatabase(TEST_DB, 27)
+        dbV27.execSQL(
+            """
+            INSERT INTO app_rules (packageName, channelId, priority, enabled, createdAt, textPattern)
+            VALUES ('com.example.app', 'messages', 'IMPORTANT', 1, 1000, NULL)
+            """.trimIndent(),
+        )
+        dbV27.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 28, true, *Migrations.ALL)
+
+        val cursor = db.query(
+            "SELECT priority, enabled FROM app_whitelist_rules WHERE packageName = 'com.example.app' AND channelId = 'messages'",
+        )
+        cursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("IMPORTANT", cursor.getString(0))
+            org.junit.Assert.assertEquals(1, cursor.getInt(1))
+        } finally {
+            cursor.close()
+        }
+
+        try {
+            db.query("SELECT 1 FROM app_rules").close()
+            org.junit.Assert.fail("app_rules should have been renamed away")
+        } catch (expected: android.database.sqlite.SQLiteException) {
+            // ожидаемо: старое имя таблицы больше не существует
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

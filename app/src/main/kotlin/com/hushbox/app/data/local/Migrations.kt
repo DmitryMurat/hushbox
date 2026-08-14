@@ -354,6 +354,16 @@ object Migrations {
         }
     }
 
+    /**
+     * Переименование `app_rules` в `app_whitelist_rules` — уточняем назначение таблицы (allowlist,
+     * см. [MIGRATION_9_10]) в противовес `app_blacklist_rules` ([MIGRATION_25_26]), схема не меняется.
+     */
+    val MIGRATION_27_28: Migration = object : Migration(27, 28) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE app_rules RENAME TO app_whitelist_rules")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -379,6 +389,7 @@ object Migrations {
         MIGRATION_24_25,
         MIGRATION_25_26,
         MIGRATION_26_27,
+        MIGRATION_27_28,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
