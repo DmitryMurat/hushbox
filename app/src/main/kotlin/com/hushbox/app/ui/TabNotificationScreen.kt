@@ -168,6 +168,7 @@ internal fun NotificationCardPagingList(
     favoritesScreen: Boolean = false,
     showReclassifyAction: Boolean = true,
     showListStatusIcon: Boolean = false,
+    showUnreadIndicator: Boolean = true,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
@@ -195,6 +196,7 @@ internal fun NotificationCardPagingList(
                     favoritesScreen = favoritesScreen,
                     showReclassifyAction = showReclassifyAction,
                     showListStatusIcon = showListStatusIcon,
+                    showUnreadIndicator = showUnreadIndicator,
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
@@ -309,6 +311,7 @@ internal fun NotificationCard(
     favoritesScreen: Boolean = false,
     showReclassifyAction: Boolean = true,
     showListStatusIcon: Boolean = false,
+    showUnreadIndicator: Boolean = true,
     onAddToFavoritesClick: () -> Unit = {},
     onRemoveFromFavoritesClick: () -> Unit = {},
     contentIntent: PendingIntent? = null,
@@ -360,7 +363,7 @@ internal fun NotificationCard(
                         modifier = Modifier.padding(end = 32.dp),
                     )
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (!notification.isRead) {
+                        if (showUnreadIndicator && !notification.isRead) {
                             Icon(
                                 Icons.Filled.Circle,
                                 contentDescription = stringResource(R.string.cd_unread),

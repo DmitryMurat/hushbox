@@ -40,7 +40,7 @@ class NotificationCardUnreadIndicatorTest {
         channelId = null,
     )
 
-    private fun setCard(isRead: Boolean) {
+    private fun setCard(isRead: Boolean, showUnreadIndicator: Boolean = true) {
         composeRule.setContent {
             NotificationCard(
                 item = sampleItem(isRead = isRead),
@@ -48,6 +48,7 @@ class NotificationCardUnreadIndicatorTest {
                 onReclassifyClick = {},
                 onRevertClick = {},
                 onDeleteClick = {},
+                showUnreadIndicator = showUnreadIndicator,
             )
         }
     }
@@ -62,6 +63,13 @@ class NotificationCardUnreadIndicatorTest {
     @Test
     fun `read notification hides the unread indicator`() {
         setCard(isRead = true)
+
+        composeRule.onNodeWithContentDescription("Unread").assertDoesNotExist()
+    }
+
+    @Test
+    fun `unread notification hides the indicator when showUnreadIndicator is false`() {
+        setCard(isRead = false, showUnreadIndicator = false)
 
         composeRule.onNodeWithContentDescription("Unread").assertDoesNotExist()
     }
