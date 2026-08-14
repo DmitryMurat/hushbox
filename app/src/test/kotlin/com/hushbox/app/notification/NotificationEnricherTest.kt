@@ -12,6 +12,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -64,6 +65,7 @@ class NotificationEnricherTest {
                 classifierWeightsPairDao = database.classifierWeightsPairDao(),
                 classifierFeedback = classifierFeedback,
             ),
+            eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao()),
             criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             appRuleRepository = AppRuleRepositoryImpl(
                 appRuleDao = database.appRuleDao(),

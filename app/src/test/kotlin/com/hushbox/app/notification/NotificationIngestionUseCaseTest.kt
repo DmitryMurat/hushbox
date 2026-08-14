@@ -7,6 +7,8 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.NotificationEventRepository
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import kotlinx.coroutines.flow.first
@@ -31,6 +33,7 @@ class NotificationIngestionUseCaseTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var eventRepository: NotificationEventRepository
     private lateinit var useCase: NotificationIngestionUseCase
 
     @Before
@@ -51,7 +54,8 @@ class NotificationIngestionUseCaseTest {
             database.classifierWeightsPairDao(),
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
-        useCase = NotificationIngestionUseCase(repository, ApplicationProvider.getApplicationContext())
+        eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
+        useCase = NotificationIngestionUseCase(repository, eventRepository, ApplicationProvider.getApplicationContext())
     }
 
     @After

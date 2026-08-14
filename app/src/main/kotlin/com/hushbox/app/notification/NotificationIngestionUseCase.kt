@@ -5,6 +5,7 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -25,6 +26,7 @@ import javax.inject.Singleton
 @Singleton
 class NotificationIngestionUseCase @Inject constructor(
     private val repository: NotificationRepository,
+    private val eventRepository: NotificationEventRepository,
     @ApplicationContext private val context: Context,
 ) {
     /** Возвращает `true`, если уведомление нужно скрыть из системной шторки (см.
@@ -64,7 +66,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 isRead = isWhitelisted || isBlacklisted,
             ),
         )
-        repository.recordEvent(
+        eventRepository.recordEvent(
             NotificationEventEntity(
                 notificationId = id,
                 eventType = NotificationEventType.POSTED,

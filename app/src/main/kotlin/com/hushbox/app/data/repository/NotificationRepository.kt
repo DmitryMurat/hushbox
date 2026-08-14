@@ -9,7 +9,6 @@ import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -42,14 +41,9 @@ interface NotificationRepository {
 
     /** Сохраняет вес классификатора на момент постановки уведомления (см. [NotificationEntity.score]). */
     suspend fun updateScore(notificationId: Long, score: Double?)
-    suspend fun recordEvent(event: NotificationEventEntity)
 
     /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна. */
     suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null)
-
-    /** Последний removal-reason на уведомление — источник для отображения системной причины
-     * удаления на экране отладки (см. [com.hushbox.app.data.local.NotificationEventDao.observeLastReasonByNotificationId]). */
-    fun observeLastReasons(): Flow<List<LastReasonRow>>
 
     suspend fun saveFeatures(entity: NotificationFeatureEntity)
     suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
@@ -171,10 +165,6 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun upsert(entity: NotificationEntity): Long = notificationDao.upsert(entity)
 
     override suspend fun updateScore(notificationId: Long, score: Double?) = notificationDao.updateScore(notificationId, score)
-
-    override suspend fun recordEvent(event: NotificationEventEntity) = notificationEventDao.insert(event)
-
-    override fun observeLastReasons(): Flow<List<LastReasonRow>> = notificationEventDao.observeLastReasonByNotificationId()
 
     override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?) {
         val notificationId = notificationDao.findIdByKey(notificationKey) ?: return

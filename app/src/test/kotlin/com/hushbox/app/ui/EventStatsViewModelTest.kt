@@ -9,6 +9,8 @@ import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepository
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
@@ -36,6 +38,7 @@ class EventStatsViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var eventRepository: NotificationEventRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var processingStateStore: ProcessingStateStore
@@ -65,6 +68,7 @@ class EventStatsViewModelTest {
             database.classifierWeightsPairDao(),
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
+        eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -74,7 +78,7 @@ class EventStatsViewModelTest {
         retentionStore = RetentionStore(context)
         viewModel = EventStatsViewModel(
             repository,
-            NotificationEnricher(repository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            NotificationEnricher(repository, eventRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             retentionStore,
         )
     }

@@ -10,6 +10,8 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.FeedbackRepository
 import com.hushbox.app.data.repository.FeedbackRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepository
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import dagger.Binds
@@ -25,6 +27,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindNotificationRepository(impl: NotificationRepositoryImpl): NotificationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationEventRepository(impl: NotificationEventRepositoryImpl): NotificationEventRepository
 
     @Binds
     @Singleton

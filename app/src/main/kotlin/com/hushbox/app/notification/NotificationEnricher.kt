@@ -11,6 +11,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.ui.NotificationListItem
@@ -51,6 +52,7 @@ data class EnrichmentContext(
 @Singleton
 class NotificationEnricher @Inject constructor(
     private val repository: NotificationRepository,
+    private val eventRepository: NotificationEventRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appRuleRepository: AppRuleRepository,
     private val processingStateStore: ProcessingStateStore,
@@ -61,7 +63,7 @@ class NotificationEnricher @Inject constructor(
     val enrichmentContext: Flow<EnrichmentContext> = combine(
         repository.observeAffinities(),
         repository.observePairWeights(),
-        repository.observeLastReasons(),
+        eventRepository.observeLastReasons(),
         criticalPackageRepository.observeCriticalPackages(),
         appRuleRepository.observeRules(),
         processingStateStore.processRuleNotifications,
