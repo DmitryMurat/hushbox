@@ -1,6 +1,9 @@
 package com.hushbox.app.notification
 
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.ResolveInfo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,6 +41,36 @@ class SystemPackageResolverTest {
     @Test
     fun `returns false when the app is not installed`() {
         assertFalse(SystemPackageResolver.isSystemPackage(context, "com.example.not.installed"))
+    }
+
+    @Test
+    fun `a preinstalled app with a launcher icon is not treated as system, even with FLAG_SYSTEM`() {
+        installApp(packageName = "com.google.android.gm", flags = ApplicationInfo.FLAG_SYSTEM)
+        addLauncherActivity(packageName = "com.google.android.gm")
+
+        assertFalse(SystemPackageResolver.isSystemPackage(context, "com.google.android.gm"))
+    }
+
+    @Test
+    fun `a preinstalled app with a launcher icon is not treated as system, even with FLAG_UPDATED_SYSTEM_APP`() {
+        installApp(packageName = "com.android.chrome", flags = ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)
+        addLauncherActivity(packageName = "com.android.chrome")
+
+        assertFalse(SystemPackageResolver.isSystemPackage(context, "com.android.chrome"))
+    }
+
+    private fun addLauncherActivity(packageName: String) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setPackage(packageName)
+        }
+        val resolveInfo = ResolveInfo().apply {
+            activityInfo = ActivityInfo().apply {
+                this.packageName = packageName
+                name = "$packageName.MainActivity"
+            }
+        }
+        shadowOf(context.packageManager).addResolveInfoForIntent(launcherIntent, resolveInfo)
     }
 
     private fun installApp(packageName: String, flags: Int) {
