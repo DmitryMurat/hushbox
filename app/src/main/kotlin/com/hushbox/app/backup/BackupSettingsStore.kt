@@ -17,7 +17,7 @@ private const val KEY_LAST_RESTORED_SNAPSHOT_AT = "last_restored_snapshot_at"
 
 /** Дефолтный интервал обновления локального снапшота (см. [BackupSnapshotRunner]) — настраивается
  *  на экране «Настройки». */
-const val DEFAULT_BACKUP_INTERVAL_HOURS = 24
+const val DEFAULT_BACKUP_INTERVAL_HOURS = 12
 
 /** Доступные варианты в селекторе на экране «Настройки»: 3ч/6ч/12ч/сутки/3 суток/7 суток. */
 val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(3, 6, 12, 24, 72, 168)
