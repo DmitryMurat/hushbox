@@ -1,6 +1,7 @@
 package com.hushbox.app.di
 
 import android.util.Log
+import com.hushbox.app.crash.CrashReporter
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,16 +25,19 @@ object CoroutineModule {
      * Без CoroutineExceptionHandler необработанное исключение в любой корутине, запущенной на
      * этом scope (пайплайн перехвата в HushboxNotificationListenerService, HushboxStatusNotifier),
      * доходит до дефолтного обработчика потока и крашит весь процесс приложения — SupervisorJob
-     * защищает только соседние корутины от отмены, а не от этого. Логируем и глотаем, чтобы сбой
-     * при обработке одного уведомления не ронял процесс и не отключал перехват остальных.
+     * защищает только соседние корутины от отмены, а не от этого. Логируем, отправляем в
+     * [CrashReporter] и глотаем, чтобы сбой при обработке одного уведомления не ронял процесс,
+     * не отключал перехват остальных и был виден удалённо, а не только по репортам пользователей.
      */
-    private val applicationScopeExceptionHandler = CoroutineExceptionHandler { context, throwable ->
-        Log.e("Hushbox", "Unhandled exception in applicationScope coroutine: $context", throwable)
-    }
+    private fun applicationScopeExceptionHandler(crashReporter: CrashReporter) =
+        CoroutineExceptionHandler { context, throwable ->
+            Log.e("Hushbox", "Unhandled exception in applicationScope coroutine: $context", throwable)
+            crashReporter.recordException(throwable)
+        }
 
     @Provides
     @Singleton
     @ApplicationScope
-    fun provideApplicationScope(): CoroutineScope =
-        CoroutineScope(SupervisorJob() + Dispatchers.IO + applicationScopeExceptionHandler)
+    fun provideApplicationScope(crashReporter: CrashReporter): CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO + applicationScopeExceptionHandler(crashReporter))
 }

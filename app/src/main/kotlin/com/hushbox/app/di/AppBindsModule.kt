@@ -1,5 +1,7 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.crash.CrashReporter
+import com.hushbox.app.crash.FirebaseCrashReporter
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -13,4 +15,8 @@ abstract class AppBindsModule {
     @Binds
     @Singleton
     abstract fun bindTimeProvider(impl: SystemTimeProvider): TimeProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindCrashReporter(impl: FirebaseCrashReporter): CrashReporter
 }

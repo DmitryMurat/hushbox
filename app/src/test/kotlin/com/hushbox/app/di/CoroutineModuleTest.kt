@@ -1,5 +1,6 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.crash.CrashReporter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -18,16 +19,23 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class CoroutineModuleTest {
 
+    private class FakeCrashReporter : CrashReporter {
+        val recorded = mutableListOf<Throwable>()
+        override fun recordException(throwable: Throwable) {
+            recorded += throwable
+        }
+    }
+
     @Test
     fun `applicationScope has an exception handler installed`() {
-        val scope = CoroutineModule.provideApplicationScope()
+        val scope = CoroutineModule.provideApplicationScope(FakeCrashReporter())
 
         assertNotNull(scope.coroutineContext[CoroutineExceptionHandler])
     }
 
     @Test
     fun `an exception in one coroutine is contained and does not cancel sibling coroutines`() {
-        val scope = CoroutineModule.provideApplicationScope()
+        val scope = CoroutineModule.provideApplicationScope(FakeCrashReporter())
 
         kotlinx.coroutines.runBlocking {
             scope.launch { throw IllegalStateException("boom") }.join()
@@ -40,5 +48,18 @@ class CoroutineModuleTest {
             assertTrue(sawCompletion)
         }
         assertTrue(scope.coroutineContext[Job]!!.isActive)
+    }
+
+    @Test
+    fun `an exception in applicationScope is reported to CrashReporter`() {
+        val crashReporter = FakeCrashReporter()
+        val scope = CoroutineModule.provideApplicationScope(crashReporter)
+        val exception = IllegalStateException("boom")
+
+        kotlinx.coroutines.runBlocking {
+            scope.launch { throw exception }.join()
+        }
+
+        assertTrue(crashReporter.recorded.single() === exception)
     }
 }
