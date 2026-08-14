@@ -70,6 +70,7 @@ fun SettingsScreen(
     val backupEnabled by viewModel.backupEnabled.collectAsState()
     val backupIntervalHours by viewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by viewModel.lastSnapshotAt.collectAsState()
+    val lastRestoredSnapshotAt by viewModel.lastRestoredSnapshotAt.collectAsState()
     val activity = LocalContext.current as? Activity
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -243,6 +244,16 @@ fun SettingsScreen(
                     checked = backupEnabled,
                     onCheckedChange = { viewModel.setBackupEnabled(it) },
                     modifier = Modifier.testTag(SETTINGS_BACKUP_SWITCH_TEST_TAG),
+                )
+            }
+            if (lastRestoredSnapshotAt != 0L) {
+                Text(
+                    text = stringResource(
+                        R.string.settings_backup_restored_at,
+                        DateFormat.format("dd.MM.yyyy HH:mm", lastRestoredSnapshotAt),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             Column(
