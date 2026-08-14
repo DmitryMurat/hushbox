@@ -1,14 +1,19 @@
 package com.hushbox.app.ui
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshotRunner
+import com.hushbox.app.backup.BackupSnapshotSerializer
+import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,6 +30,8 @@ class SettingsViewModel @Inject constructor(
     private val statusNotifier: HushboxStatusNotifier,
     private val backupSettingsStore: BackupSettingsStore,
     private val backupSnapshotRunner: BackupSnapshotRunner,
+    private val backupRepository: BackupRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     /** Глобальный флаг перехвата уведомлений — шарик у названия приложения в боковом меню. */
@@ -109,6 +116,29 @@ class SettingsViewModel @Inject constructor(
     fun createSnapshotNow() {
         viewModelScope.launch {
             backupSnapshotRunner.writeSnapshotNow()
+        }
+    }
+
+    /** Кнопка «Сохранить снапшот в файл» — независимая от автоматического [backupSnapshotRunner]
+     *  копия снапшота в месте, которое явно выбрал пользователь (SAF), поэтому переживает удаление
+     *  приложения гарантированно, а не в зависимости от того, успел ли сработать Android Auto Backup. */
+    fun exportSnapshotTo(uri: Uri) {
+        viewModelScope.launch {
+            val snapshot = backupRepository.buildSnapshot(System.currentTimeMillis())
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                output.write(BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
+    /** Кнопка «Загрузить снапшот из файла» — заменяет текущие правила/веса/настройки данными из
+     *  выбранного пользователем файла (после подтверждения в UI). */
+    fun importSnapshotFrom(uri: Uri) {
+        viewModelScope.launch {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@launch
+            val snapshot = BackupSnapshotSerializer.fromJson(String(bytes, Charsets.UTF_8))
+            backupRepository.applySnapshot(snapshot)
+            statusNotifier.refresh()
         }
     }
 }

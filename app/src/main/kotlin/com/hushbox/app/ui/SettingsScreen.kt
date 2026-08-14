@@ -1,7 +1,10 @@
 package com.hushbox.app.ui
 
 import android.app.Activity
+import android.net.Uri
 import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,6 +75,14 @@ fun SettingsScreen(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showRetentionDialog by remember { mutableStateOf(false) }
     var showBackupIntervalDialog by remember { mutableStateOf(false) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+
+    val exportSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { viewModel.exportSnapshotTo(it) }
+    }
+    val importSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) pendingImportUri = uri
+    }
 
     ScreenScaffold(title = stringResource(R.string.screen_settings), onMenuClick = onMenuClick) { paddingValues ->
         Column(
@@ -264,6 +275,31 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable {
+                        val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
+                        exportSnapshotLauncher.launch(fileName)
+                    }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_backup_export_action),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { importSnapshotLauncher.launch(arrayOf("application/json")) }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_backup_import_action),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .clickable { showClearDataConfirm = true }
                     .padding(16.dp),
             ) {
@@ -416,6 +452,31 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showBackupIntervalDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    pendingImportUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingImportUri = null },
+            title = { Text(stringResource(R.string.dialog_import_backup_title)) },
+            text = {
+                Text(stringResource(R.string.dialog_import_backup_text))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.importSnapshotFrom(uri)
+                        pendingImportUri = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_load))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImportUri = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

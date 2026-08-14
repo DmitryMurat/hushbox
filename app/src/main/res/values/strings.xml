@@ -78,6 +78,8 @@
     <string name="settings_backup_interval_1d">Every day</string>
     <string name="settings_backup_interval_3d">Every 3 days</string>
     <string name="settings_backup_interval_7d">Every 7 days</string>
+    <string name="settings_backup_export_action">Save snapshot to file</string>
+    <string name="settings_backup_import_action">Load snapshot from file</string>
 
     <string name="settings_clear_data_title">Clear app data</string>
     <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>
@@ -94,6 +96,10 @@
     <string name="dialog_clear_data_title">Clear all data?</string>
     <string name="dialog_clear_data_text">All processed notifications and the status bar summary will be permanently deleted, and app weights will be reset to their defaults. This action cannot be undone.</string>
     <string name="action_clear">Clear</string>
+
+    <string name="dialog_import_backup_title">Replace current rules and weights?</string>
+    <string name="dialog_import_backup_text">Loading a snapshot will overwrite existing rules, classifier weights and related settings with the data from the file. This action cannot be undone.</string>
+    <string name="action_load">Load</string>
 
     <!-- Notification history -->
     <string name="search_by_text_placeholder">Search by text</string>

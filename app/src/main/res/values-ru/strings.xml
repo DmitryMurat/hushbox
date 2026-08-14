@@ -78,6 +78,8 @@
     <string name="settings_backup_interval_1d">Каждые сутки</string>
     <string name="settings_backup_interval_3d">Каждые 3 суток</string>
     <string name="settings_backup_interval_7d">Каждые 7 суток</string>
+    <string name="settings_backup_export_action">Сохранить снапшот в файл</string>
+    <string name="settings_backup_import_action">Загрузить снапшот из файла</string>
 
     <string name="settings_clear_data_title">Очистка данных приложения</string>
     <string name="settings_clear_data_description">Удаляет все уведомления и сбрасывает веса приложений, классификация начнётся заново</string>
@@ -94,6 +96,10 @@
     <string name="dialog_clear_data_title">Очистить все данные?</string>
     <string name="dialog_clear_data_text">Все обработанные уведомления и сводка в шторке будут удалены безвозвратно, а веса приложений сброшены к значениям по умолчанию. Это действие необратимо.</string>
     <string name="action_clear">Очистить</string>
+
+    <string name="dialog_import_backup_title">Заменить текущие правила и веса?</string>
+    <string name="dialog_import_backup_text">Загрузка снапшота перезапишет текущие правила, веса классификатора и связанные настройки данными из файла. Это действие необратимо.</string>
+    <string name="action_load">Загрузить</string>
 
     <!-- История оповещений -->
     <string name="search_by_text_placeholder">Поиск по тексту</string>

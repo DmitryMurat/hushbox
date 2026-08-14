@@ -42,6 +42,7 @@ class SettingsViewModelTest {
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var backupRepository: com.hushbox.app.data.repository.BackupRepository
     private lateinit var viewModel: SettingsViewModel
     private lateinit var statusNotifierScope: CoroutineScope
 
@@ -86,7 +87,7 @@ class SettingsViewModelTest {
             statusNotifierScope,
         )
         backupSettingsStore = BackupSettingsStore(context)
-        val backupRepository = BackupRepositoryImpl(
+        backupRepository = BackupRepositoryImpl(
             database.appRuleDao(),
             database.appBlacklistRuleDao(),
             database.classifierWeightsDao(),
@@ -95,7 +96,16 @@ class SettingsViewModelTest {
             processingStateStore,
         )
         val backupSnapshotRunner = BackupSnapshotRunner(backupRepository, backupSettingsStore, context, CoroutineScope(SupervisorJob()))
-        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier, backupSettingsStore, backupSnapshotRunner)
+        viewModel = SettingsViewModel(
+            processingStateStore,
+            retentionStore,
+            repository,
+            statusNotifier,
+            backupSettingsStore,
+            backupSnapshotRunner,
+            backupRepository,
+            context,
+        )
     }
 
     @After
@@ -185,5 +195,51 @@ class SettingsViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(viewModel.lastSnapshotAt.first() > 0L)
+    }
+
+    @Test
+    fun `exportSnapshotTo writes the current state as JSON to the given uri`() = runTest(mainDispatcher) {
+        database.appRuleDao().upsert(
+            com.hushbox.app.data.local.AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
+        )
+        val file = java.io.File.createTempFile("export-test", ".json")
+        file.deleteOnExit()
+
+        viewModel.exportSnapshotTo(android.net.Uri.fromFile(file))
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val snapshot = com.hushbox.app.backup.BackupSnapshotSerializer.fromJson(file.readText())
+        assertEquals(listOf("com.example.app"), snapshot.whitelistRules.map { it.packageName })
+    }
+
+    @Test
+    fun `importSnapshotFrom applies a snapshot read from the given uri`() = runTest(mainDispatcher) {
+        val snapshot = com.hushbox.app.backup.BackupSnapshot(
+            schemaVersion = com.hushbox.app.backup.BackupSnapshot.CURRENT_SCHEMA_VERSION,
+            createdAt = 1L,
+            whitelistRules = listOf(
+                com.hushbox.app.backup.WhitelistRuleSnapshot(
+                    packageName = "com.example.imported",
+                    channelId = "",
+                    priority = "IMPORTANT",
+                    enabled = true,
+                    createdAt = 1L,
+                    textPattern = null,
+                ),
+            ),
+            blacklistRules = emptyList(),
+            classifierWeights = null,
+            classifierWeightsPairs = emptyList(),
+            settings = com.hushbox.app.backup.SettingsSnapshot(retentionDays = 30, processRuleNotifications = true, showReadNotifications = false),
+        )
+        val file = java.io.File.createTempFile("import-test", ".json")
+        file.deleteOnExit()
+        file.writeText(com.hushbox.app.backup.BackupSnapshotSerializer.toJson(snapshot))
+
+        viewModel.importSnapshotFrom(android.net.Uri.fromFile(file))
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val rules = database.appRuleDao().observeAll().first()
+        assertEquals(listOf("com.example.imported"), rules.map { it.packageName })
     }
 }

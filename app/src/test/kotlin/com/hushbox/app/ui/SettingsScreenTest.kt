@@ -10,6 +10,7 @@ import com.hushbox.app.R
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
@@ -66,6 +67,9 @@ class SettingsScreenTest {
     @Inject
     lateinit var backupSnapshotRunner: BackupSnapshotRunner
 
+    @Inject
+    lateinit var backupRepository: BackupRepository
+
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -80,7 +84,16 @@ class SettingsScreenTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier, backupSettingsStore, backupSnapshotRunner)
+        viewModel = SettingsViewModel(
+            processingStateStore,
+            retentionStore,
+            repository,
+            statusNotifier,
+            backupSettingsStore,
+            backupSnapshotRunner,
+            backupRepository,
+            context,
+        )
     }
 
     @After
@@ -207,6 +220,14 @@ class SettingsScreenTest {
         composeRule.onNodeWithText(string(R.string.settings_backup_create_now)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
+    }
+
+    @Test
+    fun `export and import snapshot rows show the current strings from resources`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_export_action)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_import_action)).assertIsDisplayed()
     }
 
     @Test
