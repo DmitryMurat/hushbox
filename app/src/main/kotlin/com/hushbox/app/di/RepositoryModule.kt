@@ -4,6 +4,8 @@ import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.BackupRepository
+import com.hushbox.app.data.repository.BackupRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.FeedbackRepository
@@ -39,4 +41,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindFeedbackRepository(impl: FeedbackRepositoryImpl): FeedbackRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
 }
