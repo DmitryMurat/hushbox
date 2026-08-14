@@ -2,6 +2,8 @@ package com.hushbox.app.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hushbox.app.backup.BackupSettingsStore
+import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
@@ -21,6 +23,8 @@ class SettingsViewModel @Inject constructor(
     private val retentionStore: RetentionStore,
     private val repository: NotificationRepository,
     private val statusNotifier: HushboxStatusNotifier,
+    private val backupSettingsStore: BackupSettingsStore,
+    private val backupSnapshotRunner: BackupSnapshotRunner,
 ) : ViewModel() {
 
     /** Глобальный флаг перехвата уведомлений — шарик у названия приложения в боковом меню. */
@@ -78,6 +82,33 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.clearAllData()
             statusNotifier.refresh()
+        }
+    }
+
+    /** Тумблер «Автоматическое резервное копирование» на экране «Настройки» — см. [BackupSettingsStore]. */
+    val backupEnabled: StateFlow<Boolean> = backupSettingsStore.enabled
+
+    fun setBackupEnabled(enabled: Boolean) {
+        backupSettingsStore.setEnabled(enabled)
+    }
+
+    /** Селектор частоты обновления снапшота на экране «Настройки» — см. [BackupSettingsStore]. */
+    val backupIntervalHours: StateFlow<Int> = backupSettingsStore.intervalHours
+
+    fun setBackupIntervalHours(hours: Int) {
+        backupSettingsStore.setIntervalHours(hours)
+    }
+
+    /** Момент последней записи локального снапшота — 0, если ещё ни разу не создавался. */
+    val lastSnapshotAt: StateFlow<Long> = backupSettingsStore.lastSnapshotAt
+
+    /** `createdAt` снапшота, восстановленного при обнаружении свежей установки — 0, если ещё не срабатывало. */
+    val lastRestoredSnapshotAt: StateFlow<Long> = backupSettingsStore.lastRestoredSnapshotAt
+
+    /** Кнопка «Создать снапшот сейчас» на экране «Настройки» — игнорирует throttle по интервалу. */
+    fun createSnapshotNow() {
+        viewModelScope.launch {
+            backupSnapshotRunner.writeSnapshotNow()
         }
     }
 }

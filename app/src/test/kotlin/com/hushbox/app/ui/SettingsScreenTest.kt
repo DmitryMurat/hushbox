@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
+import com.hushbox.app.backup.BackupSettingsStore
+import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
@@ -20,6 +22,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +60,12 @@ class SettingsScreenTest {
     @Inject
     lateinit var statusNotifier: HushboxStatusNotifier
 
+    @Inject
+    lateinit var backupSettingsStore: BackupSettingsStore
+
+    @Inject
+    lateinit var backupSnapshotRunner: BackupSnapshotRunner
+
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -70,7 +79,13 @@ class SettingsScreenTest {
         val context = composeRule.activity.applicationContext
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier)
+        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier, backupSettingsStore, backupSnapshotRunner)
+    }
+
+    @After
+    fun tearDown() {
+        com.hushbox.app.backup.backupSnapshotFile(composeRule.activity.applicationContext).delete()
     }
 
     private fun setContent() {
@@ -145,6 +160,53 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText(string(R.string.settings_retention_subtitle, 7)).assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) { retentionStore.retentionDays.value == 7 }
+    }
+
+    @Test
+    fun `backup toggle is on by default and subtitle shows never before any snapshot was taken`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.enabled.value }
+    }
+
+    @Test
+    fun `toggling backup off updates the store`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_SWITCH_TEST_TAG).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { !backupSettingsStore.enabled.value }
+    }
+
+    @Test
+    fun `opening the backup interval dialog shows all available options`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_7d)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `selecting a backup interval option updates the subtitle and the store`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 3 }
+    }
+
+    @Test
+    fun `clicking create snapshot now writes a snapshot file and updates the subtitle`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_create_now)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.app.Activity
+import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,9 +30,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
+
+/** Тег тумблера «Автоматическое резервное копирование» — используется в UI-тестах. */
+const val SETTINGS_BACKUP_SWITCH_TEST_TAG = "settings_backup_switch"
+
+private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
+    3 -> R.string.settings_backup_interval_3h
+    6 -> R.string.settings_backup_interval_6h
+    12 -> R.string.settings_backup_interval_12h
+    24 -> R.string.settings_backup_interval_1d
+    72 -> R.string.settings_backup_interval_3d
+    else -> R.string.settings_backup_interval_7d
+}
 
 /** Тег переключателя «Видимость прочитанных» — используется в UI-тестах. */
 const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
@@ -50,10 +64,14 @@ fun SettingsScreen(
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
+    val backupEnabled by viewModel.backupEnabled.collectAsState()
+    val backupIntervalHours by viewModel.backupIntervalHours.collectAsState()
+    val lastSnapshotAt by viewModel.lastSnapshotAt.collectAsState()
     val activity = LocalContext.current as? Activity
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showRetentionDialog by remember { mutableStateOf(false) }
+    var showBackupIntervalDialog by remember { mutableStateOf(false) }
 
     ScreenScaffold(title = stringResource(R.string.screen_settings), onMenuClick = onMenuClick) { paddingValues ->
         Column(
@@ -181,6 +199,68 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_backup_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (lastSnapshotAt == 0L) {
+                            stringResource(R.string.settings_backup_subtitle_never)
+                        } else {
+                            stringResource(
+                                R.string.settings_backup_subtitle_at,
+                                DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Switch(
+                    checked = backupEnabled,
+                    onCheckedChange = { viewModel.setBackupEnabled(it) },
+                    modifier = Modifier.testTag(SETTINGS_BACKUP_SWITCH_TEST_TAG),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showBackupIntervalDialog = true }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_backup_interval_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(backupIntervalLabelRes(backupIntervalHours)),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.createSnapshotNow() }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_backup_create_now),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -300,6 +380,42 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showRetentionDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showBackupIntervalDialog) {
+        AlertDialog(
+            onDismissRequest = { showBackupIntervalDialog = false },
+            title = { Text(stringResource(R.string.settings_backup_interval_title)) },
+            text = {
+                Column {
+                    BACKUP_INTERVAL_HOURS_OPTIONS.forEach { hours ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showBackupIntervalDialog = false
+                                    if (hours != backupIntervalHours) viewModel.setBackupIntervalHours(hours)
+                                },
+                        ) {
+                            RadioButton(
+                                selected = backupIntervalHours == hours,
+                                onClick = {
+                                    showBackupIntervalDialog = false
+                                    if (hours != backupIntervalHours) viewModel.setBackupIntervalHours(hours)
+                                },
+                            )
+                            Text(stringResource(backupIntervalLabelRes(hours)))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBackupIntervalDialog = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

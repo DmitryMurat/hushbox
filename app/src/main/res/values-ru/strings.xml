@@ -66,6 +66,19 @@
     <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>
     <string name="settings_retention_days">%1$d дней</string>
 
+    <string name="settings_backup_title">Автоматическое резервное копирование</string>
+    <string name="settings_backup_subtitle_never">Последний снапшот: никогда</string>
+    <string name="settings_backup_subtitle_at">Последний снапшот: %1$s</string>
+    <string name="settings_backup_restored_at">Восстановлен бэкап от %1$s</string>
+    <string name="settings_backup_create_now">Создать снапшот сейчас</string>
+    <string name="settings_backup_interval_title">Частота резервного копирования</string>
+    <string name="settings_backup_interval_3h">Каждые 3 часа</string>
+    <string name="settings_backup_interval_6h">Каждые 6 часов</string>
+    <string name="settings_backup_interval_12h">Каждые 12 часов</string>
+    <string name="settings_backup_interval_1d">Каждые сутки</string>
+    <string name="settings_backup_interval_3d">Каждые 3 суток</string>
+    <string name="settings_backup_interval_7d">Каждые 7 суток</string>
+
     <string name="settings_clear_data_title">Очистка данных приложения</string>
     <string name="settings_clear_data_description">Удаляет все уведомления и сбрасывает веса приложений, классификация начнётся заново</string>
 

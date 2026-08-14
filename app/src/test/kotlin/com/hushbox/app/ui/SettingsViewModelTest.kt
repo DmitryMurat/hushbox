@@ -2,9 +2,13 @@ package com.hushbox.app.ui
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.backup.BackupSettingsStore
+import com.hushbox.app.backup.BackupSnapshotRunner
+import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.BackupRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
@@ -25,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +41,7 @@ class SettingsViewModelTest {
     private lateinit var database: AppDatabase
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
+    private lateinit var backupSettingsStore: BackupSettingsStore
     private lateinit var viewModel: SettingsViewModel
     private lateinit var statusNotifierScope: CoroutineScope
 
@@ -67,6 +73,7 @@ class SettingsViewModelTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         retentionStore = RetentionStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
@@ -78,7 +85,17 @@ class SettingsViewModelTest {
             processingStateStore,
             statusNotifierScope,
         )
-        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier)
+        backupSettingsStore = BackupSettingsStore(context)
+        val backupRepository = BackupRepositoryImpl(
+            database.appRuleDao(),
+            database.appBlacklistRuleDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            retentionStore,
+            processingStateStore,
+        )
+        val backupSnapshotRunner = BackupSnapshotRunner(backupRepository, backupSettingsStore, context, CoroutineScope(SupervisorJob()))
+        viewModel = SettingsViewModel(processingStateStore, retentionStore, repository, statusNotifier, backupSettingsStore, backupSnapshotRunner)
     }
 
     @After
@@ -86,6 +103,7 @@ class SettingsViewModelTest {
         statusNotifierScope.cancel()
         mainDispatcher.scheduler.advanceUntilIdle()
         database.close()
+        com.hushbox.app.backup.backupSnapshotFile(ApplicationProvider.getApplicationContext()).delete()
         Dispatchers.resetMain()
     }
 
@@ -131,5 +149,41 @@ class SettingsViewModelTest {
 
         val updated = viewModel.retentionDays.first { it == 7 }
         assertEquals(7, updated)
+    }
+
+    @Test
+    fun `backupEnabled defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(true, viewModel.backupEnabled.first())
+    }
+
+    @Test
+    fun `setBackupEnabled false flips backupEnabled to false`() = runTest(mainDispatcher) {
+        viewModel.setBackupEnabled(false)
+
+        val updated = viewModel.backupEnabled.first { !it }
+        assertEquals(false, updated)
+    }
+
+    @Test
+    fun `backupIntervalHours defaults to DEFAULT_BACKUP_INTERVAL_HOURS before any value was ever saved`() = runTest(mainDispatcher) {
+        assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, viewModel.backupIntervalHours.first())
+    }
+
+    @Test
+    fun `setBackupIntervalHours updates backupIntervalHours`() = runTest(mainDispatcher) {
+        viewModel.setBackupIntervalHours(72)
+
+        val updated = viewModel.backupIntervalHours.first { it == 72 }
+        assertEquals(72, updated)
+    }
+
+    @Test
+    fun `createSnapshotNow writes a snapshot file and updates lastSnapshotAt`() = runTest(mainDispatcher) {
+        assertEquals(0L, viewModel.lastSnapshotAt.first())
+
+        viewModel.createSnapshotNow()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.lastSnapshotAt.first() > 0L)
     }
 }
