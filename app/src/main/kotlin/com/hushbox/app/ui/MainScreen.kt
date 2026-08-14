@@ -88,6 +88,7 @@ private fun screenLabel(route: String): String = when (route) {
 fun MainScreen(
     modifier: Modifier = Modifier,
     launchTarget: LaunchTarget? = null,
+    onLaunchTargetConsumed: () -> Unit = {},
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     mainViewModel: MainViewModel = hiltViewModel(),
@@ -109,14 +110,20 @@ fun MainScreen(
     // (последним открытым экраном мог быть, например, «Настройки») — если решение пришло уже
     // после первой композиции NavHost (запрос к БД асинхронный), переключаемся на него явно,
     // тем же паттерном popUpTo, что и navigateFromDrawer.
+    // launchTarget — одноразовый сигнал: применили (навигация + запись вкладки) и тут же просим
+    // MainActivity сбросить его в null. Иначе launchTarget?.priority ниже в composable(MAIN)
+    // навсегда перебивал бы mainViewModel.lastTabPriority при каждом возврате на экран в течение
+    // всей сессии Activity, даже после того как пользователь сам переключил вкладку.
     LaunchedEffect(launchTarget) {
-        val route = launchTarget?.route ?: return@LaunchedEffect
-        if (route != currentRoute) {
-            navController.navigate(route) {
+        val target = launchTarget ?: return@LaunchedEffect
+        target.priority?.let { mainViewModel.recordTab(it) }
+        if (target.route != currentRoute) {
+            navController.navigate(target.route) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
         }
+        onLaunchTargetConsumed()
     }
 
     // Запоминаем каждый показанный экран — используется при следующем открытии из шторки,

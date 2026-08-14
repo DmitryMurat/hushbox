@@ -115,7 +115,10 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 } else if (isAccessGranted) {
-                    MainScreen(launchTarget = launchTarget)
+                    MainScreen(
+                        launchTarget = launchTarget,
+                        onLaunchTargetConsumed = { launchTarget = null },
+                    )
                 } else {
                     PermissionScreen(
                         isAccessGranted = isAccessGranted,
