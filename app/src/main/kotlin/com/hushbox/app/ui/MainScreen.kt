@@ -258,7 +258,7 @@ fun MainScreen(
             composable(HushboxDestinations.MAIN) {
                 HomeTabsScreen(
                     viewModel = feedViewModel,
-                    initialPriority = launchTarget?.priority,
+                    initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
                     onTabSelected = { priority -> mainViewModel.recordTab(priority) },
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 )

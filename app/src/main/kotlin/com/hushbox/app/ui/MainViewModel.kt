@@ -10,6 +10,16 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     private val lastScreenStore: LastScreenStore,
 ) : ViewModel() {
+    // Activity-scoped ViewModel переживает уход/возврат на экран «Уведомления» через drawer —
+    // в отличие от pagerState внутри HomeTabsScreen, чья composition полностью уничтожается при
+    // переходах (см. navigateFromDrawer в MainScreen.kt, popUpTo(inclusive = true) без saveState).
+    var lastTabPriority: Priority? = lastScreenStore.getLastTabPriority()
+        private set
+
     fun recordRoute(route: String) = lastScreenStore.setLastRoute(route)
-    fun recordTab(priority: Priority) = lastScreenStore.setLastTabPriority(priority)
+
+    fun recordTab(priority: Priority) {
+        lastTabPriority = priority
+        lastScreenStore.setLastTabPriority(priority)
+    }
 }
