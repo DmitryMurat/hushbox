@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +18,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.SwipeLeft
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,8 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,7 +49,13 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private val STATS_TABS = listOf(R.string.stats_tab_apps, R.string.stats_tab_dismissed, R.string.stats_tab_hidden)
+private data class StatsTab(val labelRes: Int, val icon: ImageVector)
+
+private val STATS_TABS = listOf(
+    StatsTab(R.string.stats_tab_apps, Icons.Filled.Apps),
+    StatsTab(R.string.stats_tab_dismissed, Icons.Filled.SwipeLeft),
+    StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
+)
 
 /**
  * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям за
@@ -69,17 +81,11 @@ fun EventStatsScreen(
                 val pagerState = rememberPagerState(pageCount = { STATS_TABS.size })
                 val coroutineScope = rememberCoroutineScope()
 
+                // Обычный Column, а не вложенный Scaffold — ScreenScaffold-обёртка вокруг экрана
+                // уже применяет системные отступы; второй Scaffold внутри применил бы их ещё раз
+                // (лишний зазор над заголовком и под подписями вкладок).
                 Column(modifier = modifier.fillMaxSize()) {
-                    TabRow(selectedTabIndex = pagerState.currentPage) {
-                        STATS_TABS.forEachIndexed { index, labelRes ->
-                            Tab(
-                                selected = pagerState.currentPage == index,
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                                text = { Text(stringResource(labelRes)) },
-                            )
-                        }
-                    }
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                    HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
                         Column(
                             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                         ) {
@@ -88,6 +94,19 @@ fun EventStatsScreen(
                                 1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
                                 else -> HiddenPerDayChart(currentStats.hiddenPerDay)
                             }
+                        }
+                    }
+                    // windowInsets = 0 — ScreenScaffold-обёртка вокруг экрана уже зарезервировала
+                    // нижний системный отступ в paddingValues; иначе NavigationBar добавил бы его
+                    // ещё раз своим собственным WindowInsets (пустая полоса под подписями).
+                    NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                        STATS_TABS.forEachIndexed { index, tab ->
+                            NavigationBarItem(
+                                selected = pagerState.currentPage == index,
+                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                                icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                                label = { Text(stringResource(tab.labelRes)) },
+                            )
                         }
                     }
                 }
@@ -185,36 +204,36 @@ private fun HiddenPerDayChart(hiddenPerDay: List<DailyHiddenCount>) {
         } else {
             val maxCount = hiddenPerDay.maxOf { it.count }.coerceAtLeast(1)
             val dateFormatter = remember { DateTimeFormatter.ofPattern("d.MM") }
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth().height(96.dp),
-            ) {
-                hiddenPerDay.forEach { day ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(day.count.toFloat() / maxCount)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(
-                    text = hiddenPerDay.first().date.format(dateFormatter),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = hiddenPerDay.last().date.format(dateFormatter),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.End,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                hiddenPerDay.forEach { day -> DailyHiddenRow(day, maxCount, dateFormatter) }
             }
         }
+    }
+}
+
+@Composable
+private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: DateTimeFormatter) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = day.date.format(dateFormatter),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            modifier = Modifier.width(64.dp),
+        )
+        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(day.count.toFloat() / maxCount)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+        Text(
+            text = day.count.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 12.dp).width(28.dp),
+        )
     }
 }
 

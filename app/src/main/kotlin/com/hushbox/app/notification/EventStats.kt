@@ -69,7 +69,12 @@ fun aggregateEventStats(
         .take(topDismissedChannelsLimit)
 
     val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
-    val firstDay = today.minusDays((windowDays.coerceAtLeast(1) - 1).toLong())
+    val windowStart = today.minusDays((windowDays.coerceAtLeast(1) - 1).toLong())
+    // Не показываем дни до первого уведомления в БД (в пределах окна) — иначе если приложение
+    // стоит меньше windowDays, в начале графика были бы пустые дни, когда сбора данных ещё не
+    // было, что выглядело бы как "0 скрытых", а не "данных нет".
+    val earliestItemDay = items.minOfOrNull { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
+    val firstDay = earliestItemDay?.let { maxOf(it, windowStart) } ?: windowStart
     val hiddenByDay = items
         .filter { it.priority == Priority.LOW }
         .groupingBy { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }

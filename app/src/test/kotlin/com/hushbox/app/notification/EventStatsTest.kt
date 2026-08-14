@@ -134,4 +134,26 @@ class EventStatsTest {
         val stats = aggregateEventStats(emptyList(), windowDays = 1, now = millisOn(day = 1), zoneId = zoneId)
         assertEquals(listOf(DailyHiddenCount(LocalDate.of(2026, 1, 1), 0)), stats.hiddenPerDay)
     }
+
+    @Test
+    fun `hidden per day starts at the first notification in the DB, not the start of the window`() {
+        val items = listOf(
+            // приложение стоит только 3 дня — записей за day 1 и 2 в БД нет вовсе
+            item("a", hour = 9, priority = Priority.IMPORTANT, day = 3),
+            item("a", hour = 9, priority = Priority.LOW, day = 4),
+            item("a", hour = 9, priority = Priority.LOW, day = 5),
+        )
+        val now = millisOn(day = 5)
+
+        val stats = aggregateEventStats(items, windowDays = 5, now = now, zoneId = zoneId)
+
+        assertEquals(
+            listOf(
+                DailyHiddenCount(LocalDate.of(2026, 1, 3), 0),
+                DailyHiddenCount(LocalDate.of(2026, 1, 4), 1),
+                DailyHiddenCount(LocalDate.of(2026, 1, 5), 1),
+            ),
+            stats.hiddenPerDay,
+        )
+    }
 }

@@ -14,6 +14,8 @@ import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -113,6 +115,24 @@ class EventStatsScreenTest {
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_hidden_per_day_title))
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `shows a daily row with its date and count for each day with hidden notifications`() {
+        runBlocking {
+            repository.upsert(sampleNotification(key = "hidden-1", packageName = "com.example.app", correctedPriority = Priority.LOW))
+            repository.upsert(sampleNotification(key = "hidden-2", packageName = "com.example.app", correctedPriority = Priority.LOW))
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_hidden)).performClick()
+        composeRule.waitForIdle()
+
+        val today = java.time.Instant.now().atZone(ZoneId.systemDefault()).toLocalDate()
+        val todayLabel = today.format(DateTimeFormatter.ofPattern("d.MM"))
+        composeRule.onNodeWithText(todayLabel).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2").performScrollTo().assertIsDisplayed()
     }
 
     @Test
