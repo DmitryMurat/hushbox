@@ -74,7 +74,7 @@ class EventStatsScreenTest {
         setContent()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_empty, 30)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_empty)).assertIsDisplayed()
     }
 
     @Test
@@ -206,7 +206,7 @@ class EventStatsScreenTest {
         setContent()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_empty, 30)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_empty)).assertIsDisplayed()
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
         composeRule.waitForIdle()

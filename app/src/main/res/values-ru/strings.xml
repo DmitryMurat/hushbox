@@ -21,8 +21,8 @@
     <string name="screen_in_development">Экран в разработке</string>
 
     <!-- Экран статистики по событиям -->
-    <string name="stats_empty">За последние %1$d дней уведомлений ещё не было</string>
     <string name="stats_top_apps_title">Топ-10 «шумных» приложений</string>
+    <string name="stats_top_apps_empty">Накопите больше данных для диаграммы</string>
     <string name="stats_top_dismissed_channels_title">Топ-10 смахиваемых каналов</string>
     <string name="stats_top_dismissed_channels_empty">Накопите больше данных для диаграммы</string>
     <string name="stats_unknown_channel">Без канала</string>

@@ -21,8 +21,8 @@
     <string name="screen_in_development">Screen under construction</string>
 
     <!-- Event stats screen -->
-    <string name="stats_empty">No notifications in the last %1$d days yet</string>
     <string name="stats_top_apps_title">Top 10 noisiest apps</string>
+    <string name="stats_top_apps_empty">Gather more data for the chart</string>
     <string name="stats_top_dismissed_channels_title">Top 10 dismissed channels</string>
     <string name="stats_top_dismissed_channels_empty">Gather more data for the chart</string>
     <string name="stats_unknown_channel">No channel</string>

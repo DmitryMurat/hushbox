@@ -87,7 +87,7 @@ fun EventStatsScreen(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     ) {
                         when (page) {
-                            0 -> TopAppsChart(currentStats.topApps, currentStats.windowDays)
+                            0 -> TopAppsChart(currentStats.topApps)
                             1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
                             else -> HiddenPerDayChart(currentStats.hiddenPerDay)
                         }
@@ -112,11 +112,11 @@ fun EventStatsScreen(
 }
 
 @Composable
-private fun TopAppsChart(topApps: List<AppCount>, windowDays: Int) {
+private fun TopAppsChart(topApps: List<AppCount>) {
     ChartCard(title = stringResource(R.string.stats_top_apps_title)) {
         if (topApps.isEmpty()) {
             Text(
-                text = stringResource(R.string.stats_empty, windowDays),
+                text = stringResource(R.string.stats_top_apps_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
