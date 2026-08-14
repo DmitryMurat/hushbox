@@ -26,6 +26,7 @@ class NotificationRepositoryImplTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
 
     @Before
     fun setUp() {
@@ -46,6 +47,12 @@ class NotificationRepositoryImplTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
+        )
+        classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
         )
     }
 
@@ -100,15 +107,15 @@ class NotificationRepositoryImplTest {
     @Test
     fun `recordEventForKey keeps affinity independent per channel within the same package`() = runTest {
         val messageId = repository.upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
         val promoId = repository.upsert(sampleNotification(key = "promo-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
 
         repository.recordEventForKey("msg-1", NotificationEventType.OPENED, timestamp = 1_000)
         repository.recordEventForKey("promo-1", NotificationEventType.DISMISSED, timestamp = 2_000)
 
-        val messagesAffinity = repository.getAffinity("com.example.app", "messages")
-        val promoAffinity = repository.getAffinity("com.example.app", "promo")
+        val messagesAffinity = classifierDataRepository.getAffinity("com.example.app", "messages")
+        val promoAffinity = classifierDataRepository.getAffinity("com.example.app", "promo")
         assertEquals(1.0, messagesAffinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(1.0, messagesAffinity?.score ?: -1.0, 0.0001)
@@ -129,7 +136,7 @@ class NotificationRepositoryImplTest {
     @Test
     fun `recordEventForKey updates classifier weights when features exist`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -139,11 +146,11 @@ class NotificationRepositoryImplTest {
                 hourOfDay = 10,
             ),
         )
-        val before = repository.getWeights()
+        val before = classifierDataRepository.getWeights()
 
         repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
 
-        val after = repository.getWeights()
+        val after = classifierDataRepository.getWeights()
         assertNotEquals(before.wBias, after.wBias, 0.0)
         assertEquals(4_000L, after.updatedAt)
     }
@@ -151,16 +158,16 @@ class NotificationRepositoryImplTest {
     @Test
     fun `recordEventForKey leaves weights untouched when no features were saved`() = runTest {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val before = repository.getWeights()
+        val before = classifierDataRepository.getWeights()
 
         repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
 
-        assertEquals(before, repository.getWeights())
+        assertEquals(before, classifierDataRepository.getWeights())
     }
 
     @Test
     fun `getWeights returns DEFAULT before any personalization happened`() = runTest {
-        assertEquals(ClassifierWeightsEntity.DEFAULT.copy(updatedAt = 0L), repository.getWeights().copy(updatedAt = 0L))
+        assertEquals(ClassifierWeightsEntity.DEFAULT.copy(updatedAt = 0L), classifierDataRepository.getWeights().copy(updatedAt = 0L))
     }
 
     @Test
@@ -231,7 +238,7 @@ class NotificationRepositoryImplTest {
     @Test
     fun `revertCorrection nudges classifier weights back with the opposite label`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -242,11 +249,11 @@ class NotificationRepositoryImplTest {
             ),
         )
         repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
-        val afterCorrection = repository.getWeights()
+        val afterCorrection = classifierDataRepository.getWeights()
 
         repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
 
-        val afterRevert = repository.getWeights()
+        val afterRevert = classifierDataRepository.getWeights()
         assertNotEquals(afterCorrection.wBias, afterRevert.wBias, 0.0)
         assertEquals(2_000L, afterRevert.updatedAt)
     }
@@ -254,16 +261,16 @@ class NotificationRepositoryImplTest {
     @Test
     fun `correctPriority moves classifier weights more than an implicit OPENED event`() = runTest {
         val openedId = repository.upsert(sampleNotification(key = "opened-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = openedId, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = openedId, channelId = "messages"))
         repository.recordEventForKey("opened-1", NotificationEventType.OPENED, timestamp = 1_000)
-        val afterOpened = repository.getWeights()
+        val afterOpened = classifierDataRepository.getWeights()
         val openedDelta = afterOpened.wBias - ClassifierWeightsEntity.DEFAULT.wBias
 
-        repository.saveWeights(ClassifierWeightsEntity.DEFAULT)
+        classifierDataRepository.saveWeights(ClassifierWeightsEntity.DEFAULT)
         val correctedId = repository.upsert(sampleNotification(key = "corrected-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = correctedId, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = correctedId, channelId = "messages"))
         repository.correctPriority(correctedId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
-        val afterCorrected = repository.getWeights()
+        val afterCorrected = classifierDataRepository.getWeights()
         val correctedDelta = afterCorrected.wBias - ClassifierWeightsEntity.DEFAULT.wBias
 
         assertTrue(Math.abs(correctedDelta) > Math.abs(openedDelta))
@@ -273,21 +280,21 @@ class NotificationRepositoryImplTest {
     fun `revertCorrection leaves weights untouched when no features were saved`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1"))
         repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
-        val before = repository.getWeights()
+        val before = classifierDataRepository.getWeights()
 
         repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
 
-        assertEquals(before, repository.getWeights())
+        assertEquals(before, classifierDataRepository.getWeights())
     }
 
     @Test
     fun `correctPriority to IMPORTANT increments app_affinity opens for the notification's channel`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
 
         repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
@@ -295,11 +302,11 @@ class NotificationRepositoryImplTest {
     @Test
     fun `correctPriority to a non-important priority increments app_affinity dismissals for the notification's channel`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
 
         repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
@@ -310,18 +317,18 @@ class NotificationRepositoryImplTest {
 
         repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
 
-        assertEquals(null, repository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+        assertEquals(null, classifierDataRepository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
     }
 
     @Test
     fun `revertCorrection after correcting to IMPORTANT decrements app_affinity opens back`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
         repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
 
         repository.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
@@ -329,12 +336,12 @@ class NotificationRepositoryImplTest {
     @Test
     fun `revertCorrection after correcting to a non-important priority decrements app_affinity dismissals back`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
         repository.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
         repository.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
@@ -342,15 +349,15 @@ class NotificationRepositoryImplTest {
     @Test
     fun `correctPriority and revertCorrection keep app_affinity scoped to the notification's own channel`() = runTest {
         val messageId = repository.upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
         val promoId = repository.upsert(sampleNotification(key = "promo-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
 
         repository.correctPriority(messageId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
         repository.correctPriority(promoId, "com.example.app", Priority.LOW, timestamp = 2_000)
 
-        val messagesAffinity = repository.getAffinity("com.example.app", "messages")
-        val promoAffinity = repository.getAffinity("com.example.app", "promo")
+        val messagesAffinity = classifierDataRepository.getAffinity("com.example.app", "messages")
+        val promoAffinity = classifierDataRepository.getAffinity("com.example.app", "promo")
         assertEquals(1.0, messagesAffinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, promoAffinity?.opens ?: -1.0, 0.0001)
@@ -360,29 +367,29 @@ class NotificationRepositoryImplTest {
     @Test
     fun `markReadWithFeedback for LOW increments dismissals by the weak magnitude and leaves weights untouched`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
-        val before = repository.getWeights()
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        val before = classifierDataRepository.getWeights()
 
         repository.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
-        assertEquals(before, repository.getWeights())
+        assertEquals(before, classifierDataRepository.getWeights())
     }
 
     @Test
     fun `markReadWithFeedback for IMPORTANT increments opens by the weak magnitude and leaves weights untouched`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
-        val before = repository.getWeights()
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        val before = classifierDataRepository.getWeights()
 
         repository.markReadWithFeedback(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
-        assertEquals(before, repository.getWeights())
+        assertEquals(before, classifierDataRepository.getWeights())
     }
 
     @Test
@@ -398,11 +405,11 @@ class NotificationRepositoryImplTest {
     @Test
     fun `markReadWithFeedback for CRITICAL or SYSTEM does not touch app_affinity`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = id, channelId = "messages"))
 
         repository.markReadWithFeedback(id, "com.example.app", Priority.CRITICAL, timestamp = 1_000)
 
-        assertEquals(null, repository.getAffinity("com.example.app", "messages"))
+        assertEquals(null, classifierDataRepository.getAffinity("com.example.app", "messages"))
     }
 
     @Test
@@ -431,20 +438,20 @@ class NotificationRepositoryImplTest {
 
         repository.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
-        assertEquals(null, repository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+        assertEquals(null, classifierDataRepository.getAffinity("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
     }
 
     @Test
     fun `clearAllData resets pair weights along with global weights and affinity`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(sampleFeatures(id, channelId = "channel-1"))
+        classifierDataRepository.saveFeatures(sampleFeatures(id, channelId = "channel-1"))
         repository.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
-        assertNotEquals(null, repository.getPairWeights("com.example.app", "channel-1"))
+        assertNotEquals(null, classifierDataRepository.getPairWeights("com.example.app", "channel-1"))
 
         repository.clearAllData()
 
-        assertEquals(null, repository.getPairWeights("com.example.app", "channel-1"))
-        assertEquals(ClassifierWeightsEntity.DEFAULT, repository.getWeights())
+        assertEquals(null, classifierDataRepository.getPairWeights("com.example.app", "channel-1"))
+        assertEquals(ClassifierWeightsEntity.DEFAULT, classifierDataRepository.getWeights())
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

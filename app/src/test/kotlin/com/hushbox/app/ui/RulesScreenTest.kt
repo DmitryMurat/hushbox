@@ -12,6 +12,7 @@ import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
@@ -52,6 +53,9 @@ class RulesScreenTest {
     @Inject
     lateinit var appBlacklistRuleRepository: AppBlacklistRuleRepository
 
+    @Inject
+    lateinit var classifierDataRepository: ClassifierDataRepository
+
     @Before
     fun setUp() {
         hiltRule.inject()
@@ -79,7 +83,7 @@ class RulesScreenTest {
                 postedAt = System.currentTimeMillis(),
             ),
         )
-        notificationRepository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,

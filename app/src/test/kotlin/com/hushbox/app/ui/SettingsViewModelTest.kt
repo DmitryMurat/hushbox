@@ -10,6 +10,7 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
@@ -79,9 +80,16 @@ class SettingsViewModelTest {
         processingStateStore = ProcessingStateStore(context)
         retentionStore = RetentionStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
+        val classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,
+            classifierDataRepository,
             appRuleRepository,
             criticalPackageRepository,
             processingStateStore,

@@ -10,6 +10,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.EnrichmentContext
@@ -81,6 +82,7 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 @HiltViewModel
 class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val cancellationBus: NotificationCancellationBus,
     private val enricher: NotificationEnricher,
     private val actionCache: NotificationActionCache,
@@ -104,7 +106,7 @@ class NotificationFeedViewModel @Inject constructor(
         viewModelScope.launch {
             _historyExportState.value = try {
                 val all = repository.observeAll().first()
-                val features = repository.getFeatures(all.map { it.id })
+                val features = classifierDataRepository.getFeatures(all.map { it.id })
                 val entries = all.map { entity -> Triple(entity.packageName, features[entity.id]?.channelId, entity) }
                 NotificationRawDumper.exportHistory(appContext, entries)
                 HistoryExportState.EXPORTED
@@ -129,7 +131,7 @@ class NotificationFeedViewModel @Inject constructor(
     ) { list, ctx ->
         val since = System.currentTimeMillis() - RECENT_WINDOW_MS
         val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
-        val featuresById = repository.getFeatures(filtered.map { it.id })
+        val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
         filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
     }
         .stateInLoadable(viewModelScope)

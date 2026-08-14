@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.EventStats
 import com.hushbox.app.notification.NotificationEnricher
@@ -26,6 +27,7 @@ private const val DAY_MS = 24 * 60 * 60 * 1000L
 @HiltViewModel
 class EventStatsViewModel @Inject constructor(
     private val repository: NotificationRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val enricher: NotificationEnricher,
     private val retentionStore: RetentionStore,
 ) : ViewModel() {
@@ -34,13 +36,13 @@ class EventStatsViewModel @Inject constructor(
         repository.observeAll(),
         enricher.enrichmentContext,
         retentionStore.retentionDays,
-        repository.observeAffinities(),
+        classifierDataRepository.observeAffinities(),
     ) { list, ctx, retentionDays, affinities ->
         val windowDays = minOf(STATS_WINDOW_DAYS, retentionDays)
         val now = System.currentTimeMillis()
         val since = now - windowDays * DAY_MS
         val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
-        val featuresById = repository.getFeatures(filtered.map { it.id })
+        val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
         val items = filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
         aggregateEventStats(items, windowDays, affinities = affinities, now = now)
     }.stateInLoadable(viewModelScope)

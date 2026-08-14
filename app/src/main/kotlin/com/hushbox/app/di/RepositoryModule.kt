@@ -6,6 +6,8 @@ import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.BackupRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.FeedbackRepository
@@ -31,6 +33,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindNotificationEventRepository(impl: NotificationEventRepositoryImpl): NotificationEventRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindClassifierDataRepository(impl: ClassifierDataRepositoryImpl): ClassifierDataRepository
 
     @Binds
     @Singleton

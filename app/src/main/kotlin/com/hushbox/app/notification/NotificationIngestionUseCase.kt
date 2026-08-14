@@ -5,6 +5,7 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +28,7 @@ import javax.inject.Singleton
 class NotificationIngestionUseCase @Inject constructor(
     private val repository: NotificationRepository,
     private val eventRepository: NotificationEventRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     @ApplicationContext private val context: Context,
 ) {
     /** Возвращает `true`, если уведомление нужно скрыть из системной шторки (см.
@@ -92,7 +94,7 @@ class NotificationIngestionUseCase @Inject constructor(
             isCallOrAlarmCategory = isCallOrAlarmCategory,
             notificationCategory = notificationCategory,
         )
-        repository.saveFeatures(features)
+        classifierDataRepository.saveFeatures(features)
 
         // rawRulePriority передаётся классификатору как есть, без учёта тумблера «Обработка правил»
         // (processRuleNotifications): он управляет только видимостью whitelisted-уведомлений в
@@ -100,9 +102,9 @@ class NotificationIngestionUseCase @Inject constructor(
         // их классификацией — совпадение с IMPORTANT-правилом форсирует приоритет независимо от того,
         // показывается ли уведомление в общих вкладках или только на экране «Отладка».
         val resolvedChannelId = channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        val weights = repository.getWeights()
-        val pairWeights = repository.getPairWeights(packageName, resolvedChannelId)
-        val affinity = repository.getAffinity(packageName, resolvedChannelId)
+        val weights = classifierDataRepository.getWeights()
+        val pairWeights = classifierDataRepository.getPairWeights(packageName, resolvedChannelId)
+        val affinity = classifierDataRepository.getAffinity(packageName, resolvedChannelId)
         val decision = NotificationClassifier.decidePostedNotification(
             features,
             weights,

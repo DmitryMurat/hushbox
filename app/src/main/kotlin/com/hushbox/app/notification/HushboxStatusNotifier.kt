@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.data.repository.NotificationRepository
@@ -42,6 +43,7 @@ private const val UNREAD_TITLE_MARKER = "●"
 class HushboxStatusNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val appRuleRepository: AppRuleRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
@@ -158,7 +160,7 @@ class HushboxStatusNotifier @Inject constructor(
             if (notification.isWhitelisted || notification.isBlacklisted) continue
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
-            val features = repository.getFeatures(notification.id)
+            val features = classifierDataRepository.getFeatures(notification.id)
             val rawRulePriority = appRuleRepository.findEnabledRulePriority(
                 notification.packageName,
                 features?.channelId,

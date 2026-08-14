@@ -8,6 +8,8 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepository
@@ -54,6 +56,7 @@ class NotificationFeedViewModelTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var viewModel: NotificationFeedViewModel
@@ -88,6 +91,12 @@ class NotificationFeedViewModelTest {
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
+        classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -99,8 +108,9 @@ class NotificationFeedViewModelTest {
         actionCache = NotificationActionCache()
         viewModel = NotificationFeedViewModel(
             repository,
+            classifierDataRepository,
             cancellationBus,
-            NotificationEnricher(repository, eventRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             actionCache,
             processingStateStore,
             context,
@@ -196,7 +206,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `markAllRead on IMPORTANT tab applies affinity feedback to each new item`() = runTest(mainDispatcher) {
         val id1 = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id1,
                 appCategory = null,
@@ -207,7 +217,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id2 = repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id2,
                 appCategory = null,
@@ -222,8 +232,8 @@ class NotificationFeedViewModelTest {
         viewModel.markAllRead(Priority.IMPORTANT)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val affinity1 = repository.getAffinity("com.example.app", "messages")
-        val affinity2 = repository.getAffinity("com.example.app2", "alerts")
+        val affinity1 = classifierDataRepository.getAffinity("com.example.app", "messages")
+        val affinity2 = classifierDataRepository.getAffinity("com.example.app2", "alerts")
         assertEquals(0.3, affinity1?.opens ?: -1.0, 0.0001)
         assertEquals(0.3, affinity2?.opens ?: -1.0, 0.0001)
     }
@@ -231,7 +241,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `markAllRead does not re-apply feedback to already-read items`() = runTest(mainDispatcher) {
         val id1 = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id1,
                 appCategory = null,
@@ -248,7 +258,7 @@ class NotificationFeedViewModelTest {
         // Второе, ещё не прочитанное уведомление той же вкладки — чтобы markAllRead было что
         // обрабатывать помимо уже прочитанного, и проверить, что оно не задело первое повторно.
         val id2 = repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id2,
                 appCategory = null,
@@ -263,7 +273,7 @@ class NotificationFeedViewModelTest {
         viewModel.markAllRead(Priority.IMPORTANT)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val affinity1 = repository.getAffinity("com.example.app", "messages")
+        val affinity1 = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.3, affinity1?.opens ?: -1.0, 0.0001)
     }
 
@@ -288,7 +298,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id1 = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id1,
                 appCategory = null,
@@ -299,7 +309,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id2 = repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id2,
                 appCategory = null,
@@ -311,18 +321,18 @@ class NotificationFeedViewModelTest {
         )
         val items = viewModel.notifications.firstList { it.size == 2 }
         assertEquals(true, items.all { it.priority == Priority.LOW })
-        val weightsBeforeRead = repository.getWeights()
+        val weightsBeforeRead = classifierDataRepository.getWeights()
 
         viewModel.markAllRead(Priority.LOW)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val affinity1 = repository.getAffinity("com.example.app", "messages")
-        val affinity2 = repository.getAffinity("com.example.app2", "alerts")
+        val affinity1 = classifierDataRepository.getAffinity("com.example.app", "messages")
+        val affinity2 = classifierDataRepository.getAffinity("com.example.app2", "alerts")
         assertEquals(0.3, affinity1?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, affinity1?.opens ?: -1.0, 0.0001)
         assertEquals(0.3, affinity2?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, affinity2?.opens ?: -1.0, 0.0001)
-        assertEquals(weightsBeforeRead, repository.getWeights())
+        assertEquals(weightsBeforeRead, classifierDataRepository.getWeights())
     }
 
     @Test
@@ -331,7 +341,7 @@ class NotificationFeedViewModelTest {
             sampleNotification(key = "key-1", packageName = "com.example.critical")
                 .copy(correctedPriority = Priority.CRITICAL),
         )
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -341,7 +351,7 @@ class NotificationFeedViewModelTest {
                 hourOfDay = 10,
             ),
         )
-        val weightsBeforeRead = repository.getWeights()
+        val weightsBeforeRead = classifierDataRepository.getWeights()
         viewModel.notifications.firstList { it.isNotEmpty() }
 
         viewModel.markAllRead(Priority.CRITICAL)
@@ -349,8 +359,8 @@ class NotificationFeedViewModelTest {
 
         val updated = viewModel.notifications.firstList { it.single().notification.isRead }
         assertEquals(true, updated.single().notification.isRead)
-        assertEquals(null, repository.getAffinity("com.example.critical", "alerts"))
-        assertEquals(weightsBeforeRead, repository.getWeights())
+        assertEquals(null, classifierDataRepository.getAffinity("com.example.critical", "alerts"))
+        assertEquals(weightsBeforeRead, classifierDataRepository.getWeights())
     }
 
     @Test
@@ -394,7 +404,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -425,7 +435,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -458,7 +468,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -491,7 +501,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `markRead on a first-read IMPORTANT item applies a weak positive affinity signal`() = runTest(mainDispatcher) {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -507,7 +517,7 @@ class NotificationFeedViewModelTest {
         viewModel.markRead(item)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
     }
@@ -515,7 +525,7 @@ class NotificationFeedViewModelTest {
     @Test
     fun `markRead on an already-read item does not apply feedback a second time`() = runTest(mainDispatcher) {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -533,7 +543,7 @@ class NotificationFeedViewModelTest {
         viewModel.markRead(reReadItem)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
     }
 
@@ -553,7 +563,7 @@ class NotificationFeedViewModelTest {
             ),
         )
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        repository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             com.hushbox.app.data.local.NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,
@@ -566,15 +576,15 @@ class NotificationFeedViewModelTest {
         val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
         assertEquals(Priority.LOW, item.priority)
         assertEquals(false, item.notification.isRead)
-        val weightsBeforeRead = repository.getWeights()
+        val weightsBeforeRead = classifierDataRepository.getWeights()
 
         viewModel.markRead(item)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val affinity = repository.getAffinity("com.example.app", "messages")
+        val affinity = classifierDataRepository.getAffinity("com.example.app", "messages")
         assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(weightsBeforeRead, repository.getWeights())
+        assertEquals(weightsBeforeRead, classifierDataRepository.getWeights())
     }
 
     @Test
@@ -647,8 +657,9 @@ class NotificationFeedViewModelTest {
         val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)
         val exportViewModel = NotificationFeedViewModel(
             repository,
+            classifierDataRepository,
             cancellationBus,
-            NotificationEnricher(repository, eventRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
             processingStateStore,
             trackingContext,
@@ -723,8 +734,9 @@ class NotificationFeedViewModelTest {
         val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)
         return NotificationFeedViewModel(
             repository,
+            classifierDataRepository,
             cancellationBus,
-            NotificationEnricher(repository, eventRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
             processingStateStore,
             trackingContext,

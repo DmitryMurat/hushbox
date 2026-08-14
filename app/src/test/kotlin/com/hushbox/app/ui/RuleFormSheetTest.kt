@@ -17,6 +17,7 @@ import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
@@ -54,6 +55,9 @@ class RuleFormSheetTest {
 
     @Inject
     lateinit var notificationRepository: NotificationRepository
+
+    @Inject
+    lateinit var classifierDataRepository: ClassifierDataRepository
 
     private lateinit var viewModel: RulesViewModel
 
@@ -100,7 +104,7 @@ class RuleFormSheetTest {
                 postedAt = System.currentTimeMillis(),
             ),
         )
-        notificationRepository.saveFeatures(
+        classifierDataRepository.saveFeatures(
             NotificationFeatureEntity(
                 notificationId = id,
                 appCategory = null,

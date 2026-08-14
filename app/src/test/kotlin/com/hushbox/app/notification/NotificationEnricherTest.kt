@@ -11,9 +11,9 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
-import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,22 +50,14 @@ class NotificationEnricherTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        val classifierFeedback = ClassifierFeedbackUseCase(
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-        )
         enricher = NotificationEnricher(
-            repository = NotificationRepositoryImpl(
-                notificationDao = database.notificationDao(),
-                notificationEventDao = database.notificationEventDao(),
+            eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao()),
+            classifierDataRepository = ClassifierDataRepositoryImpl(
                 notificationFeatureDao = database.notificationFeatureDao(),
                 appAffinityDao = database.appAffinityDao(),
                 classifierWeightsDao = database.classifierWeightsDao(),
                 classifierWeightsPairDao = database.classifierWeightsPairDao(),
-                classifierFeedback = classifierFeedback,
             ),
-            eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao()),
             criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             appRuleRepository = AppRuleRepositoryImpl(
                 appRuleDao = database.appRuleDao(),

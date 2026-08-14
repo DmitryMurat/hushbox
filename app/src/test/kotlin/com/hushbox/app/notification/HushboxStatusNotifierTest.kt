@@ -11,6 +11,8 @@ import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
@@ -46,6 +48,7 @@ class HushboxStatusNotifierTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var processingStateStore: ProcessingStateStore
@@ -80,6 +83,12 @@ class HushboxStatusNotifierTest {
             database.classifierWeightsPairDao(),
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
+        classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
@@ -90,6 +99,7 @@ class HushboxStatusNotifierTest {
         notifier = HushboxStatusNotifier(
             context,
             repository,
+            classifierDataRepository,
             appRuleRepository,
             criticalPackageRepository,
             processingStateStore,
@@ -262,7 +272,7 @@ class HushboxStatusNotifierTest {
     fun `notifications without title or text are excluded, matching the in-app list`() = runTest {
         val blankEntity = sampleNotification(key = "blank").copy(title = null, text = " ")
         val blankId = repository.upsert(blankEntity)
-        repository.saveFeatures(sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_LOW))
+        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_LOW))
         val blank = blankEntity.copy(id = blankId)
 
         notifier.updateNotification(listOf(blank))
@@ -416,8 +426,8 @@ class HushboxStatusNotifierTest {
             channelImportance = channelImportance,
             hasSensitiveKeyword = hasSensitiveKeyword,
         )
-        repository.saveFeatures(features)
-        val score = NotificationClassifier.score(features, repository.getWeights(), opens = 0.0, dismissals = 0.0)
+        classifierDataRepository.saveFeatures(features)
+        val score = NotificationClassifier.score(features, classifierDataRepository.getWeights(), opens = 0.0, dismissals = 0.0)
         repository.updateScore(id, score)
         return entity.copy(id = id, score = score)
     }

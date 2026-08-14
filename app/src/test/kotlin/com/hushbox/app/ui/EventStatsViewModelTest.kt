@@ -7,6 +7,8 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.AppRuleRepository
 import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepository
@@ -39,6 +41,7 @@ class EventStatsViewModelTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var processingStateStore: ProcessingStateStore
@@ -69,6 +72,12 @@ class EventStatsViewModelTest {
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
+        classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -78,7 +87,8 @@ class EventStatsViewModelTest {
         retentionStore = RetentionStore(context)
         viewModel = EventStatsViewModel(
             repository,
-            NotificationEnricher(repository, eventRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            classifierDataRepository,
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             retentionStore,
         )
     }

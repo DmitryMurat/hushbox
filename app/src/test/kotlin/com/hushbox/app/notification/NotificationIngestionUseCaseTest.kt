@@ -7,6 +7,8 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
@@ -34,6 +36,7 @@ class NotificationIngestionUseCaseTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var useCase: NotificationIngestionUseCase
 
     @Before
@@ -55,7 +58,13 @@ class NotificationIngestionUseCaseTest {
             ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
-        useCase = NotificationIngestionUseCase(repository, eventRepository, ApplicationProvider.getApplicationContext())
+        classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
+        useCase = NotificationIngestionUseCase(repository, eventRepository, classifierDataRepository, ApplicationProvider.getApplicationContext())
     }
 
     @After
@@ -103,7 +112,7 @@ class NotificationIngestionUseCaseTest {
         assertFalse(shouldHide)
         val stored = repository.observeAll().first().single()
         assertTrue(stored.isSystem)
-        assertEquals(null, repository.getFeatures(stored.id))
+        assertEquals(null, classifierDataRepository.getFeatures(stored.id))
     }
 
     @Test
@@ -145,7 +154,7 @@ class NotificationIngestionUseCaseTest {
 
         assertTrue(shouldHide)
         val stored = repository.observeAll().first().single()
-        assertEquals(false, repository.getFeatures(stored.id) == null)
+        assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
     }
 
     @Test
@@ -204,7 +213,7 @@ class NotificationIngestionUseCaseTest {
         assertFalse(shouldHide)
         val stored = repository.observeAll().first().single()
         val priority = NotificationClassifier.classifyFromScore(
-            repository.getFeatures(stored.id)!!,
+            classifierDataRepository.getFeatures(stored.id)!!,
             stored.score,
             isEmergencyPackage = true,
         )

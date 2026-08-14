@@ -45,22 +45,6 @@ interface NotificationRepository {
     /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна. */
     suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null)
 
-    suspend fun saveFeatures(entity: NotificationFeatureEntity)
-    suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity?
-
-    /** Batch-версия [getFeatures] — избегает N+1 запросов при обогащении списка уведомлений. */
-    suspend fun getFeatures(notificationIds: List<Long>): Map<Long, NotificationFeatureEntity>
-    suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity?
-    fun observeAffinities(): Flow<List<AppAffinityEntity>>
-    suspend fun getWeights(): ClassifierWeightsEntity
-    suspend fun saveWeights(entity: ClassifierWeightsEntity)
-
-    /** Персонализированные веса конкретной пары пакет+канал (см. [ClassifierWeightsPairEntity]) —
-     *  `null`, если пара ещё не участвовала в обучении (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]). */
-    suspend fun getPairWeights(packageName: String, channelId: String): ClassifierWeightsPairEntity?
-
-    /** Все пары сразу — для обогащения списка уведомлений, по аналогии с [observeAffinities]. */
-    fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>>
     suspend fun markRead(notificationId: Long)
     suspend fun markRead(notificationIds: List<Long>)
 
@@ -187,28 +171,6 @@ class NotificationRepositoryImpl @Inject constructor(
         val features = notificationFeatureDao.findFor(notificationId)
         classifierFeedback.apply(packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
     }
-
-    override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
-
-    override suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity? =
-        notificationFeatureDao.findFor(notificationId)
-
-    override suspend fun getFeatures(notificationIds: List<Long>): Map<Long, NotificationFeatureEntity> =
-        notificationFeatureDao.findFor(notificationIds).associateBy { it.notificationId }
-
-    override suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity? =
-        appAffinityDao.find(packageName, channelId)
-
-    override fun observeAffinities(): Flow<List<AppAffinityEntity>> = appAffinityDao.observeAll()
-
-    override suspend fun getWeights(): ClassifierWeightsEntity = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
-
-    override suspend fun saveWeights(entity: ClassifierWeightsEntity) = classifierWeightsDao.upsert(entity)
-
-    override suspend fun getPairWeights(packageName: String, channelId: String): ClassifierWeightsPairEntity? =
-        classifierWeightsPairDao.get(packageName, channelId)
-
-    override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)

@@ -10,9 +10,9 @@ import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
-import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.ui.NotificationListItem
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -51,8 +51,8 @@ data class EnrichmentContext(
  */
 @Singleton
 class NotificationEnricher @Inject constructor(
-    private val repository: NotificationRepository,
     private val eventRepository: NotificationEventRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appRuleRepository: AppRuleRepository,
     private val processingStateStore: ProcessingStateStore,
@@ -61,8 +61,8 @@ class NotificationEnricher @Inject constructor(
     /** [EnrichmentContext], собираемый из тех же источников для любого потребителя (лента, история,
      * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel. */
     val enrichmentContext: Flow<EnrichmentContext> = combine(
-        repository.observeAffinities(),
-        repository.observePairWeights(),
+        classifierDataRepository.observeAffinities(),
+        classifierDataRepository.observePairWeights(),
         eventRepository.observeLastReasons(),
         criticalPackageRepository.observeCriticalPackages(),
         appRuleRepository.observeRules(),
@@ -91,7 +91,7 @@ class NotificationEnricher @Inject constructor(
             .filter { it.enabled }
             .mapNotNull { rule -> gateRulePriority(rule.priority, processRuleNotifications)?.let { rule to it } }
         EnrichmentContext(
-            weights = repository.getWeights(),
+            weights = classifierDataRepository.getWeights(),
             pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
@@ -109,7 +109,7 @@ class NotificationEnricher @Inject constructor(
     /** Версия для постраничной истории — Paging грузит и мапит элементы по одному, поэтому
      * batch-запрос признаков (см. основной [toListItem]) здесь недоступен. */
     suspend fun toListItem(entity: NotificationEntity, ctx: EnrichmentContext): NotificationListItem =
-        toListItem(entity, ctx, repository.getFeatures(entity.id))
+        toListItem(entity, ctx, classifierDataRepository.getFeatures(entity.id))
 
     fun toListItem(entity: NotificationEntity, ctx: EnrichmentContext, features: NotificationFeatureEntity?): NotificationListItem = with(entity) {
         val weights = ctx.weights
