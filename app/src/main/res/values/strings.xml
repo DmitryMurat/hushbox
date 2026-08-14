@@ -78,8 +78,8 @@
     <string name="settings_backup_interval_1d">Every day</string>
     <string name="settings_backup_interval_3d">Every 3 days</string>
     <string name="settings_backup_interval_7d">Every 7 days</string>
-    <string name="settings_backup_export_action">Save snapshot to file</string>
-    <string name="settings_backup_import_action">Load snapshot from file</string>
+    <string name="settings_backup_export_action">Save to file</string>
+    <string name="settings_backup_import_action">Load from file</string>
     <string name="settings_backup_export_success">Snapshot saved successfully</string>
     <string name="settings_backup_export_error">Failed to save snapshot</string>
     <string name="settings_backup_import_success">Snapshot loaded successfully</string>
