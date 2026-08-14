@@ -75,39 +75,35 @@ fun EventStatsScreen(
         LoadState.Loading -> Box(modifier = modifier.fillMaxSize())
         is LoadState.Loaded -> {
             val currentStats = state.value
-            if (currentStats.topApps.isEmpty()) {
-                EmptyState(text = stringResource(R.string.stats_empty, currentStats.windowDays), modifier = modifier.fillMaxSize())
-            } else {
-                val pagerState = rememberPagerState(pageCount = { STATS_TABS.size })
-                val coroutineScope = rememberCoroutineScope()
+            val pagerState = rememberPagerState(pageCount = { STATS_TABS.size })
+            val coroutineScope = rememberCoroutineScope()
 
-                // Обычный Column, а не вложенный Scaffold — ScreenScaffold-обёртка вокруг экрана
-                // уже применяет системные отступы; второй Scaffold внутри применил бы их ещё раз
-                // (лишний зазор над заголовком и под подписями вкладок).
-                Column(modifier = modifier.fillMaxSize()) {
-                    HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                        ) {
-                            when (page) {
-                                0 -> TopAppsChart(currentStats.topApps)
-                                1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
-                                else -> HiddenPerDayChart(currentStats.hiddenPerDay)
-                            }
+            // Обычный Column, а не вложенный Scaffold — ScreenScaffold-обёртка вокруг экрана
+            // уже применяет системные отступы; второй Scaffold внутри применил бы их ещё раз
+            // (лишний зазор над заголовком и под подписями вкладок).
+            Column(modifier = modifier.fillMaxSize()) {
+                HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    ) {
+                        when (page) {
+                            0 -> TopAppsChart(currentStats.topApps, currentStats.windowDays)
+                            1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
+                            else -> HiddenPerDayChart(currentStats.hiddenPerDay)
                         }
                     }
-                    // windowInsets = 0 — ScreenScaffold-обёртка вокруг экрана уже зарезервировала
-                    // нижний системный отступ в paddingValues; иначе NavigationBar добавил бы его
-                    // ещё раз своим собственным WindowInsets (пустая полоса под подписями).
-                    NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
-                        STATS_TABS.forEachIndexed { index, tab ->
-                            NavigationBarItem(
-                                selected = pagerState.currentPage == index,
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                                icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                label = { Text(stringResource(tab.labelRes)) },
-                            )
-                        }
+                }
+                // windowInsets = 0 — ScreenScaffold-обёртка вокруг экрана уже зарезервировала
+                // нижний системный отступ в paddingValues; иначе NavigationBar добавил бы его
+                // ещё раз своим собственным WindowInsets (пустая полоса под подписями).
+                NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                    STATS_TABS.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == index,
+                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                            icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                            label = { Text(stringResource(tab.labelRes)) },
+                        )
                     }
                 }
             }
@@ -116,35 +112,42 @@ fun EventStatsScreen(
 }
 
 @Composable
-private fun TopAppsChart(topApps: List<AppCount>) {
-    val maxCount = topApps.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
-
+private fun TopAppsChart(topApps: List<AppCount>, windowDays: Int) {
     ChartCard(title = stringResource(R.string.stats_top_apps_title)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            topApps.forEach { appCount ->
-                val label = rememberAppIcon(appCount.packageName).label
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(125.dp),
-                    )
-                    Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(appCount.count.toFloat() / maxCount)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.primary),
+        if (topApps.isEmpty()) {
+            Text(
+                text = stringResource(R.string.stats_empty, windowDays),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val maxCount = topApps.maxOf { it.count }.coerceAtLeast(1)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                topApps.forEach { appCount ->
+                    val label = rememberAppIcon(appCount.packageName).label
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.width(125.dp),
+                        )
+                        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(appCount.count.toFloat() / maxCount)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                        }
+                        Text(
+                            text = appCount.count.toString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 12.dp).width(28.dp),
                         )
                     }
-                    Text(
-                        text = appCount.count.toString(),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 12.dp).width(28.dp),
-                    )
                 }
             }
         }
