@@ -281,6 +281,19 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `a successful export updates the last snapshot subtitle under the frequency row`() {
+        setContent()
+        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
+        val file = java.io.File.createTempFile("export-subtitle-test", ".json")
+        file.deleteOnExit()
+
+        viewModel.exportSnapshotTo(Uri.fromFile(file))
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
+        composeRule.onAllNodesWithText(string(R.string.settings_backup_subtitle_never)).assertCountEquals(0)
+    }
+
+    @Test
     fun `a failed import shows an error snackbar`() {
         setContent()
         val file = java.io.File.createTempFile("import-snackbar-test", ".json")

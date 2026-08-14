@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -283,6 +284,28 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
+                        exportSnapshotLauncher.launch(fileName)
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.settings_backup_export_action))
+                }
+                OutlinedButton(
+                    onClick = { importSnapshotLauncher.launch(arrayOf("application/json")) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.settings_backup_import_action))
+                }
+            }
             if (lastRestoredSnapshotAt != 0L) {
                 Text(
                     text = stringResource(
@@ -290,32 +313,7 @@ fun SettingsScreen(
                         DateFormat.format("dd.MM.yyyy HH:mm", lastRestoredSnapshotAt),
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
-                        exportSnapshotLauncher.launch(fileName)
-                    }
-                    .padding(16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_backup_export_action),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { importSnapshotLauncher.launch(arrayOf("application/json")) }
-                    .padding(16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_backup_import_action),
-                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             Column(

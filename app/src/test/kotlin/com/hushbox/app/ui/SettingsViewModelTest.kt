@@ -217,6 +217,19 @@ class SettingsViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(BackupTransferState.ERROR, viewModel.exportState.first())
+        assertEquals(0L, viewModel.lastSnapshotAt.first())
+    }
+
+    @Test
+    fun `exportSnapshotTo updates lastSnapshotAt on success`() = runTest(mainDispatcher) {
+        val file = java.io.File.createTempFile("export-timestamp-test", ".json")
+        file.deleteOnExit()
+        assertEquals(0L, viewModel.lastSnapshotAt.first())
+
+        viewModel.exportSnapshotTo(android.net.Uri.fromFile(file))
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.lastSnapshotAt.first() > 0L)
     }
 
     @Test

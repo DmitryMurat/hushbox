@@ -137,13 +137,17 @@ class SettingsViewModel @Inject constructor(
 
     /** Кнопка «Сохранить снапшот в файл» — независимая от автоматического [backupSnapshotRunner]
      *  копия снапшота в месте, которое явно выбрал пользователь (SAF), поэтому переживает удаление
-     *  приложения гарантированно, а не в зависимости от того, успел ли сработать Android Auto Backup. */
+     *  приложения гарантированно, а не в зависимости от того, успел ли сработать Android Auto Backup.
+     *  При успехе также обновляет [lastSnapshotAt] — с точки зрения пользователя это тоже «снапшот
+     *  создан только что», строка под «Частотой резервного копирования» должна это отражать. */
     fun exportSnapshotTo(uri: Uri) {
         viewModelScope.launch {
             _exportState.value = try {
-                val snapshot = backupRepository.buildSnapshot(System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                val snapshot = backupRepository.buildSnapshot(now)
                 val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("openOutputStream returned null for $uri")
                 output.use { it.write(BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)) }
+                backupSettingsStore.setLastSnapshotAt(now)
                 BackupTransferState.SUCCESS
             } catch (e: CancellationException) {
                 throw e
