@@ -21,7 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.SwipeLeft
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -53,7 +53,7 @@ private data class StatsTab(val labelRes: Int, val icon: ImageVector)
 
 private val STATS_TABS = listOf(
     StatsTab(R.string.stats_tab_apps, Icons.Filled.Apps),
-    StatsTab(R.string.stats_tab_dismissed, Icons.Filled.SwipeLeft),
+    StatsTab(R.string.stats_tab_dismissed, Icons.Filled.Waves),
     StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
 )
 
