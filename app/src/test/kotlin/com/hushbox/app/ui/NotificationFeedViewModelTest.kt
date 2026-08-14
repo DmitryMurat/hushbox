@@ -19,6 +19,7 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
+import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -58,6 +59,7 @@ class NotificationFeedViewModelTest {
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var classifierFeedback: ClassifierFeedbackUseCase
+    private lateinit var cardActions: NotificationCardActionsUseCase
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var viewModel: NotificationFeedViewModel
@@ -115,11 +117,11 @@ class NotificationFeedViewModelTest {
         processingStateStore = ProcessingStateStore(context)
         cancellationBus = NotificationCancellationBus()
         actionCache = NotificationActionCache()
+        cardActions = NotificationCardActionsUseCase(repository, classifierFeedback, cancellationBus)
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
-            classifierFeedback,
-            cancellationBus,
+            cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             actionCache,
             processingStateStore,
@@ -668,8 +670,7 @@ class NotificationFeedViewModelTest {
         val exportViewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
-            classifierFeedback,
-            cancellationBus,
+            cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
             processingStateStore,
@@ -746,8 +747,7 @@ class NotificationFeedViewModelTest {
         return NotificationFeedViewModel(
             repository,
             classifierDataRepository,
-            classifierFeedback,
-            cancellationBus,
+            cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
             processingStateStore,

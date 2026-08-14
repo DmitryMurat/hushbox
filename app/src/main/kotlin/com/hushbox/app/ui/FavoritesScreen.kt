@@ -25,7 +25,7 @@ import com.hushbox.app.R
 import kotlinx.coroutines.flow.first
 
 /**
- * Уведомления, вручную отмеченные пользователем как избранные (см. [NotificationFeedViewModel.favoriteItems]).
+ * Уведомления, вручную отмеченные пользователем как избранные (см. [FavoritesViewModel.favoriteItems]).
  * Меню карточки здесь урезано ([NotificationCardPagingList] с `favoritesScreen = true`) — без
  * реклассификации приоритета, но с пунктом «Убрать из избранного».
  */
@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.first
 @Composable
 fun FavoritesScreen(
     modifier: Modifier = Modifier,
-    viewModel: NotificationFeedViewModel = hiltViewModel(),
+    viewModel: FavoritesViewModel = hiltViewModel(),
 ) {
     val pagedItems = viewModel.favoriteItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
@@ -57,7 +57,7 @@ fun FavoritesScreen(
 
     // Когда избранных нет вовсе (независимо от фильтра — фильтровать всё равно нечего), строку
     // фильтра тоже прячем и центрируем заглушку по всему экрану, а не только в области под фильтром.
-    // Источник истины — прямой флоу из БД ([NotificationFeedViewModel.hasFavorites]), а не состояние
+    // Источник истины — прямой флоу из БД ([FavoritesViewModel.hasFavorites]), а не состояние
     // пейджинга: оно приходит быстрее и не мигает фильтром перед заглушкой. Пока ответ БД не пришёл
     // (null), фильтр/заглушку вообще не рисуем — рисовать нечего.
     when (hasFavorites) {

@@ -1,0 +1,233 @@
+package com.hushbox.app.notification
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.ui.NotificationListItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Действия над карточкой уведомления — общие для главного экрана, истории и избранного
+ * ([com.hushbox.app.ui.NotificationFeedViewModel]/[com.hushbox.app.ui.NotificationHistoryViewModel]/
+ * [com.hushbox.app.ui.FavoritesViewModel]), раньше были продублированы в одном ViewModel на все три экрана.
+ */
+@RunWith(RobolectricTestRunner::class)
+class NotificationCardActionsUseCaseTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: NotificationRepository
+    private lateinit var cancellationBus: NotificationCancellationBus
+    private lateinit var useCase: NotificationCardActionsUseCase
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        val classifierFeedback = ClassifierFeedbackUseCase(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            classifierFeedback,
+        )
+        cancellationBus = NotificationCancellationBus()
+        useCase = NotificationCardActionsUseCase(repository, classifierFeedback, cancellationBus)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `markRead on an already-read item just marks it read without applying feedback`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markRead(sampleItem(id, isRead = true, priority = Priority.IMPORTANT))
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertTrue(notification.isRead)
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `markRead on a first-read IMPORTANT item applies weak positive feedback`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id))
+
+        useCase.markRead(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markAllRead applies feedback to every item with the given timestamp`() = runTest {
+        val id1 = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1))
+        val id2 = database.notificationDao().upsert(sampleNotification(key = "key-2", packageName = "com.example.app2"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id2, packageName = "com.example.app2"))
+
+        useCase.markAllRead(
+            listOf(
+                sampleItem(id1, isRead = false, priority = Priority.IMPORTANT),
+                sampleItem(id2, isRead = false, priority = Priority.IMPORTANT, packageName = "com.example.app2"),
+            ),
+            Priority.IMPORTANT,
+        )
+
+        assertEquals(0.3, database.appAffinityDao().find("com.example.app", "messages")?.opens ?: -1.0, 0.0001)
+        assertEquals(0.3, database.appAffinityDao().find("com.example.app2", "messages")?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `delete removes the notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.delete(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+
+        assertTrue(database.notificationDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun `correctPriority to LOW requests cancellation of the already-posted notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        val received = async { cancellationBus.cancellations.first() }
+        yield()
+
+        useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), Priority.LOW)
+
+        assertEquals("key-1", received.await())
+    }
+
+    @Test
+    fun `correctPriority to IMPORTANT does not request cancellation`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        var received: String? = null
+        val collector = launch { cancellationBus.cancellations.collect { received = it } }
+        yield()
+
+        useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.LOW), Priority.IMPORTANT)
+
+        assertEquals(null, received)
+        collector.cancel()
+    }
+
+    @Test
+    fun `correctPriority sets correctedPriority on the notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), Priority.LOW)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(Priority.LOW, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revertCorrection clears correctedPriority`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), Priority.LOW)
+
+        useCase.revertCorrection(sampleItem(id, isRead = false, priority = Priority.LOW, correctedPriority = Priority.LOW))
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revertCorrection is a no-op when the item was never corrected`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.revertCorrection(sampleItem(id, isRead = false, priority = Priority.IMPORTANT, correctedPriority = null))
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+    }
+
+    @Test
+    fun `addToFavorites and removeFromFavorites toggle isFavorite`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.addToFavorites(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+        assertTrue(database.notificationDao().observeAll().first().single().isFavorite)
+
+        useCase.removeFromFavorites(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+        assertFalse(database.notificationDao().observeAll().first().single().isFavorite)
+    }
+
+    private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(
+        notificationKey = key,
+        packageName = packageName,
+        title = "Title $key",
+        text = "Text",
+        postedAt = 1_000,
+    )
+
+    private fun sampleFeatures(notificationId: Long, packageName: String = "com.example.app") = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = null,
+        channelId = "messages",
+        channelImportance = null,
+        hasSensitiveKeyword = false,
+        hourOfDay = 10,
+    )
+
+    private fun sampleItem(
+        id: Long,
+        isRead: Boolean,
+        priority: Priority,
+        packageName: String = "com.example.app",
+        correctedPriority: Priority? = null,
+    ) = NotificationListItem(
+        notification = NotificationEntity(
+            id = id,
+            notificationKey = "key-$id",
+            packageName = packageName,
+            title = "Title",
+            text = "Text",
+            postedAt = 1_000,
+            isRead = isRead,
+            correctedPriority = correctedPriority,
+        ),
+        priority = priority,
+        affinityScore = null,
+        reasons = emptyList(),
+        isPinned = false,
+        appCategory = null,
+        channelImportance = null,
+        removalReasonLabel = null,
+        channelId = "messages",
+    )
+}

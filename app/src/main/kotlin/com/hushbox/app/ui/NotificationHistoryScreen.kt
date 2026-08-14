@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.first
 @Composable
 fun NotificationHistoryScreen(
     modifier: Modifier = Modifier,
-    viewModel: NotificationFeedViewModel = hiltViewModel(),
+    viewModel: NotificationHistoryViewModel = hiltViewModel(),
 ) {
     val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
@@ -56,7 +56,7 @@ fun NotificationHistoryScreen(
 
     // Когда истории нет вовсе (независимо от фильтра — фильтровать всё равно нечего), строку
     // фильтра тоже прячем и центрируем заглушку по всему экрану, а не только в области под фильтром.
-    // Источник истины — прямой флоу из БД ([NotificationFeedViewModel.hasHistory]), а не состояние
+    // Источник истины — прямой флоу из БД ([NotificationHistoryViewModel.hasHistory]), а не состояние
     // пейджинга: оно приходит быстрее и не мигает фильтром перед заглушкой. Пока ответ БД не пришёл
     // (null), фильтр/заглушку вообще не рисуем — рисовать нечего.
     when (hasHistory) {

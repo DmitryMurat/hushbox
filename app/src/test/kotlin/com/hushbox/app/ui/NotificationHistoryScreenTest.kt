@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * [NotificationHistoryScreen] сам берёт [NotificationFeedViewModel] через `hiltViewModel()` (в
+ * [NotificationHistoryScreen] сам берёт [NotificationHistoryViewModel] через `hiltViewModel()` (в
  * отличие от [SettingsScreen], которому viewModel передают параметром) — поэтому единственный
  * способ прогнать её реальную empty/non-empty-ветку целиком, как в проде, это настоящий Hilt-граф
  * с in-memory БД, по образцу [MainScreenNavigationTest].
