@@ -30,8 +30,9 @@ internal fun backupSnapshotFile(context: Context): File = File(context.filesDir,
  *    Backup при переустановке — сам файл в БД не входит и не расшифровывается, см. `AppDatabase`),
  *    применяет его. Срабатывает по сути только после переустановки: как только появляется хотя бы
  *    одно правило, условие больше не выполняется.
- * 2. [writeSnapshotIfDue] — если включено и интервал истёк, перезаписывает снапшот текущим
- *    состоянием, чтобы следующий системный Auto Backup подхватил свежие данные.
+ * 2. [writeSnapshotIfDue] — если выбран не «Вручную» ([BACKUP_INTERVAL_MANUAL]) и интервал истёк,
+ *    перезаписывает снапшот текущим состоянием, чтобы следующий системный Auto Backup подхватил
+ *    свежие данные.
  */
 @Singleton
 class BackupSnapshotRunner @Inject constructor(
@@ -58,14 +59,15 @@ class BackupSnapshotRunner @Inject constructor(
 
     /** internal, а не private — юнит-тест прогоняет её напрямую с фиксированным [now], без гонки со start(). */
     internal suspend fun writeSnapshotIfDue(now: Long = System.currentTimeMillis()) {
-        if (!backupSettingsStore.enabled.value) return
-        val intervalMs = backupSettingsStore.intervalHours.value * HOUR_MS
+        val intervalHours = backupSettingsStore.intervalHours.value
+        if (intervalHours == BACKUP_INTERVAL_MANUAL) return
+        val intervalMs = intervalHours * HOUR_MS
         if (now - backupSettingsStore.lastSnapshotAt.value < intervalMs) return
         writeSnapshotNow(now)
     }
 
-    /** Публичная — вызывается и из [writeSnapshotIfDue], и напрямую кнопкой «Создать снапшот
-     *  сейчас» на экране «Настройки» (игнорирует throttle по интервалу). */
+    /** Публичная — вызывается и из [writeSnapshotIfDue], и напрямую при выборе периодичности на
+     *  экране «Настройки» (игнорирует throttle по интервалу, см. [SettingsViewModel.setBackupIntervalHours]). */
     suspend fun writeSnapshotNow(now: Long = System.currentTimeMillis()) {
         val snapshot = backupRepository.buildSnapshot(now)
         val file = backupSnapshotFile(context)

@@ -10,7 +10,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val PREFS_NAME = "hushbox_backup"
-private const val KEY_ENABLED = "enabled"
 private const val KEY_INTERVAL_HOURS = "interval_hours"
 private const val KEY_LAST_SNAPSHOT_AT = "last_snapshot_at"
 private const val KEY_LAST_RESTORED_SNAPSHOT_AT = "last_restored_snapshot_at"
@@ -19,28 +18,25 @@ private const val KEY_LAST_RESTORED_SNAPSHOT_AT = "last_restored_snapshot_at"
  *  на экране «Настройки». */
 const val DEFAULT_BACKUP_INTERVAL_HOURS = 12
 
-/** Доступные варианты в селекторе на экране «Настройки»: 3ч/6ч/12ч/сутки/3 суток/7 суток. */
-val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(3, 6, 12, 24, 72, 168)
+/** Сентинел [BackupSettingsStore.intervalHours] — автоматическое обновление снапшота выключено,
+ *  снапшот создаётся только вручную (кнопки экспорта/импорта, см. [SettingsViewModel]). Первый
+ *  пункт в селекторе на экране «Настройки». */
+const val BACKUP_INTERVAL_MANUAL = 0
+
+/** Доступные варианты в селекторе на экране «Настройки»: вручную/3ч/6ч/12ч/сутки/3 суток/7 суток. */
+val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(BACKUP_INTERVAL_MANUAL, 3, 6, 12, 24, 72, 168)
 
 /**
  * Настройки автоматического бэкапа — отдельный файл SharedPreferences, а не запись в
  * [com.hushbox.app.notification.ProcessingStateStore]: логически не связано с перехватом/языком.
- * Ни одно из полей не исключено из Android Auto Backup — `enabled`/`intervalHours` это обычные
- * пользовательские настройки, которым уместно переноситься вместе с остальными; таймстампы
+ * Ни одно из полей не исключено из Android Auto Backup — `intervalHours` это обычная
+ * пользовательская настройка, которой уместно переноситься вместе с остальными; таймстампы
  * `lastSnapshotAt`/`lastRestoredSnapshotAt` при случайном переносе со старой установки в худшем
  * случае один раз отложат следующую запись снапшота — не проблема (см. [BackupSnapshotRunner]).
  */
 @Singleton
 class BackupSettingsStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
-    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
-
-    fun setEnabled(value: Boolean) {
-        prefs.edit { putBoolean(KEY_ENABLED, value) }
-        _enabled.value = value
-    }
 
     private val _intervalHours = MutableStateFlow(prefs.getInt(KEY_INTERVAL_HOURS, DEFAULT_BACKUP_INTERVAL_HOURS))
     val intervalHours: StateFlow<Int> = _intervalHours.asStateFlow()

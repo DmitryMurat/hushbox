@@ -86,9 +86,9 @@ class BackupSnapshotRunnerTest {
     }
 
     @Test
-    fun `writeSnapshotIfDue is a no-op when backups are disabled`() = runTest {
+    fun `writeSnapshotIfDue is a no-op when interval is set to manual`() = runTest {
         val now = 100 * HOUR_MS
-        backupSettingsStore.setEnabled(false)
+        backupSettingsStore.setIntervalHours(BACKUP_INTERVAL_MANUAL)
 
         runner.writeSnapshotIfDue(now)
 

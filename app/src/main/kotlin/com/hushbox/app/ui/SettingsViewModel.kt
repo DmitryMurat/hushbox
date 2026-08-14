@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.backup.BackupSnapshotSerializer
@@ -92,25 +93,19 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Тумблер «Автоматическое резервное копирование» на экране «Настройки» — см. [BackupSettingsStore].
-     *  Включение сразу форсирует снапшот текущим состоянием (не дожидаясь интервала) — иначе
-     *  пользователь включил бы тумблер и увидел «Последний снапшот: никогда» до первого срабатывания. */
-    val backupEnabled: StateFlow<Boolean> = backupSettingsStore.enabled
-
-    fun setBackupEnabled(enabled: Boolean) {
-        backupSettingsStore.setEnabled(enabled)
-        if (enabled) {
-            viewModelScope.launch {
-                backupSnapshotRunner.writeSnapshotNow()
-            }
-        }
-    }
-
-    /** Селектор частоты обновления снапшота на экране «Настройки» — см. [BackupSettingsStore]. */
+    /** Селектор частоты обновления снапшота на экране «Настройки» — см. [BackupSettingsStore].
+     *  Выбор любой периодичности, кроме «Вручную», сразу форсирует снапшот текущим состоянием
+     *  (не дожидаясь интервала) — иначе пользователь переключился бы на «Каждые 12 часов» и увидел
+     *  «Последний снапшот: никогда» до первого срабатывания. */
     val backupIntervalHours: StateFlow<Int> = backupSettingsStore.intervalHours
 
     fun setBackupIntervalHours(hours: Int) {
         backupSettingsStore.setIntervalHours(hours)
+        if (hours != BACKUP_INTERVAL_MANUAL) {
+            viewModelScope.launch {
+                backupSnapshotRunner.writeSnapshotNow()
+            }
+        }
     }
 
     /** Момент последней записи локального снапшота — 0, если ещё ни разу не создавался. */

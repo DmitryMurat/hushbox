@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
@@ -162,19 +163,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `backupEnabled defaults to true before any value was ever saved`() = runTest(mainDispatcher) {
-        assertEquals(true, viewModel.backupEnabled.first())
-    }
-
-    @Test
-    fun `setBackupEnabled false flips backupEnabled to false`() = runTest(mainDispatcher) {
-        viewModel.setBackupEnabled(false)
-
-        val updated = viewModel.backupEnabled.first { !it }
-        assertEquals(false, updated)
-    }
-
-    @Test
     fun `backupIntervalHours defaults to DEFAULT_BACKUP_INTERVAL_HOURS before any value was ever saved`() = runTest(mainDispatcher) {
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, viewModel.backupIntervalHours.first())
     }
@@ -188,19 +176,18 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `setBackupEnabled true forces an immediate snapshot`() = runTest(mainDispatcher) {
-        viewModel.setBackupEnabled(false)
+    fun `setBackupIntervalHours to a non-manual value forces an immediate snapshot`() = runTest(mainDispatcher) {
         assertEquals(0L, viewModel.lastSnapshotAt.first())
 
-        viewModel.setBackupEnabled(true)
+        viewModel.setBackupIntervalHours(6)
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(viewModel.lastSnapshotAt.first() > 0L)
     }
 
     @Test
-    fun `setBackupEnabled false does not write a snapshot`() = runTest(mainDispatcher) {
-        viewModel.setBackupEnabled(false)
+    fun `setBackupIntervalHours to manual does not write a snapshot`() = runTest(mainDispatcher) {
+        viewModel.setBackupIntervalHours(BACKUP_INTERVAL_MANUAL)
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0L, viewModel.lastSnapshotAt.first())

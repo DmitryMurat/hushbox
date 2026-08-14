@@ -27,6 +27,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -179,12 +180,17 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `backup toggle is on by default and subtitle shows never before any snapshot was taken`() {
+    fun `backup row shows the default frequency and never before any snapshot was taken`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            string(
+                R.string.settings_backup_subtitle_frequency,
+                string(R.string.settings_backup_interval_12h).replaceFirstChar { it.lowercase() },
+            ),
+        ).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.enabled.value }
     }
 
     @Test
@@ -207,20 +213,12 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `toggling backup off updates the store`() {
-        setContent()
-
-        composeRule.onNodeWithTag(SETTINGS_BACKUP_SWITCH_TEST_TAG).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { !backupSettingsStore.enabled.value }
-    }
-
-    @Test
-    fun `opening the backup interval dialog shows all available options`() {
+    fun `opening the backup interval dialog shows manual and all frequency options`() {
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
 
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_interval_7d)).assertIsDisplayed()
     }
@@ -236,17 +234,28 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `turning the backup toggle back on forces an immediate snapshot`() {
+    fun `selecting a non-manual interval forces an immediate snapshot`() {
         setContent()
 
-        // Тумблер включён по умолчанию — сначала выключаем, чтобы следующее включение было
-        // настоящим переключением, а не no-op.
-        composeRule.onNodeWithTag(SETTINGS_BACKUP_SWITCH_TEST_TAG).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { !backupSettingsStore.enabled.value }
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 0 }
 
-        composeRule.onNodeWithTag(SETTINGS_BACKUP_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_6h)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
+    }
+
+    @Test
+    fun `selecting manual does not write a snapshot`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 0 }
+        assertEquals(0L, backupSettingsStore.lastSnapshotAt.value)
     }
 
     @Test

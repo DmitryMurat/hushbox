@@ -66,11 +66,12 @@
     <string name="settings_retention_subtitle">Received notifications are kept for %1$d days</string>
     <string name="settings_retention_days">%1$d days</string>
 
-    <string name="settings_backup_title">Automatic backup</string>
+    <string name="settings_backup_subtitle_frequency">Backup %1$s</string>
     <string name="settings_backup_subtitle_never">Last snapshot: never</string>
     <string name="settings_backup_subtitle_at">Last snapshot: %1$s</string>
     <string name="settings_backup_restored_at">Restored a backup from %1$s</string>
     <string name="settings_backup_interval_title">Backup frequency</string>
+    <string name="settings_backup_interval_manual">Manual</string>
     <string name="settings_backup_interval_3h">Every 3 hours</string>
     <string name="settings_backup_interval_6h">Every 6 hours</string>
     <string name="settings_backup_interval_12h">Every 12 hours</string>

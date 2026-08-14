@@ -66,11 +66,12 @@
     <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>
     <string name="settings_retention_days">%1$d дней</string>
 
-    <string name="settings_backup_title">Автоматическое резервное копирование</string>
+    <string name="settings_backup_subtitle_frequency">Копировать %1$s</string>
     <string name="settings_backup_subtitle_never">Последний снапшот: никогда</string>
     <string name="settings_backup_subtitle_at">Последний снапшот: %1$s</string>
     <string name="settings_backup_restored_at">Восстановлен бэкап от %1$s</string>
     <string name="settings_backup_interval_title">Частота резервного копирования</string>
+    <string name="settings_backup_interval_manual">Вручную</string>
     <string name="settings_backup_interval_3h">Каждые 3 часа</string>
     <string name="settings_backup_interval_6h">Каждые 6 часов</string>
     <string name="settings_backup_interval_12h">Каждые 12 часов</string>

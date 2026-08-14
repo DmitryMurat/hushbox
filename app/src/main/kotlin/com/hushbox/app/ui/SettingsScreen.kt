@@ -34,14 +34,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
+import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
 
-/** Тег тумблера «Автоматическое резервное копирование» — используется в UI-тестах. */
-const val SETTINGS_BACKUP_SWITCH_TEST_TAG = "settings_backup_switch"
-
 private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
+    BACKUP_INTERVAL_MANUAL -> R.string.settings_backup_interval_manual
     3 -> R.string.settings_backup_interval_3h
     6 -> R.string.settings_backup_interval_6h
     12 -> R.string.settings_backup_interval_12h
@@ -67,7 +66,6 @@ fun SettingsScreen(
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
-    val backupEnabled by viewModel.backupEnabled.collectAsState()
     val backupIntervalHours by viewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by viewModel.lastSnapshotAt.collectAsState()
     val lastRestoredSnapshotAt by viewModel.lastRestoredSnapshotAt.collectAsState()
@@ -211,51 +209,6 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 16.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_backup_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = if (lastSnapshotAt == 0L) {
-                            stringResource(R.string.settings_backup_subtitle_never)
-                        } else {
-                            stringResource(
-                                R.string.settings_backup_subtitle_at,
-                                DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Switch(
-                    checked = backupEnabled,
-                    onCheckedChange = { viewModel.setBackupEnabled(it) },
-                    modifier = Modifier.testTag(SETTINGS_BACKUP_SWITCH_TEST_TAG),
-                )
-            }
-            if (lastRestoredSnapshotAt != 0L) {
-                Text(
-                    text = stringResource(
-                        R.string.settings_backup_restored_at,
-                        DateFormat.format("dd.MM.yyyy HH:mm", lastRestoredSnapshotAt),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -267,9 +220,34 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    text = stringResource(backupIntervalLabelRes(backupIntervalHours)),
+                    text = stringResource(
+                        R.string.settings_backup_subtitle_frequency,
+                        stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(
+                    text = if (lastSnapshotAt == 0L) {
+                        stringResource(R.string.settings_backup_subtitle_never)
+                    } else {
+                        stringResource(
+                            R.string.settings_backup_subtitle_at,
+                            DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            if (lastRestoredSnapshotAt != 0L) {
+                Text(
+                    text = stringResource(
+                        R.string.settings_backup_restored_at,
+                        DateFormat.format("dd.MM.yyyy HH:mm", lastRestoredSnapshotAt),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             Column(
