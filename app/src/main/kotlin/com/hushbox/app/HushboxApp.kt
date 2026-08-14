@@ -23,5 +23,6 @@ class HushboxApp : Application() {
         // необходимости снова отладить онбординг верните вызов.
         entryPoint.statusNotifier().start()
         entryPoint.retentionRunner().start()
+        entryPoint.backupSnapshotRunner().start()
     }
 }

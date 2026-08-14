@@ -1,0 +1,165 @@
+package com.hushbox.app.backup
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.repository.BackupRepository
+import com.hushbox.app.data.repository.BackupRepositoryImpl
+import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.RetentionStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+private const val HOUR_MS = 60 * 60 * 1000L
+
+@RunWith(RobolectricTestRunner::class)
+class BackupSnapshotRunnerTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: BackupRepository
+    private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var runner: BackupSnapshotRunner
+    private lateinit var context: android.content.Context
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        context = ApplicationProvider.getApplicationContext()
+        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        repository = BackupRepositoryImpl(
+            database.appRuleDao(),
+            database.appBlacklistRuleDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            RetentionStore(context),
+            ProcessingStateStore(context),
+        )
+        backupSettingsStore = BackupSettingsStore(context)
+        runner = BackupSnapshotRunner(repository, backupSettingsStore, context, CoroutineScope(SupervisorJob()))
+        backupSnapshotFile(context).delete()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        backupSnapshotFile(context).delete()
+    }
+
+    @Test
+    fun `writeSnapshotIfDue writes a file and records lastSnapshotAt when never run before`() = runTest {
+        val now = 100 * HOUR_MS
+
+        runner.writeSnapshotIfDue(now)
+
+        assertTrue(backupSnapshotFile(context).exists())
+        assertEquals(now, backupSettingsStore.lastSnapshotAt.value)
+    }
+
+    @Test
+    fun `writeSnapshotIfDue is a no-op when the interval has not elapsed yet`() = runTest {
+        val now = 100 * HOUR_MS
+        backupSettingsStore.setIntervalHours(24)
+        backupSettingsStore.setLastSnapshotAt(now - 1 * HOUR_MS)
+
+        runner.writeSnapshotIfDue(now)
+
+        assertFalse(backupSnapshotFile(context).exists())
+    }
+
+    @Test
+    fun `writeSnapshotIfDue is a no-op when backups are disabled`() = runTest {
+        val now = 100 * HOUR_MS
+        backupSettingsStore.setEnabled(false)
+
+        runner.writeSnapshotIfDue(now)
+
+        assertFalse(backupSnapshotFile(context).exists())
+    }
+
+    @Test
+    fun `writeSnapshotNow writes the current whitelist rules to disk`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
+        )
+
+        runner.writeSnapshotNow(now = 500L)
+
+        val snapshot = BackupSnapshotSerializer.fromJson(backupSnapshotFile(context).readText())
+        assertEquals(1, snapshot.whitelistRules.size)
+        assertEquals("com.example.app", snapshot.whitelistRules.first().packageName)
+    }
+
+    @Test
+    fun `restoreIfNeeded is a no-op when the database already has user data`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
+        )
+        writeSnapshotFileDirectly(otherPackage = "com.example.other")
+
+        runner.restoreIfNeeded()
+
+        val rules = database.appRuleDao().observeAll().first()
+        assertEquals(listOf("com.example.app"), rules.map { it.packageName })
+    }
+
+    @Test
+    fun `restoreIfNeeded is a no-op when no snapshot file exists`() = runTest {
+        runner.restoreIfNeeded()
+
+        assertFalse(repository.hasAnyUserData())
+    }
+
+    @Test
+    fun `restoreIfNeeded imports a snapshot found on disk into an empty database`() = runTest {
+        writeSnapshotFileDirectly(otherPackage = "com.example.restored")
+
+        runner.restoreIfNeeded()
+
+        val rules = database.appRuleDao().observeAll().first()
+        assertEquals(listOf("com.example.restored"), rules.map { it.packageName })
+        assertEquals(777L, backupSettingsStore.lastRestoredSnapshotAt.value)
+    }
+
+    private fun writeSnapshotFileDirectly(otherPackage: String) {
+        val snapshot = BackupSnapshot(
+            schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+            createdAt = 777L,
+            whitelistRules = listOf(
+                WhitelistRuleSnapshot(
+                    packageName = otherPackage,
+                    channelId = "",
+                    priority = "IMPORTANT",
+                    enabled = true,
+                    createdAt = 1L,
+                    textPattern = null,
+                ),
+            ),
+            blacklistRules = emptyList(),
+            classifierWeights = null,
+            classifierWeightsPairs = emptyList(),
+            settings = SettingsSnapshot(retentionDays = 30, processRuleNotifications = true, showReadNotifications = false),
+        )
+        val file = backupSnapshotFile(context)
+        file.parentFile?.mkdirs()
+        file.writeText(BackupSnapshotSerializer.toJson(snapshot))
+    }
+}

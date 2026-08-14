@@ -1,0 +1,61 @@
+package com.hushbox.app.backup
+
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class BackupSettingsStoreTest {
+
+    private lateinit var store: BackupSettingsStore
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        store = BackupSettingsStore(context)
+    }
+
+    @Test
+    fun `enabled defaults to true before any value was ever saved`() = runTest {
+        assertTrue(store.enabled.value)
+    }
+
+    @Test
+    fun `intervalHours defaults to DEFAULT_BACKUP_INTERVAL_HOURS before any value was ever saved`() = runTest {
+        assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, store.intervalHours.value)
+    }
+
+    @Test
+    fun `setEnabled false flips enabled to false`() = runTest {
+        store.setEnabled(false)
+
+        assertEquals(false, store.enabled.value)
+    }
+
+    @Test
+    fun `setIntervalHours updates intervalHours`() = runTest {
+        store.setIntervalHours(72)
+
+        assertEquals(72, store.intervalHours.value)
+    }
+
+    @Test
+    fun `setLastSnapshotAt updates lastSnapshotAt`() = runTest {
+        store.setLastSnapshotAt(12345L)
+
+        assertEquals(12345L, store.lastSnapshotAt.value)
+    }
+
+    @Test
+    fun `setLastRestoredSnapshotAt updates lastRestoredSnapshotAt`() = runTest {
+        store.setLastRestoredSnapshotAt(6789L)
+
+        assertEquals(6789L, store.lastRestoredSnapshotAt.value)
+    }
+}
