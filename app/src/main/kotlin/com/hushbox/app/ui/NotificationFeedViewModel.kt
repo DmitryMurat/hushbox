@@ -13,6 +13,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
+import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
@@ -83,6 +84,7 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val classifierDataRepository: ClassifierDataRepository,
+    private val classifierFeedback: ClassifierFeedbackUseCase,
     private val cancellationBus: NotificationCancellationBus,
     private val enricher: NotificationEnricher,
     private val actionCache: NotificationActionCache,
@@ -226,7 +228,7 @@ class NotificationFeedViewModel @Inject constructor(
     /**
      * На первом прочтении LOW/IMPORTANT-уведомления внутри приложения (не через клик в шторке —
      * тот уже даёт полноценный [com.hushbox.app.data.local.NotificationEventType.OPENED]) заодно
-     * применяет слабый implicit-сигнал — см. [NotificationRepository.markReadWithFeedback]. Гейт
+     * применяет слабый implicit-сигнал — см. [ClassifierFeedbackUseCase.markReadWithFeedback]. Гейт
      * по `!item.notification.isRead` не даёт повторному прочтению одной и той же карточки снова
      * и снова давить на affinity.
      */
@@ -234,7 +236,7 @@ class NotificationFeedViewModel @Inject constructor(
         viewModelScope.launch {
             val priority = item.priority
             if (!item.notification.isRead && (priority == Priority.LOW || priority == Priority.IMPORTANT)) {
-                repository.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
+                classifierFeedback.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
             } else {
                 repository.markRead(item.notification.id)
             }
@@ -243,7 +245,7 @@ class NotificationFeedViewModel @Inject constructor(
 
     /**
      * Как [markRead], но массово: те же новые (ещё не прочитанные) уведомления вкладки получают тот же
-     * implicit-сигнал через [NotificationRepository.markReadWithFeedback] — считаем, что пользователь,
+     * implicit-сигнал через [ClassifierFeedbackUseCase.markReadWithFeedback] — считаем, что пользователь,
      * нажимая "Пометить все как прочитанные", подтверждает выбор приложения по каждому из них, так же
      * как и при ручном клике в отдельное уведомление.
      */
@@ -253,7 +255,7 @@ class NotificationFeedViewModel @Inject constructor(
         viewModelScope.launch {
             val timestamp = System.currentTimeMillis()
             items.forEach { item ->
-                repository.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, timestamp)
+                classifierFeedback.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, timestamp)
             }
         }
     }
@@ -270,7 +272,7 @@ class NotificationFeedViewModel @Inject constructor(
 
     fun correctPriority(item: NotificationListItem, priority: Priority) {
         viewModelScope.launch {
-            repository.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
+            classifierFeedback.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
         }
         // Уведомление уже показано и может всё ещё висеть в шторке — "Пометить как скрытое"
         // должно снять его оттуда сразу же, а не только повлиять на будущие оповещения.
@@ -282,7 +284,7 @@ class NotificationFeedViewModel @Inject constructor(
     fun revertCorrection(item: NotificationListItem) {
         val correctedPriority = item.notification.correctedPriority ?: return
         viewModelScope.launch {
-            repository.revertCorrection(item.notification.id, item.notification.packageName, correctedPriority, System.currentTimeMillis())
+            classifierFeedback.revertCorrection(item.notification.id, item.notification.packageName, correctedPriority, System.currentTimeMillis())
         }
     }
 

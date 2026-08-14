@@ -57,6 +57,7 @@ class NotificationFeedViewModelTest {
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
+    private lateinit var classifierFeedback: ClassifierFeedbackUseCase
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appRuleRepository: AppRuleRepository
     private lateinit var viewModel: NotificationFeedViewModel
@@ -81,6 +82,14 @@ class NotificationFeedViewModelTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
+        classifierFeedback = ClassifierFeedbackUseCase(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
@@ -88,7 +97,7 @@ class NotificationFeedViewModelTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
+            classifierFeedback,
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         classifierDataRepository = ClassifierDataRepositoryImpl(
@@ -109,6 +118,7 @@ class NotificationFeedViewModelTest {
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            classifierFeedback,
             cancellationBus,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
             actionCache,
@@ -658,6 +668,7 @@ class NotificationFeedViewModelTest {
         val exportViewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            classifierFeedback,
             cancellationBus,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,
@@ -735,6 +746,7 @@ class NotificationFeedViewModelTest {
         return NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            classifierFeedback,
             cancellationBus,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
             actionCache,

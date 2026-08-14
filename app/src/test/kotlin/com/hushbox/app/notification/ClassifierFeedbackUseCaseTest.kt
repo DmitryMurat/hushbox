@@ -5,20 +5,25 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * apply() объединяет affinity-инкремент/декремент и шаг SGD, ранее продублированные в
- * NotificationRepositoryImpl (recordEventForKey/correctPriority/revertCorrection) — эти тесты
- * фиксируют контракт напрямую, независимо от репозитория.
+ * apply() объединяет affinity-инкремент/декремент и шаг SGD; markReadWithFeedback/correctPriority/
+ * revertCorrection/applyForEvent — сценарии верхнего уровня, перенесённые из
+ * NotificationRepositoryImpl (раньше обучение классификатора на пользовательской реакции было
+ * смешано там с доступом к данным уведомлений).
  */
 @RunWith(RobolectricTestRunner::class)
 class ClassifierFeedbackUseCaseTest {
@@ -35,7 +40,7 @@ class ClassifierFeedbackUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        useCase = ClassifierFeedbackUseCase(database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
+        useCase = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
     }
 
     @After
@@ -286,4 +291,284 @@ class ClassifierFeedbackUseCaseTest {
         val tripledDelta = tripledWeights.wBias - ClassifierWeightsEntity.DEFAULT.wBias
         assertEquals(defaultDelta * 3.0, tripledDelta, 0.0001)
     }
+
+    @Test
+    fun `applyForEvent OPENED increments app_affinity opens`() = runTest {
+        useCase.applyForEvent("com.example.app", features = null, NotificationEventType.OPENED, timestamp = 1_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `applyForEvent DISMISSED increments app_affinity dismissals`() = runTest {
+        useCase.applyForEvent("com.example.app", features = null, NotificationEventType.DISMISSED, timestamp = 1_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `applyForEvent is a no-op for event types other than OPENED or DISMISSED`() = runTest {
+        useCase.applyForEvent("com.example.app", features = null, NotificationEventType.POSTED, timestamp = 1_000)
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+    }
+
+    @Test
+    fun `correctPriority moves classifier weights more than applyForEvent OPENED`() = runTest {
+        val openedFeatures = sampleFeatures(notificationId = 1, channelId = "messages")
+        useCase.applyForEvent("com.example.app", openedFeatures, NotificationEventType.OPENED, timestamp = 1_000)
+        val afterOpened = database.classifierWeightsDao().get()!!
+        val openedDelta = afterOpened.wBias - ClassifierWeightsEntity.DEFAULT.wBias
+
+        database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT)
+        val correctedId = database.notificationDao().upsert(sampleNotification(key = "corrected-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = correctedId, channelId = "messages"))
+        useCase.correctPriority(correctedId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        val afterCorrected = database.classifierWeightsDao().get()!!
+        val correctedDelta = afterCorrected.wBias - ClassifierWeightsEntity.DEFAULT.wBias
+
+        assertTrue(Math.abs(correctedDelta) > Math.abs(openedDelta))
+    }
+
+    @Test
+    fun `correctPriority to IMPORTANT increments app_affinity opens for the notification's channel`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `correctPriority to a non-important priority increments app_affinity dismissals for the notification's channel`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `correctPriority leaves app_affinity untouched when no features were saved`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+    }
+
+    @Test
+    fun `correctPriority logs a MARKED_IMPORTANT or MARKED_NORMAL event`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.MARKED_IMPORTANT && it.timestamp == 1_000L })
+    }
+
+    @Test
+    fun `correctPriority sets correctedPriority on the notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(Priority.LOW, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revertCorrection clears correctedPriority`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revertCorrection logs a CORRECTION_REVERTED event`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.CORRECTION_REVERTED && it.timestamp == 2_000L })
+    }
+
+    @Test
+    fun `revertCorrection nudges classifier weights back with the opposite label`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = null))
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val afterCorrection = database.classifierWeightsDao().get()!!
+
+        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val afterRevert = database.classifierWeightsDao().get()!!
+        assertNotEquals(afterCorrection.wBias, afterRevert.wBias, 0.0)
+        assertEquals(2_000L, afterRevert.updatedAt)
+    }
+
+    @Test
+    fun `revertCorrection leaves weights untouched when no features were saved`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+
+        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        assertEquals(before, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
+    }
+
+    @Test
+    fun `revertCorrection after correcting to IMPORTANT decrements app_affinity opens back`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        useCase.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `revertCorrection after correcting to a non-important priority decrements app_affinity dismissals back`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `correctPriority and revertCorrection keep app_affinity scoped to the notification's own channel`() = runTest {
+        val messageId = database.notificationDao().upsert(sampleNotification(key = "msg-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = messageId, channelId = "messages"))
+        val promoId = database.notificationDao().upsert(sampleNotification(key = "promo-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = promoId, channelId = "promo"))
+
+        useCase.correctPriority(messageId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        useCase.correctPriority(promoId, "com.example.app", Priority.LOW, timestamp = 2_000)
+
+        val messagesAffinity = database.appAffinityDao().find("com.example.app", "messages")
+        val promoAffinity = database.appAffinityDao().find("com.example.app", "promo")
+        assertEquals(1.0, messagesAffinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, promoAffinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, promoAffinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markReadWithFeedback for LOW increments dismissals by the weak magnitude and leaves weights untouched`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(before, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
+    }
+
+    @Test
+    fun `markReadWithFeedback for IMPORTANT increments opens by the weak magnitude and leaves weights untouched`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(before, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
+    }
+
+    @Test
+    fun `markReadWithFeedback marks the notification read regardless of priority`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.CRITICAL, timestamp = 1_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertTrue(notification.isRead)
+    }
+
+    @Test
+    fun `markReadWithFeedback for CRITICAL or SYSTEM does not touch app_affinity`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.CRITICAL, timestamp = 1_000)
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `markReadWithFeedback for LOW logs a READ_HIDDEN event`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.READ_HIDDEN && it.timestamp == 1_000L })
+    }
+
+    @Test
+    fun `markReadWithFeedback for IMPORTANT logs a READ_IMPORTANT event`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertTrue(events.any { it.eventType == NotificationEventType.READ_IMPORTANT && it.timestamp == 1_000L })
+    }
+
+    @Test
+    fun `markReadWithFeedback leaves app_affinity untouched when no features were saved`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
+    }
+
+    private fun sampleNotification(key: String) = NotificationEntity(
+        notificationKey = key,
+        packageName = "com.example.app",
+        title = "Title $key",
+        text = "Text",
+        postedAt = 1_000,
+    )
+
+    private fun sampleFeatures(notificationId: Long, channelId: String?) = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = null,
+        channelId = channelId,
+        channelImportance = null,
+        hasSensitiveKeyword = false,
+        hourOfDay = 10,
+    )
 }
