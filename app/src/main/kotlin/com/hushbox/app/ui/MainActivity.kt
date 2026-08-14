@@ -56,9 +56,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        resolveLaunchTarget(intent)
         isOnboardingCompleted = processingStateStore.onboardingCompleted.value
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
+        // На холодном старте (в отличие от onNewIntent, где контент уже на экране и просто
+        // подменяет вкладку) setContent откладываем до полного резолва launchTarget, включая
+        // асинхронную проверку непрочитанных «Скрытых» — иначе пользователь на кадр-другой видит
+        // экран/вкладку по умолчанию, которые тут же подменяются целевыми.
+        if (intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
+            launchTarget = LaunchTarget(
+                route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
+                priority = lastScreenStore.getLastTabPriority(),
+            )
+            lifecycleScope.launch {
+                if (statusNotifier.hasUnreadHidden()) {
+                    launchTarget = LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
+                }
+                renderContent()
+            }
+        } else {
+            launchTarget = null
+            renderContent()
+        }
+    }
+
+    private fun renderContent() {
         setContent {
             HushboxTheme {
                 if (!isOnboardingCompleted) {
@@ -102,20 +123,18 @@ class MainActivity : ComponentActivity() {
         resolveLaunchTarget(intent)
     }
 
-    // Открытие из шторки (тап по ongoing статус-уведомлению) — если среди сегодняшних есть
-    // непрочитанные «Скрытые» (LOW), сразу открываем эту вкладку; иначе возвращаемся туда,
-    // где пользователь был в прошлый раз (LastScreenStore). Обычный запуск (значок на
-    // рабочем столе, переключатель приложений) EXTRA_FROM_SHADE не несёт — launchTarget
-    // остаётся null, поведение по умолчанию не меняется.
+    // Повторный тап по ongoing статус-уведомлению, пока MainActivity уже на экране (onNewIntent) —
+    // если среди сегодняшних есть непрочитанные «Скрытые» (LOW), сразу открываем эту вкладку;
+    // иначе возвращаемся туда, где пользователь был в прошлый раз (LastScreenStore). Обычный
+    // запуск (значок на рабочем столе, переключатель приложений) EXTRA_FROM_SHADE не несёт —
+    // launchTarget остаётся null, поведение по умолчанию не меняется.
+    // Контент здесь уже отрисован (в отличие от холодного старта в onCreate) — короткая подмена
+    // экрана/вкладки сразу после асинхронной проверки ниже допустима, откладывать нечего.
     private fun resolveLaunchTarget(intent: Intent) {
         if (!intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
             launchTarget = null
             return
         }
-        // Синхронная часть (SharedPreferences) резолвится сразу, ещё до setContent — иначе
-        // NavHost успевает смонтироваться на MAIN («Уведомления») по умолчанию и лишь потом,
-        // после асинхронного запроса ниже, перескакивает на сохранённый экран: пользователь
-        // на кадр-другой видит не тот экран, который открывал в прошлый раз.
         launchTarget = LaunchTarget(
             route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
             priority = lastScreenStore.getLastTabPriority(),
