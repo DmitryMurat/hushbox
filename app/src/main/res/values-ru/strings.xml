@@ -127,7 +127,7 @@
 
     <!-- Правила -->
     <string name="cd_add_rule">Добавить правило</string>
-    <string name="rules_empty">Правил пока нет — добавьте первое кнопкой ниже</string>
+    <string name="rules_empty">Правила пока отсутствуют. Добавьте первое кнопкой ниже</string>
     <string name="dialog_delete_rule_title">Удалить правило?</string>
     <string name="dialog_delete_rule_text">Правило будет удалено. Это действие нельзя отменить.</string>
     <string name="action_delete">Удалить</string>

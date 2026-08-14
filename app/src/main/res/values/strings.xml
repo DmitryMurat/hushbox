@@ -127,7 +127,7 @@
 
     <!-- Rules -->
     <string name="cd_add_rule">Add rule</string>
-    <string name="rules_empty">No rules yet — add your first one with the button below</string>
+    <string name="rules_empty">No rules yet. Add your first one with the button below</string>
     <string name="dialog_delete_rule_title">Delete rule?</string>
     <string name="dialog_delete_rule_text">The rule will be deleted. This action cannot be undone.</string>
     <string name="action_delete">Delete</string>
