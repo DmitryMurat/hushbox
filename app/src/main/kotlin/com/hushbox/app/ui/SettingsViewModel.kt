@@ -92,11 +92,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Тумблер «Автоматическое резервное копирование» на экране «Настройки» — см. [BackupSettingsStore]. */
+    /** Тумблер «Автоматическое резервное копирование» на экране «Настройки» — см. [BackupSettingsStore].
+     *  Включение сразу форсирует снапшот текущим состоянием (не дожидаясь интервала) — иначе
+     *  пользователь включил бы тумблер и увидел «Последний снапшот: никогда» до первого срабатывания. */
     val backupEnabled: StateFlow<Boolean> = backupSettingsStore.enabled
 
     fun setBackupEnabled(enabled: Boolean) {
         backupSettingsStore.setEnabled(enabled)
+        if (enabled) {
+            viewModelScope.launch {
+                backupSnapshotRunner.writeSnapshotNow()
+            }
+        }
     }
 
     /** Селектор частоты обновления снапшота на экране «Настройки» — см. [BackupSettingsStore]. */
@@ -111,13 +118,6 @@ class SettingsViewModel @Inject constructor(
 
     /** `createdAt` снапшота, восстановленного при обнаружении свежей установки — 0, если ещё не срабатывало. */
     val lastRestoredSnapshotAt: StateFlow<Long> = backupSettingsStore.lastRestoredSnapshotAt
-
-    /** Кнопка «Создать снапшот сейчас» на экране «Настройки» — игнорирует throttle по интервалу. */
-    fun createSnapshotNow() {
-        viewModelScope.launch {
-            backupSnapshotRunner.writeSnapshotNow()
-        }
-    }
 
     /** Кнопка «Сохранить снапшот в файл» — независимая от автоматического [backupSnapshotRunner]
      *  копия снапшота в месте, которое явно выбрал пользователь (SAF), поэтому переживает удаление

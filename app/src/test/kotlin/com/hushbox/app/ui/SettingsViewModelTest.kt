@@ -188,13 +188,22 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `createSnapshotNow writes a snapshot file and updates lastSnapshotAt`() = runTest(mainDispatcher) {
+    fun `setBackupEnabled true forces an immediate snapshot`() = runTest(mainDispatcher) {
+        viewModel.setBackupEnabled(false)
         assertEquals(0L, viewModel.lastSnapshotAt.first())
 
-        viewModel.createSnapshotNow()
+        viewModel.setBackupEnabled(true)
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(viewModel.lastSnapshotAt.first() > 0L)
+    }
+
+    @Test
+    fun `setBackupEnabled false does not write a snapshot`() = runTest(mainDispatcher) {
+        viewModel.setBackupEnabled(false)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0L, viewModel.lastSnapshotAt.first())
     }
 
     @Test

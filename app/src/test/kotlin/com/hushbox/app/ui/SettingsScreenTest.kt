@@ -236,10 +236,15 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `clicking create snapshot now writes a snapshot file and updates the subtitle`() {
+    fun `turning the backup toggle back on forces an immediate snapshot`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_create_now)).performClick()
+        // Тумблер включён по умолчанию — сначала выключаем, чтобы следующее включение было
+        // настоящим переключением, а не no-op.
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_SWITCH_TEST_TAG).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { !backupSettingsStore.enabled.value }
+
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_SWITCH_TEST_TAG).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
     }

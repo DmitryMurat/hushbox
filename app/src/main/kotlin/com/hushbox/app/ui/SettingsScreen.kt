@@ -275,17 +275,6 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { viewModel.createSnapshotNow() }
-                    .padding(16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_backup_create_now),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
                     .clickable {
                         val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
                         exportSnapshotLauncher.launch(fileName)
