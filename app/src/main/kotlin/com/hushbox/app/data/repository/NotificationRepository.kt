@@ -121,6 +121,9 @@ interface NotificationRepository {
 
     /** Помечает/снимает пометку «избранное» у уведомления (см. [NotificationEntity.isFavorite]). */
     suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    /** Есть ли вообще избранные уведомления — см. [com.hushbox.app.data.local.NotificationDao.observeHasFavorites]. */
+    fun observeHasFavorites(): Flow<Boolean>
 }
 
 @Singleton
@@ -156,6 +159,8 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationDao.pagingSourceFavorites(packageName, query)
 
     override suspend fun setFavorite(id: Long, favorite: Boolean) = notificationDao.setFavorite(id, favorite)
+
+    override fun observeHasFavorites(): Flow<Boolean> = notificationDao.observeHasFavorites()
 
     override suspend fun upsert(entity: NotificationEntity): Long = notificationDao.upsert(entity)
 

@@ -179,6 +179,13 @@ class NotificationFeedViewModel @Inject constructor(
 
     private val favoritesFilter = MutableStateFlow(HistoryFilter())
 
+    /** Есть ли вообще избранные уведомления (без учёта фильтров) — `null`, пока ответ БД ещё не
+     * пришёл. [FavoritesScreen] использует это, чтобы сразу решить, показывать строку фильтра или
+     * заглушку, не дожидаясь состояния пейджинга (иначе фильтр на миг показывается и тут же
+     * сменяется заглушкой). */
+    val hasFavorites: StateFlow<Boolean?> = repository.observeHasFavorites()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Постраничная версия [notifications] для экрана «Избранное» — те же фильтры по
      * пакету/тексту, что и [historyItems], но источник — [NotificationRepository.pagingSourceFavorites]. */
     val favoriteItems: Flow<PagingData<NotificationListItem>> =

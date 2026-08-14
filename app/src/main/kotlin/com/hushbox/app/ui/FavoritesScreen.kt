@@ -37,6 +37,7 @@ fun FavoritesScreen(
 ) {
     val pagedItems = viewModel.favoriteItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
+    val hasFavorites by viewModel.hasFavorites.collectAsState()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
@@ -56,35 +57,38 @@ fun FavoritesScreen(
 
     // Когда избранных нет вовсе (независимо от фильтра — фильтровать всё равно нечего), строку
     // фильтра тоже прячем и центрируем заглушку по всему экрану, а не только в области под фильтром.
-    val isBaseEmpty = pagedItems.itemCount == 0 &&
-        pagedItems.loadState.refresh !is LoadState.Loading &&
-        query.isBlank() && selectedPackage == null
-
-    if (isBaseEmpty) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(text = stringResource(R.string.favorites_empty), icon = Icons.Filled.Star)
+    // Источник истины — прямой флоу из БД ([NotificationFeedViewModel.hasFavorites]), а не состояние
+    // пейджинга: оно приходит быстрее и не мигает фильтром перед заглушкой. Пока ответ БД не пришёл
+    // (null), фильтр/заглушку вообще не рисуем — рисовать нечего.
+    when (hasFavorites) {
+        null -> Unit
+        false -> {
+            Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(text = stringResource(R.string.favorites_empty), icon = Icons.Filled.Star)
+            }
         }
-    } else {
-        Column(modifier = modifier.fillMaxSize()) {
-            NotificationFilterBar(
-                query = query,
-                onQueryChange = { query = it },
-                availableApps = distinctPackages,
-                selectedPackage = selectedPackage,
-                onPackageSelected = { selectedPackage = it },
-            )
+        true -> {
+            Column(modifier = modifier.fillMaxSize()) {
+                NotificationFilterBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                    availableApps = distinctPackages,
+                    selectedPackage = selectedPackage,
+                    onPackageSelected = { selectedPackage = it },
+                )
 
-            NotificationCardPagingList(
-                items = pagedItems,
-                emptyStateText = stringResource(R.string.nothing_found),
-                emptyStateIcon = Icons.Filled.Star,
-                modifier = Modifier.weight(1f),
-                listState = listState,
-                favoritesScreen = true,
-                onCardClick = { viewModel.markRead(it) },
-                onDelete = { viewModel.delete(it) },
-                onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
-            )
+                NotificationCardPagingList(
+                    items = pagedItems,
+                    emptyStateText = stringResource(R.string.nothing_found),
+                    emptyStateIcon = Icons.Filled.Star,
+                    modifier = Modifier.weight(1f),
+                    listState = listState,
+                    favoritesScreen = true,
+                    onCardClick = { viewModel.markRead(it) },
+                    onDelete = { viewModel.delete(it) },
+                    onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
+                )
+            }
         }
     }
 }

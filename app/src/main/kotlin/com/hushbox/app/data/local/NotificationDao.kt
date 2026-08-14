@@ -218,6 +218,21 @@ interface NotificationDao {
     )
     fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
 
+    /**
+     * Есть ли вообще избранные уведомления (без учёта фильтров) — используется экраном «Избранное»,
+     * чтобы сразу решить, показывать строку фильтра или заглушку, не дожидаясь состояния пейджинга.
+     */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM notifications
+            WHERE isFavorite = 1
+              AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+        )
+        """,
+    )
+    fun observeHasFavorites(): Flow<Boolean>
+
     @Query(
         """
         SELECT DISTINCT packageName FROM notifications
