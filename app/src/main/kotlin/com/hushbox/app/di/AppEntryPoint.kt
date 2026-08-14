@@ -8,6 +8,8 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Hilt не выполняет member injection в Application автоматически (в отличие от Activity/Service
@@ -21,8 +23,42 @@ interface AppEntryPoint {
     fun retentionRunner(): NotificationRetentionRunner
     fun backupSnapshotRunner(): BackupSnapshotRunner
 
+    @ApplicationScope
+    fun applicationScope(): CoroutineScope
+
     companion object {
         fun resolve(context: android.content.Context): AppEntryPoint =
             EntryPoints.get(context.applicationContext, AppEntryPoint::class.java)
+    }
+}
+
+/**
+ * statusNotifier()/retentionRunner()/backupSnapshotRunner() при первом обращении конструируют
+ * AppDatabase (см. DatabaseModule.provideAppDatabase) — а это синхронные Keystore-операции и
+ * файловый I/O миграции БД. Вызов этих аксессоров запускается внутри applicationScope (IO), а не
+ * напрямую из Application.onCreate(), чтобы не блокировать главный поток на холодном старте.
+ */
+fun AppEntryPoint.startBackgroundWork() {
+    startBackgroundWork(
+        scope = applicationScope(),
+        startStatusNotifier = { statusNotifier().start() },
+        startRetentionRunner = { retentionRunner().start() },
+        startBackupSnapshotRunner = { backupSnapshotRunner().start() },
+    )
+}
+
+/** Вынесено из [AppEntryPoint.startBackgroundWork] отдельной функцией, чтобы в юнит-тесте можно
+ *  было подставить лёгкие фейковые лямбды вместо реальных Notifier/Runner (их конструкторы тянут
+ *  за собой весь граф репозиториев и AppDatabase) и проверить именно факт отложенного запуска. */
+internal fun startBackgroundWork(
+    scope: CoroutineScope,
+    startStatusNotifier: () -> Unit,
+    startRetentionRunner: () -> Unit,
+    startBackupSnapshotRunner: () -> Unit,
+) {
+    scope.launch {
+        startStatusNotifier()
+        startRetentionRunner()
+        startBackupSnapshotRunner()
     }
 }

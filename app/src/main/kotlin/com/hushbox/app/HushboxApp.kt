@@ -3,6 +3,7 @@ package com.hushbox.app
 import android.app.Application
 import android.content.Context
 import com.hushbox.app.di.AppEntryPoint
+import com.hushbox.app.di.startBackgroundWork
 import com.hushbox.app.notification.ensureStatusChannel
 import com.hushbox.app.notification.wrapContextWithAppLocale
 import dagger.hilt.android.HiltAndroidApp
@@ -17,12 +18,9 @@ class HushboxApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ensureStatusChannel(this)
-        val entryPoint = AppEntryPoint.resolve(this)
         // Debug-сброс онбординга на каждой переустановке временно отключён здесь — см.
         // debug.resetOnboardingOnEachDebugInstall, функция оставлена на будущее, при
         // необходимости снова отладить онбординг верните вызов.
-        entryPoint.statusNotifier().start()
-        entryPoint.retentionRunner().start()
-        entryPoint.backupSnapshotRunner().start()
+        AppEntryPoint.resolve(this).startBackgroundWork()
     }
 }
