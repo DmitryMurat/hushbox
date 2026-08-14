@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ключ-обёртка для passphrase БД (hushbox_db_wrap_key) живёт только в AndroidKeyStore и никогда
+  не бэкапится вместе с приложением — после восстановления бэкапа на новую установку старый
+  зашифрованный passphrase (hushbox_db_key_store.xml) и сама SQLCipher-БД (hushbox.db) не
+  расшифровываются новым ключом (AEADBadTagException при первом запуске). Исключаем оба из
+  бэкапа/переноса, чтобы приложение на новой установке всегда стартовало с чистого состояния,
+  а не падало.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
+        <exclude domain="database" path="hushbox.db" />
+        <exclude domain="database" path="hushbox.db-wal" />
+        <exclude domain="database" path="hushbox.db-shm" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
+        <exclude domain="database" path="hushbox.db" />
+        <exclude domain="database" path="hushbox.db-wal" />
+        <exclude domain="database" path="hushbox.db-shm" />
+    </device-transfer>
+</data-extraction-rules>

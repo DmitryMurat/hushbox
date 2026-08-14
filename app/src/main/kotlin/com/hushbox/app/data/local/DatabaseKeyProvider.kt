@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -50,10 +51,30 @@ class DatabaseKeyProvider @Inject constructor(
         val ivBase64 = prefs.getString(PREF_KEY_IV, null) ?: return null
         val ciphertextBase64 = prefs.getString(PREF_KEY_CIPHERTEXT, null) ?: return null
 
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        val spec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, Base64.decode(ivBase64, Base64.NO_WRAP))
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateWrapKey(), spec)
-        return cipher.doFinal(Base64.decode(ciphertextBase64, Base64.NO_WRAP))
+        // Ключ-обёртка живёт только в AndroidKeyStore и никогда не переживает переустановку —
+        // если этот зашифрованный passphrase всё же попал на новую установку в обход
+        // data_extraction_rules.xml (сторонний бэкап/перенос данных ОЕМ), расшифровать его
+        // новым ключом невозможно (AEADBadTagException). Считаем это отсутствием сохранённого
+        // passphrase, а не падением — сама БД тоже нечитаема без старого ключа и будет
+        // пересоздана заново с новым passphrase.
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            val spec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, Base64.decode(ivBase64, Base64.NO_WRAP))
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateWrapKey(), spec)
+            cipher.doFinal(Base64.decode(ciphertextBase64, Base64.NO_WRAP))
+        } catch (_: GeneralSecurityException) {
+            prefs.edit().remove(PREF_KEY_IV).remove(PREF_KEY_CIPHERTEXT).apply()
+            deleteStaleDatabaseFiles()
+            null
+        }
+    }
+
+    // Сама SQLCipher-БД зашифрована утраченным passphrase — новый passphrase её не откроет,
+    // и без удаления файла Room упадёт уже на открытии БД вместо этого места.
+    private fun deleteStaleDatabaseFiles() {
+        listOf("hushbox.db", "hushbox.db-wal", "hushbox.db-shm").forEach { name ->
+            context.getDatabasePath(name).delete()
+        }
     }
 
     private fun writeWrappedPassphrase(passphraseBytes: ByteArray) {

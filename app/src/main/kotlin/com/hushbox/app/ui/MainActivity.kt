@@ -10,9 +10,13 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.hushbox.app.notification.HushboxStatusNotifier
@@ -44,6 +48,13 @@ class MainActivity : ComponentActivity() {
     private var isPostNotificationsGranted by mutableStateOf(false)
     private var isOnboardingCompleted by mutableStateOf(false)
     private var launchTarget by mutableStateOf<LaunchTarget?>(null)
+    // Пока true — вместо контента показываем пустую подложку (см. setContent в onCreate). Не нужно
+    // затягивать сам вызов setContent: NavHost/LaunchedEffect внутри MainScreen полагаются на то,
+    // что Compose-дерево первично строится синхронно из onCreate — если отложить setContent до
+    // конца асинхронной проверки ниже, тот же LaunchedEffect(launchTarget) успевает вызвать
+    // navController.navigate() раньше, чем NavHost вызовет setGraph(), и падает с
+    // IllegalStateException: "You must call setGraph() before calling getGraph()".
+    private var isResolvingLaunchTarget by mutableStateOf(false)
 
     private val requestPostNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -59,10 +70,12 @@ class MainActivity : ComponentActivity() {
         isOnboardingCompleted = processingStateStore.onboardingCompleted.value
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
         // На холодном старте (в отличие от onNewIntent, где контент уже на экране и просто
-        // подменяет вкладку) setContent откладываем до полного резолва launchTarget, включая
-        // асинхронную проверку непрочитанных «Скрытых» — иначе пользователь на кадр-другой видит
-        // экран/вкладку по умолчанию, которые тут же подменяются целевыми.
+        // подменяет вкладку) до резолва launchTarget показываем пустую подложку вместо реального
+        // экрана — иначе пользователь на кадр-другой видит экран/вкладку по умолчанию, которые
+        // тут же подменяются целевыми. Сам setContent вызывается сразу и синхронно (см. комментарий
+        // у isResolvingLaunchTarget) — асинхронно резолвится только то, что показывается внутри.
         if (intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
+            isResolvingLaunchTarget = true
             launchTarget = LaunchTarget(
                 route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
                 priority = lastScreenStore.getLastTabPriority(),
@@ -71,18 +84,16 @@ class MainActivity : ComponentActivity() {
                 if (statusNotifier.hasUnreadHidden()) {
                     launchTarget = LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
                 }
-                renderContent()
+                isResolvingLaunchTarget = false
             }
         } else {
             launchTarget = null
-            renderContent()
         }
-    }
-
-    private fun renderContent() {
         setContent {
             HushboxTheme {
-                if (!isOnboardingCompleted) {
+                if (isResolvingLaunchTarget) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+                } else if (!isOnboardingCompleted) {
                     OnboardingScreen(
                         isNotificationAccessGranted = isAccessGranted,
                         onRequestNotificationAccess = {

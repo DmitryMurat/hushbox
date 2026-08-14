@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Легаси-схема бэкапа (Android 6.0-11, до dataExtractionRules) — см. data_extraction_rules.xml
+     для причины и деталей исключения. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
+    <exclude domain="database" path="hushbox.db" />
+    <exclude domain="database" path="hushbox.db-wal" />
+    <exclude domain="database" path="hushbox.db-shm" />
+</full-backup-content>
