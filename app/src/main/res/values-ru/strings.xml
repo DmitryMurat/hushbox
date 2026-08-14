@@ -153,6 +153,8 @@
     <string name="dialog_remove_from_favorite_title">Убрать из избранного?</string>
     <string name="dialog_remove_from_favorite_text">Уведомление больше не будет отображаться на экране «Избранное».</string>
     <string name="cd_unread">Непрочитано</string>
+    <string name="cd_whitelisted_notification">В белом списке</string>
+    <string name="cd_blacklisted_notification">В чёрном списке</string>
     <string name="cd_notification_actions">Действия с оповещением</string>
     <string name="action_revert_to_low">Вернуть в скрытые</string>
     <string name="action_revert_to_important">Вернуть в важные</string>

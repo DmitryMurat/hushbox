@@ -22,6 +22,8 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -51,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -166,6 +167,7 @@ internal fun NotificationCardPagingList(
     listState: LazyListState = rememberLazyListState(),
     favoritesScreen: Boolean = false,
     showReclassifyAction: Boolean = true,
+    showListStatusIcon: Boolean = false,
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
@@ -192,6 +194,7 @@ internal fun NotificationCardPagingList(
                     modifier = Modifier.animateItem(),
                     favoritesScreen = favoritesScreen,
                     showReclassifyAction = showReclassifyAction,
+                    showListStatusIcon = showListStatusIcon,
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> onReclassify(item, target) },
                     onRevertClick = { onRevert(item) },
@@ -305,6 +308,7 @@ internal fun NotificationCard(
     modifier: Modifier = Modifier,
     favoritesScreen: Boolean = false,
     showReclassifyAction: Boolean = true,
+    showListStatusIcon: Boolean = false,
     onAddToFavoritesClick: () -> Unit = {},
     onRemoveFromFavoritesClick: () -> Unit = {},
     contentIntent: PendingIntent? = null,
@@ -325,9 +329,28 @@ internal fun NotificationCard(
     ) {
         Box {
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-                // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
-                // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
-                AppIconImage(icon = iconBitmap, size = 40.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
+                    // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
+                    AppIconImage(icon = iconBitmap, size = 40.dp)
+                    if (showListStatusIcon && notification.isWhitelisted) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = stringResource(R.string.cd_whitelisted_notification),
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .size(16.dp),
+                        )
+                    } else if (showListStatusIcon && notification.isBlacklisted) {
+                        Icon(
+                            Icons.Filled.Cancel,
+                            contentDescription = stringResource(R.string.cd_blacklisted_notification),
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .size(16.dp),
+                        )
+                    }
+                }
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(
                         text = appLabel,
@@ -373,7 +396,6 @@ internal fun NotificationCard(
                     Icon(
                         Icons.Filled.MoreVert,
                         contentDescription = stringResource(R.string.cd_notification_actions),
-                        tint = Color.White,
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
