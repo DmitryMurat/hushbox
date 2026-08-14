@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.hushbox.app.R
+import com.hushbox.app.data.local.AppAffinityDao
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.Priority
@@ -43,6 +45,9 @@ class EventStatsScreenTest {
 
     @Inject
     lateinit var repository: NotificationRepository
+
+    @Inject
+    lateinit var appAffinityDao: AppAffinityDao
 
     @Before
     fun setUp() {
@@ -174,6 +179,35 @@ class EventStatsScreenTest {
 
         setContent()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_dismissed_channels_title))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `tab navigation stays available when top apps chart is empty but other tabs have data`() {
+        runBlocking {
+            // topApps считается по notifications, а dismissed channels — по отдельной таблице
+            // app_affinity: можно получить пустой первый график при непустых остальных.
+            appAffinityDao.upsert(
+                AppAffinityEntity(
+                    packageName = "com.example.app",
+                    channelId = "promo",
+                    opens = 1.0,
+                    dismissals = 9.0,
+                    score = 0.1,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_empty, 30)).assertIsDisplayed()
+
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
         composeRule.waitForIdle()
 
