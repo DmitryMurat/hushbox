@@ -53,17 +53,17 @@
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
 
-    <string name="settings_autostart_title">Autostart on boot</string>
-    <string name="settings_autostart_description">Start app automatically after the phone reboots</string>
+    <string name="settings_autostart_title">App autostart</string>
+    <string name="settings_autostart_description">Start the app automatically after the phone reboots</string>
 
-    <string name="settings_show_read_title">Show read notifications</string>
-    <string name="settings_show_read_description">Show read notifications on the app\'s main screen</string>
+    <string name="settings_show_read_title">Read notifications</string>
+    <string name="settings_show_read_description">Show read notifications on the main screen by default</string>
 
     <string name="settings_process_rules_title">Rule processing</string>
     <string name="settings_process_rules_description">Show notifications from the allowlist and blocklist in notification history</string>
 
     <string name="settings_retention_title">Notification history</string>
-    <string name="settings_retention_subtitle">Received notifications are kept for %1$d days</string>
+    <string name="settings_retention_subtitle">Keep received notifications in the database for %1$d days</string>
     <string name="settings_retention_days">%1$d days</string>
 
     <string name="settings_backup_subtitle_frequency">Backup %1$s</string>
@@ -85,8 +85,8 @@
     <string name="settings_backup_import_success">Snapshot loaded successfully</string>
     <string name="settings_backup_import_error">Failed to load snapshot</string>
 
-    <string name="settings_clear_data_title">Clear app data</string>
-    <string name="settings_clear_data_description">Deletes notifications and resets app weights — classification restarts</string>
+    <string name="settings_clear_data_title">Clear data</string>
+    <string name="settings_clear_data_description">Delete all notifications and reset app weights — classification starts over</string>
 
     <string name="cd_mark_all_read">Mark all notifications as read</string>
     <string name="cd_show_unread_only">Show unread only</string>

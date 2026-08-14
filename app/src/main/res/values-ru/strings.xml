@@ -53,17 +53,17 @@
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
 
-    <string name="settings_autostart_title">Автозапуск при загрузке</string>
-    <string name="settings_autostart_description">Приложение автоматически запускается после перезагрузки телефона</string>
+    <string name="settings_autostart_title">Автозапуск приложения</string>
+    <string name="settings_autostart_description">Запускать приложение автоматически после перезагрузки телефона</string>
 
-    <string name="settings_show_read_title">Видимость прочитанных</string>
-    <string name="settings_show_read_description">Показывать прочитанные уведомления на основном экране приложения</string>
+    <string name="settings_show_read_title">Прочитанные уведомления</string>
+    <string name="settings_show_read_description">Показывать прочитанные уведомления по умолчанию на основном экране</string>
 
     <string name="settings_process_rules_title">Обработка правил</string>
     <string name="settings_process_rules_description">Показывать уведомления из белого и чёрного списков в истории уведомлений</string>
 
     <string name="settings_retention_title">История уведомлений</string>
-    <string name="settings_retention_subtitle">Полученные уведомления будут храниться в приложении в течение %1$d дней</string>
+    <string name="settings_retention_subtitle">Хранить полученные уведомления в базе данных в течение %1$d дней</string>
     <string name="settings_retention_days">%1$d дней</string>
 
     <string name="settings_backup_subtitle_frequency">Копировать %1$s</string>
@@ -85,8 +85,8 @@
     <string name="settings_backup_import_success">Снапшот успешно загружен</string>
     <string name="settings_backup_import_error">Не удалось загрузить снапшот</string>
 
-    <string name="settings_clear_data_title">Очистка данных приложения</string>
-    <string name="settings_clear_data_description">Удаляет все уведомления и сбрасывает веса приложений, классификация начнётся заново</string>
+    <string name="settings_clear_data_title">Очистка данных</string>
+    <string name="settings_clear_data_description">Удалить все уведомления и обнулить веса приложений, классификация начнётся заново</string>
 
     <string name="cd_mark_all_read">Прочитать все уведомления</string>
     <string name="cd_show_unread_only">Показать только непрочитанные</string>
