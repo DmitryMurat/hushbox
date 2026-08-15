@@ -4,7 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
@@ -79,12 +79,12 @@ class HistoryViewModelTest {
             database.classifierWeightsPairDao(),
         )
         val criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
-        val appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        val appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val processingStateStore = ProcessingStateStore(context)
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus())
-        val enricher = NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context)
+        val enricher = NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context)
         viewModel = HistoryViewModel(repository, cardActions, enricher, processingStateStore)
     }
 

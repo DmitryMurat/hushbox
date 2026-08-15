@@ -8,8 +8,8 @@ import com.hushbox.app.backup.WeightsSnapshot
 import com.hushbox.app.backup.WhitelistRuleSnapshot
 import com.hushbox.app.data.local.AppBlacklistRuleDao
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
-import com.hushbox.app.data.local.AppRuleDao
-import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.AppWhitelistRuleDao
+import com.hushbox.app.data.local.AppWhitelistRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairDao
@@ -40,7 +40,7 @@ interface BackupRepository {
 
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
-    private val appRuleDao: AppRuleDao,
+    private val appWhitelistRuleDao: AppWhitelistRuleDao,
     private val appBlacklistRuleDao: AppBlacklistRuleDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
@@ -53,7 +53,7 @@ class BackupRepositoryImpl @Inject constructor(
         return BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             createdAt = now,
-            whitelistRules = appRuleDao.observeAll().first().map { it.toSnapshot() },
+            whitelistRules = appWhitelistRuleDao.observeAll().first().map { it.toSnapshot() },
             blacklistRules = appBlacklistRuleDao.observeAll().first().map { it.toSnapshot() },
             classifierWeights = weights?.toSnapshot(),
             classifierWeightsPairs = classifierWeightsPairDao.observeAll().first().map { it.toSnapshot() },
@@ -67,9 +67,9 @@ class BackupRepositoryImpl @Inject constructor(
 
     override suspend fun applySnapshot(snapshot: BackupSnapshot) {
         // replaceAll, а не построчный upsert: у правил суррогатный autoIncrement id (см.
-        // AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
+        // AppWhitelistRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
         // восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
-        appRuleDao.replaceAll(snapshot.whitelistRules.map { it.toEntity() })
+        appWhitelistRuleDao.replaceAll(snapshot.whitelistRules.map { it.toEntity() })
         appBlacklistRuleDao.replaceAll(snapshot.blacklistRules.map { it.toEntity() })
         snapshot.classifierWeights?.let { classifierWeightsDao.upsert(it.toEntity()) }
         snapshot.classifierWeightsPairs.forEach { classifierWeightsPairDao.upsert(it.toEntity()) }
@@ -79,12 +79,12 @@ class BackupRepositoryImpl @Inject constructor(
     }
 
     override suspend fun hasAnyUserData(): Boolean =
-        appRuleDao.observeAll().first().isNotEmpty() ||
+        appWhitelistRuleDao.observeAll().first().isNotEmpty() ||
             appBlacklistRuleDao.observeAll().first().isNotEmpty() ||
             classifierWeightsPairDao.observeAll().first().isNotEmpty()
 }
 
-private fun AppRuleEntity.toSnapshot() = WhitelistRuleSnapshot(
+private fun AppWhitelistRuleEntity.toSnapshot() = WhitelistRuleSnapshot(
     packageName = packageName,
     channelId = channelId,
     priority = priority.name,
@@ -93,7 +93,7 @@ private fun AppRuleEntity.toSnapshot() = WhitelistRuleSnapshot(
     textPattern = textPattern,
 )
 
-private fun WhitelistRuleSnapshot.toEntity() = AppRuleEntity(
+private fun WhitelistRuleSnapshot.toEntity() = AppWhitelistRuleEntity(
     packageName = packageName,
     channelId = channelId,
     priority = Priority.valueOf(priority),

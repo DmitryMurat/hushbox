@@ -22,8 +22,8 @@ import javax.inject.Singleton
  * [com.hushbox.app.data.repository.NotificationEventRepository] (журнал событий),
  * [com.hushbox.app.data.repository.ClassifierDataRepository] (признаки/affinity/веса классификатора),
  * [com.hushbox.app.notification.ClassifierFeedbackUseCase] (обучение на пользовательской реакции),
- * [com.hushbox.app.data.repository.AppRuleRepository] (правила приоритета по пакету(+каналу),
- * включая закреплённый пользователем приоритет — см. [AppRuleEntity][com.hushbox.app.data.local.AppRuleEntity])
+ * [com.hushbox.app.data.repository.AppWhitelistRuleRepository] (правила приоритета по пакету(+каналу),
+ * включая закреплённый пользователем приоритет — см. [AppWhitelistRuleEntity][com.hushbox.app.data.local.AppWhitelistRuleEntity])
  * и [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету).
  */
 interface NotificationRepository {
@@ -57,7 +57,7 @@ interface NotificationRepository {
     /**
      * Полная очистка экрана «Настройки»: удаляет все обработанные уведомления вместе с их
      * признаками/историей событий и сбрасывает персонализацию классификатора (affinity по
-     * приложениям, веса) к дефолтным значениям Фазы 2. Не трогает правила из `AppRuleRepository` —
+     * приложениям, веса) к дефолтным значениям Фазы 2. Не трогает правила из `AppWhitelistRuleRepository` —
      * закреплённые пользователем приоритеты приложений это ручные правила, а не выученное состояние.
      */
     suspend fun clearAllData()

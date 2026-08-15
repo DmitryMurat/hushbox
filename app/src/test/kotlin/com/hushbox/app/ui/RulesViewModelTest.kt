@@ -3,9 +3,9 @@ package com.hushbox.app.ui
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 class RulesViewModelTest {
 
     private lateinit var database: AppDatabase
-    private lateinit var repository: AppRuleRepository
+    private lateinit var repository: AppWhitelistRuleRepository
     private lateinit var viewModel: RulesViewModel
 
     private val mainDispatcher = StandardTestDispatcher()
@@ -41,8 +41,8 @@ class RulesViewModelTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        repository = AppRuleRepositoryImpl(
-            database.appRuleDao(),
+        repository = AppWhitelistRuleRepositoryImpl(
+            database.appWhitelistRuleDao(),
             database.notificationDao(),
             database.notificationFeatureDao(),
         )
@@ -55,7 +55,7 @@ class RulesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private suspend fun persistedRule(packageName: String, channelId: String): AppRuleEntity =
+    private suspend fun persistedRule(packageName: String, channelId: String): AppWhitelistRuleEntity =
         repository.observeRules().first().single { it.packageName == packageName && it.channelId == channelId }
 
     @Test
@@ -65,21 +65,21 @@ class RulesViewModelTest {
 
     @Test
     fun `isDuplicate is true when creating a rule for a pair that already exists`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
         assertTrue(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = null))
     }
 
     @Test
     fun `isDuplicate is false when creating a rule for the same pair but a different textPattern`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
         assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "код"))
     }
 
     @Test
     fun `isDuplicate is false when editing a rule without changing its pair`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
         val rule = persistedRule("com.example.app", "messages")
 
         assertFalse(viewModel.isDuplicate(original = rule, packageName = "com.example.app", channelId = "messages", textPattern = null))
@@ -87,8 +87,8 @@ class RulesViewModelTest {
 
     @Test
     fun `isDuplicate is true when editing a rule into a pair already used by another rule`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 2_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 2_000))
         val editedRule = persistedRule("com.example.app", "messages")
 
         assertTrue(viewModel.isDuplicate(original = editedRule, packageName = "com.example.app", channelId = "promo", textPattern = null))
@@ -138,7 +138,7 @@ class RulesViewModelTest {
 
     @Test
     fun `save forces priority to IMPORTANT even when editing a legacy LOW rule`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
         val legacyRule = persistedRule("com.example.app", "messages")
 
         viewModel.save(original = legacyRule, packageName = "com.example.app", channelId = "messages")
@@ -149,7 +149,7 @@ class RulesViewModelTest {
 
     @Test
     fun `delete then restore brings the rule back with the same id`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
         val rule = persistedRule("com.example.app", "messages")
 
         viewModel.delete(rule)

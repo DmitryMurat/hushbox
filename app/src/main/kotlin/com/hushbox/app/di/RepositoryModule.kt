@@ -2,8 +2,8 @@ package com.hushbox.app.di
 
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
-import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.BackupRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
@@ -40,7 +40,7 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindAppRuleRepository(impl: AppRuleRepositoryImpl): AppRuleRepository
+    abstract fun bindAppWhitelistRuleRepository(impl: AppWhitelistRuleRepositoryImpl): AppWhitelistRuleRepository
 
     @Binds
     @Singleton

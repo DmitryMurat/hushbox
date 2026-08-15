@@ -6,8 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
-import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
@@ -61,7 +61,7 @@ class NotificationFeedViewModelTest {
     private lateinit var classifierFeedback: ClassifierFeedbackUseCase
     private lateinit var cardActions: NotificationCardActionsUseCase
     private lateinit var criticalPackageRepository: CriticalPackageRepository
-    private lateinit var appRuleRepository: AppRuleRepository
+    private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
     private lateinit var viewModel: NotificationFeedViewModel
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var cancellationBus: NotificationCancellationBus
@@ -109,7 +109,7 @@ class NotificationFeedViewModelTest {
             database.classifierWeightsPairDao(),
         )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
-        appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
@@ -122,7 +122,7 @@ class NotificationFeedViewModelTest {
             repository,
             classifierDataRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             actionCache,
             processingStateStore,
             context,
@@ -291,19 +291,19 @@ class NotificationFeedViewModelTest {
 
     @Test
     fun `markAllRead on LOW tab moves affinity but not classifier weights`() = runTest(mainDispatcher) {
-        appRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppRuleEntity(
+        appWhitelistRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
             ),
         )
-        appRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppRuleEntity(
+        appWhitelistRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppWhitelistRuleEntity(
                 packageName = "com.example.app2",
-                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
@@ -407,10 +407,10 @@ class NotificationFeedViewModelTest {
 
     @Test
     fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item while processRuleNotifications is on by default`() = runTest(mainDispatcher) {
-        appRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppRuleEntity(
+        appWhitelistRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 enabled = true,
                 createdAt = 0,
             ),
@@ -438,10 +438,10 @@ class NotificationFeedViewModelTest {
     @Test
     fun `an enabled rule is gated while processRuleNotifications is off`() = runTest(mainDispatcher) {
         processingStateStore.setProcessRuleNotifications(false)
-        appRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppRuleEntity(
+        appWhitelistRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 enabled = true,
                 createdAt = 0,
             ),
@@ -470,10 +470,10 @@ class NotificationFeedViewModelTest {
         // LOW — прямой потомок старого ungated pinnedPriority (Фаза 4), а не эскалация вроде
         // IMPORTANT, поэтому не должен зависеть от тумблера "Обработка правил" (см. gateRulePriority).
         processingStateStore.setProcessRuleNotifications(false)
-        appRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppRuleEntity(
+        appWhitelistRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
@@ -565,10 +565,10 @@ class NotificationFeedViewModelTest {
         // эффект (коррекция подразумевает, что уведомление уже увидели), из-за чего markRead
         // после неё не сработал бы — это отдельный, уже покрытый случай (см. часть 1 плана). Здесь
         // же нужен именно LOW-элемент, который ещё не прочитан.
-        appRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppRuleEntity(
+        appWhitelistRuleRepository.upsertRule(
+            com.hushbox.app.data.local.AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
@@ -671,7 +671,7 @@ class NotificationFeedViewModelTest {
             repository,
             classifierDataRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
             actionCache,
             processingStateStore,
             trackingContext,
@@ -748,7 +748,7 @@ class NotificationFeedViewModelTest {
             repository,
             classifierDataRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, trackingContext),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
             actionCache,
             processingStateStore,
             trackingContext,

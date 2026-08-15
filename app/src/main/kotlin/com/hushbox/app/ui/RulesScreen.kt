@@ -55,19 +55,19 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
-import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.AppWhitelistRuleEntity
 
 /** Приложение+канал(+текстовое условие), с которых нужно предзаполнить форму — используется при
  * редактировании существующего правила (см. [RuleFormSheet]). */
 data class RulePrefill(val packageName: String, val channelId: String, val textPattern: String? = null)
 
 /** Минимум, нужный для отрисовки строки правила в списке — не зависит от того, из белого или
- * чёрного списка пришла запись (см. [AppRuleEntity]/[AppBlacklistRuleEntity]). */
+ * чёрного списка пришла запись (см. [AppWhitelistRuleEntity]/[AppBlacklistRuleEntity]). */
 private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean, val textPattern: String? = null)
 
 /**
  * Экран «Правила» (Screen.APP_RULES в [MainScreen]): две вкладки-зеркала друг друга — «Белый
- * список» (allowlist-правила «показывать всегда», см. [AppRuleEntity]) и «Чёрный список»
+ * список» (allowlist-правила «показывать всегда», см. [AppWhitelistRuleEntity]) и «Чёрный список»
  * (правила «скрывать всегда», см. [AppBlacklistRuleEntity]). Применение — в
  * [com.hushbox.app.notification.NotificationClassifier] и [com.hushbox.app.notification.NotificationIngestionUseCase].
  */
@@ -105,7 +105,7 @@ private fun AllowlistTab(
     val availableApps by viewModel.availableApps.collectAsState()
     val sortedRules = sortedByAppAndChannel(rulesState.valueOrNull().orEmpty()) { it.packageName to it.channelId }
 
-    var formTarget by remember { mutableStateOf<AppRuleEntity?>(null) }
+    var formTarget by remember { mutableStateOf<AppWhitelistRuleEntity?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
     val scope = rememberCoroutineScope()

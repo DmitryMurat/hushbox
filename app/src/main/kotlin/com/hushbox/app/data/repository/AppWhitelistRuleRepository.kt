@@ -1,7 +1,7 @@
 package com.hushbox.app.data.repository
 
-import com.hushbox.app.data.local.AppRuleDao
-import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.AppWhitelistRuleDao
+import com.hushbox.app.data.local.AppWhitelistRuleEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.notification.Priority
@@ -23,17 +23,17 @@ import javax.inject.Singleton
 fun gateRulePriority(rulePriority: Priority?, processRuleNotifications: Boolean): Priority? =
     if (rulePriority == Priority.IMPORTANT && !processRuleNotifications) null else rulePriority
 
-/** Правила приоритета «пакет(+канал) → IMPORTANT» — см. [AppRuleEntity]. */
-interface AppRuleRepository {
-    fun observeRules(): Flow<List<AppRuleEntity>>
-    suspend fun upsertRule(entity: AppRuleEntity)
+/** Правила приоритета «пакет(+канал) → IMPORTANT» — см. [AppWhitelistRuleEntity]. */
+interface AppWhitelistRuleRepository {
+    fun observeRules(): Flow<List<AppWhitelistRuleEntity>>
+    suspend fun upsertRule(entity: AppWhitelistRuleEntity)
     suspend fun deleteRule(id: Long)
     suspend fun setRuleEnabled(id: Long, enabled: Boolean)
 
     /**
      * Приоритет включённого правила для (packageName, channelId) — точным каналом либо «Все
      * каналы» — БЕЗ учёта тумблера `processRuleNotifications` (см. [gateRulePriority] для
-     * гейтящей версии). Если у подходящего правила задан [AppRuleEntity.textPattern], оно
+     * гейтящей версии). Если у подходящего правила задан [AppWhitelistRuleEntity.textPattern], оно
      * применяется, только когда [title]/[text] содержат эту подстроку (см. [matchesTextPattern]) —
      * иначе как будто правила нет вовсе. `null`, если подходящего правила нет.
      */
@@ -55,29 +55,29 @@ interface AppRuleRepository {
 }
 
 @Singleton
-class AppRuleRepositoryImpl @Inject constructor(
-    private val appRuleDao: AppRuleDao,
+class AppWhitelistRuleRepositoryImpl @Inject constructor(
+    private val appWhitelistRuleDao: AppWhitelistRuleDao,
     private val notificationDao: NotificationDao,
     private val notificationFeatureDao: NotificationFeatureDao,
-) : AppRuleRepository {
+) : AppWhitelistRuleRepository {
 
-    override fun observeRules(): Flow<List<AppRuleEntity>> = appRuleDao.observeAll()
+    override fun observeRules(): Flow<List<AppWhitelistRuleEntity>> = appWhitelistRuleDao.observeAll()
 
-    override suspend fun upsertRule(entity: AppRuleEntity) = appRuleDao.upsert(entity)
+    override suspend fun upsertRule(entity: AppWhitelistRuleEntity) = appWhitelistRuleDao.upsert(entity)
 
-    override suspend fun deleteRule(id: Long) = appRuleDao.delete(id)
+    override suspend fun deleteRule(id: Long) = appWhitelistRuleDao.delete(id)
 
-    override suspend fun setRuleEnabled(id: Long, enabled: Boolean) = appRuleDao.setEnabled(id, enabled)
+    override suspend fun setRuleEnabled(id: Long, enabled: Boolean) = appWhitelistRuleDao.setEnabled(id, enabled)
 
     override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String?, text: String?): Priority? {
         if (packageName == null) return null
-        val candidates = appRuleDao.findEnabledCandidates(packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
+        val candidates = appWhitelistRuleDao.findEnabledCandidates(packageName, channelId ?: AppWhitelistRuleEntity.ALL_CHANNELS_ID)
         return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }?.priority
     }
 
     override suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long): Boolean {
         val normalized = normalizeTextPattern(textPattern)
-        return appRuleDao.findByAppChannel(packageName, channelId, excludeId)
+        return appWhitelistRuleDao.findByAppChannel(packageName, channelId, excludeId)
             .any { normalizeTextPattern(it.textPattern) == normalized }
     }
 

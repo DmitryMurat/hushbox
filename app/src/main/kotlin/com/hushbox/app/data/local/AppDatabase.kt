@@ -13,7 +13,7 @@ import androidx.room.TypeConverters
         ClassifierWeightsEntity::class,
         ClassifierWeightsPairEntity::class,
         CriticalPackageEntity::class,
-        AppRuleEntity::class,
+        AppWhitelistRuleEntity::class,
         AppBlacklistRuleEntity::class,
     ],
     version = 30,
@@ -28,6 +28,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun classifierWeightsDao(): ClassifierWeightsDao
     abstract fun classifierWeightsPairDao(): ClassifierWeightsPairDao
     abstract fun criticalPackageDao(): CriticalPackageDao
-    abstract fun appRuleDao(): AppRuleDao
+    abstract fun appWhitelistRuleDao(): AppWhitelistRuleDao
     abstract fun appBlacklistRuleDao(): AppBlacklistRuleDao
 }

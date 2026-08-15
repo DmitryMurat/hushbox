@@ -11,8 +11,8 @@ import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
 import com.hushbox.app.backup.SettingsSnapshot
 import com.hushbox.app.backup.WhitelistRuleSnapshot
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
@@ -72,7 +72,7 @@ class BackupViewModelTest {
             database.classifierWeightsPairDao(),
             ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
         )
-        val appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        val appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
@@ -93,14 +93,14 @@ class BackupViewModelTest {
             context,
             repository,
             classifierDataRepository,
-            appRuleRepository,
+            appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
             statusNotifierScope,
         )
         backupSettingsStore = BackupSettingsStore(context)
         backupRepository = BackupRepositoryImpl(
-            database.appRuleDao(),
+            database.appWhitelistRuleDao(),
             database.appBlacklistRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -159,8 +159,8 @@ class BackupViewModelTest {
 
     @Test
     fun `exportSnapshotTo writes the current state as JSON to the given uri`() = runTest(mainDispatcher) {
-        database.appRuleDao().upsert(
-            AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
+        database.appWhitelistRuleDao().upsert(
+            AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
         )
         val file = java.io.File.createTempFile("export-test", ".json")
         file.deleteOnExit()
@@ -236,7 +236,7 @@ class BackupViewModelTest {
         viewModel.importSnapshotFrom(android.net.Uri.fromFile(file))
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        val rules = database.appRuleDao().observeAll().first()
+        val rules = database.appWhitelistRuleDao().observeAll().first()
         assertEquals(listOf("com.example.imported"), rules.map { it.packageName })
         assertEquals(BackupTransferState.SUCCESS, viewModel.importState.first())
     }

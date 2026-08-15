@@ -70,13 +70,13 @@ class SettingsViewModelTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        val appRuleRepository = com.hushbox.app.data.repository.AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        val appWhitelistRuleRepository = com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository = com.hushbox.app.data.repository.CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,
             classifierDataRepository,
-            appRuleRepository,
+            appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
             statusNotifierScope,

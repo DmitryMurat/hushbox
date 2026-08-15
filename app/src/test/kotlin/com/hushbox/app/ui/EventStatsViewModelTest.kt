@@ -5,8 +5,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.AppRuleRepository
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepository
@@ -43,7 +43,7 @@ class EventStatsViewModelTest {
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
-    private lateinit var appRuleRepository: AppRuleRepository
+    private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
     private lateinit var viewModel: EventStatsViewModel
@@ -79,7 +79,7 @@ class EventStatsViewModelTest {
             database.classifierWeightsPairDao(),
         )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
-        appRuleRepository = AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
@@ -88,7 +88,7 @@ class EventStatsViewModelTest {
         viewModel = EventStatsViewModel(
             repository,
             classifierDataRepository,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context),
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             retentionStore,
         )
     }

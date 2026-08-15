@@ -24,7 +24,7 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
  * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
  *
- * `rulePriority` — приоритет из правила пользователя по пакету(+каналу) (см. `AppRuleEntity`,
+ * `rulePriority` — приоритет из правила пользователя по пакету(+каналу) (см. `AppWhitelistRuleEntity`,
  * экран «Правила»), проверяется следующим. Только `IMPORTANT`/`LOW` — сюда никогда не передают
  * `CRITICAL` (это ручной пользовательский оверрайд, а не жёсткий продуктовый вроде
  * `hasSensitiveKeyword`/`isCriticalPackage`) и не `null`, если правило вообще не совпало. Разрешение

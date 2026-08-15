@@ -10,7 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.gateRulePriority
@@ -44,7 +44,7 @@ class HushboxStatusNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
     private val classifierDataRepository: ClassifierDataRepository,
-    private val appRuleRepository: AppRuleRepository,
+    private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -161,7 +161,7 @@ class HushboxStatusNotifier @Inject constructor(
             val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
             val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
             val features = classifierDataRepository.getFeatures(notification.id)
-            val rawRulePriority = appRuleRepository.findEnabledRulePriority(
+            val rawRulePriority = appWhitelistRuleRepository.findEnabledRulePriority(
                 notification.packageName,
                 features?.channelId,
                 notification.title,

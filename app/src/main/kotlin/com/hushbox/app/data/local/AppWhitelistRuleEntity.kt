@@ -14,7 +14,7 @@ import com.hushbox.app.notification.Priority
  * Ключ — суррогатный [id] (не составной (packageName, channelId), как раньше): для одного и того
  * же пакета+канала может существовать несколько правил с разным [textPattern] (например «общее»
  * правило без текста и отдельное — под конкретный текст), поэтому пара packageName+channelId сама
- * по себе больше не уникальна, лишь индексирована для быстрого поиска кандидатов ([AppRuleDao.findEnabledCandidates]).
+ * по себе больше не уникальна, лишь индексирована для быстрого поиска кандидатов ([AppWhitelistRuleDao.findEnabledCandidates]).
  *
  * [priority] — форма правил всегда сохраняет `IMPORTANT`: выбор приоритета пользователю больше не
  * показывается, правило может только поднять уведомление до важного. `CRITICAL` пользователю через
@@ -28,7 +28,7 @@ import com.hushbox.app.notification.Priority
  * зависит только от пакета+канала.
  */
 @Entity(tableName = "app_whitelist_rules", indices = [Index(value = ["packageName", "channelId"])])
-data class AppRuleEntity(
+data class AppWhitelistRuleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val packageName: String,
     val channelId: String,

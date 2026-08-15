@@ -1,7 +1,7 @@
 package com.hushbox.app.notification
 
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
-import com.hushbox.app.data.repository.AppRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -10,7 +10,7 @@ import javax.inject.Singleton
  * Результат гейтинга [HushboxNotificationListenerService.onNotificationPosted] — всё, что
  * [NotificationIngestionUseCase.ingest] не может определить сам по значениям
  * `StatusBarNotification`/`RankingMap`, а требует похода в [CriticalPackageRepository]/
- * [AppRuleRepository]/[AppBlacklistRuleRepository].
+ * [AppWhitelistRuleRepository]/[AppBlacklistRuleRepository].
  */
 data class PostedNotificationGateResult(
     val isSystemNotification: Boolean,
@@ -31,7 +31,7 @@ data class PostedNotificationGateResult(
 @Singleton
 class PostedNotificationGate @Inject constructor(
     private val criticalPackageRepository: CriticalPackageRepository,
-    private val appRuleRepository: AppRuleRepository,
+    private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
 ) {
     suspend fun resolve(
@@ -62,7 +62,7 @@ class PostedNotificationGate @Inject constructor(
             isCriticalPackage,
         )
 
-        val rawRulePriority = appRuleRepository.findEnabledRulePriority(packageName, channelId, title, text)
+        val rawRulePriority = appWhitelistRuleRepository.findEnabledRulePriority(packageName, channelId, title, text)
         val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(packageName, channelId, title, text)
 
         return PostedNotificationGateResult(

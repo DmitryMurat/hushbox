@@ -4,10 +4,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.AppWhitelistRuleEntity
 import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -42,7 +42,7 @@ class PostedNotificationGateTest {
             .build()
         gate = PostedNotificationGate(
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
-            AppRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             AppBlacklistRuleRepositoryImpl(database.appBlacklistRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
         )
     }
@@ -169,10 +169,10 @@ class PostedNotificationGateTest {
 
     @Test
     fun `an enabled allowlist rule surfaces its priority`() = runTest {
-        database.appRuleDao().upsert(
-            AppRuleEntity(
+        database.appWhitelistRuleDao().upsert(
+            AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.IMPORTANT,
                 enabled = true,
                 createdAt = 0,
@@ -194,10 +194,10 @@ class PostedNotificationGateTest {
 
     @Test
     fun `a disabled allowlist rule is not surfaced`() = runTest {
-        database.appRuleDao().upsert(
-            AppRuleEntity(
+        database.appWhitelistRuleDao().upsert(
+            AppWhitelistRuleEntity(
                 packageName = "com.example.app",
-                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.IMPORTANT,
                 enabled = false,
                 createdAt = 0,

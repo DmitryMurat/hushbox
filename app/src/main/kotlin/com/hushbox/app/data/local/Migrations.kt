@@ -94,7 +94,7 @@ object Migrations {
 
     /**
      * Новая таблица `app_rules` — allowlist-правила «показывать всегда» для пары пакет+канал,
-     * заводятся пользователем на экране «Правила» (см. [AppRuleEntity]). В отличие от
+     * заводятся пользователем на экране «Правила» (см. [AppWhitelistRuleEntity]). В отличие от
      * `critical_packages` не имеет дефолтных строк — пустая на старте, пользователь наполняет сам.
      */
     val MIGRATION_9_10: Migration = object : Migration(9, 10) {
@@ -137,9 +137,9 @@ object Migrations {
     /**
      * Словарь приоритетов сводится в один механизм (Фаза 6, п.1): `app_rules` получает колонку
      * `priority` (только `IMPORTANT`/`LOW` доходят до пользователя через правила — см.
-     * [AppRuleEntity]), а раздельный `app_settings` (пакетный `pinnedPriority`, ныне удалённый
+     * [AppWhitelistRuleEntity]), а раздельный `app_settings` (пакетный `pinnedPriority`, ныне удалённый
      * [com.hushbox.app.data.repository.AppSettingsRepository]) поглощается: его строки переносятся
-     * в `app_rules` с `channelId = ''` (см. [AppRuleEntity.ALL_CHANNELS_ID]), после чего таблица
+     * в `app_rules` с `channelId = ''` (см. [AppWhitelistRuleEntity.ALL_CHANNELS_ID]), после чего таблица
      * удаляется. `setPinnedPriority`/`clearPinnedPriority` нигде не вызывались в продакшен-коде —
      * реальных строк в `app_settings` почти наверняка нет, но перенос на случай, если они всё же
      * появились каким-то другим путём, ничего не стоит. `INSERT OR IGNORE` — если по той же паре
@@ -147,7 +147,7 @@ object Migrations {
      * заведённое пользователем правило важнее унаследованного пакетного pinned-приоритета.
      * `CRITICAL` в `app_settings.pinnedPriority` (тип поля разрешал, хотя ни один UI туда не писал)
      * не переносится — в `app_rules.priority` этому значению нет места (см. комментарий у
-     * [AppRuleEntity.priority]).
+     * [AppWhitelistRuleEntity.priority]).
      */
     val MIGRATION_11_12: Migration = object : Migration(11, 12) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -342,7 +342,7 @@ object Migrations {
     }
 
     /**
-     * Опциональное текстовое условие правил (см. `AppRuleEntity.textPattern`,
+     * Опциональное текстовое условие правил (см. `AppWhitelistRuleEntity.textPattern`,
      * `AppBlacklistRuleEntity.textPattern`) — правило применяется, только если заголовок/текст
      * уведомления содержат заданную подстроку. `NULL` по умолчанию — прежнее поведение (правило
      * зависит только от пакета+канала).
@@ -382,7 +382,7 @@ object Migrations {
 
     /**
      * `app_whitelist_rules`/`app_blacklist_rules`: составной PRIMARY KEY(packageName, channelId) не
-     * позволял завести два правила с одинаковым пакетом+каналом, но разным [AppRuleEntity.textPattern]
+     * позволял завести два правила с одинаковым пакетом+каналом, но разным [AppWhitelistRuleEntity.textPattern]
      * — вторая запись просто заменяла первую (`onConflict = REPLACE`). Переходим на суррогатный
      * autoIncrement `id`, пара packageName+channelId остаётся лишь индексом (не уникальным) для
      * поиска кандидатов. Пересоздание таблиц тем же способом, что и в [MIGRATION_5_6]/[MIGRATION_12_13].

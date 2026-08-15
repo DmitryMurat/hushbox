@@ -10,7 +10,7 @@ import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
-import com.hushbox.app.data.repository.AppRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
@@ -59,8 +59,8 @@ class NotificationEnricherTest {
                 classifierWeightsPairDao = database.classifierWeightsPairDao(),
             ),
             criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
-            appRuleRepository = AppRuleRepositoryImpl(
-                appRuleDao = database.appRuleDao(),
+            appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(
+                appWhitelistRuleDao = database.appWhitelistRuleDao(),
                 notificationDao = database.notificationDao(),
                 notificationFeatureDao = database.notificationFeatureDao(),
             ),
