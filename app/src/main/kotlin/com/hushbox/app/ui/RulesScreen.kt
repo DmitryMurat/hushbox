@@ -117,6 +117,7 @@ private fun AllowlistTab(
         modifier = modifier,
         phase = rulePhase(rulesState, sortedRules),
         items = sortedRules,
+        keyOf = { it.id },
         toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
         onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
@@ -165,6 +166,7 @@ private fun BlocklistTab(
         modifier = modifier,
         phase = rulePhase(rulesState, sortedRules),
         items = sortedRules,
+        keyOf = { it.id },
         toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
         onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
@@ -226,6 +228,7 @@ private fun <T> sortedByAppAndChannel(rules: List<T>, key: (T) -> Pair<String, S
 private fun <T> RuleListScaffold(
     phase: String,
     items: List<T>,
+    keyOf: (T) -> Any,
     toUiItem: (T) -> RuleUiItem,
     onAdd: () -> Unit,
     onEdit: (T) -> Unit,
@@ -252,7 +255,7 @@ private fun <T> RuleListScaffold(
                     modifier = Modifier.padding(paddingValues).fillMaxSize(),
                     contentPadding = PaddingValues(all = 8.dp),
                 ) {
-                    items(items, key = { rule -> toUiItem(rule).let { it.packageName to it.channelId } }) { rule ->
+                    items(items, key = keyOf) { rule ->
                         val ui = toUiItem(rule)
                         RuleRow(
                             item = ui,

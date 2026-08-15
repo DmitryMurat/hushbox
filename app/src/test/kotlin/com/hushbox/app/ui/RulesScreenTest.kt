@@ -186,6 +186,12 @@ class RulesScreenTest {
                 appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = null)
             },
         )
+
+        // Обе строки должны реально отрисоваться в списке (а не просто существовать в БД) —
+        // именно на этом падал LazyColumn, когда ключом элемента была пара app+channel, а не id.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("com.example.app").fetchSemanticsNodes().size == 2
+        }
     }
 
     @Test
