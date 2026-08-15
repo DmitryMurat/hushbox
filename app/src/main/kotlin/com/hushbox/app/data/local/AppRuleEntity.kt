@@ -1,15 +1,20 @@
 package com.hushbox.app.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
 import com.hushbox.app.notification.Priority
 
 /**
  * Правило приоритета пользователя по пакету+каналу — жёсткий оверрайд обычной классификации,
  * который пользователь заводит вручную на экране «Правила» (в отличие от [CriticalPackageEntity],
- * который зашит продуктом). Составной ключ (packageName, channelId), как и в [AppAffinityEntity] —
- * приложение может слать одновременно важные и шумные каналы, и правило должно применяться только
- * к выбранному. `channelId == ""` — сентинел «Все каналы» этого пакета (см.
+ * который зашит продуктом). `channelId == ""` — сентинел «Все каналы» этого пакета (см.
  * [AppAffinityEntity.UNKNOWN_CHANNEL_ID]).
+ *
+ * Ключ — суррогатный [id] (не составной (packageName, channelId), как раньше): для одного и того
+ * же пакета+канала может существовать несколько правил с разным [textPattern] (например «общее»
+ * правило без текста и отдельное — под конкретный текст), поэтому пара packageName+channelId сама
+ * по себе больше не уникальна, лишь индексирована для быстрого поиска кандидатов ([AppRuleDao.findEnabledCandidates]).
  *
  * [priority] — форма правил всегда сохраняет `IMPORTANT`: выбор приоритета пользователю больше не
  * показывается, правило может только поднять уведомление до важного. `CRITICAL` пользователю через
@@ -22,8 +27,9 @@ import com.hushbox.app.notification.Priority
  * уведомления содержат эту подстроку (регистронезависимо). `null` — прежнее поведение, правило
  * зависит только от пакета+канала.
  */
-@Entity(tableName = "app_whitelist_rules", primaryKeys = ["packageName", "channelId"])
+@Entity(tableName = "app_whitelist_rules", indices = [Index(value = ["packageName", "channelId"])])
 data class AppRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val packageName: String,
     val channelId: String,
     val priority: Priority = Priority.IMPORTANT,

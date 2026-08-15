@@ -55,33 +55,43 @@ class RulesViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private suspend fun persistedRule(packageName: String, channelId: String): AppRuleEntity =
+        repository.observeRules().first().single { it.packageName == packageName && it.channelId == channelId }
+
     @Test
     fun `isDuplicate is false for a new pair`() = runTest(mainDispatcher) {
-        assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages"))
+        assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = null))
     }
 
     @Test
     fun `isDuplicate is true when creating a rule for a pair that already exists`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
-        assertTrue(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages"))
+        assertTrue(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = null))
+    }
+
+    @Test
+    fun `isDuplicate is false when creating a rule for the same pair but a different textPattern`() = runTest(mainDispatcher) {
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+
+        assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "код"))
     }
 
     @Test
     fun `isDuplicate is false when editing a rule without changing its pair`() = runTest(mainDispatcher) {
-        val rule = AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000)
-        repository.upsertRule(rule)
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        val rule = persistedRule("com.example.app", "messages")
 
-        assertFalse(viewModel.isDuplicate(original = rule, packageName = "com.example.app", channelId = "messages"))
+        assertFalse(viewModel.isDuplicate(original = rule, packageName = "com.example.app", channelId = "messages", textPattern = null))
     }
 
     @Test
     fun `isDuplicate is true when editing a rule into a pair already used by another rule`() = runTest(mainDispatcher) {
-        val editedRule = AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000)
-        repository.upsertRule(editedRule)
-        repository.upsertRule(AppRuleEntity("com.example.app", "promo", enabled = true, createdAt = 2_000))
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 2_000))
+        val editedRule = persistedRule("com.example.app", "messages")
 
-        assertTrue(viewModel.isDuplicate(original = editedRule, packageName = "com.example.app", channelId = "promo"))
+        assertTrue(viewModel.isDuplicate(original = editedRule, packageName = "com.example.app", channelId = "promo", textPattern = null))
     }
 
     @Test
@@ -89,7 +99,7 @@ class RulesViewModelTest {
         viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(repository.ruleExists("com.example.app", "messages"))
+        assertTrue(repository.ruleExists("com.example.app", "messages", textPattern = null))
     }
 
     @Test
@@ -101,13 +111,56 @@ class RulesViewModelTest {
     }
 
     @Test
+    fun `save with a different textPattern adds a second rule instead of replacing the first`() = runTest(mainDispatcher) {
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "код")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(2, repository.observeRules().first().size)
+    }
+
+    @Test
+    fun `save when editing updates the same row instead of inserting a new one`() = runTest(mainDispatcher) {
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
+        mainDispatcher.scheduler.advanceUntilIdle()
+        val original = persistedRule("com.example.app", "messages")
+
+        viewModel.save(original = original, packageName = "com.example.other", channelId = "promo")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val all = repository.observeRules().first()
+        assertEquals(1, all.size)
+        assertEquals(original.id, all.single().id)
+        assertEquals("com.example.other", all.single().packageName)
+    }
+
+    @Test
     fun `save forces priority to IMPORTANT even when editing a legacy LOW rule`() = runTest(mainDispatcher) {
-        val legacyRule = AppRuleEntity("com.example.app", "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000)
-        repository.upsertRule(legacyRule)
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
+        val legacyRule = persistedRule("com.example.app", "messages")
 
         viewModel.save(original = legacyRule, packageName = "com.example.app", channelId = "messages")
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(Priority.IMPORTANT, repository.findEnabledRulePriority("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `delete then restore brings the rule back with the same id`() = runTest(mainDispatcher) {
+        repository.upsertRule(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        val rule = persistedRule("com.example.app", "messages")
+
+        viewModel.delete(rule)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(repository.observeRules().first().isEmpty())
+
+        viewModel.restore(rule)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val restored = repository.observeRules().first()
+        assertEquals(1, restored.size)
+        assertEquals(rule.id, restored.single().id)
     }
 }

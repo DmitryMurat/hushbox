@@ -81,7 +81,7 @@ class RuleFormSheetTest {
                     availableApps = availableApps,
                     initial = initial,
                     channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-                    isDuplicate = { packageName, channelId -> viewModel.isDuplicate(original, packageName, channelId) },
+                    isDuplicate = { packageName, channelId, textPattern -> viewModel.isDuplicate(original, packageName, channelId, textPattern) },
                     isCriticalPackage = isCriticalPackage,
                     onDismiss = {},
                     onSave = onSave,
@@ -127,7 +127,7 @@ class RuleFormSheetTest {
 
     @Test
     fun `editing an existing rule shows the edit title`() {
-        val rule = AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000)
+        val rule = AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
 
         setContent(original = rule, initial = RulePrefill("com.example.app", "messages"))
 
@@ -235,7 +235,9 @@ class RuleFormSheetTest {
     @Test
     fun `duplicate pair shows the duplicate error and keeps save disabled`() {
         runBlocking {
-            appRuleRepository.upsertRule(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
+            appRuleRepository.upsertRule(
+                AppRuleEntity(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+            )
         }
 
         setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
@@ -244,5 +246,22 @@ class RuleFormSheetTest {
             composeRule.onAllNodesWithText(string(R.string.rule_duplicate_error)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `same pair but a different text pattern is not treated as a duplicate`() {
+        runBlocking {
+            appRuleRepository.upsertRule(
+                AppRuleEntity(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+            )
+        }
+
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
+        waitForSaveEnabled()
+
+        composeRule.onAllNodesWithText(string(R.string.rule_duplicate_error)).assertCountEquals(0)
     }
 }

@@ -68,7 +68,7 @@ fun RuleFormSheet(
     availableApps: List<String>,
     initial: RulePrefill?,
     channelsFor: suspend (packageName: String) -> List<String>,
-    isDuplicate: suspend (packageName: String, channelId: String) -> Boolean,
+    isDuplicate: suspend (packageName: String, channelId: String, textPattern: String?) -> Boolean,
     isCriticalPackage: suspend (packageName: String) -> Boolean = { false },
     onDismiss: () -> Unit,
     onSave: (packageName: String, channelId: String, textPattern: String?) -> Unit,
@@ -91,11 +91,11 @@ fun RuleFormSheet(
         isCriticalState = packageName != null && isCriticalPackage(packageName)
     }
 
-    LaunchedEffect(selectedPackage, selectedChannel) {
+    LaunchedEffect(selectedPackage, selectedChannel, textPattern) {
         val packageName = selectedPackage
         val channelId = selectedChannel
         isDuplicateState = if (packageName != null && channelId != null) {
-            isDuplicate(packageName, channelId)
+            isDuplicate(packageName, channelId, textPattern.trim().ifBlank { null })
         } else {
             false
         }

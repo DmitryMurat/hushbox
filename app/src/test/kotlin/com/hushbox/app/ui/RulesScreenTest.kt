@@ -5,8 +5,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
@@ -71,6 +73,13 @@ class RulesScreenTest {
 
     private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
+    /** Кликает последний узел с этим текстом — используется, когда та же строка уже отображена в
+     *  списке правил под открытой шторкой формы (сама форма добавлена в дерево позже). */
+    private fun clickLastNodeWithText(text: String) {
+        val count = composeRule.onAllNodesWithText(text).fetchSemanticsNodes().size
+        composeRule.onAllNodesWithText(text)[count - 1].performClick()
+    }
+
     /** Заводит уведомление с сохранёнными признаками, чтобы форма увидела это приложение/канал —
      * оба читаются из истории оповещений (см. [RuleFormSheetTest.seedNotificationWithChannel]). */
     private fun seedNotificationWithChannel(packageName: String, channelId: String) = runBlocking {
@@ -132,15 +141,58 @@ class RulesScreenTest {
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            runBlocking { appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID) }
+            runBlocking { appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = null) }
         }
+    }
+
+    @Test
+    fun `adding a rule with the same app plus channel but a different text pattern does not replace the existing one`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        runBlocking {
+            appBlacklistRuleRepository.upsertRule(
+                AppBlacklistRuleEntity(packageName = "com.example.app", channelId = AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+            )
+        }
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.tab_blocklist)).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("com.example.app").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).performClick()
+        composeRule.waitForIdle()
+        // "com.example.app"/"All channels" встречаются и в уже существующей строке списка правил
+        // под шторкой, и в самой форме — см. clickLastNodeWithText.
+        clickLastNodeWithText("com.example.app")
+        clickLastNodeWithText(string(R.string.all_channels))
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("промо")
+        // См. комментарий в "adding a rule on the blocklist tab..." — дожидаемся именно
+        // enabled-состояния кнопки: проверка на дубликат уходит в репозиторий асинхронно.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching { composeRule.onNodeWithText(string(R.string.action_save)).assertIsEnabled() }.isSuccess
+        }
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { appBlacklistRuleRepository.observeRules().first().size == 2 }
+        }
+        assert(
+            runBlocking {
+                appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = "промо")
+            },
+        )
+        assert(
+            runBlocking {
+                appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = null)
+            },
+        )
     }
 
     @Test
     fun `deleting a rule on the blocklist tab removes it via AppBlacklistRuleRepository`() {
         runBlocking {
             appBlacklistRuleRepository.upsertRule(
-                AppBlacklistRuleEntity("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+                AppBlacklistRuleEntity(packageName = "com.example.app", channelId = AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
             )
         }
         setContent()

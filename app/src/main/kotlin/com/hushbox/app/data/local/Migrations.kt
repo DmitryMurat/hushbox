@@ -380,6 +380,64 @@ object Migrations {
         }
     }
 
+    /**
+     * `app_whitelist_rules`/`app_blacklist_rules`: составной PRIMARY KEY(packageName, channelId) не
+     * позволял завести два правила с одинаковым пакетом+каналом, но разным [AppRuleEntity.textPattern]
+     * — вторая запись просто заменяла первую (`onConflict = REPLACE`). Переходим на суррогатный
+     * autoIncrement `id`, пара packageName+channelId остаётся лишь индексом (не уникальным) для
+     * поиска кандидатов. Пересоздание таблиц тем же способом, что и в [MIGRATION_5_6]/[MIGRATION_12_13].
+     */
+    val MIGRATION_29_30: Migration = object : Migration(29, 30) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            recreateTable(
+                db,
+                tableName = "app_whitelist_rules",
+                createNewTableSql = """
+                    CREATE TABLE IF NOT EXISTS app_whitelist_rules_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        packageName TEXT NOT NULL,
+                        channelId TEXT NOT NULL,
+                        priority TEXT NOT NULL,
+                        enabled INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        textPattern TEXT
+                    )
+                """.trimIndent(),
+                insertSelectSql = """
+                    INSERT INTO app_whitelist_rules_new (packageName, channelId, priority, enabled, createdAt, textPattern)
+                    SELECT packageName, channelId, priority, enabled, createdAt, textPattern FROM app_whitelist_rules
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_app_whitelist_rules_packageName_channelId " +
+                    "ON app_whitelist_rules(packageName, channelId)",
+            )
+
+            recreateTable(
+                db,
+                tableName = "app_blacklist_rules",
+                createNewTableSql = """
+                    CREATE TABLE IF NOT EXISTS app_blacklist_rules_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        packageName TEXT NOT NULL,
+                        channelId TEXT NOT NULL,
+                        enabled INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        textPattern TEXT
+                    )
+                """.trimIndent(),
+                insertSelectSql = """
+                    INSERT INTO app_blacklist_rules_new (packageName, channelId, enabled, createdAt, textPattern)
+                    SELECT packageName, channelId, enabled, createdAt, textPattern FROM app_blacklist_rules
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_app_blacklist_rules_packageName_channelId " +
+                    "ON app_blacklist_rules(packageName, channelId)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -407,6 +465,7 @@ object Migrations {
         MIGRATION_26_27,
         MIGRATION_27_28,
         MIGRATION_28_29,
+        MIGRATION_29_30,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
@@ -414,8 +473,8 @@ object Migrations {
     /**
      * SQLite не поддерживает `ALTER TABLE ... ALTER COLUMN`, поэтому смена типа/ключа существующей
      * таблицы делается пересозданием: `{tableName}_new` по [createNewTableSql], копирование строк
-     * по [insertSelectSql], `DROP` старой, `RENAME` новой на исходное имя — см. [MIGRATION_5_6] и
-     * [MIGRATION_12_13], которые раньше повторяли этот SQL-паттерн дословно.
+     * по [insertSelectSql], `DROP` старой, `RENAME` новой на исходное имя — см. [MIGRATION_5_6],
+     * [MIGRATION_12_13] и [MIGRATION_29_30], которые раньше повторяли этот SQL-паттерн дословно.
      */
     private fun recreateTable(
         db: SupportSQLiteDatabase,

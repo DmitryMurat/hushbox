@@ -30,24 +30,21 @@ class BlacklistRulesViewModel @Inject constructor(
     /** Показать в форме предупреждение, что правило сможет скрыть уведомления критичного источника (см. [RuleFormSheet]). */
     suspend fun isCriticalPackage(packageName: String): Boolean = criticalPackageRepository.isCriticalPackage(packageName)
 
-    /** Есть ли уже правило с такой парой приложение+канал, отличное от редактируемого (`original`). */
-    suspend fun isDuplicate(original: AppBlacklistRuleEntity?, packageName: String, channelId: String): Boolean {
-        if (original != null && original.packageName == packageName && original.channelId == channelId) return false
-        return repository.ruleExists(packageName, channelId)
-    }
+    /** Есть ли уже правило с такими же приложение+канал+текст, отличное от редактируемого (`original`). */
+    suspend fun isDuplicate(original: AppBlacklistRuleEntity?, packageName: String, channelId: String, textPattern: String?): Boolean =
+        repository.ruleExists(packageName, channelId, textPattern, excludeId = original?.id ?: 0)
 
     /**
-     * `original` — редактируемое правило (его ключ и `enabled` переносятся на новую запись), либо
-     * `null` при создании нового. Если пользователь в форме сменил приложение/канал, старая запись
-     * удаляется отдельно — составной ключ (packageName, channelId) не позволяет "переехать" upsert'ом.
+     * `original` — редактируемое правило (его `id`/`enabled` переносятся на новую запись), либо
+     * `null` при создании нового. `id` — суррогатный PK ([AppBlacklistRuleEntity.id]), поэтому смена
+     * приложения/канала/текста у существующего правила — обычный upsert по тому же id, без отдельного
+     * удаления старой записи.
      */
     fun save(original: AppBlacklistRuleEntity?, packageName: String, channelId: String, textPattern: String? = null) {
         viewModelScope.launch {
-            if (original != null && (original.packageName != packageName || original.channelId != channelId)) {
-                repository.deleteRule(original.packageName, original.channelId)
-            }
             repository.upsertRule(
                 AppBlacklistRuleEntity(
+                    id = original?.id ?: 0,
                     packageName = packageName,
                     channelId = channelId,
                     enabled = original?.enabled ?: true,
@@ -59,16 +56,16 @@ class BlacklistRulesViewModel @Inject constructor(
     }
 
     fun delete(rule: AppBlacklistRuleEntity) {
-        viewModelScope.launch { repository.deleteRule(rule.packageName, rule.channelId) }
+        viewModelScope.launch { repository.deleteRule(rule.id) }
     }
 
-    /** Отмена удаления (снэкбар "Отменить") — составной ключ (packageName, channelId), поэтому
-     *  просто повторный upsert той же записи, без отдельного метода восстановления в DAO. */
+    /** Отмена удаления (снэкбар "Отменить") — повторный upsert той же записи (тот же id) без
+     *  отдельного метода восстановления в DAO. */
     fun restore(rule: AppBlacklistRuleEntity) {
         viewModelScope.launch { repository.upsertRule(rule) }
     }
 
     fun setEnabled(rule: AppBlacklistRuleEntity, enabled: Boolean) {
-        viewModelScope.launch { repository.setRuleEnabled(rule.packageName, rule.channelId, enabled) }
+        viewModelScope.launch { repository.setRuleEnabled(rule.id, enabled) }
     }
 }

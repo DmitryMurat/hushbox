@@ -133,7 +133,7 @@ private fun AllowlistTab(
             availableApps = availableApps,
             initial = formInitial,
             channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-            isDuplicate = { packageName, channelId -> viewModel.isDuplicate(formTarget, packageName, channelId) },
+            isDuplicate = { packageName, channelId, textPattern -> viewModel.isDuplicate(formTarget, packageName, channelId, textPattern) },
             onDismiss = { showForm = false },
             onSave = { packageName, channelId, textPattern ->
                 viewModel.save(formTarget, packageName, channelId, textPattern)
@@ -181,7 +181,7 @@ private fun BlocklistTab(
             availableApps = availableApps,
             initial = formInitial,
             channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-            isDuplicate = { packageName, channelId -> viewModel.isDuplicate(formTarget, packageName, channelId) },
+            isDuplicate = { packageName, channelId, textPattern -> viewModel.isDuplicate(formTarget, packageName, channelId, textPattern) },
             isCriticalPackage = { packageName -> viewModel.isCriticalPackage(packageName) },
             onDismiss = { showForm = false },
             onSave = { packageName, channelId, textPattern ->

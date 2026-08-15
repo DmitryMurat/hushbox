@@ -184,7 +184,7 @@ class HushboxStatusNotifierTest {
         // никогда не гейтится тумблером processRuleNotifications (оставлен включённым по умолчанию).
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appRuleRepository.upsertRule(
-            AppRuleEntity(pinnedToLow.packageName, AppRuleEntity.ALL_CHANNELS_ID, Priority.LOW, enabled = true, createdAt = 2_000),
+            AppRuleEntity(packageName = pinnedToLow.packageName, channelId = AppRuleEntity.ALL_CHANNELS_ID, priority = Priority.LOW, enabled = true, createdAt = 2_000),
         )
 
         notifier.updateNotification(listOf(pinnedToLow))
@@ -201,9 +201,9 @@ class HushboxStatusNotifierTest {
         val nonMatching = insertNotification(key = "обычное", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appRuleRepository.upsertRule(
             AppRuleEntity(
-                matching.packageName,
-                AppRuleEntity.ALL_CHANNELS_ID,
-                Priority.LOW,
+                packageName = matching.packageName,
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.LOW,
                 enabled = true,
                 createdAt = 2_000,
                 textPattern = "секрет",

@@ -66,8 +66,11 @@ class BackupRepositoryImpl @Inject constructor(
     }
 
     override suspend fun applySnapshot(snapshot: BackupSnapshot) {
-        snapshot.whitelistRules.forEach { appRuleDao.upsert(it.toEntity()) }
-        snapshot.blacklistRules.forEach { appBlacklistRuleDao.upsert(it.toEntity()) }
+        // replaceAll, а не построчный upsert: у правил суррогатный autoIncrement id (см.
+        // AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
+        // восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
+        appRuleDao.replaceAll(snapshot.whitelistRules.map { it.toEntity() })
+        appBlacklistRuleDao.replaceAll(snapshot.blacklistRules.map { it.toEntity() })
         snapshot.classifierWeights?.let { classifierWeightsDao.upsert(it.toEntity()) }
         snapshot.classifierWeightsPairs.forEach { classifierWeightsPairDao.upsert(it.toEntity()) }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)

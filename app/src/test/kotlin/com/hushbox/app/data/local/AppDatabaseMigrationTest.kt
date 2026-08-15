@@ -576,6 +576,67 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 29 to 30 lets two rules share packageName plus channelId with different textPattern`() {
+        val dbV29 = helper.createDatabase(TEST_DB, 29)
+        dbV29.execSQL(
+            """
+            INSERT INTO app_whitelist_rules (packageName, channelId, priority, enabled, createdAt, textPattern) VALUES
+                ('com.example.app', 'messages', 'IMPORTANT', 1, 1000, NULL),
+                ('com.example.app', 'promo', 'LOW', 0, 2000, NULL)
+            """.trimIndent(),
+        )
+        dbV29.execSQL(
+            """
+            INSERT INTO app_blacklist_rules (packageName, channelId, enabled, createdAt, textPattern)
+            VALUES ('com.example.spam', '', 1, 3000, 'промо')
+            """.trimIndent(),
+        )
+        dbV29.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 30, true, *Migrations.ALL)
+
+        // Составной ключ (packageName, channelId) больше не PK — старые строки переносятся как есть.
+        val whitelistCursor = db.query("SELECT priority, enabled, createdAt FROM app_whitelist_rules ORDER BY createdAt")
+        try {
+            org.junit.Assert.assertEquals(2, whitelistCursor.count)
+            whitelistCursor.moveToFirst()
+            org.junit.Assert.assertEquals("IMPORTANT", whitelistCursor.getString(0))
+            org.junit.Assert.assertEquals(1, whitelistCursor.getInt(1))
+            whitelistCursor.moveToNext()
+            org.junit.Assert.assertEquals("LOW", whitelistCursor.getString(0))
+            org.junit.Assert.assertEquals(0, whitelistCursor.getInt(1))
+        } finally {
+            whitelistCursor.close()
+        }
+
+        val blacklistCursor = db.query("SELECT textPattern FROM app_blacklist_rules WHERE packageName = 'com.example.spam'")
+        blacklistCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("промо", blacklistCursor.getString(0))
+        } finally {
+            blacklistCursor.close()
+        }
+
+        // Новая пара с тем же packageName+channelId, но другим textPattern больше не конфликтует
+        // с уже перенесённой строкой — именно это раньше запрещал составной PRIMARY KEY.
+        db.execSQL(
+            """
+            INSERT INTO app_whitelist_rules (packageName, channelId, priority, enabled, createdAt, textPattern)
+            VALUES ('com.example.app', 'messages', 'IMPORTANT', 1, 4000, 'код')
+            """.trimIndent(),
+        )
+        val countCursor = db.query(
+            "SELECT COUNT(*) FROM app_whitelist_rules WHERE packageName = 'com.example.app' AND channelId = 'messages'",
+        )
+        countCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(2, countCursor.getInt(0))
+        } finally {
+            countCursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

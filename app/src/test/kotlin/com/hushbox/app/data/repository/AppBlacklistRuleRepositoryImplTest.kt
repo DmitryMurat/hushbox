@@ -52,7 +52,7 @@ class AppBlacklistRuleRepositoryImplTest {
 
     @Test
     fun `isRuleEnabled is true for an exact enabled channel rule`() = runTest {
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
         assertTrue(repository.isRuleEnabled("com.example.app", "messages"))
         assertFalse(repository.isRuleEnabled("com.example.app", "promo"))
@@ -61,7 +61,7 @@ class AppBlacklistRuleRepositoryImplTest {
     @Test
     fun `isRuleEnabled falls back to a null channelId as ALL_CHANNELS_ID`() = runTest {
         repository.upsertRule(
-            AppBlacklistRuleEntity("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+            AppBlacklistRuleEntity(packageName = "com.example.app", channelId = AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
         )
 
         assertTrue(repository.isRuleEnabled("com.example.app", null))
@@ -69,7 +69,7 @@ class AppBlacklistRuleRepositoryImplTest {
 
     @Test
     fun `isRuleEnabled is false when the matching rule is disabled`() = runTest {
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = false, createdAt = 1_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = false, createdAt = 1_000))
 
         assertFalse(repository.isRuleEnabled("com.example.app", "messages"))
     }
@@ -82,7 +82,7 @@ class AppBlacklistRuleRepositoryImplTest {
     @Test
     fun `a rule with a textPattern only applies when the title or text contains it, case-insensitively`() = runTest {
         repository.upsertRule(
-            AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000, textPattern = "промо"),
+            AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000, textPattern = "промо"),
         )
 
         assertFalse(repository.isRuleEnabled("com.example.app", "messages", title = "Доставка", text = "Ваш заказ в пути"))
@@ -90,19 +90,21 @@ class AppBlacklistRuleRepositoryImplTest {
     }
 
     @Test
-    fun `deleteRule removes it from observeRules`() = runTest {
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+    fun `deleteRule removes only the matching id`() = runTest {
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        val id = repository.observeRules().first().single().id
 
-        repository.deleteRule("com.example.app", "messages")
+        repository.deleteRule(id)
 
         assertTrue(repository.observeRules().first().isEmpty())
     }
 
     @Test
     fun `setRuleEnabled flips enabled without deleting the rule`() = runTest {
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        val id = repository.observeRules().first().single().id
 
-        repository.setRuleEnabled("com.example.app", "messages", false)
+        repository.setRuleEnabled(id, false)
 
         assertFalse(repository.isRuleEnabled("com.example.app", "messages"))
         assertEquals(1, repository.observeRules().first().size)
@@ -110,15 +112,22 @@ class AppBlacklistRuleRepositoryImplTest {
 
     @Test
     fun `ruleExists is false when no rule was created`() = runTest {
-        assertFalse(repository.ruleExists("com.example.app", "messages"))
+        assertFalse(repository.ruleExists("com.example.app", "messages", textPattern = null))
     }
 
     @Test
     fun `ruleExists is true only for the exact packageName plus channelId pair`() = runTest {
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
-        assertTrue(repository.ruleExists("com.example.app", "messages"))
-        assertFalse(repository.ruleExists("com.example.app", "promo"))
+        assertTrue(repository.ruleExists("com.example.app", "messages", textPattern = null))
+        assertFalse(repository.ruleExists("com.example.app", "promo", textPattern = null))
+    }
+
+    @Test
+    fun `ruleExists is false for the same app plus channel when the textPattern differs`() = runTest {
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+
+        assertFalse(repository.ruleExists("com.example.app", "messages", textPattern = "промо"))
     }
 
     @Test

@@ -41,6 +41,9 @@ class AppRuleDaoTest {
     private suspend fun priorityFor(packageName: String, channelId: String): Priority? =
         dao.findEnabledCandidates(packageName, channelId).firstOrNull()?.priority
 
+    private suspend fun idOf(packageName: String, channelId: String): Long =
+        dao.findByAppChannel(packageName, channelId).single().id
+
     @Test
     fun `findEnabledCandidates is empty when no rule exists`() = runTest {
         assertNull(priorityFor("com.example.app", "messages"))
@@ -48,7 +51,7 @@ class AppRuleDaoTest {
 
     @Test
     fun `findEnabledCandidates returns the priority for an exact enabled channel match`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", Priority.LOW, enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1L))
 
         assertEquals(Priority.LOW, priorityFor("com.example.app", "messages"))
         assertNull(priorityFor("com.example.app", "promo"))
@@ -56,7 +59,7 @@ class AppRuleDaoTest {
 
     @Test
     fun `findEnabledCandidates returns the priority for any channel when rule is on ALL_CHANNELS_ID`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, Priority.IMPORTANT, enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, priority = Priority.IMPORTANT, enabled = true, createdAt = 1L))
 
         assertEquals(Priority.IMPORTANT, priorityFor("com.example.app", "messages"))
         assertEquals(Priority.IMPORTANT, priorityFor("com.example.app", "promo"))
@@ -64,44 +67,61 @@ class AppRuleDaoTest {
 
     @Test
     fun `findEnabledCandidates orders the exact channel rule before ALL_CHANNELS_ID`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, Priority.IMPORTANT, enabled = true, createdAt = 1L))
-        dao.upsert(AppRuleEntity("com.example.app", "promo", Priority.LOW, enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, priority = Priority.IMPORTANT, enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "promo", priority = Priority.LOW, enabled = true, createdAt = 1L))
 
         assertEquals(Priority.LOW, priorityFor("com.example.app", "promo"))
         assertEquals(Priority.IMPORTANT, priorityFor("com.example.app", "messages"))
     }
 
     @Test
+    fun `findEnabledCandidates orders a rule with textPattern before a catch-all rule on the same channel`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 1L))
+        dao.upsert(
+            AppRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 2L, textPattern = "код"),
+        )
+
+        val candidates = dao.findEnabledCandidates("com.example.app", "messages")
+
+        assertEquals(2, candidates.size)
+        assertEquals("код", candidates.first().textPattern)
+    }
+
+    @Test
     fun `findEnabledCandidates is empty for a disabled rule`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = false, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = false, createdAt = 1L))
 
         assertNull(priorityFor("com.example.app", "messages"))
     }
 
     @Test
     fun `findEnabledCandidates carries textPattern through for the caller to match`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", Priority.IMPORTANT, enabled = true, createdAt = 1L, textPattern = "код"))
+        dao.upsert(
+            AppRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 1L, textPattern = "код"),
+        )
 
         assertEquals("код", dao.findEnabledCandidates("com.example.app", "messages").single().textPattern)
     }
 
     @Test
-    fun `setEnabled toggles an existing rule without touching others`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
-        dao.upsert(AppRuleEntity("com.example.app", "promo", enabled = true, createdAt = 1L))
+    fun `setEnabled toggles an existing rule by id without touching others`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 1L))
+        val messagesId = idOf("com.example.app", "messages")
 
-        dao.setEnabled("com.example.app", "messages", false)
+        dao.setEnabled(messagesId, false)
 
         assertNull(priorityFor("com.example.app", "messages"))
         assertEquals(Priority.IMPORTANT, priorityFor("com.example.app", "promo"))
     }
 
     @Test
-    fun `delete removes only the matching packageName plus channelId pair`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
-        dao.upsert(AppRuleEntity("com.example.app", "promo", enabled = true, createdAt = 1L))
+    fun `delete removes only the matching id`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 1L))
+        val messagesId = idOf("com.example.app", "messages")
 
-        dao.delete("com.example.app", "messages")
+        dao.delete(messagesId)
 
         val remaining = dao.observeAll().first()
         assertEquals(1, remaining.size)
@@ -109,42 +129,95 @@ class AppRuleDaoTest {
     }
 
     @Test
-    fun `exists is false when no rule matches the pair`() = runTest {
-        assertFalse(dao.exists("com.example.app", "messages"))
+    fun `findByAppChannel is empty when no rule matches the pair`() = runTest {
+        assertTrue(dao.findByAppChannel("com.example.app", "messages").isEmpty())
     }
 
     @Test
-    fun `exists is true only for an exact packageName plus channelId pair`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
+    fun `findByAppChannel returns only rules for the exact packageName plus channelId pair`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
 
-        assertTrue(dao.exists("com.example.app", "messages"))
-        assertFalse(dao.exists("com.example.app", "promo"))
-        assertFalse(dao.exists("com.example.other", "messages"))
+        assertEquals(1, dao.findByAppChannel("com.example.app", "messages").size)
+        assertTrue(dao.findByAppChannel("com.example.app", "promo").isEmpty())
+        assertTrue(dao.findByAppChannel("com.example.other", "messages").isEmpty())
     }
 
     @Test
-    fun `exists does not treat ALL_CHANNELS_ID as a wildcard`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1L))
+    fun `findByAppChannel does not treat ALL_CHANNELS_ID as a wildcard`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1L))
 
-        assertTrue(dao.exists("com.example.app", AppRuleEntity.ALL_CHANNELS_ID))
-        assertFalse(dao.exists("com.example.app", "messages"))
+        assertEquals(1, dao.findByAppChannel("com.example.app", AppRuleEntity.ALL_CHANNELS_ID).size)
+        assertTrue(dao.findByAppChannel("com.example.app", "messages").isEmpty())
     }
 
     @Test
-    fun `exists is true for a disabled rule too`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = false, createdAt = 1L))
+    fun `findByAppChannel returns multiple rules with different textPattern for the same app plus channel`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 2L, textPattern = "код"))
 
-        assertTrue(dao.exists("com.example.app", "messages"))
+        assertEquals(2, dao.findByAppChannel("com.example.app", "messages").size)
     }
 
     @Test
-    fun `upsert replaces an existing rule for the same key`() = runTest {
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1L))
-        dao.upsert(AppRuleEntity("com.example.app", "messages", enabled = false, createdAt = 2L))
+    fun `findByAppChannel excludes the given id`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+        val id = idOf("com.example.app", "messages")
+
+        assertTrue(dao.findByAppChannel("com.example.app", "messages", excludeId = id).isEmpty())
+    }
+
+    @Test
+    fun `findByAppChannel returns a disabled rule too`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = false, createdAt = 1L))
+
+        assertEquals(1, dao.findByAppChannel("com.example.app", "messages").size)
+    }
+
+    @Test
+    fun `upsert with an explicit id replaces that exact row`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+        val id = idOf("com.example.app", "messages")
+
+        dao.upsert(AppRuleEntity(id = id, packageName = "com.example.app", channelId = "messages", enabled = false, createdAt = 2L))
 
         val all = dao.observeAll().first()
         assertEquals(1, all.size)
+        assertEquals(id, all.single().id)
         assertFalse(all.single().enabled)
         assertEquals(2L, all.single().createdAt)
+    }
+
+    @Test
+    fun `upsert without an id creates a second rule for the same app plus channel`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+        dao.upsert(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 2L, textPattern = "код"))
+
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `replaceAll wipes existing rules and inserts the new set`() = runTest {
+        dao.upsert(AppRuleEntity(packageName = "com.example.stale", channelId = "messages", enabled = true, createdAt = 1L))
+
+        dao.replaceAll(
+            listOf(
+                AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 2L),
+                AppRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 3L),
+            ),
+        )
+
+        val all = dao.observeAll().first()
+        assertEquals(2, all.size)
+        assertTrue(all.none { it.packageName == "com.example.stale" })
+    }
+
+    @Test
+    fun `replaceAll is idempotent when called twice with the same content`() = runTest {
+        val rules = listOf(AppRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L))
+
+        dao.replaceAll(rules)
+        dao.replaceAll(rules)
+
+        assertEquals(1, dao.observeAll().first().size)
     }
 }

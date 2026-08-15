@@ -12,3 +12,12 @@ internal fun matchesTextPattern(pattern: String?, title: String?, text: String?)
     val haystack = listOfNotNull(title, text).joinToString(" ")
     return haystack.contains(pattern, ignoreCase = true)
 }
+
+/**
+ * Нормализация textPattern для сравнения "тот же текст" при проверке дубликата правила
+ * (см. `AppRuleRepository.ruleExists`/`AppBlacklistRuleRepository.ruleExists`) — без учёта
+ * регистра и краевых пробелов, пустая строка приравнивается к отсутствию условия (`null`),
+ * т.к. форма ([com.hushbox.app.ui.RuleFormSheet]) сохраняет пустой ввод как `null`.
+ */
+internal fun normalizeTextPattern(pattern: String?): String? =
+    pattern?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()

@@ -82,8 +82,8 @@ class BackupRepositoryTest {
         val snapshot = repository.buildSnapshot(now = 999L)
 
         // "Восстановление" на другую пустую БД тех же стораджей — типичный сценарий переустановки.
-        database.appRuleDao().delete("com.example.app", "messages")
-        database.appBlacklistRuleDao().delete("com.example.spam", "")
+        database.appRuleDao().deleteAll()
+        database.appBlacklistRuleDao().deleteAll()
         database.classifierWeightsPairDao().deleteAll()
         retentionStore.setRetentionDays(30)
         processingStateStore.setProcessRuleNotifications(true)
@@ -91,13 +91,25 @@ class BackupRepositoryTest {
 
         repository.applySnapshot(snapshot)
 
-        assertEquals(listOf(sampleWhitelistRule()), database.appRuleDao().observeAll().first())
-        assertEquals(listOf(sampleBlacklistRule()), database.appBlacklistRuleDao().observeAll().first())
+        // id — суррогатный autoIncrement, снапшот его не переносит (см. AppRuleDao.replaceAll), сравниваем без него.
+        assertEquals(sampleWhitelistRule(), database.appRuleDao().observeAll().first().single().copy(id = 0))
+        assertEquals(sampleBlacklistRule(), database.appBlacklistRuleDao().observeAll().first().single().copy(id = 0))
         assertEquals(0.42, database.classifierWeightsDao().get()?.wAffinity)
         assertEquals(listOf(sampleWeightsPair()), database.classifierWeightsPairDao().observeAll().first())
         assertEquals(7, retentionStore.retentionDays.value)
         assertEquals(false, processingStateStore.processRuleNotifications.value)
         assertEquals(true, processingStateStore.showReadNotifications.value)
+    }
+
+    @Test
+    fun `applySnapshot is idempotent — applying the same snapshot twice does not duplicate rules`() = runTest {
+        database.appRuleDao().upsert(sampleWhitelistRule())
+        val snapshot = repository.buildSnapshot(now = 999L)
+
+        repository.applySnapshot(snapshot)
+        repository.applySnapshot(snapshot)
+
+        assertEquals(1, database.appRuleDao().observeAll().first().size)
     }
 
     private fun sampleWhitelistRule() = AppRuleEntity(

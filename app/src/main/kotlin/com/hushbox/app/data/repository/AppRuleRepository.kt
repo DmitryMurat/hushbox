@@ -27,8 +27,8 @@ fun gateRulePriority(rulePriority: Priority?, processRuleNotifications: Boolean)
 interface AppRuleRepository {
     fun observeRules(): Flow<List<AppRuleEntity>>
     suspend fun upsertRule(entity: AppRuleEntity)
-    suspend fun deleteRule(packageName: String, channelId: String)
-    suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean)
+    suspend fun deleteRule(id: Long)
+    suspend fun setRuleEnabled(id: Long, enabled: Boolean)
 
     /**
      * Приоритет включённого правила для (packageName, channelId) — точным каналом либо «Все
@@ -39,8 +39,13 @@ interface AppRuleRepository {
      */
     suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Priority?
 
-    /** Существует ли уже правило с точно такой парой (packageName, channelId). */
-    suspend fun ruleExists(packageName: String, channelId: String): Boolean
+    /**
+     * Есть ли уже правило с такой же (packageName, channelId, textPattern) — сравнение textPattern
+     * без учёта регистра/пробелов, как и матчинг ([matchesTextPattern]); `null`/пустой textPattern
+     * считается одним и тем же "пустым" условием. [excludeId] — id редактируемого правила, чтобы не
+     * считать его дубликатом самого себя.
+     */
+    suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long = 0): Boolean
 
     /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
     fun observeDistinctPackagesForRules(): Flow<List<String>>
@@ -60,10 +65,9 @@ class AppRuleRepositoryImpl @Inject constructor(
 
     override suspend fun upsertRule(entity: AppRuleEntity) = appRuleDao.upsert(entity)
 
-    override suspend fun deleteRule(packageName: String, channelId: String) = appRuleDao.delete(packageName, channelId)
+    override suspend fun deleteRule(id: Long) = appRuleDao.delete(id)
 
-    override suspend fun setRuleEnabled(packageName: String, channelId: String, enabled: Boolean) =
-        appRuleDao.setEnabled(packageName, channelId, enabled)
+    override suspend fun setRuleEnabled(id: Long, enabled: Boolean) = appRuleDao.setEnabled(id, enabled)
 
     override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String?, text: String?): Priority? {
         if (packageName == null) return null
@@ -71,8 +75,11 @@ class AppRuleRepositoryImpl @Inject constructor(
         return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }?.priority
     }
 
-    override suspend fun ruleExists(packageName: String, channelId: String): Boolean =
-        appRuleDao.exists(packageName, channelId)
+    override suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long): Boolean {
+        val normalized = normalizeTextPattern(textPattern)
+        return appRuleDao.findByAppChannel(packageName, channelId, excludeId)
+            .any { normalizeTextPattern(it.textPattern) == normalized }
+    }
 
     override fun observeDistinctPackagesForRules(): Flow<List<String>> = notificationDao.observeDistinctPackages()
 

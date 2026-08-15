@@ -57,33 +57,43 @@ class BlacklistRulesViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private suspend fun persistedRule(packageName: String, channelId: String): AppBlacklistRuleEntity =
+        repository.observeRules().first().single { it.packageName == packageName && it.channelId == channelId }
+
     @Test
     fun `isDuplicate is false for a new pair`() = runTest(mainDispatcher) {
-        assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages"))
+        assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = null))
     }
 
     @Test
     fun `isDuplicate is true when creating a rule for a pair that already exists`() = runTest(mainDispatcher) {
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
-        assertTrue(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages"))
+        assertTrue(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = null))
+    }
+
+    @Test
+    fun `isDuplicate is false when creating a rule for the same pair but a different textPattern`() = runTest(mainDispatcher) {
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+
+        assertFalse(viewModel.isDuplicate(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "промо"))
     }
 
     @Test
     fun `isDuplicate is false when editing a rule without changing its pair`() = runTest(mainDispatcher) {
-        val rule = AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000)
-        repository.upsertRule(rule)
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        val rule = persistedRule("com.example.app", "messages")
 
-        assertFalse(viewModel.isDuplicate(original = rule, packageName = "com.example.app", channelId = "messages"))
+        assertFalse(viewModel.isDuplicate(original = rule, packageName = "com.example.app", channelId = "messages", textPattern = null))
     }
 
     @Test
     fun `isDuplicate is true when editing a rule into a pair already used by another rule`() = runTest(mainDispatcher) {
-        val editedRule = AppBlacklistRuleEntity("com.example.app", "messages", enabled = true, createdAt = 1_000)
-        repository.upsertRule(editedRule)
-        repository.upsertRule(AppBlacklistRuleEntity("com.example.app", "promo", enabled = true, createdAt = 2_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "promo", enabled = true, createdAt = 2_000))
+        val editedRule = persistedRule("com.example.app", "messages")
 
-        assertTrue(viewModel.isDuplicate(original = editedRule, packageName = "com.example.app", channelId = "promo"))
+        assertTrue(viewModel.isDuplicate(original = editedRule, packageName = "com.example.app", channelId = "promo", textPattern = null))
     }
 
     @Test
@@ -91,7 +101,7 @@ class BlacklistRulesViewModelTest {
         viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(repository.ruleExists("com.example.app", "messages"))
+        assertTrue(repository.ruleExists("com.example.app", "messages", textPattern = null))
     }
 
     @Test
@@ -100,6 +110,17 @@ class BlacklistRulesViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals("промо", repository.observeRules().first().single().textPattern)
+    }
+
+    @Test
+    fun `save with a different textPattern adds a second rule instead of replacing the first`() = runTest(mainDispatcher) {
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.save(original = null, packageName = "com.example.app", channelId = "messages", textPattern = "промо")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(2, repository.observeRules().first().size)
     }
 
     @Test
@@ -114,14 +135,31 @@ class BlacklistRulesViewModelTest {
 
     @Test
     fun `save moves an existing rule to a new package or channel`() = runTest(mainDispatcher) {
-        val original = AppBlacklistRuleEntity("com.example.app", "messages", enabled = false, createdAt = 1_000)
-        repository.upsertRule(original)
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = false, createdAt = 1_000))
+        val original = persistedRule("com.example.app", "messages")
 
         viewModel.save(original = original, packageName = "com.example.app", channelId = "promo")
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertFalse(repository.ruleExists("com.example.app", "messages"))
-        assertTrue(repository.ruleExists("com.example.app", "promo"))
+        assertFalse(repository.ruleExists("com.example.app", "messages", textPattern = null))
+        assertTrue(repository.ruleExists("com.example.app", "promo", textPattern = null))
         assertFalse(repository.isRuleEnabled("com.example.app", "promo"))
+    }
+
+    @Test
+    fun `delete then restore brings the rule back with the same id`() = runTest(mainDispatcher) {
+        repository.upsertRule(AppBlacklistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        val rule = persistedRule("com.example.app", "messages")
+
+        viewModel.delete(rule)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(repository.observeRules().first().isEmpty())
+
+        viewModel.restore(rule)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val restored = repository.observeRules().first()
+        assertEquals(1, restored.size)
+        assertEquals(rule.id, restored.single().id)
     }
 }
