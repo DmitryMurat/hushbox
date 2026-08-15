@@ -78,7 +78,9 @@ fun SettingsScreen(
     val lastRestoredSnapshotAt by backupViewModel.lastRestoredSnapshotAt.collectAsState()
     val exportState by backupViewModel.exportState.collectAsState()
     val importState by backupViewModel.importState.collectAsState()
-    val activity = LocalContext.current as? Activity
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val manufacturerAutostartTarget = remember { ManufacturerAutostart.resolve(context) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showRetentionDialog by remember { mutableStateOf(false) }
@@ -181,6 +183,20 @@ fun SettingsScreen(
                     checked = autostartEnabled,
                     onCheckedChange = { viewModel.setAutostartEnabled(it) },
                 )
+            }
+            // Не путать с тумблером выше: тот включает/выключает собственный BootCompletedReceiver
+            // приложения (запуск обработки после перезагрузки), а эта кнопка — диплинк на системный
+            // экран автозапуска/энергосбережения конкретного производителя устройства (см.
+            // ManufacturerAutostart), который часть OEM-прошивок требует настроить отдельно.
+            if (manufacturerAutostartTarget != null) {
+                OutlinedButton(
+                    onClick = { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Text(stringResource(manufacturerAutostartTarget.labelRes))
+                }
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,

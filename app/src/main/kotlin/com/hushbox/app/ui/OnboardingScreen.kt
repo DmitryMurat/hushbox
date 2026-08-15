@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,8 @@ fun OnboardingScreen(
     isPostNotificationsGranted: Boolean,
     onRequestPostNotifications: () -> Unit,
     onOpenBatteryOptimizationSettings: () -> Unit,
+    manufacturerAutostartTarget: ManufacturerAutostartTarget?,
+    onOpenManufacturerAutostart: (Intent) -> Unit,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,6 +89,8 @@ fun OnboardingScreen(
                     )
                     PAGE_BATTERY -> BatteryOptimizationPage(
                         onOpenSettings = onOpenBatteryOptimizationSettings,
+                        manufacturerAutostartTarget = manufacturerAutostartTarget,
+                        onOpenManufacturerAutostart = onOpenManufacturerAutostart,
                     )
                     PAGE_DONE -> DonePage()
                 }
@@ -231,7 +236,11 @@ private fun PostNotificationsPage(isGranted: Boolean, onRequestPermission: () ->
 }
 
 @Composable
-private fun BatteryOptimizationPage(onOpenSettings: () -> Unit) {
+private fun BatteryOptimizationPage(
+    onOpenSettings: () -> Unit,
+    manufacturerAutostartTarget: ManufacturerAutostartTarget?,
+    onOpenManufacturerAutostart: (Intent) -> Unit,
+) {
     val appName = stringResource(R.string.app_name)
     OnboardingPageScaffold(
         title = stringResource(R.string.onboarding_battery_title),
@@ -239,6 +248,15 @@ private fun BatteryOptimizationPage(onOpenSettings: () -> Unit) {
     ) {
         Button(onClick = onOpenSettings) {
             Text(stringResource(R.string.action_open_battery_settings))
+        }
+        // Кнопка есть только если для производителя этого устройства resolveActivity() подтвердил
+        // наличие экрана — на прошивках, где его нет (см. ManufacturerAutostart), кнопки не будет,
+        // и остаётся только текстовая подсказка выше (manufacturerHint) как единственный путь.
+        if (manufacturerAutostartTarget != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = { onOpenManufacturerAutostart(manufacturerAutostartTarget.intent) }) {
+                Text(stringResource(manufacturerAutostartTarget.labelRes))
+            }
         }
     }
 }

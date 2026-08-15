@@ -104,6 +104,8 @@ class MainActivity : ComponentActivity() {
                         onOpenBatteryOptimizationSettings = {
                             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         },
+                        manufacturerAutostartTarget = ManufacturerAutostart.resolve(this@MainActivity),
+                        onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
                         onFinished = {
                             // Онбординг мог быть запущен после debug-сброса (см.
                             // DebugOnboardingReset), который заодно выключает обработку

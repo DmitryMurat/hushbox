@@ -210,10 +210,13 @@
     <string name="onboarding_post_notifications_granted_body">Notifications are allowed. The app will show a summary of hidden notifications in the status bar.</string>
     <string name="onboarding_battery_title">Keep it running in the background</string>
     <string name="onboarding_battery_body">Some phone manufacturers aggressively stop background apps to save battery, which can stop "%1$s" from catching notifications. Tap the button below to open the list of apps with battery optimization. Find Hushbox in it, open it, and choose "Unrestricted" (or turn off battery optimization for it).</string>
-    <string name="onboarding_battery_hint_xiaomi">On Xiaomi/Redmi (MIUI) this screen may not be enough: also open the Security app → Permissions → Autostart, and enable it for "%1$s".</string>
-    <string name="onboarding_battery_hint_samsung">On Samsung this screen may not be enough: also open Settings → Apps → "%1$s" → Battery, and set it to Unrestricted.</string>
-    <string name="onboarding_battery_hint_huawei">On Huawei/Honor this screen may not be enough: also open Phone Manager → App launch, find "%1$s" and switch it to Manage manually, enabling Auto-launch and Run in background.</string>
+    <string name="onboarding_battery_hint_xiaomi">On Xiaomi/Redmi (MIUI) this screen may not be enough. If the button above didn\'t open it directly, go to the Security app → Permissions → Autostart, and enable it for "%1$s".</string>
+    <string name="onboarding_battery_hint_samsung">On Samsung this screen may not be enough. If the button above didn\'t open it directly, go to Settings → Apps → "%1$s" → Battery, and set it to Unrestricted.</string>
+    <string name="onboarding_battery_hint_huawei">On Huawei/Honor this screen may not be enough. If the button above didn\'t open it directly, go to Phone Manager → App launch, find "%1$s" and switch it to Manage manually, enabling Auto-launch and Run in background.</string>
     <string name="action_open_battery_settings">Open battery settings</string>
+    <string name="action_open_autostart_xiaomi">Open MIUI autostart</string>
+    <string name="action_open_autostart_samsung">Open app battery settings</string>
+    <string name="action_open_autostart_huawei">Open Phone Manager autostart</string>
     <string name="onboarding_done_title">All set</string>
     <string name="onboarding_done_body">You can revisit these settings any time from the app\'s side menu. Start using "%1$s".</string>
     <string name="action_next">Next</string>

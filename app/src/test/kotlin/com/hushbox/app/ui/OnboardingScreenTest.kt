@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -44,6 +45,8 @@ class OnboardingScreenTest {
     private fun setContent(
         isNotificationAccessGranted: Boolean = false,
         isPostNotificationsGranted: Boolean = false,
+        manufacturerAutostartTarget: ManufacturerAutostartTarget? = null,
+        onOpenManufacturerAutostart: (android.content.Intent) -> Unit = {},
         onFinished: () -> Unit = {},
     ) {
         composeRule.setContent {
@@ -54,6 +57,8 @@ class OnboardingScreenTest {
                     isPostNotificationsGranted = isPostNotificationsGranted,
                     onRequestPostNotifications = {},
                     onOpenBatteryOptimizationSettings = {},
+                    manufacturerAutostartTarget = manufacturerAutostartTarget,
+                    onOpenManufacturerAutostart = onOpenManufacturerAutostart,
                     onFinished = onFinished,
                 )
             }
@@ -107,6 +112,35 @@ class OnboardingScreenTest {
 
         composeRule.onNodeWithText(string(R.string.permission_granted_text)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_open_access_settings)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `battery page hides the manufacturer autostart button when no target is resolved`() {
+        setContent(manufacturerAutostartTarget = null)
+
+        repeat(3) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+
+        composeRule.onNodeWithText(string(R.string.action_open_battery_settings)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_open_autostart_xiaomi)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `battery page shows the manufacturer autostart button and forwards its intent when clicked`() {
+        val target = ManufacturerAutostartTarget(
+            intent = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            labelRes = R.string.action_open_autostart_xiaomi,
+        )
+        var openedIntent: Intent? = null
+        setContent(
+            manufacturerAutostartTarget = target,
+            onOpenManufacturerAutostart = { openedIntent = it },
+        )
+
+        repeat(3) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        composeRule.onNodeWithText(string(R.string.action_open_autostart_xiaomi)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_open_autostart_xiaomi)).performClick()
+
+        assert(openedIntent === target.intent) { "onOpenManufacturerAutostart was not invoked with the target intent" }
     }
 
     @Test

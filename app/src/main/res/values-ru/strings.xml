@@ -210,10 +210,13 @@
     <string name="onboarding_post_notifications_granted_body">Уведомления разрешены. Приложение будет показывать сводку по скрытым уведомлениям в статус-баре.</string>
     <string name="onboarding_battery_title">Работа в фоне</string>
     <string name="onboarding_battery_body">Некоторые производители телефонов агрессивно останавливают фоновые приложения ради экономии батареи, из-за чего «%1$s» может пропускать уведомления. Нажмите кнопку ниже — откроется список приложений с оптимизацией батареи. Найдите в нём Hushbox, откройте его и выберите «Без ограничений» (или отключите оптимизацию батареи для этого приложения).</string>
-    <string name="onboarding_battery_hint_xiaomi">На Xiaomi/Redmi (MIUI) этого экрана может быть недостаточно: дополнительно откройте приложение «Безопасность» → Разрешения → Автозапуск и включите его для «%1$s».</string>
-    <string name="onboarding_battery_hint_samsung">На Samsung этого экрана может быть недостаточно: дополнительно откройте Настройки → Приложения → «%1$s» → Батарея и выберите «Без ограничений».</string>
-    <string name="onboarding_battery_hint_huawei">На Huawei/Honor этого экрана может быть недостаточно: дополнительно откройте Диспетчер телефона → Запуск приложений, найдите «%1$s», переключите на ручное управление и включите автозапуск и работу в фоне.</string>
+    <string name="onboarding_battery_hint_xiaomi">На Xiaomi/Redmi (MIUI) этого экрана может быть недостаточно. Если кнопка выше не открыла его напрямую, зайдите в приложение «Безопасность» → Разрешения → Автозапуск и включите его для «%1$s».</string>
+    <string name="onboarding_battery_hint_samsung">На Samsung этого экрана может быть недостаточно. Если кнопка выше не открыла его напрямую, зайдите в Настройки → Приложения → «%1$s» → Батарея и выберите «Без ограничений».</string>
+    <string name="onboarding_battery_hint_huawei">На Huawei/Honor этого экрана может быть недостаточно. Если кнопка выше не открыла его напрямую, зайдите в Диспетчер телефона → Запуск приложений, найдите «%1$s», переключите на ручное управление и включите автозапуск и работу в фоне.</string>
     <string name="action_open_battery_settings">Открыть настройки батареи</string>
+    <string name="action_open_autostart_xiaomi">Открыть автозапуск MIUI</string>
+    <string name="action_open_autostart_samsung">Открыть настройки батареи приложения</string>
+    <string name="action_open_autostart_huawei">Открыть автозапуск в Диспетчере телефона</string>
     <string name="onboarding_done_title">Всё готово</string>
     <string name="onboarding_done_body">Эти настройки всегда можно изменить в боковом меню приложения. Начните пользоваться приложением «%1$s».</string>
     <string name="action_next">Далее</string>
