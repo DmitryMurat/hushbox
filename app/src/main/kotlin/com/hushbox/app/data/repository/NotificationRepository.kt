@@ -29,6 +29,9 @@ import javax.inject.Singleton
 interface NotificationRepository {
     fun observeAll(): Flow<List<NotificationEntity>>
 
+    /** Скользящее окно `[now - windowMs, now]` — см. [com.hushbox.app.data.local.NotificationDao.observeRecent]. */
+    fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
+
     /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
     fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity>
 
@@ -91,6 +94,8 @@ class NotificationRepositoryImpl @Inject constructor(
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
+
+    override fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>> = notificationDao.observeRecent(windowMs)
 
     override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity> =
         notificationDao.pagingSource(packageName, query, showRuleNotifications)

@@ -211,6 +211,32 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `observeRecent excludes rows older than the window and orders by postedAt descending`() = runTest {
+        val now = System.currentTimeMillis()
+        dao.upsert(sampleNotification(key = "key-too-old", title = "Too old", postedAt = now - 10_000_000))
+        dao.upsert(sampleNotification(key = "key-old", title = "Old", postedAt = now - 1_000))
+        dao.upsert(sampleNotification(key = "key-new", title = "New", postedAt = now))
+
+        val recent = dao.observeRecent(windowMs = 60_000).first()
+
+        assertEquals(listOf("key-new", "key-old"), recent.map { it.notificationKey })
+    }
+
+    @Test
+    fun `observeRecent re-excludes a row once it ages past the window on the next table write`() = runTest {
+        val now = System.currentTimeMillis()
+        dao.upsert(sampleNotification(key = "key-aging", title = "Aging", postedAt = now - 59_000))
+
+        assertEquals(listOf("key-aging"), dao.observeRecent(windowMs = 60_000).first().map { it.notificationKey })
+
+        // Имитирует «постарение» строки без нового now(): двигаем postedAt в прошлое напрямую и
+        // проверяем, что окно, пересчитанное SQLite заново при повторном запросе, больше не берёт эту строку.
+        dao.updatePostedAt(dao.findIdByKey("key-aging")!!, now - 61_000)
+
+        assertEquals(emptyList<String>(), dao.observeRecent(windowMs = 60_000).first().map { it.notificationKey })
+    }
+
+    @Test
     fun `findIdByKey returns null for an unknown key`() = runTest {
         assertNull(dao.findIdByKey("does-not-exist"))
     }

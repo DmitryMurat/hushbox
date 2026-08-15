@@ -91,11 +91,10 @@ class NotificationFeedViewModel @Inject constructor(
      * используется экраном отладки ([debugNotifications]) напрямую и главным экраном ([notifications])
      * как основа, поверх которой дополнительно фильтруются белый и чёрный списки. */
     private val enrichedRecentNotifications: StateFlow<LoadState<List<NotificationListItem>>> = combine(
-        repository.observeAll(),
+        repository.observeRecent(RECENT_WINDOW_MS),
         enrichmentContext,
     ) { list, ctx ->
-        val since = System.currentTimeMillis() - RECENT_WINDOW_MS
-        val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
+        val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
         val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
         filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
     }

@@ -11,6 +11,8 @@ import com.hushbox.app.notification.aggregateStatistics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 private const val STATS_WINDOW_DAYS = 30
@@ -33,17 +35,18 @@ class StatisticsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val stats: StateFlow<LoadState<Statistics>> = combine(
-        repository.observeAll(),
         enricher.enrichmentContext,
         retentionStore.retentionDays,
         classifierDataRepository.observeAffinities(),
-    ) { list, ctx, retentionDays, affinities ->
-        val windowDays = minOf(STATS_WINDOW_DAYS, retentionDays)
-        val now = System.currentTimeMillis()
-        val since = now - windowDays * DAY_MS
-        val filtered = list.filter { (!it.title.isNullOrBlank() || !it.text.isNullOrBlank()) && it.postedAt >= since }
-        val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
-        val items = filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
-        aggregateStatistics(items, windowDays, affinities = affinities, now = now)
-    }.stateInLoadable(viewModelScope)
+    ) { ctx, retentionDays, affinities -> Triple(ctx, retentionDays, affinities) }
+        .flatMapLatest { (ctx, retentionDays, affinities) ->
+            val windowDays = minOf(STATS_WINDOW_DAYS, retentionDays)
+            repository.observeRecent(windowDays * DAY_MS).map { list ->
+                val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+                val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
+                val items = filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
+                aggregateStatistics(items, windowDays, affinities = affinities, now = System.currentTimeMillis())
+            }
+        }
+        .stateInLoadable(viewModelScope)
 }

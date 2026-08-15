@@ -141,6 +141,24 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications ORDER BY postedAt DESC")
     fun observeAll(): Flow<List<NotificationEntity>>
 
+    /**
+     * Как [observeAll], но ограничена скользящим окном `[now - windowMs, now]` — история копится
+     * бесконечно, а экранам вроде «Уведомления»/«Статистика»/статус-сводке в шторке нужны только
+     * последние часы/дни. Порог "now" вычисляется прямо в SQLite (`strftime('%s','now')`, UTC —
+     * тот же эпох-миллис, что и [NotificationEntity.postedAt]), а не передаётся из Kotlin, чтобы
+     * при каждом переисполнении запроса (любая запись в таблицу инвалидирует Flow) окно пересчитывалось
+     * от актуального "сейчас", а не от момента подписки — иначе постаревшие уведомления оставались
+     * бы видны сколь угодно долго. Использует индекс на `postedAt`.
+     */
+    @Query(
+        """
+        SELECT * FROM notifications
+        WHERE postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
+        ORDER BY postedAt DESC
+        """,
+    )
+    fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
+
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
 

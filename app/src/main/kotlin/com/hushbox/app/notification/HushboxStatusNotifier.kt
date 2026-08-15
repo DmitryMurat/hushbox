@@ -31,6 +31,11 @@ import javax.inject.Singleton
 
 internal const val STATUS_NOTIFICATION_ID = 1
 
+/** Запас поверх «сегодня» с любым часовым поясом — точная граница «начала дня» всё равно
+ * отфильтровывается в [HushboxStatusNotifier.countLow] по [java.time.LocalDate]; здесь достаточно
+ * не грузить бесконечно растущую историю целиком. */
+private const val STATUS_WINDOW_MS = 2 * 24 * 60 * 60 * 1000L
+
 /** Жирная точка по центру строки — префикс к заголовку статус-уведомления, пока есть непрочитанные "Скрытые". */
 private const val UNREAD_TITLE_MARKER = "●"
 
@@ -51,20 +56,20 @@ class HushboxStatusNotifier @Inject constructor(
 ) {
     fun start() {
         applicationScope.launch {
-            combine(repository.observeAll(), processingStateStore.enabled) { notifications, enabled -> notifications to enabled }
+            combine(repository.observeRecent(STATUS_WINDOW_MS), processingStateStore.enabled) { notifications, enabled -> notifications to enabled }
                 .collect { (notifications, enabled) -> updateNotification(notifications, enabled) }
         }
     }
 
     /** Принудительный repost текущего снимка — например, если пользователь смахнул собственное уведомление вручную. */
     suspend fun refresh() {
-        updateNotification(repository.observeAll().first(), processingStateStore.enabled.value)
+        updateNotification(repository.observeRecent(STATUS_WINDOW_MS).first(), processingStateStore.enabled.value)
     }
 
     /** Есть ли хотя бы одно непрочитанное сегодняшнее уведомление с приоритетом «Скрытые» (LOW) —
      * используется при открытии приложения по тапу на статус-уведомление, чтобы решить, открывать
      * ли сразу вкладку «Скрытые» (см. MainActivity.resolveLaunchTarget). */
-    suspend fun hasUnreadHidden(): Boolean = countLow(repository.observeAll().first()).unread > 0
+    suspend fun hasUnreadHidden(): Boolean = countLow(repository.observeRecent(STATUS_WINDOW_MS).first()).unread > 0
 
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
