@@ -190,6 +190,7 @@
     <string name="action_revert_to_important">Move back to important</string>
     <string name="action_mark_low">Mark as hidden</string>
     <string name="action_mark_important">Mark as important</string>
+    <string name="action_mute_sound">Mute sound</string>
     <string name="action_delete_from_list">Delete notification</string>
     <string name="action_open_app">Open app</string>
     <string name="action_add_to_favorite">Add to favorites</string>

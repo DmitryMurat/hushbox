@@ -190,6 +190,7 @@
     <string name="action_revert_to_important">Вернуть в важные</string>
     <string name="action_mark_low">Пометить как скрытое</string>
     <string name="action_mark_important">Пометить как важное</string>
+    <string name="action_mute_sound">Отключить звук</string>
     <string name="action_delete_from_list">Удалить уведомление</string>
     <string name="action_open_app">Открыть приложение</string>
     <string name="action_add_to_favorite">Добавить в избранное</string>

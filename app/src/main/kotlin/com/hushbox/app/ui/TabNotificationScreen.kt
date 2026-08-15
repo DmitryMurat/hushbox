@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -490,6 +491,18 @@ internal fun NotificationCard(
                             onClick = {
                                 showMenu = false
                                 onRemoveFromFavoritesClick()
+                            },
+                        )
+                    }
+                    // Не показываем на "Избранном" — там подразумевается работа с уже отобранными
+                    // важными уведомлениями, глушить их звук не имеет смысла.
+                    if (!favoritesScreen) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_mute_sound)) },
+                            leadingIcon = { Icon(Icons.Filled.VolumeOff, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                ChannelSoundSettings.launch(context, notification.packageName, item.channelId)
                             },
                         )
                     }
