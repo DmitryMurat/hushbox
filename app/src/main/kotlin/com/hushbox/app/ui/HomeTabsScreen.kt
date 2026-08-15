@@ -1,11 +1,14 @@
 package com.hushbox.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.DoneAll
@@ -37,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -169,13 +173,22 @@ fun HomeTabsScreen(
                         icon = {
                             BadgedBox(badge = {
                                 if ((unreadCounts[tab.priority] ?: 0) > 0) {
-                                    Badge(
+                                    Box(
                                         modifier = Modifier
                                             .testTag(unreadBadgeTestTag(tab.priority))
-                                            .size(8.dp)
-                                            .offset(x = 5.dp, y = (-7).dp),
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                    )
+                                            .offset(x = 5.dp, y = (-7).dp)
+                                            .size(11.dp)
+                                            .background(
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                shape = CircleShape,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Badge(
+                                            modifier = Modifier.size(8.dp),
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
                             }) {
                                 Icon(tab.icon, contentDescription = stringResource(tab.labelRes))
