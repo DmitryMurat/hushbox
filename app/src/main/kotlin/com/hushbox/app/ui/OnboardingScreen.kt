@@ -165,7 +165,7 @@ private fun PageIndicator(pagerState: PagerState, modifier: Modifier = Modifier)
 @Composable
 private fun OnboardingPageScaffold(
     title: String,
-    body: String,
+    body: String? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     Column(
@@ -181,12 +181,14 @@ private fun OnboardingPageScaffold(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(24.dp))
+        if (body != null) {
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
         content()
     }
 }
@@ -242,18 +244,34 @@ private fun BatteryOptimizationPage(
     onOpenManufacturerAutostart: (Intent) -> Unit,
 ) {
     val appName = stringResource(R.string.app_name)
-    OnboardingPageScaffold(
-        title = stringResource(R.string.onboarding_battery_title),
-        body = stringResource(R.string.onboarding_battery_body, appName) + manufacturerHint(appName),
-    ) {
+    OnboardingPageScaffold(title = stringResource(R.string.onboarding_battery_title)) {
+        // Каждый абзац описывает кнопку сразу под ним, а не всё сразу одним длинным текстом
+        // сверху — иначе на устройствах с обеими кнопками (общие настройки батареи + автозапуск
+        // производителя) вторая кнопка может не помещаться на экран страницы онбординга.
+        Text(
+            text = stringResource(R.string.onboarding_battery_body, appName),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onOpenSettings) {
             Text(stringResource(R.string.action_open_battery_settings))
         }
-        // Кнопка есть только если для производителя этого устройства resolveActivity() подтвердил
-        // наличие экрана — на прошивках, где его нет (см. ManufacturerAutostart), кнопки не будет,
-        // и остаётся только текстовая подсказка выше (manufacturerHint) как единственный путь.
+
+        // Кнопка автозапуска есть только если для производителя этого устройства resolveActivity()
+        // подтвердил наличие экрана — на прошивках, где его нет (см. ManufacturerAutostart), кнопки
+        // не будет, и подсказка ниже остаётся единственным (ручным) способом.
+        val hint = manufacturerHint(appName, hasButton = manufacturerAutostartTarget != null)
+        if (hint != null) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (manufacturerAutostartTarget != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = { onOpenManufacturerAutostart(manufacturerAutostartTarget.intent) }) {
                 Text(stringResource(manufacturerAutostartTarget.labelRes))
             }
@@ -261,16 +279,22 @@ private fun BatteryOptimizationPage(
     }
 }
 
+// Когда кнопка автозапуска показана (hasButton), подсказка описывает именно то, что откроется
+// по нажатию, и что сделать на этом экране — а не дублирует независимый путь вручную, который
+// нужен только когда кнопки нет (resolveActivity() не подтвердил экран на этом устройстве/прошивке).
 @Composable
-private fun manufacturerHint(appName: String): String {
+private fun manufacturerHint(appName: String, hasButton: Boolean): String? {
     val manufacturer = Build.MANUFACTURER.lowercase()
     val resId = when {
-        "xiaomi" in manufacturer -> R.string.onboarding_battery_hint_xiaomi
-        "samsung" in manufacturer -> R.string.onboarding_battery_hint_samsung
-        "huawei" in manufacturer || "honor" in manufacturer -> R.string.onboarding_battery_hint_huawei
-        else -> null
-    } ?: return ""
-    return "\n\n" + stringResource(resId, appName)
+        "xiaomi" in manufacturer ->
+            if (hasButton) R.string.onboarding_battery_hint_xiaomi_button else R.string.onboarding_battery_hint_xiaomi_manual
+        "samsung" in manufacturer ->
+            if (hasButton) R.string.onboarding_battery_hint_samsung_button else R.string.onboarding_battery_hint_samsung_manual
+        "huawei" in manufacturer || "honor" in manufacturer ->
+            if (hasButton) R.string.onboarding_battery_hint_huawei_button else R.string.onboarding_battery_hint_huawei_manual
+        else -> return null
+    }
+    return stringResource(resId, appName)
 }
 
 @Composable
