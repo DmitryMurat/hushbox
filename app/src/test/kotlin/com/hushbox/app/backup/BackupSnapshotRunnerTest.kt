@@ -10,7 +10,11 @@ import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -106,6 +110,33 @@ class BackupSnapshotRunnerTest {
         val snapshot = BackupSnapshotSerializer.fromJson(backupSnapshotFile(context).readText())
         assertEquals(1, snapshot.whitelistRules.size)
         assertEquals("com.example.app", snapshot.whitelistRules.first().packageName)
+    }
+
+    @Test
+    fun `start re-checks the interval on every loop tick while the process stays alive`() = runTest {
+        backupSettingsStore.setIntervalHours(1)
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val loopRunner = BackupSnapshotRunner(repository, backupSettingsStore, context, scope)
+        loopRunner.nowProvider = { testScheduler.currentTime }
+
+        loopRunner.start()
+        runCurrent()
+
+        // Один запуск на onCreate() отловил бы только этот момент — интервал ещё не истёк.
+        assertFalse(backupSnapshotFile(context).exists())
+
+        // Процесс не перезапускается (типичный случай для NotificationListenerService), но цикл
+        // сам перепроверяет условие каждые checkIntervalMs — интервал истекает без нового onCreate().
+        advanceTimeBy(HOUR_MS)
+        runCurrent()
+        assertTrue(backupSnapshotFile(context).exists())
+        assertEquals(HOUR_MS, backupSettingsStore.lastSnapshotAt.value)
+
+        advanceTimeBy(HOUR_MS)
+        runCurrent()
+        assertEquals(2 * HOUR_MS, backupSettingsStore.lastSnapshotAt.value)
+
+        scope.cancel()
     }
 
     @Test
