@@ -184,17 +184,25 @@ fun SettingsScreen(
                 )
             }
             // Не путать с тумблером выше: тот включает/выключает собственный BootCompletedReceiver
-            // приложения (запуск обработки после перезагрузки), а эта кнопка — диплинк на системный
+            // приложения (запуск обработки после перезагрузки), а этот пункт — диплинк на системный
             // экран автозапуска/энергосбережения конкретного производителя устройства (см.
             // ManufacturerAutostart), который часть OEM-прошивок требует настроить отдельно.
             if (manufacturerAutostartTarget != null) {
-                OutlinedButton(
-                    onClick = { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) },
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .clickable { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) }
+                        .padding(16.dp),
                 ) {
-                    Text(stringResource(manufacturerAutostartTarget.labelRes))
+                    Text(
+                        text = stringResource(R.string.settings_battery_optimization_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_battery_optimization_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
             Row(

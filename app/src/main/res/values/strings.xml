@@ -84,6 +84,9 @@
     <string name="settings_backup_import_success">Snapshot loaded successfully</string>
     <string name="settings_backup_import_error">Failed to load snapshot</string>
 
+    <string name="settings_battery_optimization_title">Battery settings</string>
+    <string name="settings_battery_optimization_description">Open the app\'s battery settings to disable system optimization</string>
+
     <string name="settings_clear_data_title">Clear data</string>
     <string name="settings_clear_data_description">Delete all notifications and reset app weights — classification starts over</string>
 

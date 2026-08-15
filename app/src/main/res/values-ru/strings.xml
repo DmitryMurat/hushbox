@@ -84,6 +84,9 @@
     <string name="settings_backup_import_success">Снапшот успешно загружен</string>
     <string name="settings_backup_import_error">Не удалось загрузить снапшот</string>
 
+    <string name="settings_battery_optimization_title">Настройки батареи</string>
+    <string name="settings_battery_optimization_description">Открыть настройки батареи приложения, чтобы отключить регулярную оптимизацию системой</string>
+
     <string name="settings_clear_data_title">Очистка данных</string>
     <string name="settings_clear_data_description">Удалить все уведомления и обнулить веса приложений, классификация начнётся заново</string>
 
