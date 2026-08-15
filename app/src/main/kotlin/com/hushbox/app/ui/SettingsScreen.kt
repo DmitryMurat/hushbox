@@ -75,7 +75,6 @@ fun SettingsScreen(
     val retentionDays by viewModel.retentionDays.collectAsState()
     val backupIntervalHours by backupViewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by backupViewModel.lastSnapshotAt.collectAsState()
-    val lastRestoredSnapshotAt by backupViewModel.lastRestoredSnapshotAt.collectAsState()
     val exportState by backupViewModel.exportState.collectAsState()
     val importState by backupViewModel.importState.collectAsState()
     val context = LocalContext.current
@@ -322,16 +321,6 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.settings_backup_import_action))
                 }
-            }
-            if (lastRestoredSnapshotAt != 0L) {
-                Text(
-                    text = stringResource(
-                        R.string.settings_backup_restored_at,
-                        DateFormat.format("dd.MM.yyyy HH:mm", lastRestoredSnapshotAt),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
             }
             Column(
                 modifier = Modifier

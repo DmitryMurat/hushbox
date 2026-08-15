@@ -69,7 +69,6 @@
     <string name="settings_backup_subtitle_frequency">Backup %1$s</string>
     <string name="settings_backup_subtitle_never">Last snapshot: never</string>
     <string name="settings_backup_subtitle_at">Last snapshot: %1$s</string>
-    <string name="settings_backup_restored_at">Restored a backup from %1$s</string>
     <string name="settings_backup_interval_title">Backup</string>
     <string name="settings_backup_interval_manual">Manual</string>
     <string name="settings_backup_interval_3h">Every 3 hours</string>

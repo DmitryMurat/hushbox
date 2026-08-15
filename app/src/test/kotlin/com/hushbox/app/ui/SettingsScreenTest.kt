@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
 import android.net.Uri
-import android.text.format.DateFormat
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -196,25 +195,6 @@ class SettingsScreenTest {
             ),
         ).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `restored snapshot notice is hidden until an auto-restore has happened`() {
-        setContent()
-
-        val prefix = composeRule.activity.getString(R.string.settings_backup_restored_at).substringBefore("%1\$s")
-        composeRule.onAllNodesWithText(prefix, substring = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun `restored snapshot notice shows once lastRestoredSnapshotAt is set`() {
-        setContent()
-
-        backupSettingsStore.setLastRestoredSnapshotAt(1000L)
-
-        composeRule.onNodeWithText(
-            string(R.string.settings_backup_restored_at, DateFormat.format("dd.MM.yyyy HH:mm", 1000L)),
-        ).assertIsDisplayed()
     }
 
     @Test
