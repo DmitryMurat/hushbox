@@ -3,7 +3,8 @@ package com.hushbox.app.data.repository
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.notification.Priority
@@ -34,7 +35,7 @@ class AppWhitelistRuleRepositoryImplTest {
             .setTransactionExecutor(Runnable::run)
             .build()
         repository = AppWhitelistRuleRepositoryImpl(
-            database.appWhitelistRuleDao(),
+            database.appRuleDao(),
             database.notificationDao(),
             database.notificationFeatureDao(),
         )
@@ -52,7 +53,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `findEnabledRulePriority returns the priority for an exact enabled channel rule`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
 
         assertEquals(Priority.LOW, repository.findEnabledRulePriority("com.example.app", "messages"))
         assertNull(repository.findEnabledRulePriority("com.example.app", "promo"))
@@ -60,7 +61,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `findEnabledRulePriority falls back to a null channelId as ALL_CHANNELS_ID`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000))
 
         assertEquals(Priority.IMPORTANT, repository.findEnabledRulePriority("com.example.app", null))
     }
@@ -68,7 +69,7 @@ class AppWhitelistRuleRepositoryImplTest {
     @Test
     fun `a rule with a textPattern only applies when the title or text contains it, case-insensitively`() = runTest {
         repository.upsertRule(
-            AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 1_000, textPattern = "КОД"),
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 1_000, textPattern = "КОД"),
         )
 
         assertNull(repository.findEnabledRulePriority("com.example.app", "messages", title = "Заказ", text = "Собираем"))
@@ -84,7 +85,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `a rule without a textPattern applies regardless of title and text`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 1_000))
 
         assertEquals(
             Priority.IMPORTANT,
@@ -94,9 +95,9 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `a rule with a textPattern takes priority over a catch-all rule on the same app plus channel`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", priority = Priority.LOW, enabled = true, createdAt = 1_000))
         repository.upsertRule(
-            AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 2_000, textPattern = "код"),
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", priority = Priority.IMPORTANT, enabled = true, createdAt = 2_000, textPattern = "код"),
         )
 
         assertEquals(
@@ -108,7 +109,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `deleteRule removes only the matching id`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
         val id = repository.observeRules().first().single().id
 
         repository.deleteRule(id)
@@ -118,7 +119,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `setRuleEnabled flips enabled without deleting the rule`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
         val id = repository.observeRules().first().single().id
 
         repository.setRuleEnabled(id, false)
@@ -134,7 +135,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `ruleExists is true only for the exact packageName plus channelId pair`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
         assertTrue(repository.ruleExists("com.example.app", "messages", textPattern = null))
         assertTrue(!repository.ruleExists("com.example.app", "promo", textPattern = null))
@@ -142,7 +143,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `ruleExists is false for the same app plus channel when the textPattern differs`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
 
         assertTrue(!repository.ruleExists("com.example.app", "messages", textPattern = "код"))
     }
@@ -150,7 +151,7 @@ class AppWhitelistRuleRepositoryImplTest {
     @Test
     fun `ruleExists is true for the same app plus channel when the textPattern matches case-insensitively and trimmed`() = runTest {
         repository.upsertRule(
-            AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000, textPattern = "Код"),
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000, textPattern = "Код"),
         )
 
         assertTrue(repository.ruleExists("com.example.app", "messages", textPattern = "  код  "))
@@ -158,7 +159,7 @@ class AppWhitelistRuleRepositoryImplTest {
 
     @Test
     fun `ruleExists excludes the given id, allowing a rule to be saved unchanged while editing`() = runTest {
-        repository.upsertRule(AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
+        repository.upsertRule(AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000))
         val id = repository.observeRules().first().single().id
 
         assertTrue(!repository.ruleExists("com.example.app", "messages", textPattern = null, excludeId = id))

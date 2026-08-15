@@ -54,21 +54,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppBlacklistRuleEntity
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import kotlinx.coroutines.flow.StateFlow
 
 /** Приложение+канал(+текстовое условие), с которых нужно предзаполнить форму — используется при
  * редактировании существующего правила (см. [RuleFormSheet]). */
 data class RulePrefill(val packageName: String, val channelId: String, val textPattern: String? = null)
 
 /** Минимум, нужный для отрисовки строки правила в списке — не зависит от того, из белого или
- * чёрного списка пришла запись (см. [AppWhitelistRuleEntity]/[AppBlacklistRuleEntity]). */
+ * чёрного списка пришла запись (см. [AppRuleEntity]/[com.hushbox.app.data.local.RuleKind]). */
 private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean, val textPattern: String? = null)
 
 /**
  * Экран «Правила» (Screen.RULES в [MainScreen]): две вкладки-зеркала друг друга — «Белый
- * список» (allowlist-правила «показывать всегда», см. [AppWhitelistRuleEntity]) и «Чёрный список»
- * (правила «скрывать всегда», см. [AppBlacklistRuleEntity]). Применение — в
+ * список» (allowlist-правила «показывать всегда») и «Чёрный список» (правила «скрывать всегда») —
+ * см. [AppRuleEntity]/[com.hushbox.app.data.local.RuleKind]. Применение — в
  * [com.hushbox.app.notification.NotificationClassifier] и [com.hushbox.app.notification.NotificationIngestionUseCase].
  */
 @Composable
@@ -101,47 +101,19 @@ private fun AllowlistTab(
     snackbarHostState: SnackbarHostState,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
-    val rulesState by viewModel.rules.collectAsState()
-    val availableApps by viewModel.availableApps.collectAsState()
-    val sortedRules = sortedByAppAndChannel(rulesState.valueOrNull().orEmpty()) { it.packageName to it.channelId }
-
-    var formTarget by remember { mutableStateOf<AppWhitelistRuleEntity?>(null) }
-    var showForm by remember { mutableStateOf(false) }
-    var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val undoLabel = stringResource(R.string.action_undo)
-    val ruleDeletedMessage = stringResource(R.string.msg_rule_deleted)
-
-    RuleListScaffold(
+    RuleTab(
         modifier = modifier,
-        phase = rulePhase(rulesState, sortedRules),
-        items = sortedRules,
-        keyOf = { it.id },
-        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
-        onAdd = { formTarget = null; formInitial = null; showForm = true },
-        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
-        onDeleteRequest = { rule ->
-            viewModel.delete(rule)
-            scope.showUndoSnackbar(snackbarHostState, context, ruleDeletedMessage, undoLabel) { viewModel.restore(rule) }
-        },
+        snackbarHostState = snackbarHostState,
+        rules = viewModel.rules,
+        availableApps = viewModel.availableApps,
+        channelsFor = { packageName -> viewModel.channelsFor(packageName) },
+        isDuplicate = { target, packageName, channelId, textPattern -> viewModel.isDuplicate(target, packageName, channelId, textPattern) },
+        isCriticalPackage = null,
+        onDelete = { rule -> viewModel.delete(rule) },
+        onRestore = { rule -> viewModel.restore(rule) },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
+        onSave = { target, packageName, channelId, textPattern -> viewModel.save(target, packageName, channelId, textPattern) },
     )
-
-    if (showForm) {
-        RuleFormSheet(
-            isEditing = formTarget != null,
-            availableApps = availableApps,
-            initial = formInitial,
-            channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-            isDuplicate = { packageName, channelId, textPattern -> viewModel.isDuplicate(formTarget, packageName, channelId, textPattern) },
-            onDismiss = { showForm = false },
-            onSave = { packageName, channelId, textPattern ->
-                viewModel.save(formTarget, packageName, channelId, textPattern)
-                showForm = false
-            },
-        )
-    }
 }
 
 @Composable
@@ -150,11 +122,44 @@ private fun BlocklistTab(
     snackbarHostState: SnackbarHostState,
     viewModel: BlacklistRulesViewModel = hiltViewModel(),
 ) {
-    val rulesState by viewModel.rules.collectAsState()
-    val availableApps by viewModel.availableApps.collectAsState()
+    RuleTab(
+        modifier = modifier,
+        snackbarHostState = snackbarHostState,
+        rules = viewModel.rules,
+        availableApps = viewModel.availableApps,
+        channelsFor = { packageName -> viewModel.channelsFor(packageName) },
+        isDuplicate = { target, packageName, channelId, textPattern -> viewModel.isDuplicate(target, packageName, channelId, textPattern) },
+        isCriticalPackage = { packageName -> viewModel.isCriticalPackage(packageName) },
+        onDelete = { rule -> viewModel.delete(rule) },
+        onRestore = { rule -> viewModel.restore(rule) },
+        onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
+        onSave = { target, packageName, channelId, textPattern -> viewModel.save(target, packageName, channelId, textPattern) },
+    )
+}
+
+/** Общее тело вкладки «Белый список»/«Чёрный список» — обе теперь работают с одним и тем же
+ * [AppRuleEntity] (различие kind скрыто во ViewModel), поэтому список/форма/удаление-с-отменой не
+ * дублируются. [isCriticalPackage] передаётся в [RuleFormSheet] только на вкладке «Чёрный список»
+ * (`null` на «Белом» — там правило не может ничего скрыть, поэтому предупреждать не о чем). */
+@Composable
+private fun RuleTab(
+    rules: StateFlow<LoadState<List<AppRuleEntity>>>,
+    availableApps: StateFlow<List<String>>,
+    channelsFor: suspend (String) -> List<String>,
+    isDuplicate: suspend (AppRuleEntity?, String, String, String?) -> Boolean,
+    isCriticalPackage: (suspend (String) -> Boolean)?,
+    onDelete: (AppRuleEntity) -> Unit,
+    onRestore: (AppRuleEntity) -> Unit,
+    onToggleEnabled: (AppRuleEntity) -> Unit,
+    onSave: (AppRuleEntity?, String, String, String?) -> Unit,
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState,
+) {
+    val rulesState by rules.collectAsState()
+    val availableAppsState by availableApps.collectAsState()
     val sortedRules = sortedByAppAndChannel(rulesState.valueOrNull().orEmpty()) { it.packageName to it.channelId }
 
-    var formTarget by remember { mutableStateOf<AppBlacklistRuleEntity?>(null) }
+    var formTarget by remember { mutableStateOf<AppRuleEntity?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
     val scope = rememberCoroutineScope()
@@ -171,23 +176,23 @@ private fun BlocklistTab(
         onAdd = { formTarget = null; formInitial = null; showForm = true },
         onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
         onDeleteRequest = { rule ->
-            viewModel.delete(rule)
-            scope.showUndoSnackbar(snackbarHostState, context, ruleDeletedMessage, undoLabel) { viewModel.restore(rule) }
+            onDelete(rule)
+            scope.showUndoSnackbar(snackbarHostState, context, ruleDeletedMessage, undoLabel) { onRestore(rule) }
         },
-        onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
+        onToggleEnabled = onToggleEnabled,
     )
 
     if (showForm) {
         RuleFormSheet(
             isEditing = formTarget != null,
-            availableApps = availableApps,
+            availableApps = availableAppsState,
             initial = formInitial,
-            channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-            isDuplicate = { packageName, channelId, textPattern -> viewModel.isDuplicate(formTarget, packageName, channelId, textPattern) },
-            isCriticalPackage = { packageName -> viewModel.isCriticalPackage(packageName) },
+            channelsFor = channelsFor,
+            isDuplicate = { packageName, channelId, textPattern -> isDuplicate(formTarget, packageName, channelId, textPattern) },
+            isCriticalPackage = isCriticalPackage ?: { false },
             onDismiss = { showForm = false },
             onSave = { packageName, channelId, textPattern ->
-                viewModel.save(formTarget, packageName, channelId, textPattern)
+                onSave(formTarget, packageName, channelId, textPattern)
                 showForm = false
             },
         )

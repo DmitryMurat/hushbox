@@ -21,7 +21,7 @@ data class BackupSnapshot(
     }
 }
 
-/** Зеркало [com.hushbox.app.data.local.AppWhitelistRuleEntity] (таблица `app_whitelist_rules`). */
+/** Зеркало [com.hushbox.app.data.local.AppRuleEntity] с `kind == RuleKind.WHITELIST` (таблица `app_rules`). */
 data class WhitelistRuleSnapshot(
     val packageName: String,
     val channelId: String,
@@ -31,7 +31,7 @@ data class WhitelistRuleSnapshot(
     val textPattern: String?,
 )
 
-/** Зеркало [com.hushbox.app.data.local.AppBlacklistRuleEntity]. */
+/** Зеркало [com.hushbox.app.data.local.AppRuleEntity] с `kind == RuleKind.BLACKLIST`. */
 data class BlacklistRuleSnapshot(
     val packageName: String,
     val channelId: String,

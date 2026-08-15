@@ -637,6 +637,78 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 30 to 31 merges app_whitelist_rules and app_blacklist_rules into app_rules with a kind discriminator`() {
+        val dbV30 = helper.createDatabase(TEST_DB, 30)
+        dbV30.execSQL(
+            """
+            INSERT INTO app_whitelist_rules (packageName, channelId, priority, enabled, createdAt, textPattern) VALUES
+                ('com.example.app', 'messages', 'IMPORTANT', 1, 1000, NULL),
+                ('com.example.app', 'promo', 'LOW', 0, 2000, NULL)
+            """.trimIndent(),
+        )
+        dbV30.execSQL(
+            """
+            INSERT INTO app_blacklist_rules (packageName, channelId, enabled, createdAt, textPattern)
+            VALUES ('com.example.spam', '', 1, 3000, 'промо')
+            """.trimIndent(),
+        )
+        dbV30.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 31, true, *Migrations.ALL)
+
+        val whitelistCursor = db.query(
+            "SELECT priority, enabled, createdAt FROM app_rules WHERE kind = 'WHITELIST' ORDER BY createdAt",
+        )
+        try {
+            org.junit.Assert.assertEquals(2, whitelistCursor.count)
+            whitelistCursor.moveToFirst()
+            org.junit.Assert.assertEquals("IMPORTANT", whitelistCursor.getString(0))
+            org.junit.Assert.assertEquals(1, whitelistCursor.getInt(1))
+            whitelistCursor.moveToNext()
+            org.junit.Assert.assertEquals("LOW", whitelistCursor.getString(0))
+            org.junit.Assert.assertEquals(0, whitelistCursor.getInt(1))
+        } finally {
+            whitelistCursor.close()
+        }
+
+        // BLACKLIST-строка получает 'IMPORTANT' как незначащий заполнитель — у старой
+        // app_blacklist_rules такого столбца не было вовсе, а поле для BLACKLIST не используется.
+        val blacklistCursor = db.query(
+            "SELECT priority, enabled, textPattern FROM app_rules WHERE kind = 'BLACKLIST' AND packageName = 'com.example.spam'",
+        )
+        blacklistCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals("IMPORTANT", blacklistCursor.getString(0))
+            org.junit.Assert.assertEquals(1, blacklistCursor.getInt(1))
+            org.junit.Assert.assertEquals("промо", blacklistCursor.getString(2))
+        } finally {
+            blacklistCursor.close()
+        }
+
+        val countCursor = db.query("SELECT COUNT(*) FROM app_rules")
+        countCursor.moveToFirst()
+        try {
+            org.junit.Assert.assertEquals(3, countCursor.getInt(0))
+        } finally {
+            countCursor.close()
+        }
+
+        // Старые раздельные таблицы удалены — обращение к ним должно упасть.
+        try {
+            db.query("SELECT 1 FROM app_whitelist_rules").close()
+            org.junit.Assert.fail("app_whitelist_rules should have been dropped")
+        } catch (expected: android.database.sqlite.SQLiteException) {
+            // ожидаемо: таблицы больше нет
+        }
+        try {
+            db.query("SELECT 1 FROM app_blacklist_rules").close()
+            org.junit.Assert.fail("app_blacklist_rules should have been dropped")
+        } catch (expected: android.database.sqlite.SQLiteException) {
+            // ожидаемо: таблицы больше нет
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

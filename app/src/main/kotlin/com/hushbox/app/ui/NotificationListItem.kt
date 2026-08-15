@@ -20,7 +20,7 @@ data class NotificationListItem(
     val removalReasonLabel: String?,
     /** Канал уведомлений приложения (Notification Channel) — только для экрана отладки. */
     val channelId: String?,
-    /** Совпадает ли с включённым allowlist-правилом (см. [com.hushbox.app.data.local.AppWhitelistRuleEntity]) —
+    /** Совпадает ли с включённым allowlist-правилом (см. [com.hushbox.app.data.local.AppRuleEntity]) —
      * скрывает «Пометить как скрытое» в меню карточки: правило уже покрывает это оповещение. */
     val matchesRule: Boolean = false,
     /** Скор по текущим (уже обучившимся с момента появления) весам классификатора — только для

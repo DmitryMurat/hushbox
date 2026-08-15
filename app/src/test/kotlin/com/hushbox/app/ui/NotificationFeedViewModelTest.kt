@@ -109,7 +109,7 @@ class NotificationFeedViewModelTest {
             database.classifierWeightsPairDao(),
         )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
-        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
@@ -292,18 +292,18 @@ class NotificationFeedViewModelTest {
     @Test
     fun `markAllRead on LOW tab moves affinity but not classifier weights`() = runTest(mainDispatcher) {
         appWhitelistRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppWhitelistRuleEntity(
+            com.hushbox.app.data.local.AppRuleEntity(kind = com.hushbox.app.data.local.RuleKind.WHITELIST, 
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
             ),
         )
         appWhitelistRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppWhitelistRuleEntity(
+            com.hushbox.app.data.local.AppRuleEntity(kind = com.hushbox.app.data.local.RuleKind.WHITELIST, 
                 packageName = "com.example.app2",
-                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
@@ -408,9 +408,9 @@ class NotificationFeedViewModelTest {
     @Test
     fun `an enabled all-channels rule forces IMPORTANT and sets matchesRule on the list item while processRuleNotifications is on by default`() = runTest(mainDispatcher) {
         appWhitelistRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppWhitelistRuleEntity(
+            com.hushbox.app.data.local.AppRuleEntity(kind = com.hushbox.app.data.local.RuleKind.WHITELIST, 
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
                 enabled = true,
                 createdAt = 0,
             ),
@@ -439,9 +439,9 @@ class NotificationFeedViewModelTest {
     fun `an enabled rule is gated while processRuleNotifications is off`() = runTest(mainDispatcher) {
         processingStateStore.setProcessRuleNotifications(false)
         appWhitelistRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppWhitelistRuleEntity(
+            com.hushbox.app.data.local.AppRuleEntity(kind = com.hushbox.app.data.local.RuleKind.WHITELIST, 
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
                 enabled = true,
                 createdAt = 0,
             ),
@@ -471,9 +471,9 @@ class NotificationFeedViewModelTest {
         // IMPORTANT, поэтому не должен зависеть от тумблера "Обработка правил" (см. gateRulePriority).
         processingStateStore.setProcessRuleNotifications(false)
         appWhitelistRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppWhitelistRuleEntity(
+            com.hushbox.app.data.local.AppRuleEntity(kind = com.hushbox.app.data.local.RuleKind.WHITELIST, 
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,
@@ -566,9 +566,9 @@ class NotificationFeedViewModelTest {
         // после неё не сработал бы — это отдельный, уже покрытый случай (см. часть 1 плана). Здесь
         // же нужен именно LOW-элемент, который ещё не прочитан.
         appWhitelistRuleRepository.upsertRule(
-            com.hushbox.app.data.local.AppWhitelistRuleEntity(
+            com.hushbox.app.data.local.AppRuleEntity(kind = com.hushbox.app.data.local.RuleKind.WHITELIST, 
                 packageName = "com.example.app",
-                channelId = com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 0,

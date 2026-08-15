@@ -79,7 +79,7 @@ class StatisticsViewModelTest {
             database.classifierWeightsPairDao(),
         )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
-        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()

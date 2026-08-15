@@ -1,0 +1,28 @@
+package com.hushbox.app.data.repository
+
+import com.hushbox.app.data.local.AppRuleEntity
+import kotlinx.coroutines.flow.Flow
+
+/** Общая часть [AppWhitelistRuleRepository]/[AppBlacklistRuleRepository] — оба списка правил
+ *  различаются только тем, что делает совпавшее включённое правило (поднимает приоритет либо
+ *  скрывает уведомление), а CRUD/поиск дубликатов/источники для формы правила одинаковы. */
+interface AppRuleRepository {
+    fun observeRules(): Flow<List<AppRuleEntity>>
+    suspend fun upsertRule(entity: AppRuleEntity)
+    suspend fun deleteRule(id: Long)
+    suspend fun setRuleEnabled(id: Long, enabled: Boolean)
+
+    /**
+     * Есть ли уже правило с такой же (packageName, channelId, textPattern) — сравнение textPattern
+     * без учёта регистра/пробелов, как и матчинг ([matchesTextPattern]); `null`/пустой textPattern
+     * считается одним и тем же "пустым" условием. [excludeId] — id редактируемого правила, чтобы не
+     * считать его дубликатом самого себя.
+     */
+    suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long = 0): Boolean
+
+    /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
+    fun observeDistinctPackagesForRules(): Flow<List<String>>
+
+    /** Уникальные каналы данного пакета, уже встречавшиеся в истории оповещений — источник для выбора канала в форме правила. */
+    suspend fun getChannelsSeenFor(packageName: String): List<String>
+}

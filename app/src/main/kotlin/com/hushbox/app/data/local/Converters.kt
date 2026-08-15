@@ -22,4 +22,10 @@ class Converters {
 
     @TypeConverter
     fun toCriticalAppType(value: String): CriticalAppType = CriticalAppType.valueOf(value)
+
+    @TypeConverter
+    fun fromRuleKind(value: RuleKind): String = value.name
+
+    @TypeConverter
+    fun toRuleKind(value: String): RuleKind = RuleKind.valueOf(value)
 }

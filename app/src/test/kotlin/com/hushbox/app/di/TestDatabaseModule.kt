@@ -3,9 +3,8 @@ package com.hushbox.app.di
 import android.content.Context
 import androidx.room.Room
 import com.hushbox.app.data.local.AppAffinityDao
-import com.hushbox.app.data.local.AppBlacklistRuleDao
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppWhitelistRuleDao
+import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.CriticalPackageDao
@@ -55,8 +54,5 @@ object TestDatabaseModule {
     fun provideCriticalPackageDao(db: AppDatabase): CriticalPackageDao = db.criticalPackageDao()
 
     @Provides
-    fun provideAppWhitelistRuleDao(db: AppDatabase): AppWhitelistRuleDao = db.appWhitelistRuleDao()
-
-    @Provides
-    fun provideAppBlacklistRuleDao(db: AppDatabase): AppBlacklistRuleDao = db.appBlacklistRuleDao()
+    fun provideAppRuleDao(db: AppDatabase): AppRuleDao = db.appRuleDao()
 }

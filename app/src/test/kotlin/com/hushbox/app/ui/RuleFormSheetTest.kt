@@ -13,7 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
@@ -36,7 +37,7 @@ import org.robolectric.annotation.Config
 /**
  * [RuleFormSheet] — форма создания/редактирования allowlist-правила: выбор приложения/канала,
  * блокировка сохранения при незаполненной форме или дубликате. Приоритет в форме больше не
- * выбирается (см. [AppWhitelistRuleEntity] — правило всегда поднимает уведомление до IMPORTANT), поэтому
+ * выбирается (см. [AppRuleEntity] с `kind == RuleKind.WHITELIST` — правило всегда поднимает уведомление до IMPORTANT), поэтому
  * приоритетный селектор здесь не проверяется. Использует настоящий Hilt-граф (in-memory БД).
  */
 @HiltAndroidTest
@@ -68,7 +69,7 @@ class RuleFormSheetTest {
     }
 
     private fun setContent(
-        original: AppWhitelistRuleEntity? = null,
+        original: AppRuleEntity? = null,
         initial: RulePrefill? = null,
         isCriticalPackage: suspend (String) -> Boolean = { false },
         onSave: (String, String, String?) -> Unit = { _, _, _ -> },
@@ -127,7 +128,7 @@ class RuleFormSheetTest {
 
     @Test
     fun `editing an existing rule shows the edit title`() {
-        val rule = AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
+        val rule = AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
 
         setContent(original = rule, initial = RulePrefill("com.example.app", "messages"))
 
@@ -136,7 +137,7 @@ class RuleFormSheetTest {
 
     @Test
     fun `prefilled app and channel show an enabled save button`() {
-        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID))
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
 
         composeRule.onNodeWithText(string(R.string.action_save)).assertExists()
     }
@@ -155,7 +156,7 @@ class RuleFormSheetTest {
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
-        assert(saved == ("com.example.app" to AppWhitelistRuleEntity.ALL_CHANNELS_ID))
+        assert(saved == ("com.example.app" to AppRuleEntity.ALL_CHANNELS_ID))
     }
 
     @Test
@@ -236,11 +237,11 @@ class RuleFormSheetTest {
     fun `duplicate pair shows the duplicate error and keeps save disabled`() {
         runBlocking {
             appWhitelistRuleRepository.upsertRule(
-                AppWhitelistRuleEntity(packageName = "com.example.app", channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+                AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
             )
         }
 
-        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID))
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(string(R.string.rule_duplicate_error)).fetchSemanticsNodes().isNotEmpty()
@@ -252,11 +253,11 @@ class RuleFormSheetTest {
     fun `same pair but a different text pattern is not treated as a duplicate`() {
         runBlocking {
             appWhitelistRuleRepository.upsertRule(
-                AppWhitelistRuleEntity(packageName = "com.example.app", channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+                AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
             )
         }
 
-        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID))
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")

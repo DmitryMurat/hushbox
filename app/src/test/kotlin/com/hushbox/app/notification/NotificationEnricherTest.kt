@@ -60,7 +60,7 @@ class NotificationEnricherTest {
             ),
             criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(
-                appWhitelistRuleDao = database.appWhitelistRuleDao(),
+                appRuleDao = database.appRuleDao(),
                 notificationDao = database.notificationDao(),
                 notificationFeatureDao = database.notificationFeatureDao(),
             ),

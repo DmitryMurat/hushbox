@@ -2,9 +2,9 @@ package com.hushbox.app.data.repository
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.hushbox.app.data.local.AppBlacklistRuleEntity
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.notification.ProcessingStateStore
@@ -43,8 +43,7 @@ class BackupRepositoryTest {
         retentionStore = RetentionStore(context)
         processingStateStore = ProcessingStateStore(context)
         repository = BackupRepositoryImpl(
-            database.appWhitelistRuleDao(),
-            database.appBlacklistRuleDao(),
+            database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             retentionStore,
@@ -64,15 +63,15 @@ class BackupRepositoryTest {
 
     @Test
     fun `hasAnyUserData is true when a whitelist rule exists`() = runTest {
-        database.appWhitelistRuleDao().upsert(sampleWhitelistRule())
+        database.appRuleDao().upsert(sampleWhitelistRule())
 
         assertTrue(repository.hasAnyUserData())
     }
 
     @Test
     fun `buildSnapshot then applySnapshot on a fresh database round trips rules, weights and settings`() = runTest {
-        database.appWhitelistRuleDao().upsert(sampleWhitelistRule())
-        database.appBlacklistRuleDao().upsert(sampleBlacklistRule())
+        database.appRuleDao().upsert(sampleWhitelistRule())
+        database.appRuleDao().upsert(sampleBlacklistRule())
         database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT.copy(wAffinity = 0.42, updatedAt = 123L))
         database.classifierWeightsPairDao().upsert(sampleWeightsPair())
         retentionStore.setRetentionDays(7)
@@ -82,8 +81,8 @@ class BackupRepositoryTest {
         val snapshot = repository.buildSnapshot(now = 999L)
 
         // "Восстановление" на другую пустую БД тех же стораджей — типичный сценарий переустановки.
-        database.appWhitelistRuleDao().deleteAll()
-        database.appBlacklistRuleDao().deleteAll()
+        database.appRuleDao().deleteAll(RuleKind.WHITELIST)
+        database.appRuleDao().deleteAll(RuleKind.BLACKLIST)
         database.classifierWeightsPairDao().deleteAll()
         retentionStore.setRetentionDays(30)
         processingStateStore.setProcessRuleNotifications(true)
@@ -91,9 +90,9 @@ class BackupRepositoryTest {
 
         repository.applySnapshot(snapshot)
 
-        // id — суррогатный autoIncrement, снапшот его не переносит (см. AppWhitelistRuleDao.replaceAll), сравниваем без него.
-        assertEquals(sampleWhitelistRule(), database.appWhitelistRuleDao().observeAll().first().single().copy(id = 0))
-        assertEquals(sampleBlacklistRule(), database.appBlacklistRuleDao().observeAll().first().single().copy(id = 0))
+        // id — суррогатный autoIncrement, снапшот его не переносит (см. AppRuleDao.replaceAll), сравниваем без него.
+        assertEquals(sampleWhitelistRule(), database.appRuleDao().observeAll(RuleKind.WHITELIST).first().single().copy(id = 0))
+        assertEquals(sampleBlacklistRule(), database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().copy(id = 0))
         assertEquals(0.42, database.classifierWeightsDao().get()?.wAffinity)
         assertEquals(listOf(sampleWeightsPair()), database.classifierWeightsPairDao().observeAll().first())
         assertEquals(7, retentionStore.retentionDays.value)
@@ -103,16 +102,17 @@ class BackupRepositoryTest {
 
     @Test
     fun `applySnapshot is idempotent — applying the same snapshot twice does not duplicate rules`() = runTest {
-        database.appWhitelistRuleDao().upsert(sampleWhitelistRule())
+        database.appRuleDao().upsert(sampleWhitelistRule())
         val snapshot = repository.buildSnapshot(now = 999L)
 
         repository.applySnapshot(snapshot)
         repository.applySnapshot(snapshot)
 
-        assertEquals(1, database.appWhitelistRuleDao().observeAll().first().size)
+        assertEquals(1, database.appRuleDao().observeAll(RuleKind.WHITELIST).first().size)
     }
 
-    private fun sampleWhitelistRule() = AppWhitelistRuleEntity(
+    private fun sampleWhitelistRule() = AppRuleEntity(
+        kind = RuleKind.WHITELIST,
         packageName = "com.example.app",
         channelId = "messages",
         enabled = true,
@@ -120,7 +120,8 @@ class BackupRepositoryTest {
         textPattern = null,
     )
 
-    private fun sampleBlacklistRule() = AppBlacklistRuleEntity(
+    private fun sampleBlacklistRule() = AppRuleEntity(
+        kind = RuleKind.BLACKLIST,
         packageName = "com.example.spam",
         channelId = "",
         enabled = true,

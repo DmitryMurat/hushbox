@@ -39,8 +39,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 
-/** «Все каналы» этого пакета — тот же сентинел, что [com.hushbox.app.data.local.AppWhitelistRuleEntity.ALL_CHANNELS_ID]
- * и [com.hushbox.app.data.local.AppBlacklistRuleEntity.ALL_CHANNELS_ID] (форма от конкретной сущности не зависит). */
+/** «Все каналы» этого пакета — тот же сентинел, что [com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID]
+ * (форма от конкретного kind правила не зависит). */
 private const val ALL_CHANNELS_ID = ""
 
 /** Тег для поиска поля текстового условия в UI-тестах (плейсхолдера в поле больше нет). */
@@ -56,8 +56,8 @@ const val TextPatternFieldTestTag = "rule_form_text_pattern_field"
  * именно список правил редактируется.
  *
  * `textPattern` в [onSave] — необязательное доп. условие: правило применяется, только если
- * заголовок или текст уведомления содержат эту подстроку (см. `AppWhitelistRuleEntity.textPattern`,
- * `AppBlacklistRuleEntity.textPattern`). `isCriticalPackage` (по умолчанию всегда `false`)
+ * заголовок или текст уведомления содержат эту подстроку (см.
+ * [com.hushbox.app.data.local.AppRuleEntity.textPattern]). `isCriticalPackage` (по умолчанию всегда `false`)
  * используется только вкладкой «Чёрный список» — показывает предупреждение, что правило сможет
  * скрыть уведомления критичного источника (звонки/коды/банк), даже без текстового условия.
  */

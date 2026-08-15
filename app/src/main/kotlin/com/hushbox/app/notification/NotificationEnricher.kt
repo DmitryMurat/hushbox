@@ -2,7 +2,7 @@ package com.hushbox.app.notification
 
 import android.content.Context
 import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.CriticalPackageEntity
@@ -37,7 +37,7 @@ data class EnrichmentContext(
      * проверить раньше даже `correctedPriority`. */
     val emergencyPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
-    /** Приоритет из включённого правила «Все каналы» (см. [AppWhitelistRuleEntity.ALL_CHANNELS_ID]) — уже
+    /** Приоритет из включённого правила «Все каналы» (см. [AppRuleEntity.ALL_CHANNELS_ID]) — уже
      * гейтится тумблером `processRuleNotifications` для IMPORTANT (см. [gateRulePriority]). */
     val allChannelsRulePriority: Map<String, Priority>,
     /** Приоритет из включённого правила на конкретный канал — специфичнее, чем «Все каналы». */
@@ -81,7 +81,7 @@ class NotificationEnricher @Inject constructor(
         val criticalPackages = values[3] as List<CriticalPackageEntity>
 
         @Suppress("UNCHECKED_CAST")
-        val rules = values[4] as List<AppWhitelistRuleEntity>
+        val rules = values[4] as List<AppRuleEntity>
         val processRuleNotifications = values[5] as Boolean
 
         // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
@@ -98,10 +98,10 @@ class NotificationEnricher @Inject constructor(
             emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
             lastReasonByNotificationId = lastReasons.associate { it.notificationId to it.reasonCode },
             allChannelsRulePriority = gatedRules
-                .filter { (rule, _) -> rule.channelId == AppWhitelistRuleEntity.ALL_CHANNELS_ID }
+                .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
                 .associate { (rule, priority) -> rule.packageName to priority },
             channelRulePriority = gatedRules
-                .filter { (rule, _) -> rule.channelId != AppWhitelistRuleEntity.ALL_CHANNELS_ID }
+                .filter { (rule, _) -> rule.channelId != AppRuleEntity.ALL_CHANNELS_ID }
                 .associate { (rule, priority) -> (rule.packageName to rule.channelId) to priority },
         )
     }

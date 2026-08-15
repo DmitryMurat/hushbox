@@ -3,7 +3,8 @@ package com.hushbox.app.backup
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.BackupRepositoryImpl
 import com.hushbox.app.notification.ProcessingStateStore
@@ -50,8 +51,7 @@ class BackupSnapshotRunnerTest {
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         repository = BackupRepositoryImpl(
-            database.appWhitelistRuleDao(),
-            database.appBlacklistRuleDao(),
+            database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             RetentionStore(context),
@@ -101,8 +101,8 @@ class BackupSnapshotRunnerTest {
 
     @Test
     fun `writeSnapshotNow writes the current whitelist rules to disk`() = runTest {
-        database.appWhitelistRuleDao().upsert(
-            AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
+        database.appRuleDao().upsert(
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
         )
 
         runner.writeSnapshotNow(now = 500L)
@@ -141,14 +141,14 @@ class BackupSnapshotRunnerTest {
 
     @Test
     fun `restoreIfNeeded is a no-op when the database already has user data`() = runTest {
-        database.appWhitelistRuleDao().upsert(
-            AppWhitelistRuleEntity(packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
+        database.appRuleDao().upsert(
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
         )
         writeSnapshotFileDirectly(otherPackage = "com.example.other")
 
         runner.restoreIfNeeded()
 
-        val rules = database.appWhitelistRuleDao().observeAll().first()
+        val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
         assertEquals(listOf("com.example.app"), rules.map { it.packageName })
     }
 
@@ -165,7 +165,7 @@ class BackupSnapshotRunnerTest {
 
         runner.restoreIfNeeded()
 
-        val rules = database.appWhitelistRuleDao().observeAll().first()
+        val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
         assertEquals(listOf("com.example.restored"), rules.map { it.packageName })
         assertEquals(777L, backupSettingsStore.lastRestoredSnapshotAt.value)
     }

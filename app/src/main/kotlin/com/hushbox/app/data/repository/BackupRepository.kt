@@ -6,14 +6,13 @@ import com.hushbox.app.backup.SettingsSnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
 import com.hushbox.app.backup.WeightsSnapshot
 import com.hushbox.app.backup.WhitelistRuleSnapshot
-import com.hushbox.app.data.local.AppBlacklistRuleDao
-import com.hushbox.app.data.local.AppBlacklistRuleEntity
-import com.hushbox.app.data.local.AppWhitelistRuleDao
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleDao
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
@@ -40,8 +39,7 @@ interface BackupRepository {
 
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
-    private val appWhitelistRuleDao: AppWhitelistRuleDao,
-    private val appBlacklistRuleDao: AppBlacklistRuleDao,
+    private val appRuleDao: AppRuleDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val retentionStore: RetentionStore,
@@ -53,8 +51,8 @@ class BackupRepositoryImpl @Inject constructor(
         return BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             createdAt = now,
-            whitelistRules = appWhitelistRuleDao.observeAll().first().map { it.toSnapshot() },
-            blacklistRules = appBlacklistRuleDao.observeAll().first().map { it.toSnapshot() },
+            whitelistRules = appRuleDao.observeAll(RuleKind.WHITELIST).first().map { it.toWhitelistSnapshot() },
+            blacklistRules = appRuleDao.observeAll(RuleKind.BLACKLIST).first().map { it.toBlacklistSnapshot() },
             classifierWeights = weights?.toSnapshot(),
             classifierWeightsPairs = classifierWeightsPairDao.observeAll().first().map { it.toSnapshot() },
             settings = SettingsSnapshot(
@@ -67,10 +65,10 @@ class BackupRepositoryImpl @Inject constructor(
 
     override suspend fun applySnapshot(snapshot: BackupSnapshot) {
         // replaceAll, а не построчный upsert: у правил суррогатный autoIncrement id (см.
-        // AppWhitelistRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
+        // AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
         // восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
-        appWhitelistRuleDao.replaceAll(snapshot.whitelistRules.map { it.toEntity() })
-        appBlacklistRuleDao.replaceAll(snapshot.blacklistRules.map { it.toEntity() })
+        appRuleDao.replaceAll(RuleKind.WHITELIST, snapshot.whitelistRules.map { it.toEntity() })
+        appRuleDao.replaceAll(RuleKind.BLACKLIST, snapshot.blacklistRules.map { it.toEntity() })
         snapshot.classifierWeights?.let { classifierWeightsDao.upsert(it.toEntity()) }
         snapshot.classifierWeightsPairs.forEach { classifierWeightsPairDao.upsert(it.toEntity()) }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)
@@ -79,12 +77,12 @@ class BackupRepositoryImpl @Inject constructor(
     }
 
     override suspend fun hasAnyUserData(): Boolean =
-        appWhitelistRuleDao.observeAll().first().isNotEmpty() ||
-            appBlacklistRuleDao.observeAll().first().isNotEmpty() ||
+        appRuleDao.observeAll(RuleKind.WHITELIST).first().isNotEmpty() ||
+            appRuleDao.observeAll(RuleKind.BLACKLIST).first().isNotEmpty() ||
             classifierWeightsPairDao.observeAll().first().isNotEmpty()
 }
 
-private fun AppWhitelistRuleEntity.toSnapshot() = WhitelistRuleSnapshot(
+private fun AppRuleEntity.toWhitelistSnapshot() = WhitelistRuleSnapshot(
     packageName = packageName,
     channelId = channelId,
     priority = priority.name,
@@ -93,7 +91,8 @@ private fun AppWhitelistRuleEntity.toSnapshot() = WhitelistRuleSnapshot(
     textPattern = textPattern,
 )
 
-private fun WhitelistRuleSnapshot.toEntity() = AppWhitelistRuleEntity(
+private fun WhitelistRuleSnapshot.toEntity() = AppRuleEntity(
+    kind = RuleKind.WHITELIST,
     packageName = packageName,
     channelId = channelId,
     priority = Priority.valueOf(priority),
@@ -102,7 +101,7 @@ private fun WhitelistRuleSnapshot.toEntity() = AppWhitelistRuleEntity(
     textPattern = textPattern,
 )
 
-private fun AppBlacklistRuleEntity.toSnapshot() = BlacklistRuleSnapshot(
+private fun AppRuleEntity.toBlacklistSnapshot() = BlacklistRuleSnapshot(
     packageName = packageName,
     channelId = channelId,
     enabled = enabled,
@@ -110,9 +109,11 @@ private fun AppBlacklistRuleEntity.toSnapshot() = BlacklistRuleSnapshot(
     textPattern = textPattern,
 )
 
-private fun BlacklistRuleSnapshot.toEntity() = AppBlacklistRuleEntity(
+private fun BlacklistRuleSnapshot.toEntity() = AppRuleEntity(
+    kind = RuleKind.BLACKLIST,
     packageName = packageName,
     channelId = channelId,
+    priority = Priority.IMPORTANT,
     enabled = enabled,
     createdAt = createdAt,
     textPattern = textPattern,

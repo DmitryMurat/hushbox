@@ -24,7 +24,7 @@ import javax.inject.Singleton
  * [com.hushbox.app.data.repository.ClassifierDataRepository] (признаки/affinity/веса классификатора),
  * [com.hushbox.app.notification.ClassifierFeedbackUseCase] (обучение на пользовательской реакции),
  * [com.hushbox.app.data.repository.AppWhitelistRuleRepository] (правила приоритета по пакету(+каналу),
- * включая закреплённый пользователем приоритет — см. [AppWhitelistRuleEntity][com.hushbox.app.data.local.AppWhitelistRuleEntity])
+ * включая закреплённый пользователем приоритет — см. [AppRuleEntity][com.hushbox.app.data.local.AppRuleEntity])
  * и [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету).
  */
 interface NotificationRepository {

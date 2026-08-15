@@ -10,7 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppBlacklistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
@@ -141,7 +142,7 @@ class RulesScreenTest {
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            runBlocking { appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = null) }
+            runBlocking { appBlacklistRuleRepository.ruleExists("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, textPattern = null) }
         }
     }
 
@@ -150,7 +151,7 @@ class RulesScreenTest {
         seedNotificationWithChannel("com.example.app", "messages")
         runBlocking {
             appBlacklistRuleRepository.upsertRule(
-                AppBlacklistRuleEntity(packageName = "com.example.app", channelId = AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+                AppRuleEntity(kind = RuleKind.BLACKLIST, packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
             )
         }
         setContent()
@@ -178,12 +179,12 @@ class RulesScreenTest {
         }
         assert(
             runBlocking {
-                appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = "промо")
+                appBlacklistRuleRepository.ruleExists("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, textPattern = "промо")
             },
         )
         assert(
             runBlocking {
-                appBlacklistRuleRepository.ruleExists("com.example.app", AppBlacklistRuleEntity.ALL_CHANNELS_ID, textPattern = null)
+                appBlacklistRuleRepository.ruleExists("com.example.app", AppRuleEntity.ALL_CHANNELS_ID, textPattern = null)
             },
         )
 
@@ -198,7 +199,7 @@ class RulesScreenTest {
     fun `deleting a rule on the blocklist tab removes it via AppBlacklistRuleRepository`() {
         runBlocking {
             appBlacklistRuleRepository.upsertRule(
-                AppBlacklistRuleEntity(packageName = "com.example.app", channelId = AppBlacklistRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+                AppRuleEntity(kind = RuleKind.BLACKLIST, packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
             )
         }
         setContent()

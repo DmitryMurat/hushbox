@@ -23,7 +23,7 @@ interface NotificationFeatureDao {
 
     /**
      * Каналы данного пакета, уже встречавшиеся в истории оповещений — источник выбора канала
-     * в форме правила (см. [com.hushbox.app.data.local.AppWhitelistRuleEntity]): полный список каналов
+     * в форме правила (см. [com.hushbox.app.data.local.AppRuleEntity]): полный список каналов
      * чужого приложения через NotificationManager недоступен без привилегий.
      */
     @Query(

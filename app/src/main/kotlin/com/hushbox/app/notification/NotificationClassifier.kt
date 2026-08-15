@@ -24,8 +24,8 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * оповещения, коррекция также подмешивается SGD-шагом в весах ([NotificationRepository.correctPriority]),
  * так что похожие будущие оповещения классифицируются иначе без ручного вмешательства.
  *
- * `rulePriority` — приоритет из правила пользователя по пакету(+каналу) (см. `AppWhitelistRuleEntity`,
- * экран «Правила»), проверяется следующим. Только `IMPORTANT`/`LOW` — сюда никогда не передают
+ * `rulePriority` — приоритет из правила пользователя по пакету(+каналу) (см. `AppRuleEntity` с
+ * `kind == WHITELIST`, экран «Правила»), проверяется следующим. Только `IMPORTANT`/`LOW` — сюда никогда не передают
  * `CRITICAL` (это ручной пользовательский оверрайд, а не жёсткий продуктовый вроде
  * `hasSensitiveKeyword`/`isCriticalPackage`) и не `null`, если правило вообще не совпало. Разрешение
  * «канал специфичнее, чем весь пакет» и гейтинг `IMPORTANT`-правил тумблером `processRuleNotifications`
@@ -33,7 +33,7 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * [com.hushbox.app.data.repository.gateRulePriority] и вызывающий код.
  *
  * `isBlacklisted` — включённое правило чёрного списка по пакету(+каналу), опционально сузенное
- * текстовым условием (см. `AppBlacklistRuleEntity`, экран «Правила»), проверяется следующим и
+ * текстовым условием (см. `AppRuleEntity` с `kind == BLACKLIST`, экран «Правила»), проверяется следующим и
  * форсирует `LOW` — то есть перебивает `hasSensitiveKeyword`/`isCallOrAlarmCategory`/`isCriticalPackage`
  * (пользователь может осознанно скрыть даже критичный источник, например коды от неиспользуемого
  * банка), но не `isEmergencyPackage` — экстренные оповещения (WEA/Cell Broadcast) не перебиваются

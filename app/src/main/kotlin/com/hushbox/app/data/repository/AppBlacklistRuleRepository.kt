@@ -1,61 +1,50 @@
 package com.hushbox.app.data.repository
 
-import com.hushbox.app.data.local.AppBlacklistRuleDao
-import com.hushbox.app.data.local.AppBlacklistRuleEntity
+import com.hushbox.app.data.local.AppRuleDao
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
+import com.hushbox.app.data.local.RuleKind
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Правила скрытия «пакет(+канал) → всегда скрывать» — см. [AppBlacklistRuleEntity]. */
-interface AppBlacklistRuleRepository {
-    fun observeRules(): Flow<List<AppBlacklistRuleEntity>>
-    suspend fun upsertRule(entity: AppBlacklistRuleEntity)
-    suspend fun deleteRule(id: Long)
-    suspend fun setRuleEnabled(id: Long, enabled: Boolean)
-
+/** Правила скрытия «пакет(+канал) → всегда скрывать» — строки [AppRuleEntity] с `kind == RuleKind.BLACKLIST`. */
+interface AppBlacklistRuleRepository : AppRuleRepository {
     /**
      * Есть ли включённое правило чёрного списка для (packageName, channelId) — точным каналом либо
-     * «Все каналы». Если у подходящего правила задан [AppBlacklistRuleEntity.textPattern], оно
+     * «Все каналы». Если у подходящего правила задан [AppRuleEntity.textPattern], оно
      * применяется, только когда [title]/[text] содержат эту подстроку (см. [matchesTextPattern]).
      */
     suspend fun isRuleEnabled(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Boolean
-
-    /** Есть ли уже правило с такой же (packageName, channelId, textPattern) — см. [AppRuleRepository.ruleExists]. */
-    suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long = 0): Boolean
-
-    /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
-    fun observeDistinctPackagesForRules(): Flow<List<String>>
-
-    /** Уникальные каналы данного пакета, уже встречавшиеся в истории оповещений — источник для выбора канала в форме правила. */
-    suspend fun getChannelsSeenFor(packageName: String): List<String>
 }
 
 @Singleton
 class AppBlacklistRuleRepositoryImpl @Inject constructor(
-    private val appBlacklistRuleDao: AppBlacklistRuleDao,
+    private val appRuleDao: AppRuleDao,
     private val notificationDao: NotificationDao,
     private val notificationFeatureDao: NotificationFeatureDao,
 ) : AppBlacklistRuleRepository {
 
-    override fun observeRules(): Flow<List<AppBlacklistRuleEntity>> = appBlacklistRuleDao.observeAll()
+    override fun observeRules(): Flow<List<AppRuleEntity>> = appRuleDao.observeAll(RuleKind.BLACKLIST)
 
-    override suspend fun upsertRule(entity: AppBlacklistRuleEntity) = appBlacklistRuleDao.upsert(entity)
+    /** Гарантирует kind == BLACKLIST независимо от того, что передал вызывающий — см. комментарий у
+     *  [AppWhitelistRuleRepositoryImpl.upsertRule]. */
+    override suspend fun upsertRule(entity: AppRuleEntity) = appRuleDao.upsert(entity.copy(kind = RuleKind.BLACKLIST))
 
-    override suspend fun deleteRule(id: Long) = appBlacklistRuleDao.delete(id)
+    override suspend fun deleteRule(id: Long) = appRuleDao.delete(id)
 
-    override suspend fun setRuleEnabled(id: Long, enabled: Boolean) = appBlacklistRuleDao.setEnabled(id, enabled)
+    override suspend fun setRuleEnabled(id: Long, enabled: Boolean) = appRuleDao.setEnabled(id, enabled)
 
     override suspend fun isRuleEnabled(packageName: String?, channelId: String?, title: String?, text: String?): Boolean {
         if (packageName == null) return false
-        val candidates = appBlacklistRuleDao.findEnabledCandidates(packageName, channelId ?: AppBlacklistRuleEntity.ALL_CHANNELS_ID)
+        val candidates = appRuleDao.findEnabledCandidates(RuleKind.BLACKLIST, packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
         return candidates.any { matchesTextPattern(it.textPattern, title, text) }
     }
 
     override suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long): Boolean {
         val normalized = normalizeTextPattern(textPattern)
-        return appBlacklistRuleDao.findByAppChannel(packageName, channelId, excludeId)
+        return appRuleDao.findByAppChannel(RuleKind.BLACKLIST, packageName, channelId, excludeId)
             .any { normalizeTextPattern(it.textPattern) == normalized }
     }
 

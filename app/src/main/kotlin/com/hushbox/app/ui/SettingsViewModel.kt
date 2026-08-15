@@ -40,8 +40,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Переключатель «Обработка правил» на экране «Настройки» — показывать ли уведомления из
-     * белого и чёрного списков (см. [com.hushbox.app.data.local.AppWhitelistRuleEntity]/
-     * [com.hushbox.app.data.local.AppBlacklistRuleEntity]) в «Истории». */
+     * белого и чёрного списков (см. [com.hushbox.app.data.local.AppRuleEntity]/
+     * [com.hushbox.app.data.local.RuleKind]) в «Истории». */
     val processRuleNotifications: StateFlow<Boolean> = processingStateStore.processRuleNotifications
 
     fun setProcessRuleNotifications(enabled: Boolean) {

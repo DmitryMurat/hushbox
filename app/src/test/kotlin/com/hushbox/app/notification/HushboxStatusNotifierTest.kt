@@ -7,7 +7,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.local.AppWhitelistRuleEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
@@ -89,7 +90,7 @@ class HushboxStatusNotifierTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appWhitelistRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
@@ -184,7 +185,7 @@ class HushboxStatusNotifierTest {
         // никогда не гейтится тумблером processRuleNotifications (оставлен включённым по умолчанию).
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appWhitelistRuleRepository.upsertRule(
-            AppWhitelistRuleEntity(packageName = pinnedToLow.packageName, channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID, priority = Priority.LOW, enabled = true, createdAt = 2_000),
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = pinnedToLow.packageName, channelId = AppRuleEntity.ALL_CHANNELS_ID, priority = Priority.LOW, enabled = true, createdAt = 2_000),
         )
 
         notifier.updateNotification(listOf(pinnedToLow))
@@ -200,9 +201,9 @@ class HushboxStatusNotifierTest {
         val matching = insertNotification(key = "секрет-код", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         val nonMatching = insertNotification(key = "обычное", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appWhitelistRuleRepository.upsertRule(
-            AppWhitelistRuleEntity(
+            AppRuleEntity(kind = RuleKind.WHITELIST, 
                 packageName = matching.packageName,
-                channelId = AppWhitelistRuleEntity.ALL_CHANNELS_ID,
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
                 createdAt = 2_000,

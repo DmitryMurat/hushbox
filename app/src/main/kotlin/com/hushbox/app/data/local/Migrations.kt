@@ -382,7 +382,9 @@ object Migrations {
 
     /**
      * `app_whitelist_rules`/`app_blacklist_rules`: составной PRIMARY KEY(packageName, channelId) не
-     * позволял завести два правила с одинаковым пакетом+каналом, но разным [AppWhitelistRuleEntity.textPattern]
+     * позволял завести два правила с одинаковым пакетом+каналом, но разным textPattern (см.
+     * [AppRuleEntity.textPattern] — на момент этой миграции соответствующее поле было ещё в старых
+     * раздельных Entity)
      * — вторая запись просто заменяла первую (`onConflict = REPLACE`). Переходим на суррогатный
      * autoIncrement `id`, пара packageName+channelId остаётся лишь индексом (не уникальным) для
      * поиска кандидатов. Пересоздание таблиц тем же способом, что и в [MIGRATION_5_6]/[MIGRATION_12_13].
@@ -438,6 +440,52 @@ object Migrations {
         }
     }
 
+    /**
+     * `app_whitelist_rules`/`app_blacklist_rules` были физически раздельными таблицами с почти
+     * идентичной структурой (см. [MIGRATION_29_30]) — объединяем их в одну `app_rules` с
+     * дискриминатором `kind` (`WHITELIST`/`BLACKLIST`, см. [RuleKind]), чтобы убрать дублирование
+     * DAO/репозиториев/ViewModel на уровне кода. `priority` у перенесённых BLACKLIST-строк — просто
+     * заполнитель `'IMPORTANT'` (у `app_blacklist_rules` такого столбца не было вовсе): для
+     * BLACKLIST-правил это поле не используется, правило только скрывает уведомление. Пересоздание
+     * не нужно — таблицы создаются заново под новым именем, как в [MIGRATION_25_26].
+     */
+    val MIGRATION_30_31: Migration = object : Migration(30, 31) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS app_rules (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    kind TEXT NOT NULL,
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    priority TEXT NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL,
+                    textPattern TEXT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO app_rules (kind, packageName, channelId, priority, enabled, createdAt, textPattern)
+                SELECT 'WHITELIST', packageName, channelId, priority, enabled, createdAt, textPattern FROM app_whitelist_rules
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO app_rules (kind, packageName, channelId, priority, enabled, createdAt, textPattern)
+                SELECT 'BLACKLIST', packageName, channelId, 'IMPORTANT', enabled, createdAt, textPattern FROM app_blacklist_rules
+                """.trimIndent(),
+            )
+            db.execSQL("DROP TABLE app_whitelist_rules")
+            db.execSQL("DROP TABLE app_blacklist_rules")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_app_rules_kind_packageName_channelId " +
+                    "ON app_rules(kind, packageName, channelId)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_3_4,
         MIGRATION_4_5,
@@ -466,6 +514,7 @@ object Migrations {
         MIGRATION_27_28,
         MIGRATION_28_29,
         MIGRATION_29_30,
+        MIGRATION_30_31,
     )
 
     private const val WEIGHT_DECAY_TOWARD_DEFAULT = 0.5
