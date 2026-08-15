@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.hushbox.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.hushbox.app"
