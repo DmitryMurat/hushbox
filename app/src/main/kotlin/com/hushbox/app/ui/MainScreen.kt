@@ -32,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
@@ -290,22 +292,28 @@ fun MainScreen(
                 }
             }
             composable(HushboxDestinations.HISTORY) {
+                val snackbarHostState = remember { SnackbarHostState() }
                 ScreenScaffold(
                     title = screenLabel(HushboxDestinations.HISTORY),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
                 ) { paddingValues ->
                     HistoryScreen(
                         modifier = Modifier.padding(paddingValues),
+                        snackbarHostState = snackbarHostState,
                     )
                 }
             }
             composable(HushboxDestinations.FAVORITES) {
+                val snackbarHostState = remember { SnackbarHostState() }
                 ScreenScaffold(
                     title = screenLabel(HushboxDestinations.FAVORITES),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
                 ) { paddingValues ->
                     FavoritesScreen(
                         modifier = Modifier.padding(paddingValues),
+                        snackbarHostState = snackbarHostState,
                     )
                 }
             }

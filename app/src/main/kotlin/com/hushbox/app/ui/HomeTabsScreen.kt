@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -87,6 +89,7 @@ fun HomeTabsScreen(
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     // Повторный тап по статус-уведомлению (onNewIntent, экран уже открыт) меняет initialPriority
     // на уже существующем composable — rememberPagerState берёт initialPage только при первом
     // создании, поэтому переключаем страницу явно.
@@ -183,6 +186,7 @@ fun HomeTabsScreen(
                 }
             }
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         HorizontalPager(
             state = pagerState,
@@ -198,10 +202,12 @@ fun HomeTabsScreen(
                 showAll = showAll,
                 emptyStateIcon = TABS[page].icon,
                 isLoading = isLoading,
+                snackbarHostState = snackbarHostState,
                 onCardClick = { item -> viewModel.markRead(item) },
                 onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                 onRevert = { item -> viewModel.revertCorrection(item) },
                 onDelete = { item -> viewModel.delete(item) },
+                onRestore = { notification -> viewModel.restore(notification) },
                 onAddToFavorites = { item -> viewModel.addToFavorites(item) },
                 onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
                 contentIntentFor = viewModel::contentIntentFor,

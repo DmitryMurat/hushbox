@@ -1,9 +1,21 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.ui.NotificationListItem
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Снимок удалённого уведомления вместе с его признаками классификатора ([NotificationFeatureEntity],
+ *  каскадно стирается вместе с уведомлением) — достаточно, чтобы [NotificationCardActionsUseCase.restore]
+ *  вернул ровно исходное состояние, а не только видимую в списке карточку. [features] — `null`, если
+ *  строки признаков не было и на момент удаления (например, совсем старая запись до Фазы 2-3). */
+data class DeletedNotificationSnapshot(
+    val notification: NotificationEntity,
+    val features: NotificationFeatureEntity?,
+)
 
 /**
  * Действия над карточкой уведомления (прочитать, удалить, ручная коррекция приоритета,
@@ -15,6 +27,7 @@ import javax.inject.Singleton
 @Singleton
 class NotificationCardActionsUseCase @Inject constructor(
     private val repository: NotificationRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val classifierFeedback: ClassifierFeedbackUseCase,
     private val cancellationBus: NotificationCancellationBus,
 ) {
@@ -47,8 +60,19 @@ class NotificationCardActionsUseCase @Inject constructor(
         }
     }
 
-    suspend fun delete(item: NotificationListItem) {
+    /** Захватывает признаки классификатора ДО удаления — они каскадно стираются вместе со строкой
+     *  уведомления, и без снимка "Отменить" не смог бы вернуть их обратно (см. [restore]). */
+    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot {
+        val features = classifierDataRepository.getFeatures(item.notification.id)
         repository.delete(item.notification.id)
+        return DeletedNotificationSnapshot(item.notification, features)
+    }
+
+    /** Отмена ("Undo") удаления — восстанавливает и саму запись, и её признаки классификатора
+     *  (если были), т.е. ровно исходное состояние, а не только видимую в списке карточку. */
+    suspend fun restore(snapshot: DeletedNotificationSnapshot) {
+        repository.restore(snapshot.notification)
+        snapshot.features?.let { classifierDataRepository.saveFeatures(it) }
     }
 
     /** Уведомление уже показано и может всё ещё висеть в шторке — коррекция в LOW должна снять его

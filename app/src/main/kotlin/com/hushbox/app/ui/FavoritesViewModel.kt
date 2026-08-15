@@ -8,6 +8,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -69,11 +70,20 @@ class FavoritesViewModel @Inject constructor(
         viewModelScope.launch { cardActions.markRead(item) }
     }
 
-    fun delete(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.delete(item) }
-    }
+    /** Не в viewModelScope: снимок (с признаками классификатора) нужен вызывающей стороне сразу,
+     *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */
+    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActions.delete(item)
+
+    /** Отмена удаления (снэкбар "Отменить") — см. NotificationCardActionsUseCase.restore. */
+    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActions.restore(snapshot)
 
     fun removeFromFavorites(item: NotificationListItem) {
         viewModelScope.launch { cardActions.removeFromFavorites(item) }
+    }
+
+    /** Не показан в меню этого экрана (здесь только "Убрать из избранного") — используется
+     *  только отменой ("Undo") этого действия из снэкбара. */
+    fun addToFavorites(item: NotificationListItem) {
+        viewModelScope.launch { cardActions.addToFavorites(item) }
     }
 }

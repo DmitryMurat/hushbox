@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.first
 @Composable
 fun HistoryScreen(
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()
@@ -85,10 +87,12 @@ fun HistoryScreen(
                     showReclassifyAction = false,
                     showListStatusIcon = true,
                     showUnreadIndicator = false,
+                    snackbarHostState = snackbarHostState,
                     onCardClick = { viewModel.markRead(it) },
                     onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
                     onRevert = { viewModel.revertCorrection(it) },
                     onDelete = { viewModel.delete(it) },
+                    onRestore = { viewModel.restore(it) },
                     onAddToFavorites = { viewModel.addToFavorites(it) },
                     onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
                 )

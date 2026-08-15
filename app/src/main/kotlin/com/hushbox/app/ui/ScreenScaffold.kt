@@ -28,6 +28,7 @@ const val SCREEN_TITLE_TEST_TAG = "screen_title"
 fun ScreenScaffold(
     title: String,
     onMenuClick: () -> Unit,
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -41,5 +42,6 @@ fun ScreenScaffold(
                 },
             )
         },
+        snackbarHost = snackbarHost,
     ) { paddingValues -> content(paddingValues) }
 }

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
+import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCardActionsUseCase
@@ -141,9 +142,12 @@ class NotificationFeedViewModel @Inject constructor(
     fun contentIntentFor(item: NotificationListItem): PendingIntent? =
         actionCache.contentIntent(item.notification.notificationKey)
 
-    fun delete(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.delete(item) }
-    }
+    /** Не в viewModelScope: снимок (с признаками классификатора) нужен вызывающей стороне сразу,
+     *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */
+    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActions.delete(item)
+
+    /** Отмена удаления (снэкбар "Отменить") — см. NotificationCardActionsUseCase.restore. */
+    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActions.restore(snapshot)
 
     fun correctPriority(item: NotificationListItem, priority: Priority) {
         viewModelScope.launch { cardActions.correctPriority(item, priority) }

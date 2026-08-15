@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.first
 @Composable
 fun FavoritesScreen(
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     viewModel: FavoritesViewModel = hiltViewModel(),
 ) {
     val pagedItems = viewModel.favoriteItems.collectAsLazyPagingItems()
@@ -84,8 +86,11 @@ fun FavoritesScreen(
                     modifier = Modifier.weight(1f),
                     listState = listState,
                     favoritesScreen = true,
+                    snackbarHostState = snackbarHostState,
                     onCardClick = { viewModel.markRead(it) },
                     onDelete = { viewModel.delete(it) },
+                    onRestore = { viewModel.restore(it) },
+                    onAddToFavorites = { viewModel.addToFavorites(it) },
                     onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
                 )
             }

@@ -117,7 +117,7 @@ class NotificationFeedViewModelTest {
         processingStateStore = ProcessingStateStore(context)
         cancellationBus = NotificationCancellationBus()
         actionCache = NotificationActionCache()
-        cardActions = NotificationCardActionsUseCase(repository, classifierFeedback, cancellationBus)
+        cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus)
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,

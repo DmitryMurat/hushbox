@@ -49,6 +49,11 @@ interface NotificationRepository {
     suspend fun markRead(notificationIds: List<Long>)
     suspend fun delete(notificationId: Long)
 
+    /** Восстанавливает ранее удалённую запись с тем же id — используется отменой ("Undo")
+     *  удаления в списках. Не переиспользует [upsert]: он ищет совпадение по notificationKey и
+     *  может слить восстановленную запись с чем-то другим, здесь нужна точная точечная вставка. */
+    suspend fun restore(entity: NotificationEntity)
+
     /**
      * Полная очистка экрана «Настройки»: удаляет все обработанные уведомления вместе с их
      * признаками/историей событий и сбрасывает персонализацию классификатора (affinity по
@@ -126,6 +131,10 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)
 
     override suspend fun delete(notificationId: Long) = notificationDao.delete(notificationId)
+
+    override suspend fun restore(entity: NotificationEntity) {
+        notificationDao.insert(entity)
+    }
 
     override suspend fun clearAllData() {
         notificationDao.deleteAll()

@@ -83,7 +83,7 @@ class HistoryViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val processingStateStore = ProcessingStateStore(context)
-        val cardActions = NotificationCardActionsUseCase(repository, classifierFeedback, NotificationCancellationBus())
+        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus())
         val enricher = NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appRuleRepository, processingStateStore, context)
         viewModel = HistoryViewModel(repository, cardActions, enricher, processingStateStore)
     }

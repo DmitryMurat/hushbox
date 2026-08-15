@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.ui.NotificationListItem
@@ -32,6 +34,7 @@ class NotificationCardActionsUseCaseTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var cancellationBus: NotificationCancellationBus
     private lateinit var useCase: NotificationCardActionsUseCase
 
@@ -61,8 +64,14 @@ class NotificationCardActionsUseCaseTest {
             database.classifierWeightsPairDao(),
             classifierFeedback,
         )
+        classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         cancellationBus = NotificationCancellationBus()
-        useCase = NotificationCardActionsUseCase(repository, classifierFeedback, cancellationBus)
+        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus)
     }
 
     @After
@@ -174,6 +183,36 @@ class NotificationCardActionsUseCaseTest {
 
         val notification = database.notificationDao().observeAll().first().single()
         assertEquals(null, notification.correctedPriority)
+    }
+
+    @Test
+    fun `restore re-inserts a deleted notification with the same id`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        val item = sampleItem(id, isRead = false, priority = Priority.IMPORTANT)
+
+        val snapshot = useCase.delete(item)
+        assertTrue(database.notificationDao().observeAll().first().isEmpty())
+
+        useCase.restore(snapshot)
+
+        val restored = database.notificationDao().observeAll().first().single()
+        assertEquals(id, restored.id)
+        assertEquals("Title", restored.title)
+    }
+
+    @Test
+    fun `restore also brings back the classifier features cascade-deleted with the notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id))
+        val item = sampleItem(id, isRead = false, priority = Priority.IMPORTANT)
+
+        val snapshot = useCase.delete(item)
+        assertEquals(null, database.notificationFeatureDao().findFor(id))
+
+        useCase.restore(snapshot)
+
+        val restoredFeatures = database.notificationFeatureDao().findFor(id)
+        assertEquals("messages", restoredFeatures?.channelId)
     }
 
     @Test

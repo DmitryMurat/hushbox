@@ -3,7 +3,6 @@ package com.hushbox.app.ui
 import android.app.PendingIntent
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,26 +33,24 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -61,7 +58,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.launch
 
 @Composable
 private fun emptyStateText(showAll: Boolean): String =
@@ -82,10 +81,12 @@ fun TabNotificationScreen(
     emptyStateIcon: ImageVector,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
-    onDelete: (NotificationListItem) -> Unit = {},
+    onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
+    onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
@@ -96,10 +97,12 @@ fun TabNotificationScreen(
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
         isLoading = isLoading,
+        snackbarHostState = snackbarHostState,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
         onRevert = onRevert,
         onDelete = onDelete,
+        onRestore = onRestore,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
         contentIntentFor = contentIntentFor,
@@ -107,8 +110,8 @@ fun TabNotificationScreen(
 }
 
 /**
- * Список карточек уведомлений с диалогами пометки/переклассификации/удаления — общая часть
- * для [TabNotificationScreen] (отфильтровано по вкладке) и [HistoryScreen]
+ * Список карточек уведомлений с отменяемыми ("Undo") действиями — общая часть для
+ * [TabNotificationScreen] (отфильтровано по вкладке) и [HistoryScreen]
  * (отфильтровано по приложению/тексту поиска).
  */
 @Composable
@@ -119,10 +122,12 @@ internal fun NotificationCardList(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
-    onDelete: (NotificationListItem) -> Unit = {},
+    onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
+    onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
@@ -133,17 +138,22 @@ internal fun NotificationCardList(
         emptyStateText = emptyStateText,
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
+        snackbarHostState = snackbarHostState,
         onDelete = onDelete,
+        onRestore = onRestore,
+        onReclassify = onReclassify,
+        onRevert = onRevert,
+        onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-    ) { requestDelete, requestRemoveFromFavorites ->
+    ) { requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(items = cards, key = { item -> item.notification.id }) { item ->
                 NotificationCard(
                     item,
                     modifier = Modifier.animateItem(),
                     onClick = { onCardClick(item) },
-                    onReclassifyClick = { target -> onReclassify(item, target) },
-                    onRevertClick = { onRevert(item) },
+                    onReclassifyClick = { target -> requestReclassify(item, target) },
+                    onRevertClick = { requestRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
@@ -170,10 +180,12 @@ internal fun NotificationCardPagingList(
     showReclassifyAction: Boolean = true,
     showListStatusIcon: Boolean = false,
     showUnreadIndicator: Boolean = true,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
-    onDelete: (NotificationListItem) -> Unit = {},
+    onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
+    onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
 ) {
@@ -185,9 +197,14 @@ internal fun NotificationCardPagingList(
         emptyStateText = emptyStateText,
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
+        snackbarHostState = snackbarHostState,
         onDelete = onDelete,
+        onRestore = onRestore,
+        onReclassify = onReclassify,
+        onRevert = onRevert,
+        onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-    ) { requestDelete, requestRemoveFromFavorites ->
+    ) { requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(count = items.itemCount, key = items.itemKey { it.notification.id }) { index ->
                 val item = items[index] ?: return@items
@@ -199,8 +216,8 @@ internal fun NotificationCardPagingList(
                     showListStatusIcon = showListStatusIcon,
                     showUnreadIndicator = showUnreadIndicator,
                     onClick = { onCardClick(item) },
-                    onReclassifyClick = { target -> onReclassify(item, target) },
-                    onRevertClick = { onRevert(item) },
+                    onReclassifyClick = { target -> requestReclassify(item, target) },
+                    onRevertClick = { requestRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
@@ -211,9 +228,12 @@ internal fun NotificationCardPagingList(
 }
 
 /**
- * Общая обёртка (пустое состояние + диалоги удаления и снятия пометки «избранное») для
- * [NotificationCardList] и [NotificationCardPagingList] — единственное отличие двух версий
+ * Общая обёртка (пустое состояние + снэкбары "Отменить" для удаления/избранного/реклассификации)
+ * для [NotificationCardList] и [NotificationCardPagingList] — единственное отличие двух версий
  * списка в том, откуда берутся элементы (`List` целиком в памяти против [LazyPagingItems]).
+ * Каждое действие применяется сразу (без диалога подтверждения — см. обсуждение UX-плана с
+ * пользователем), а снэкбар с [showUndoSnackbar] даёт короткое окно на откат; новое действие,
+ * пока снэкбар ещё виден, сразу его заменяет — предыдущее остаётся в силе.
  */
 @Composable
 private fun NotificationCardListScaffold(
@@ -221,16 +241,29 @@ private fun NotificationCardListScaffold(
     emptyStateText: String,
     emptyStateIcon: ImageVector,
     modifier: Modifier,
-    onDelete: (NotificationListItem) -> Unit,
+    snackbarHostState: SnackbarHostState,
+    onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
+    onRestore: suspend (DeletedNotificationSnapshot) -> Unit,
+    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit,
+    onRevert: (item: NotificationListItem) -> Unit,
     isLoading: Boolean = false,
+    onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     content: @Composable (
         requestDelete: (NotificationListItem) -> Unit,
         requestRemoveFromFavorites: (NotificationListItem) -> Unit,
+        requestReclassify: (item: NotificationListItem, priority: Priority) -> Unit,
+        requestRevert: (NotificationListItem) -> Unit,
     ) -> Unit,
 ) {
-    var deleteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
-    var removeFavoriteDialogFor by remember { mutableStateOf<NotificationListItem?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val undoLabel = stringResource(R.string.action_undo)
+    val deletedMessage = stringResource(R.string.msg_notification_deleted)
+    val removedFromFavoriteMessage = stringResource(R.string.msg_removed_from_favorite)
+    val movedToHiddenMessage = stringResource(R.string.msg_moved_to_hidden)
+    val movedToImportantMessage = stringResource(R.string.msg_moved_to_important)
+    val priorityRevertedMessage = stringResource(R.string.msg_priority_reverted)
 
     Surface(modifier = modifier.fillMaxSize()) {
         val phase = when { isLoading -> "loading"; isEmpty -> "empty"; else -> "data" }
@@ -241,63 +274,36 @@ private fun NotificationCardListScaffold(
                     EmptyState(text = emptyStateText, icon = emptyStateIcon)
                 }
                 else -> content(
-                    { item -> deleteDialogFor = item },
-                    { item -> removeFavoriteDialogFor = item },
+                    { item ->
+                        scope.launch {
+                            val snapshot = onDelete(item)
+                            runUndoSnackbar(snackbarHostState, context, deletedMessage, undoLabel) { onRestore(snapshot) }
+                        }
+                    },
+                    { item ->
+                        onRemoveFromFavorites(item)
+                        scope.showUndoSnackbar(snackbarHostState, context, removedFromFavoriteMessage, undoLabel) {
+                            onAddToFavorites(item)
+                        }
+                    },
+                    { item, priority ->
+                        val previousCorrected = item.notification.correctedPriority
+                        onReclassify(item, priority)
+                        val message = if (priority == Priority.LOW) movedToHiddenMessage else movedToImportantMessage
+                        scope.showUndoSnackbar(snackbarHostState, context, message, undoLabel) {
+                            if (previousCorrected == null) onRevert(item) else onReclassify(item, previousCorrected)
+                        }
+                    },
+                    { item ->
+                        val previousCorrected = item.notification.correctedPriority
+                        onRevert(item)
+                        scope.showUndoSnackbar(snackbarHostState, context, priorityRevertedMessage, undoLabel) {
+                            previousCorrected?.let { onReclassify(item, it) }
+                        }
+                    },
                 )
             }
         }
-    }
-
-    deleteDialogFor?.let { item ->
-        var animatedIn by remember(item) { mutableStateOf(false) }
-        LaunchedEffect(item) { animatedIn = true }
-        val scale by animateFloatAsState(if (animatedIn) 1f else 0.85f, label = "delete_dialog_scale")
-        val alpha by animateFloatAsState(if (animatedIn) 1f else 0f, label = "delete_dialog_alpha")
-        val contentModifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
-        AlertDialog(
-            onDismissRequest = { deleteDialogFor = null },
-            title = { Text(stringResource(R.string.dialog_delete_notification_title), modifier = contentModifier) },
-            text = { Text(stringResource(R.string.dialog_delete_notification_text), modifier = contentModifier) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDelete(item)
-                        deleteDialogFor = null
-                    },
-                ) { Text(stringResource(R.string.action_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
-
-    removeFavoriteDialogFor?.let { item ->
-        var animatedIn by remember(item) { mutableStateOf(false) }
-        LaunchedEffect(item) { animatedIn = true }
-        val scale by animateFloatAsState(if (animatedIn) 1f else 0.85f, label = "remove_favorite_dialog_scale")
-        val alpha by animateFloatAsState(if (animatedIn) 1f else 0f, label = "remove_favorite_dialog_alpha")
-        val contentModifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
-        AlertDialog(
-            onDismissRequest = { removeFavoriteDialogFor = null },
-            title = {
-                Text(stringResource(R.string.dialog_remove_from_favorite_title), modifier = contentModifier)
-            },
-            text = {
-                Text(stringResource(R.string.dialog_remove_from_favorite_text), modifier = contentModifier)
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onRemoveFromFavorites(item)
-                        removeFavoriteDialogFor = null
-                    },
-                ) { Text(stringResource(R.string.action_remove)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { removeFavoriteDialogFor = null }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
     }
 }
 
