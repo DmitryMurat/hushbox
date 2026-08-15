@@ -59,6 +59,12 @@ class RulesViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteRule(rule.packageName, rule.channelId) }
     }
 
+    /** Отмена удаления (снэкбар "Отменить") — составной ключ (packageName, channelId), поэтому
+     *  просто повторный upsert той же записи, без отдельного метода восстановления в DAO. */
+    fun restore(rule: AppRuleEntity) {
+        viewModelScope.launch { repository.upsertRule(rule) }
+    }
+
     fun setEnabled(rule: AppRuleEntity, enabled: Boolean) {
         viewModelScope.launch { repository.setRuleEnabled(rule.packageName, rule.channelId, enabled) }
     }

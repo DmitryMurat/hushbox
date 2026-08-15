@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,21 +31,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -74,7 +72,7 @@ private data class RuleUiItem(val packageName: String, val channelId: String, va
  * [com.hushbox.app.notification.NotificationClassifier] и [com.hushbox.app.notification.NotificationIngestionUseCase].
  */
 @Composable
-fun RulesScreen(modifier: Modifier = Modifier) {
+fun RulesScreen(modifier: Modifier = Modifier, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -91,14 +89,18 @@ fun RulesScreen(modifier: Modifier = Modifier) {
             )
         }
         when (selectedTab) {
-            0 -> AllowlistTab(modifier = Modifier.weight(1f))
-            else -> BlocklistTab(modifier = Modifier.weight(1f))
+            0 -> AllowlistTab(modifier = Modifier.weight(1f), snackbarHostState = snackbarHostState)
+            else -> BlocklistTab(modifier = Modifier.weight(1f), snackbarHostState = snackbarHostState)
         }
     }
 }
 
 @Composable
-private fun AllowlistTab(modifier: Modifier = Modifier, viewModel: RulesViewModel = hiltViewModel()) {
+private fun AllowlistTab(
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState,
+    viewModel: RulesViewModel = hiltViewModel(),
+) {
     val rulesState by viewModel.rules.collectAsState()
     val availableApps by viewModel.availableApps.collectAsState()
     val sortedRules = sortedByAppAndChannel(rulesState.valueOrNull().orEmpty()) { it.packageName to it.channelId }
@@ -106,7 +108,10 @@ private fun AllowlistTab(modifier: Modifier = Modifier, viewModel: RulesViewMode
     var formTarget by remember { mutableStateOf<AppRuleEntity?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
-    var deleteDialogFor by remember { mutableStateOf<AppRuleEntity?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val undoLabel = stringResource(R.string.action_undo)
+    val ruleDeletedMessage = stringResource(R.string.msg_rule_deleted)
 
     RuleListScaffold(
         modifier = modifier,
@@ -115,7 +120,10 @@ private fun AllowlistTab(modifier: Modifier = Modifier, viewModel: RulesViewMode
         toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
         onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
-        onDeleteRequest = { rule -> deleteDialogFor = rule },
+        onDeleteRequest = { rule ->
+            viewModel.delete(rule)
+            scope.showUndoSnackbar(snackbarHostState, context, ruleDeletedMessage, undoLabel) { viewModel.restore(rule) }
+        },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
     )
 
@@ -133,17 +141,14 @@ private fun AllowlistTab(modifier: Modifier = Modifier, viewModel: RulesViewMode
             },
         )
     }
-
-    deleteDialogFor?.let { rule ->
-        RuleDeleteDialog(
-            onConfirm = { viewModel.delete(rule); deleteDialogFor = null },
-            onDismiss = { deleteDialogFor = null },
-        )
-    }
 }
 
 @Composable
-private fun BlocklistTab(modifier: Modifier = Modifier, viewModel: BlacklistRulesViewModel = hiltViewModel()) {
+private fun BlocklistTab(
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState,
+    viewModel: BlacklistRulesViewModel = hiltViewModel(),
+) {
     val rulesState by viewModel.rules.collectAsState()
     val availableApps by viewModel.availableApps.collectAsState()
     val sortedRules = sortedByAppAndChannel(rulesState.valueOrNull().orEmpty()) { it.packageName to it.channelId }
@@ -151,7 +156,10 @@ private fun BlocklistTab(modifier: Modifier = Modifier, viewModel: BlacklistRule
     var formTarget by remember { mutableStateOf<AppBlacklistRuleEntity?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var formInitial by remember { mutableStateOf<RulePrefill?>(null) }
-    var deleteDialogFor by remember { mutableStateOf<AppBlacklistRuleEntity?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val undoLabel = stringResource(R.string.action_undo)
+    val ruleDeletedMessage = stringResource(R.string.msg_rule_deleted)
 
     RuleListScaffold(
         modifier = modifier,
@@ -160,7 +168,10 @@ private fun BlocklistTab(modifier: Modifier = Modifier, viewModel: BlacklistRule
         toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
         onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
-        onDeleteRequest = { rule -> deleteDialogFor = rule },
+        onDeleteRequest = { rule ->
+            viewModel.delete(rule)
+            scope.showUndoSnackbar(snackbarHostState, context, ruleDeletedMessage, undoLabel) { viewModel.restore(rule) }
+        },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
     )
 
@@ -177,13 +188,6 @@ private fun BlocklistTab(modifier: Modifier = Modifier, viewModel: BlacklistRule
                 viewModel.save(formTarget, packageName, channelId, textPattern)
                 showForm = false
             },
-        )
-    }
-
-    deleteDialogFor?.let { rule ->
-        RuleDeleteDialog(
-            onConfirm = { viewModel.delete(rule); deleteDialogFor = null },
-            onDismiss = { deleteDialogFor = null },
         )
     }
 }
@@ -262,26 +266,6 @@ private fun <T> RuleListScaffold(
             }
         }
     }
-}
-
-@Composable
-private fun RuleDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    var animatedIn by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { animatedIn = true }
-    val scale by animateFloatAsState(if (animatedIn) 1f else 0.85f, label = "delete_rule_dialog_scale")
-    val alpha by animateFloatAsState(if (animatedIn) 1f else 0f, label = "delete_rule_dialog_alpha")
-    val contentModifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_delete_rule_title), modifier = contentModifier) },
-        text = { Text(stringResource(R.string.dialog_delete_rule_text), modifier = contentModifier) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_delete)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
 }
 
 @Composable

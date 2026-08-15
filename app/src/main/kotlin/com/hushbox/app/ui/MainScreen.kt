@@ -282,12 +282,15 @@ fun MainScreen(
                 }
             }
             composable(HushboxDestinations.APP_RULES) {
+                val snackbarHostState = remember { SnackbarHostState() }
                 ScreenScaffold(
                     title = screenLabel(HushboxDestinations.APP_RULES),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
                 ) { paddingValues ->
                     RulesScreen(
                         modifier = Modifier.padding(paddingValues),
+                        snackbarHostState = snackbarHostState,
                     )
                 }
             }

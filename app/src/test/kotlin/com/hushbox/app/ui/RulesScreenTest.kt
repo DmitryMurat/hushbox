@@ -151,7 +151,6 @@ class RulesScreenTest {
         }
         composeRule.onNodeWithContentDescription(string(R.string.cd_rule_actions)).performClick()
         composeRule.onNodeWithText(string(R.string.action_delete_rule)).performClick()
-        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { appBlacklistRuleRepository.observeRules().first().isEmpty() }
