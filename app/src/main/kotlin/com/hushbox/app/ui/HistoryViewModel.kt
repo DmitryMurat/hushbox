@@ -62,7 +62,7 @@ class HistoryViewModel @Inject constructor(
             .flatMapLatest { (filter, ctx, showRuleNotifications) ->
                 Pager(PagingConfig(pageSize = 40, enablePlaceholders = false)) {
                     repository.pagingSource(filter.packageName, filter.query?.trim()?.ifBlank { null }, showRuleNotifications)
-                }.flow.map { pagingData -> pagingData.map { entity -> enricher.toListItem(entity, ctx) } }
+                }.flow.map { pagingData -> pagingData.map { row -> enricher.toListItem(row.notification, ctx, row.features) } }
             }
             .cachedIn(viewModelScope)
 

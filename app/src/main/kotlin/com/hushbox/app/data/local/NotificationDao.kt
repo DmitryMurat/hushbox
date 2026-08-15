@@ -2,6 +2,7 @@ package com.hushbox.app.data.local
 
 import androidx.paging.PagingSource
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -10,6 +11,15 @@ import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 
 data class NotificationContent(val title: String?, val text: String?, val postedAt: Long)
+
+/** Строка [pagingSource]/[pagingSourceFavorites]: уведомление вместе с его признаками классификатора,
+ * полученными одним JOIN-запросом вместо отдельного SELECT на каждый элемент страницы (см.
+ * [com.hushbox.app.notification.NotificationEnricher.toListItem]) — features могут отсутствовать
+ * (LEFT JOIN), поэтому поле nullable. */
+data class NotificationWithFeatures(
+    @Embedded val notification: NotificationEntity,
+    @Embedded val features: NotificationFeatureEntity?,
+)
 
 /** Насколько близко по времени два поста с одинаковым содержимым, но разным notificationKey,
  * ещё считаются одним и тем же уведомлением (см. [NotificationDao.upsert]), а не совпадением
@@ -207,18 +217,23 @@ interface NotificationDao {
      * чёрного списков (см. [NotificationEntity.isWhitelisted]/[NotificationEntity.isBlacklisted])
      * всегда есть в таблице, но при `false` не попадают в эту выборку (экран «Отладка» использует
      * [observeAll], который такого условия не знает).
+     *
+     * JOIN с `notification_features` — признаки классификатора едут вместе со строкой уведомления
+     * одним запросом на страницу, а не отдельным SELECT на каждый элемент (см.
+     * [com.hushbox.app.notification.NotificationEnricher.toListItem]).
      */
     @Query(
         """
-        SELECT * FROM notifications
-        WHERE ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
-          AND (:packageName IS NULL OR packageName = :packageName)
-          AND (:query IS NULL OR title LIKE '%' || :query || '%' OR text LIKE '%' || :query || '%')
-          AND (:showRuleNotifications = 1 OR (isWhitelisted = 0 AND isBlacklisted = 0))
-        ORDER BY postedAt DESC
+        SELECT notifications.*, notification_features.* FROM notifications
+        LEFT JOIN notification_features ON notification_features.notificationId = notifications.id
+        WHERE ((notifications.title IS NOT NULL AND TRIM(notifications.title) != '') OR (notifications.text IS NOT NULL AND TRIM(notifications.text) != ''))
+          AND (:packageName IS NULL OR notifications.packageName = :packageName)
+          AND (:query IS NULL OR notifications.title LIKE '%' || :query || '%' OR notifications.text LIKE '%' || :query || '%')
+          AND (:showRuleNotifications = 1 OR (notifications.isWhitelisted = 0 AND notifications.isBlacklisted = 0))
+        ORDER BY notifications.postedAt DESC
         """,
     )
-    fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity>
+    fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures>
 
     /**
      * Есть ли вообще уведомления в истории (без учёта фильтров по пакету/тексту, но с учётом
@@ -237,20 +252,21 @@ interface NotificationDao {
     fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean>
 
     /**
-     * Постраничный источник для экрана «Избранное» — то же, что [pagingSource], но только
-     * уведомления с [NotificationEntity.isFavorite] = true.
+     * Постраничный источник для экрана «Избранное» — то же, что [pagingSource] (включая JOIN с
+     * `notification_features`), но только уведомления с [NotificationEntity.isFavorite] = true.
      */
     @Query(
         """
-        SELECT * FROM notifications
-        WHERE isFavorite = 1
-          AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
-          AND (:packageName IS NULL OR packageName = :packageName)
-          AND (:query IS NULL OR title LIKE '%' || :query || '%' OR text LIKE '%' || :query || '%')
-        ORDER BY postedAt DESC
+        SELECT notifications.*, notification_features.* FROM notifications
+        LEFT JOIN notification_features ON notification_features.notificationId = notifications.id
+        WHERE notifications.isFavorite = 1
+          AND ((notifications.title IS NOT NULL AND TRIM(notifications.title) != '') OR (notifications.text IS NOT NULL AND TRIM(notifications.text) != ''))
+          AND (:packageName IS NULL OR notifications.packageName = :packageName)
+          AND (:query IS NULL OR notifications.title LIKE '%' || :query || '%' OR notifications.text LIKE '%' || :query || '%')
+        ORDER BY notifications.postedAt DESC
         """,
     )
-    fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
+    fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationWithFeatures>
 
     /**
      * Есть ли вообще избранные уведомления (без учёта фильтров) — используется экраном «Избранное»,

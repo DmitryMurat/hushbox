@@ -11,6 +11,7 @@ import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
+import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -33,7 +34,7 @@ interface NotificationRepository {
     fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
 
     /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
-    fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity>
+    fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures>
 
     /** Есть ли вообще уведомления в истории — см. [com.hushbox.app.data.local.NotificationDao.observeHasHistory]. */
     fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean>
@@ -73,7 +74,7 @@ interface NotificationRepository {
     suspend fun pruneOlderThan(thresholdMillis: Long): Int
 
     /** Постраничный источник для экрана «Избранное» — см. [com.hushbox.app.data.local.NotificationDao.pagingSourceFavorites]. */
-    fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity>
+    fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationWithFeatures>
 
     /** Помечает/снимает пометку «избранное» у уведомления (см. [NotificationEntity.isFavorite]). */
     suspend fun setFavorite(id: Long, favorite: Boolean)
@@ -97,7 +98,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>> = notificationDao.observeRecent(windowMs)
 
-    override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationEntity> =
+    override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures> =
         notificationDao.pagingSource(packageName, query, showRuleNotifications)
 
     override fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean> =
@@ -105,7 +106,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override fun observeDistinctPackages(): Flow<List<String>> = notificationDao.observeDistinctPackages()
 
-    override fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationEntity> =
+    override fun pagingSourceFavorites(packageName: String?, query: String?): PagingSource<Int, NotificationWithFeatures> =
         notificationDao.pagingSourceFavorites(packageName, query)
 
     override suspend fun setFavorite(id: Long, favorite: Boolean) = notificationDao.setFavorite(id, favorite)

@@ -106,11 +106,6 @@ class NotificationEnricher @Inject constructor(
         )
     }
 
-    /** Версия для постраничной истории — Paging грузит и мапит элементы по одному, поэтому
-     * batch-запрос признаков (см. основной [toListItem]) здесь недоступен. */
-    suspend fun toListItem(entity: NotificationEntity, ctx: EnrichmentContext): NotificationListItem =
-        toListItem(entity, ctx, classifierDataRepository.getFeatures(entity.id))
-
     fun toListItem(entity: NotificationEntity, ctx: EnrichmentContext, features: NotificationFeatureEntity?): NotificationListItem = with(entity) {
         val weights = ctx.weights
         val removalReasonLabel = removalReasonName(ctx.lastReasonByNotificationId[id])

@@ -51,7 +51,7 @@ class FavoritesViewModel @Inject constructor(
             .flatMapLatest { (filter, ctx) ->
                 Pager(PagingConfig(pageSize = 40, enablePlaceholders = false)) {
                     repository.pagingSourceFavorites(filter.packageName, filter.query?.trim()?.ifBlank { null })
-                }.flow.map { pagingData -> pagingData.map { entity -> enricher.toListItem(entity, ctx) } }
+                }.flow.map { pagingData -> pagingData.map { row -> enricher.toListItem(row.notification, ctx, row.features) } }
             }
             .cachedIn(viewModelScope)
 

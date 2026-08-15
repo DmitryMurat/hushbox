@@ -309,13 +309,13 @@ class NotificationDaoTest {
         val favorites = dao.pagingSourceFavorites(packageName = null, query = null).load(
             androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
         ) as androidx.paging.PagingSource.LoadResult.Page
-        assertEquals(listOf("key-favorite"), favorites.data.map { it.notificationKey })
+        assertEquals(listOf("key-favorite"), favorites.data.map { it.notification.notificationKey })
 
         dao.setFavorite(favoriteId, false)
         val afterUnset = dao.pagingSourceFavorites(packageName = null, query = null).load(
             androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
         ) as androidx.paging.PagingSource.LoadResult.Page
-        assertEquals(emptyList<String>(), afterUnset.data.map { it.notificationKey })
+        assertEquals(emptyList<String>(), afterUnset.data.map { it.notification.notificationKey })
     }
 
     @Test
@@ -329,15 +329,42 @@ class NotificationDaoTest {
         val hidden = dao.pagingSource(packageName = null, query = null, showRuleNotifications = false).load(
             androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
         ) as androidx.paging.PagingSource.LoadResult.Page
-        assertEquals(listOf("key-plain"), hidden.data.map { it.notificationKey })
+        assertEquals(listOf("key-plain"), hidden.data.map { it.notification.notificationKey })
 
         val shown = dao.pagingSource(packageName = null, query = null, showRuleNotifications = true).load(
             androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
         ) as androidx.paging.PagingSource.LoadResult.Page
         assertEquals(
             setOf("key-plain", "key-whitelisted", "key-blacklisted"),
-            shown.data.map { it.notificationKey }.toSet(),
+            shown.data.map { it.notification.notificationKey }.toSet(),
         )
+    }
+
+    @Test
+    fun `pagingSource joins notification_features and returns null features when absent`() = runTest {
+        val withFeaturesId = dao.upsert(sampleNotification(key = "key-with-features", title = "With features"))
+        dao.upsert(sampleNotification(key = "key-without-features", title = "Without features"))
+        database.notificationFeatureDao().upsert(
+            NotificationFeatureEntity(
+                notificationId = withFeaturesId,
+                appCategory = null,
+                channelId = "channel-1",
+                channelImportance = 3,
+                hasSensitiveKeyword = true,
+                hourOfDay = 9,
+            ),
+        )
+
+        val page = dao.pagingSource(packageName = null, query = null, showRuleNotifications = true).load(
+            androidx.paging.PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = false),
+        ) as androidx.paging.PagingSource.LoadResult.Page
+
+        val withFeatures = page.data.single { it.notification.notificationKey == "key-with-features" }
+        assertEquals("channel-1", withFeatures.features?.channelId)
+        assertEquals(true, withFeatures.features?.hasSensitiveKeyword)
+
+        val withoutFeatures = page.data.single { it.notification.notificationKey == "key-without-features" }
+        assertNull(withoutFeatures.features)
     }
 
     private fun sampleNotification(
