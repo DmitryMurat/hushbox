@@ -66,7 +66,7 @@ data class RulePrefill(val packageName: String, val channelId: String, val textP
 private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean, val textPattern: String? = null)
 
 /**
- * Экран «Правила» (Screen.APP_RULES в [MainScreen]): две вкладки-зеркала друг друга — «Белый
+ * Экран «Правила» (Screen.RULES в [MainScreen]): две вкладки-зеркала друг друга — «Белый
  * список» (allowlist-правила «показывать всегда», см. [AppWhitelistRuleEntity]) и «Чёрный список»
  * (правила «скрывать всегда», см. [AppBlacklistRuleEntity]). Применение — в
  * [com.hushbox.app.notification.NotificationClassifier] и [com.hushbox.app.notification.NotificationIngestionUseCase].

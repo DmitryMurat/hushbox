@@ -58,16 +58,16 @@ private val STATS_TABS = listOf(
 )
 
 /**
- * Экран «Статистика по событиям» (Screen.EVENT_STATS): частота уведомлений по приложениям за
- * последние 30 дней (или меньше, если короче горизонт хранения — см. [EventStatsViewModel]) — на
+ * Экран «Статистика по событиям» (Screen.STATISTICS): частота уведомлений по приложениям за
+ * последние 30 дней (или меньше, если короче горизонт хранения — см. [StatisticsViewModel]) — на
  * основе уже накопленных `notifications`, без сбора новой телеметрии. Три графика разнесены по
  * вкладкам, а не идут одной длинной колонкой — иначе топ-10 приложений и топ-10 каналов вместе
  * не помещаются на экран без скролла.
  */
 @Composable
-fun EventStatsScreen(
+fun StatisticsScreen(
     modifier: Modifier = Modifier,
-    viewModel: EventStatsViewModel = hiltViewModel(),
+    viewModel: StatisticsViewModel = hiltViewModel(),
 ) {
     val stats by viewModel.stats.collectAsState()
 

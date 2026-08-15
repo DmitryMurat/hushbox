@@ -73,8 +73,8 @@ import kotlinx.coroutines.launch
 @Composable
 private fun screenLabel(route: String): String = when (route) {
     HushboxDestinations.MAIN -> stringResource(R.string.screen_main)
-    HushboxDestinations.EVENT_STATS -> stringResource(R.string.screen_event_stats)
-    HushboxDestinations.APP_RULES -> stringResource(R.string.screen_app_rules)
+    HushboxDestinations.STATISTICS -> stringResource(R.string.screen_statistics)
+    HushboxDestinations.RULES -> stringResource(R.string.screen_rules)
     HushboxDestinations.HISTORY -> stringResource(R.string.screen_history)
     HushboxDestinations.FAVORITES -> stringResource(R.string.screen_favorites)
     HushboxDestinations.SETTINGS -> stringResource(R.string.screen_settings)
@@ -215,16 +215,16 @@ fun MainScreen(
                     onClick = { navigateFromDrawer(HushboxDestinations.FAVORITES) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.EVENT_STATS)) },
+                    label = { Text(screenLabel(HushboxDestinations.STATISTICS)) },
                     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.EVENT_STATS,
-                    onClick = { navigateFromDrawer(HushboxDestinations.EVENT_STATS) },
+                    selected = currentRoute == HushboxDestinations.STATISTICS,
+                    onClick = { navigateFromDrawer(HushboxDestinations.STATISTICS) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.APP_RULES)) },
+                    label = { Text(screenLabel(HushboxDestinations.RULES)) },
                     icon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.APP_RULES,
-                    onClick = { navigateFromDrawer(HushboxDestinations.APP_RULES) },
+                    selected = currentRoute == HushboxDestinations.RULES,
+                    onClick = { navigateFromDrawer(HushboxDestinations.RULES) },
                 )
                 NavigationDrawerItem(
                     label = { Text(screenLabel(HushboxDestinations.HISTORY)) },
@@ -266,25 +266,25 @@ fun MainScreen(
             popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut() },
         ) {
             composable(HushboxDestinations.MAIN) {
-                HomeTabsScreen(
+                NotificationsScreen(
                     viewModel = feedViewModel,
                     initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
                     onTabSelected = { priority -> mainViewModel.recordTab(priority) },
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 )
             }
-            composable(HushboxDestinations.EVENT_STATS) {
+            composable(HushboxDestinations.STATISTICS) {
                 ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.EVENT_STATS),
+                    title = screenLabel(HushboxDestinations.STATISTICS),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
-                    EventStatsScreen(modifier = Modifier.padding(paddingValues))
+                    StatisticsScreen(modifier = Modifier.padding(paddingValues))
                 }
             }
-            composable(HushboxDestinations.APP_RULES) {
+            composable(HushboxDestinations.RULES) {
                 val snackbarHostState = remember { SnackbarHostState() }
                 ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.APP_RULES),
+                    title = screenLabel(HushboxDestinations.RULES),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                 ) { paddingValues ->
@@ -332,7 +332,7 @@ fun MainScreen(
                     title = screenLabel(HushboxDestinations.DEBUG),
                     onMenuClick = { coroutineScope.launch { drawerState.open() } },
                 ) { paddingValues ->
-                    NotificationListScreen(modifier = Modifier.padding(paddingValues))
+                    DebugScreen(modifier = Modifier.padding(paddingValues))
                 }
             }
             composable(HushboxDestinations.ABOUT) {

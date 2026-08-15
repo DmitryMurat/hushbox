@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Общая заглушка "пусто" (иконка + текст), переиспользуемая на главном экране, экране правил
- * и экране отладки — см. RulesScreen/TabNotificationScreen/NotificationListScreen. */
+ * и экране отладки — см. RulesScreen/TabNotificationScreen/DebugScreen. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)

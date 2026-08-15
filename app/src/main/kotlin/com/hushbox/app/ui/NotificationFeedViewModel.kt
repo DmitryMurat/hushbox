@@ -159,7 +159,7 @@ class NotificationFeedViewModel @Inject constructor(
 
     companion object {
         /**
-         * Фильтр по пакету/тексту для экрана отладки ([NotificationListScreen]) — в отличие от
+         * Фильтр по пакету/тексту для экрана отладки ([DebugScreen]) — в отличие от
          * истории, применяется в памяти к уже загруженному [debugNotifications], а не в SQL:
          * тот же критерий, что и в [com.hushbox.app.data.local.NotificationDao.pagingSource]
          * (совпадение пакета + вхождение подстроки в title/text без учёта регистра).

@@ -32,7 +32,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Переключатель на экране «Настройки» — показывать ли уже прочитанные уведомления по
-     * умолчанию на главном экране (см. [com.hushbox.app.ui.HomeTabsScreen]). */
+     * умолчанию на главном экране (см. [com.hushbox.app.ui.NotificationsScreen]). */
     val showReadNotifications: StateFlow<Boolean> = processingStateStore.showReadNotifications
 
     fun setShowReadNotifications(enabled: Boolean) {

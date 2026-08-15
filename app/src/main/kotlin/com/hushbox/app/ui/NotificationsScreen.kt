@@ -66,7 +66,7 @@ private val TABS = listOf(
 
 /**
  * Фильтрация по прочитанности + группировка по приоритету для всех вкладок сразу — вынесено из
- * [HomeTabsScreen] отдельной функцией, чтобы посчитать это один раз на composition (см. её
+ * [NotificationsScreen] отдельной функцией, чтобы посчитать это один раз на composition (см. её
  * `derivedStateOf`), а не заново в каждой из вкладок [TabNotificationScreen] при каждой
  * рекомпозиции.
  */
@@ -82,7 +82,7 @@ internal fun groupNotificationsByPriority(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeTabsScreen(
+fun NotificationsScreen(
     viewModel: NotificationFeedViewModel,
     initialPriority: Priority?,
     onTabSelected: (Priority) -> Unit = {},

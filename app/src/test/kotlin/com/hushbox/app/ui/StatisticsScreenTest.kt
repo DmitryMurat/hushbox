@@ -28,14 +28,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * [EventStatsScreen] — экран «Статистика по событиям»: пустое состояние и отображение блоков при
+ * [StatisticsScreen] — экран «Статистика по событиям»: пустое состояние и отображение блоков при
  * наличии данных. Использует настоящий Hilt-граф (in-memory БД, см. [MainScreenNavigationTest]),
- * т.к. экран сам берёт [EventStatsViewModel] через `hiltViewModel()`.
+ * т.к. экран сам берёт [StatisticsViewModel] через `hiltViewModel()`.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
-class EventStatsScreenTest {
+class StatisticsScreenTest {
 
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
@@ -56,7 +56,7 @@ class EventStatsScreenTest {
 
     private fun setContent() {
         composeRule.setContent {
-            HushboxTheme { EventStatsScreen() }
+            HushboxTheme { StatisticsScreen() }
         }
     }
 

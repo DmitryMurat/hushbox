@@ -11,7 +11,7 @@ class MainViewModel @Inject constructor(
     private val lastScreenStore: LastScreenStore,
 ) : ViewModel() {
     // Activity-scoped ViewModel переживает уход/возврат на экран «Уведомления» через drawer —
-    // в отличие от pagerState внутри HomeTabsScreen, чья composition полностью уничтожается при
+    // в отличие от pagerState внутри NotificationsScreen, чья composition полностью уничтожается при
     // переходах (см. navigateFromDrawer в MainScreen.kt, popUpTo(inclusive = true) без saveState).
     var lastTabPriority: Priority? = lastScreenStore.getLastTabPriority()
         private set

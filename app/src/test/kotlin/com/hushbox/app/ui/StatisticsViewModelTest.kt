@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 private const val THIRTY_DAYS_MS = 30L * 24 * 60 * 60 * 1000
 
 @RunWith(RobolectricTestRunner::class)
-class EventStatsViewModelTest {
+class StatisticsViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
@@ -46,7 +46,7 @@ class EventStatsViewModelTest {
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
-    private lateinit var viewModel: EventStatsViewModel
+    private lateinit var viewModel: StatisticsViewModel
 
     // viewModelScope работает на Dispatchers.Main — должен использовать тот же scheduler, что и
     // runTest, иначе auto-advance не продвигает корутины ViewModel и .first { } зависает.
@@ -85,7 +85,7 @@ class EventStatsViewModelTest {
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         retentionStore = RetentionStore(context)
-        viewModel = EventStatsViewModel(
+        viewModel = StatisticsViewModel(
             repository,
             classifierDataRepository,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),

@@ -6,11 +6,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Фильтрация по прочитанности + группировка по приоритету, вынесенная из [HomeTabsScreen] в
+ * Фильтрация по прочитанности + группировка по приоритету, вынесенная из [NotificationsScreen] в
  * [groupNotificationsByPriority] — считается один раз на все вкладки, поэтому проверяется как
  * чистая функция без Compose.
  */
-class HomeTabsScreenGroupingTest {
+class NotificationsScreenGroupingTest {
 
     private fun item(id: Long, priority: Priority, isRead: Boolean) = NotificationListItem(
         notification = NotificationEntity(

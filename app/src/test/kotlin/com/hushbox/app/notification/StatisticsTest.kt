@@ -9,7 +9,7 @@ import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class EventStatsTest {
+class StatisticsTest {
 
     private val zoneId = ZoneId.systemDefault()
 
@@ -56,7 +56,7 @@ class EventStatsTest {
 
     @Test
     fun `empty list produces zeroed stats`() {
-        val stats = aggregateEventStats(emptyList())
+        val stats = aggregateStatistics(emptyList())
         assertEquals(emptyList<AppCount>(), stats.topApps)
         assertEquals(emptyList<DismissedChannel>(), stats.topDismissedChannels)
     }
@@ -68,7 +68,7 @@ class EventStatsTest {
             affinity("a", "promo", opens = 0.0, dismissals = 4.0),
             affinity("b", "news", opens = 0.0, dismissals = 5.0),
         )
-        val stats = aggregateEventStats(emptyList(), affinities = affinities, minDismissals = 5.0)
+        val stats = aggregateStatistics(emptyList(), affinities = affinities, minDismissals = 5.0)
         assertEquals(listOf(DismissedChannel("b", "news", 0.0, 5.0)), stats.topDismissedChannels)
     }
 
@@ -80,7 +80,7 @@ class EventStatsTest {
             affinity("c", "digest", opens = 0.0, dismissals = 5.0),
             affinity("d", "chat", opens = 8.0, dismissals = 6.0),
         )
-        val stats = aggregateEventStats(emptyList(), affinities = affinities, topDismissedChannelsLimit = 3, minDismissals = 5.0)
+        val stats = aggregateStatistics(emptyList(), affinities = affinities, topDismissedChannelsLimit = 3, minDismissals = 5.0)
         assertEquals(
             listOf(
                 DismissedChannel("b", "news", 0.0, 10.0),
@@ -101,7 +101,7 @@ class EventStatsTest {
             item("b", 2, Priority.LOW),
             item("c", 1, Priority.LOW),
         )
-        val stats = aggregateEventStats(items, topAppsLimit = 2)
+        val stats = aggregateStatistics(items, topAppsLimit = 2)
         assertEquals(listOf(AppCount("a", 3), AppCount("b", 2)), stats.topApps)
     }
 
@@ -117,7 +117,7 @@ class EventStatsTest {
         )
         val now = millisOn(day = 3)
 
-        val stats = aggregateEventStats(items, windowDays = 3, now = now, zoneId = zoneId)
+        val stats = aggregateStatistics(items, windowDays = 3, now = now, zoneId = zoneId)
 
         assertEquals(
             listOf(
@@ -131,7 +131,7 @@ class EventStatsTest {
 
     @Test
     fun `hidden per day is empty list only when window has no days`() {
-        val stats = aggregateEventStats(emptyList(), windowDays = 1, now = millisOn(day = 1), zoneId = zoneId)
+        val stats = aggregateStatistics(emptyList(), windowDays = 1, now = millisOn(day = 1), zoneId = zoneId)
         assertEquals(listOf(DailyHiddenCount(LocalDate.of(2026, 1, 1), 0)), stats.hiddenPerDay)
     }
 
@@ -145,7 +145,7 @@ class EventStatsTest {
         )
         val now = millisOn(day = 5)
 
-        val stats = aggregateEventStats(items, windowDays = 5, now = now, zoneId = zoneId)
+        val stats = aggregateStatistics(items, windowDays = 5, now = now, zoneId = zoneId)
 
         assertEquals(
             listOf(

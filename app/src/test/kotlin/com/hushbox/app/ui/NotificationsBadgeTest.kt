@@ -24,14 +24,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Точка-индикатор непрочитанных на вкладках [HomeTabsScreen]: появляется, когда во вкладке есть
+ * Точка-индикатор непрочитанных на вкладках [NotificationsScreen]: появляется, когда во вкладке есть
  * непрочитанные уведомления, и пропадает после того, как они прочитаны (по карточке или кнопкой
  * "пометить все прочитанными"). Использует настоящий Hilt-граф, как [MainScreenNavigationTest].
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
-class HomeTabsBadgeTest {
+class NotificationsBadgeTest {
 
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)

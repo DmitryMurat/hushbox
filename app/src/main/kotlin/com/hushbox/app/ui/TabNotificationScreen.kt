@@ -67,9 +67,9 @@ private fun emptyStateText(showAll: Boolean): String =
     if (showAll) stringResource(R.string.tab_empty_all) else stringResource(R.string.tab_empty_unread)
 
 /**
- * Реальный экран вкладки — в отличие от debug-экрана ([NotificationListScreen], который
+ * Реальный экран вкладки — в отличие от debug-экрана ([DebugScreen], который
  * остаётся отдельно для разработки Фаз 5-6), показывает уведомления в виде карточек. [items] —
- * уже отфильтрованный по приоритету и прочитанности список (см. [HomeTabsScreen], который считает
+ * уже отфильтрованный по приоритету и прочитанности список (см. [NotificationsScreen], который считает
  * фильтрацию/группировку один раз на все вкладки, а не заново в каждой). По умолчанию виден
  * только непрочитанное ([showAll] = false) — полный список, включая прочитанные, открывается
  * переключателем в MainScreen.

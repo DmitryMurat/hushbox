@@ -21,7 +21,7 @@ const val SCREEN_TITLE_TEST_TAG = "screen_title"
 
 /**
  * Общий каркас (TopAppBar с кнопкой меню + Scaffold) для экранов бокового меню, кроме главного —
- * у него свой bottomBar/actions, см. [HomeTabsScreen].
+ * у него свой bottomBar/actions, см. [NotificationsScreen].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

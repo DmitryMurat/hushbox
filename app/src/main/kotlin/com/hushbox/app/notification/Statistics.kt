@@ -23,10 +23,10 @@ data class DismissedChannel(
     val dismissRate: Double get() = dismissals / (opens + dismissals)
 }
 
-/** [windowDays] — реальный горизонт, за который считалась статистика (см. [aggregateEventStats]):
+/** [windowDays] — реальный горизонт, за который считалась статистика (см. [aggregateStatistics]):
  *  не всегда ровно 30 — если [RetentionStore.retentionDays] меньше, данные за 30 дней всё равно
  *  физически не хранятся (см. [NotificationRetentionRunner]), поэтому окно ужимается до него. */
-data class EventStats(
+data class Statistics(
     val topApps: List<AppCount>,
     val topDismissedChannels: List<DismissedChannel>,
     val windowDays: Int,
@@ -44,7 +44,7 @@ private const val MIN_DISMISSALS = 5.0
 /** Чистая функция агрегации для экрана «Статистика по событиям» — уже обогащённые [items]
  * (приоритет вычислен [NotificationEnricher]), сортировка/группировка без обращения к БД.
  * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel], не связан с [items]. */
-fun aggregateEventStats(
+fun aggregateStatistics(
     items: List<NotificationListItem>,
     windowDays: Int = DEFAULT_RETENTION_DAYS,
     topAppsLimit: Int = TOP_APPS_LIMIT,
@@ -53,7 +53,7 @@ fun aggregateEventStats(
     minDismissals: Double = MIN_DISMISSALS,
     now: Long = System.currentTimeMillis(),
     zoneId: ZoneId = ZoneId.systemDefault(),
-): EventStats {
+): Statistics {
     val topApps = items
         .groupingBy { it.notification.packageName }
         .eachCount()
@@ -84,5 +84,5 @@ fun aggregateEventStats(
         .map { date -> DailyHiddenCount(date, hiddenByDay[date] ?: 0) }
         .toList()
 
-    return EventStats(topApps, topDismissedChannels, windowDays, hiddenPerDay)
+    return Statistics(topApps, topDismissedChannels, windowDays, hiddenPerDay)
 }

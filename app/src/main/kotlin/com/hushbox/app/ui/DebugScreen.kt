@@ -44,7 +44,7 @@ import com.hushbox.app.notification.Priority
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationListScreen(
+fun DebugScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationFeedViewModel = hiltViewModel(),
 ) {
