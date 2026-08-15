@@ -126,8 +126,9 @@ class BlacklistRulesViewModelTest {
 
     @Test
     fun `isCriticalPackage delegates to CriticalPackageRepository`() = runTest(mainDispatcher) {
-        // Seed-данные critical_packages вставляются Room-миграцией (MIGRATION_16_17), а не при
-        // создании свежей in-memory БД — заводим запись напрямую через DAO.
+        // Seed-данные critical_packages вставляются Migrations.seedDefaultCriticalPackages из
+        // RoomDatabase.Callback.onCreate в реальном приложении, а не при создании свежей in-memory
+        // тестовой БД — заводим запись напрямую через DAO.
         database.criticalPackageDao().upsert(CriticalPackageEntity("ru.example.bank", CriticalAppType.BANKING))
 
         assertTrue(viewModel.isCriticalPackage("ru.example.bank"))

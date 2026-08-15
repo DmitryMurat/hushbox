@@ -46,7 +46,7 @@ object DatabaseModule {
             // а не терялись.
             .addMigrations(*Migrations.ALL)
             // На свежей установке Room создаёт таблицы сразу по Entity, минуя миграции — поэтому
-            // дефолтные строки critical_packages (см. MIGRATION_8_9) нужно досеять и здесь.
+            // дефолтные строки critical_packages нужно досеять и здесь.
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
