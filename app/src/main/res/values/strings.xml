@@ -207,6 +207,9 @@
     <string name="snooze_dialog_cancel_snooze">Cancel snooze</string>
     <string name="snooze_dialog_pick_time_title">Pick a time</string>
     <string name="snooze_dialog_time_in_past">Pick a time in the future</string>
+    <string name="exact_alarm_permission_title">Permission needed</string>
+    <string name="exact_alarm_reason_snooze">To bring the notification back at exactly the chosen time, allow Hushbox to schedule exact alarms.</string>
+    <string name="action_open_settings">Open settings</string>
 
     <!-- Permissions -->
     <string name="permission_granted_text">Notification access granted. We can now filter notifications in the background.</string>

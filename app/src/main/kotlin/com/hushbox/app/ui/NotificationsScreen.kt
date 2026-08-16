@@ -43,12 +43,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.permission.ExactAlarmPermission
+import com.hushbox.app.permission.ExactAlarmPermissionDialog
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -129,7 +132,9 @@ fun NotificationsScreen(
     // изменится notificationsState или showAll. Внутри лямбды читаем notificationsState (а не
     // вынесенный локальный val) — иначе derivedStateOf, будучи создан один раз через remember без
     // ключей, замкнётся на первое (пустое, Loading) значение и никогда не пересчитается.
+    val context = LocalContext.current
     var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
+    var showExactAlarmPermissionDialog by remember { mutableStateOf(false) }
     val notificationsByPriority by remember {
         derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
     }
@@ -224,7 +229,15 @@ fun NotificationsScreen(
                 onRestore = { notification -> viewModel.restore(notification) },
                 onAddToFavorites = { item -> viewModel.addToFavorites(item) },
                 onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
-                onSnooze = { item -> snoozeDialogItem = item },
+                onSnooze = { item ->
+                    // Уже отложенное уведомление открываем без проверки — там только просмотр
+                    // даты/времени и отмена, новый точный будильник при этом не создаётся.
+                    if (item.notification.snoozedUntil != null || ExactAlarmPermission.isGranted(context)) {
+                        snoozeDialogItem = item
+                    } else {
+                        showExactAlarmPermissionDialog = true
+                    }
+                },
             )
         }
     }
@@ -241,6 +254,17 @@ fun NotificationsScreen(
                 viewModel.cancelSnooze(item)
                 snoozeDialogItem = null
             },
+        )
+    }
+
+    if (showExactAlarmPermissionDialog) {
+        ExactAlarmPermissionDialog(
+            reason = stringResource(R.string.exact_alarm_reason_snooze),
+            onConfirm = {
+                context.startActivity(ExactAlarmPermission.settingsIntent(context))
+                showExactAlarmPermissionDialog = false
+            },
+            onDismiss = { showExactAlarmPermissionDialog = false },
         )
     }
 }

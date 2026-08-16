@@ -18,11 +18,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.hushbox.app.R
+import com.hushbox.app.permission.ExactAlarmPermission
+import com.hushbox.app.permission.ExactAlarmPermissionDialog
 import kotlinx.coroutines.flow.first
 
 /**
@@ -39,9 +42,11 @@ fun HistoryScreen(
     val pagedItems = viewModel.historyItems.collectAsLazyPagingItems()
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
     val hasHistory by viewModel.hasHistory.collectAsState()
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
+    var showExactAlarmPermissionDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(query) { viewModel.setHistoryQuery(query) }
@@ -96,7 +101,13 @@ fun HistoryScreen(
                     onRestore = { viewModel.restore(it) },
                     onAddToFavorites = { viewModel.addToFavorites(it) },
                     onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
-                    onSnooze = { item -> snoozeDialogItem = item },
+                    onSnooze = { item ->
+                        if (item.notification.snoozedUntil != null || ExactAlarmPermission.isGranted(context)) {
+                            snoozeDialogItem = item
+                        } else {
+                            showExactAlarmPermissionDialog = true
+                        }
+                    },
                 )
             }
         }
@@ -114,6 +125,17 @@ fun HistoryScreen(
                 viewModel.cancelSnooze(item)
                 snoozeDialogItem = null
             },
+        )
+    }
+
+    if (showExactAlarmPermissionDialog) {
+        ExactAlarmPermissionDialog(
+            reason = stringResource(R.string.exact_alarm_reason_snooze),
+            onConfirm = {
+                context.startActivity(ExactAlarmPermission.settingsIntent(context))
+                showExactAlarmPermissionDialog = false
+            },
+            onDismiss = { showExactAlarmPermissionDialog = false },
         )
     }
 }
