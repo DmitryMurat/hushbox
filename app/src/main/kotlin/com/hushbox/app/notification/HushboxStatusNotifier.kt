@@ -56,7 +56,11 @@ class HushboxStatusNotifier @Inject constructor(
 ) {
     fun start() {
         applicationScope.launch {
-            combine(repository.observeRecent(STATUS_WINDOW_MS), processingStateStore.enabled) { notifications, enabled -> notifications to enabled }
+            combine(
+                repository.observeRecent(STATUS_WINDOW_MS),
+                processingStateStore.enabled,
+                processingStateStore.appLanguage,
+            ) { notifications, enabled, _ -> notifications to enabled }
                 .collect { (notifications, enabled) -> updateNotification(notifications, enabled) }
         }
     }
@@ -100,11 +104,18 @@ class HushboxStatusNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        val summaryLine = context.resources.getQuantityString(R.plurals.status_hidden_today, lowToday, lowToday)
+        // Локализованный контекст, а не @ApplicationContext — тот закеширован при старте процесса
+        // (HushboxApp.attachBaseContext) и не подхватывает смену языка в Настройках без перезапуска.
+        val localizedContext = processingStateStore.localizedContext()
+        // Пересоздание канала с тем же ID — дешёвая идемпотентная операция, обновляющая его
+        // название/описание (видны в "О уведомлении" → настройки канала) на актуальный язык.
+        ensureStatusChannel(localizedContext)
+
+        val summaryLine = localizedContext.resources.getQuantityString(R.plurals.status_hidden_today, lowToday, lowToday)
         val style = NotificationCompat.InboxStyle().addLine(summaryLine)
         if (lowTodayUnread > 0) {
             style.addLine(
-                context.resources.getQuantityString(
+                localizedContext.resources.getQuantityString(
                     R.plurals.status_tap_to_see_new,
                     lowTodayUnread,
                     lowTodayUnread,
@@ -112,7 +123,7 @@ class HushboxStatusNotifier @Inject constructor(
             )
         }
 
-        val baseTitle = context.getString(R.string.status_notification_title)
+        val baseTitle = localizedContext.getString(R.string.status_notification_title)
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
@@ -127,7 +138,7 @@ class HushboxStatusNotifier @Inject constructor(
             .addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
-                    context.getString(R.string.status_notification_action_disable),
+                    localizedContext.getString(R.string.status_notification_action_disable),
                     disableIntent,
                 ).build(),
             )

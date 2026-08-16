@@ -132,6 +132,20 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `switching the in-app language updates the status notification text without a process restart`() = runTest {
+        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        notifier.updateNotification(listOf(low))
+        assertEquals("● Глушилка", statusNotificationTitle())
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+
+        processingStateStore.setAppLanguage(LANGUAGE_EN)
+        notifier.updateNotification(listOf(low))
+
+        assertEquals("● Hushbox", statusNotificationTitle())
+        assertEquals("1 notifications hidden today", statusNotificationText())
+    }
+
+    @Test
     fun `read low notifications are counted in the total but not in the unread suffix`() = runTest {
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
 

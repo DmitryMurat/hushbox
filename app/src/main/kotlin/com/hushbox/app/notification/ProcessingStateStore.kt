@@ -167,6 +167,13 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
         }
     }
 
+    /** Application-контекст, обёрнутый в текущий выбранный язык — в отличие от [context]
+     * (закешированного при старте процесса в HushboxApp.attachBaseContext), берёт актуальное
+     * значение [appLanguage] на момент вызова. Нужен там, где строки ресурсов резолвятся вне
+     * жизненного цикла Activity — например, в статус-уведомлении шторки, которое иначе оставалось
+     * бы на старом языке до перезапуска приложения. */
+    fun localizedContext(): Context = applyLocaleToContext(context, _appLanguage.value)
+
     // Экран первого запуска (см. ui.OnboardingScreen). Пока false — MainActivity показывает
     // онбординг вместо обычного флоу PermissionScreen/MainScreen.
     private val _onboardingCompleted = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false))
