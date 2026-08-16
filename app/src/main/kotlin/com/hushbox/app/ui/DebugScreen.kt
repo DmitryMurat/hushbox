@@ -209,7 +209,10 @@ private fun NotificationRow(item: NotificationListItem) {
                 style = MaterialTheme.typography.bodySmall,
             )
             val postScoreText = notification.score.format()
-            val currentScoreText = item.currentScore?.format()
+            // scoreAfter — исторический снимок веса сразу после последней реакции пользователя на
+            // именно это уведомление (open/dismiss, перенос IMPORTANT/LOW); currentScore — запасной
+            // вариант живым пересчётом "сейчас", пока у уведомления ещё не было ни одной реакции.
+            val currentScoreText = (notification.scoreAfter ?: item.currentScore)?.format()
             Text(
                 text = if (currentScoreText != null && currentScoreText != postScoreText) {
                     stringResource(R.string.debug_score_before_after, postScoreText, currentScoreText)
