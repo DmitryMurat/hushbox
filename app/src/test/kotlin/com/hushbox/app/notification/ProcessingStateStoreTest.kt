@@ -100,7 +100,7 @@ class ProcessingStateStoreTest {
     }
 
     @Test
-    fun `constructing the store syncs the receiver component to the saved preference`() {
+    fun `syncAutostartComponentState syncs the receiver component to the saved preference`() {
         val store = ProcessingStateStore(context)
         store.setAutostartEnabled(true)
 
@@ -113,9 +113,31 @@ class ProcessingStateStoreTest {
             PackageManager.DONT_KILL_APP,
         )
 
-        ProcessingStateStore(context)
+        // Раньше эту синхронизацию делал init{} самого конструктора — теперь конструктор не
+        // трогает PackageManager (см. ProcessingStateStore.syncAutostartComponentState), вызывающая
+        // сторона (AppEntryPoint.startBackgroundWork) должна дёрнуть метод явно.
+        ProcessingStateStore(context).syncAutostartComponentState()
 
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverEnabledState())
+    }
+
+    @Test
+    fun `constructing the store does not touch the receiver component on its own`() {
+        val store = ProcessingStateStore(context)
+        store.setAutostartEnabled(true)
+
+        // Та же симуляция переустановки, что и в тесте выше — но на этот раз без явного вызова
+        // syncAutostartComponentState() состояние компонента не должно синхронизироваться.
+        val receiver = ComponentName(context, BootCompletedReceiver::class.java)
+        context.packageManager.setComponentEnabledSetting(
+            receiver,
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            PackageManager.DONT_KILL_APP,
+        )
+
+        ProcessingStateStore(context)
+
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, receiverEnabledState())
     }
 
     @Test

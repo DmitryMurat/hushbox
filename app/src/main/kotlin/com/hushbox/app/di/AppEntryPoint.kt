@@ -37,6 +37,8 @@ interface AppEntryPoint {
  * AppDatabase (см. DatabaseModule.provideAppDatabase) — а это синхронные Keystore-операции и
  * файловый I/O миграции БД. Вызов этих аксессоров запускается внутри applicationScope (IO), а не
  * напрямую из Application.onCreate(), чтобы не блокировать главный поток на холодном старте.
+ * По той же причине сюда же вынесена [ProcessingStateStore.syncAutostartComponentState] — тоже
+ * синхронный PackageManager IPC, который раньше выполнялся в конструкторе синглтона.
  */
 fun AppEntryPoint.startBackgroundWork() {
     startBackgroundWork(
@@ -44,6 +46,7 @@ fun AppEntryPoint.startBackgroundWork() {
         startStatusNotifier = { statusNotifier().start() },
         startRetentionRunner = { retentionRunner().start() },
         startBackupSnapshotRunner = { backupSnapshotRunner().start() },
+        syncAutostartComponentState = { processingStateStore().syncAutostartComponentState() },
     )
 }
 
@@ -55,10 +58,12 @@ internal fun startBackgroundWork(
     startStatusNotifier: () -> Unit,
     startRetentionRunner: () -> Unit,
     startBackupSnapshotRunner: () -> Unit,
+    syncAutostartComponentState: () -> Unit,
 ) {
     scope.launch {
         startStatusNotifier()
         startRetentionRunner()
         startBackupSnapshotRunner()
+        syncAutostartComponentState()
     }
 }

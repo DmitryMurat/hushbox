@@ -22,6 +22,7 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
+            syncAutostartComponentState = { calls += "autostart" },
         )
 
         // launch() лишь планирует корутину — на этом test-диспетчере она ещё не выполнена.
@@ -37,10 +38,11 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
+            syncAutostartComponentState = { calls += "autostart" },
         )
 
         advanceUntilIdle()
 
-        assertEquals(listOf("status", "retention", "backup"), calls)
+        assertEquals(listOf("status", "retention", "backup", "autostart"), calls)
     }
 }

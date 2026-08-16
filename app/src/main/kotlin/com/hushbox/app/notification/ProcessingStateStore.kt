@@ -112,7 +112,18 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
     private val _autostartEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTOSTART_ENABLED, false))
     val autostartEnabled: StateFlow<Boolean> = _autostartEnabled.asStateFlow()
 
-    init {
+    /**
+     * Синхронизирует включённость [BootCompletedReceiver] с сохранённым значением тумблера —
+     * переустановка приложения сбрасывает `android:enabled` компонента к значению из манифеста
+     * (выключено), даже если SharedPreferences были восстановлены через backup. Раньше вызывалось
+     * из `init{}` этого класса, но `ProcessingStateStore` — Hilt-синглтон, который могут первым
+     * тронуть и на главном потоке (например, member-injection в `MainActivity.onCreate()`, если
+     * это происходит раньше фонового прогрева в `HushboxApp.onCreate()`) — синхронный PackageManager
+     * IPC в конструкторе блокировал бы главный поток прямо перед первым кадром. Теперь вызывается
+     * явно из [com.hushbox.app.di.startBackgroundWork], которая уже гарантированно уходит в фоновую
+     * корутину.
+     */
+    fun syncAutostartComponentState() {
         applyAutostartComponentState(_autostartEnabled.value)
     }
 
