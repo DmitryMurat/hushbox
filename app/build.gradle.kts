@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 val localProperties = Properties().apply {
@@ -146,6 +147,15 @@ dependencies {
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
+}
+
+// baseline-prof.txt из :baselineprofile кладём прямо в исходники — коммитим в git и обновляем
+// вручную перегенерацией, а не гоняем benchmark на каждой сборке.
+baselineProfile {
+    saveInSrc = true
 }
 
 ksp {

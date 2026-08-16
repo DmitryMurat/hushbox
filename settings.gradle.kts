@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Hushbox"
 include(":app")
+include(":baselineprofile")
