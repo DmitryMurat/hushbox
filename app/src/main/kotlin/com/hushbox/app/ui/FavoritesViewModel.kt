@@ -86,12 +86,4 @@ class FavoritesViewModel @Inject constructor(
     fun addToFavorites(item: NotificationListItem) {
         viewModelScope.launch { cardActions.addToFavorites(item) }
     }
-
-    fun snooze(item: NotificationListItem, until: Long) {
-        viewModelScope.launch { cardActions.snooze(item, until) }
-    }
-
-    fun cancelSnooze(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.cancelSnooze(item) }
-    }
 }

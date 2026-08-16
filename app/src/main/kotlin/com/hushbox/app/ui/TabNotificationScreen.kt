@@ -442,14 +442,16 @@ internal fun NotificationCard(
                             },
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_snooze)) },
-                        leadingIcon = { Icon(Icons.Filled.Snooze, contentDescription = null) },
-                        onClick = {
-                            showMenu = false
-                            onSnoozeClick()
-                        },
-                    )
+                    if (!favoritesScreen) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_snooze)) },
+                            leadingIcon = { Icon(Icons.Filled.Snooze, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onSnoozeClick()
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_copy_text)) },
                         leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
