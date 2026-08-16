@@ -28,7 +28,7 @@ class NotificationCardActionsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun sampleItem() = NotificationListItem(
+    private fun sampleItem(priority: Priority = Priority.IMPORTANT) = NotificationListItem(
         notification = NotificationEntity(
             id = 1,
             notificationKey = "key-1",
@@ -37,7 +37,7 @@ class NotificationCardActionsTest {
             text = "Text",
             postedAt = 0,
         ),
-        priority = Priority.IMPORTANT,
+        priority = priority,
         affinityScore = null,
         reasons = emptyList(),
         isPinned = false,
@@ -47,10 +47,10 @@ class NotificationCardActionsTest {
         channelId = null,
     )
 
-    private fun setCard(favoritesScreen: Boolean = false, onSnoozeClick: () -> Unit = {}) {
+    private fun setCard(favoritesScreen: Boolean = false, priority: Priority = Priority.IMPORTANT, onSnoozeClick: () -> Unit = {}) {
         composeRule.setContent {
             NotificationCard(
-                item = sampleItem(),
+                item = sampleItem(priority),
                 onClick = {},
                 onReclassifyClick = {},
                 onRevertClick = {},
@@ -104,6 +104,15 @@ class NotificationCardActionsTest {
     @Test
     fun `snooze menu item is hidden on the favorites screen`() {
         setCard(favoritesScreen = true)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Snooze notification").assertDoesNotExist()
+    }
+
+    @Test
+    fun `snooze menu item is hidden for system notifications`() {
+        setCard(priority = Priority.SYSTEM)
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 

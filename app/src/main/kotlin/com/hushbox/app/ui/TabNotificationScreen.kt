@@ -442,7 +442,10 @@ internal fun NotificationCard(
                             },
                         )
                     }
-                    if (!favoritesScreen) {
+                    // Системные (Priority.SYSTEM) нельзя отложить — как и с остальными пунктами
+                    // меню, недоступными для них, ими нельзя управлять из hushbox: снуз всё равно
+                    // не смог бы снять уведомление из шторки на это время (см. correctPriority).
+                    if (!favoritesScreen && item.priority != Priority.SYSTEM) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_snooze)) },
                             leadingIcon = { Icon(Icons.Filled.Snooze, contentDescription = null) },
