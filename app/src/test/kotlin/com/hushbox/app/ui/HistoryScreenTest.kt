@@ -26,6 +26,26 @@ import org.robolectric.annotation.Config
  * отличие от [SettingsScreen], которому viewModel передают параметром) — поэтому единственный
  * способ прогнать её реальную empty/non-empty-ветку целиком, как в проде, это настоящий Hilt-граф
  * с in-memory БД, по образцу [MainScreenNavigationTest].
+ *
+ * Намеренно НЕ мигрирован на `junit4.v2.createAndroidComposeRule` (в отличие от остальных
+ * тестовых классов в этом пакете). После рефакторинга [HistoryViewModel] (общий `stateIn`-upstream
+ * вместо двух независимых `flatMapLatest` на `processRuleNotifications` + `SharingStarted.Eagerly`
+ * для `hasHistory`/`availableHistoryPackages`) флейк `shows the notification once one exists in the
+ * repository` под v2 (StandardTestDispatcher) на ПОЛНОМ прогоне (`./gradlew testDebugUnitTest`,
+ * 666 тестов) сохранился примерно на том же уровне, что и до рефакторинга: 3 падения из 5 прогонов
+ * подряд (~60%) по `ComposeTimeoutException` на `waitUntil`.
+ *
+ * Проверка также показала, что этот же тест иногда падает по той же причине и на v1
+ * (`UnconfinedTestDispatcher`) — как на полном прогоне (1 падение из нескольких прогонов ещё на
+ * исходном, не тронутом в этой сессии [HistoryViewModel]), так и разово при прогоне одного пакета
+ * `com.hushbox.app.ui.*` (202 теста). То есть "гонки нет" для v1, зафиксированное в более ранней
+ * версии этого комментария, — не строгая гарантия, а лишь наблюдение с меньшей частотой падений;
+ * само падение, судя по всему, зависит от накопленного состояния JVM (GC/JIT/потоки) за прогон, а
+ * не только от конкретного TestDispatcher или графа корутин в [HistoryViewModel]. Рефакторинг
+ * архитектурно полезен сам по себе (меньше дублирующихся подписок на `processRuleNotifications`,
+ * стримы стартуют вместе с ViewModel), но не решает эту более общую и, похоже, средовую проблему.
+ * Оставлено на v1 как эмпирически более редкий вариант падения из измеренных здесь, без тестовых
+ * костылей (увеличения таймаутов и т.п.) — по плану рефакторинга.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
