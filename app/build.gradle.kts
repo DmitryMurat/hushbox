@@ -45,6 +45,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Отдельный applicationId, чтобы debug-сборка ставилась рядом с release,
+            // а не конфликтовала по подписи при попытке установить поверх неё.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
