@@ -90,6 +90,7 @@ fun TabNotificationScreen(
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
+    onSnoozeClick: (NotificationListItem) -> Unit = {},
 ) {
     NotificationCardList(
         cards = items,
@@ -105,6 +106,7 @@ fun TabNotificationScreen(
         onRestore = onRestore,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
+        onSnoozeClick = onSnoozeClick,
     )
 }
 
@@ -129,6 +131,7 @@ internal fun NotificationCardList(
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
+    onSnoozeClick: (NotificationListItem) -> Unit = {},
 ) {
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
@@ -155,6 +158,7 @@ internal fun NotificationCardList(
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
+                    onSnoozeClick = { onSnoozeClick(item) },
                 )
             }
         }
@@ -185,6 +189,7 @@ internal fun NotificationCardPagingList(
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
+    onSnoozeClick: (NotificationListItem) -> Unit = {},
 ) {
     // Пустой список показываем только когда первая загрузка завершилась без ошибок и без данных —
     // иначе на старте (пока идёт первый рефреш) на мгновение мелькает текст "пусто".
@@ -218,6 +223,7 @@ internal fun NotificationCardPagingList(
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
+                    onSnoozeClick = { onSnoozeClick(item) },
                 )
             }
         }

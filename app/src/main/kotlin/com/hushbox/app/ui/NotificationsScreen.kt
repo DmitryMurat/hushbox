@@ -129,6 +129,7 @@ fun NotificationsScreen(
     // изменится notificationsState или showAll. Внутри лямбды читаем notificationsState (а не
     // вынесенный локальный val) — иначе derivedStateOf, будучи создан один раз через remember без
     // ключей, замкнётся на первое (пустое, Loading) значение и никогда не пересчитается.
+    var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
     val notificationsByPriority by remember {
         derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
     }
@@ -223,7 +224,23 @@ fun NotificationsScreen(
                 onRestore = { notification -> viewModel.restore(notification) },
                 onAddToFavorites = { item -> viewModel.addToFavorites(item) },
                 onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
+                onSnoozeClick = { item -> snoozeDialogItem = item },
             )
         }
+    }
+
+    snoozeDialogItem?.let { item ->
+        SnoozeDialog(
+            existingSnoozedUntil = item.notification.snoozedUntil,
+            onDismiss = { snoozeDialogItem = null },
+            onConfirm = { until ->
+                viewModel.snooze(item, until)
+                snoozeDialogItem = null
+            },
+            onCancelSnooze = {
+                viewModel.cancelSnooze(item)
+                snoozeDialogItem = null
+            },
+        )
     }
 }

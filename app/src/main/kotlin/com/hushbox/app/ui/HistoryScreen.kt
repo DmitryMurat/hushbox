@@ -41,6 +41,7 @@ fun HistoryScreen(
     val hasHistory by viewModel.hasHistory.collectAsState()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
+    var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(query) { viewModel.setHistoryQuery(query) }
@@ -95,8 +96,24 @@ fun HistoryScreen(
                     onRestore = { viewModel.restore(it) },
                     onAddToFavorites = { viewModel.addToFavorites(it) },
                     onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
+                    onSnoozeClick = { item -> snoozeDialogItem = item },
                 )
             }
         }
+    }
+
+    snoozeDialogItem?.let { item ->
+        SnoozeDialog(
+            existingSnoozedUntil = item.notification.snoozedUntil,
+            onDismiss = { snoozeDialogItem = null },
+            onConfirm = { until ->
+                viewModel.snooze(item, until)
+                snoozeDialogItem = null
+            },
+            onCancelSnooze = {
+                viewModel.cancelSnooze(item)
+                snoozeDialogItem = null
+            },
+        )
     }
 }

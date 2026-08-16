@@ -96,4 +96,14 @@ class NotificationCardActionsUseCase @Inject constructor(
     suspend fun removeFromFavorites(item: NotificationListItem) {
         repository.setFavorite(item.notification.id, false)
     }
+
+    /** Откладывает уведомление до [until] (epoch millis) — см. [com.hushbox.app.notification.SnoozeCheckWorker]. */
+    suspend fun snooze(item: NotificationListItem, until: Long) {
+        repository.setSnoozedUntil(item.notification.id, until)
+    }
+
+    /** Снимает отложенность досрочно, не дожидаясь [com.hushbox.app.notification.SnoozeCheckWorker]. */
+    suspend fun cancelSnooze(item: NotificationListItem) {
+        repository.setSnoozedUntil(item.notification.id, null)
+    }
 }

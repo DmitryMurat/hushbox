@@ -129,4 +129,12 @@ class HistoryViewModel @Inject constructor(
     fun removeFromFavorites(item: NotificationListItem) {
         viewModelScope.launch { cardActions.removeFromFavorites(item) }
     }
+
+    fun snooze(item: NotificationListItem, until: Long) {
+        viewModelScope.launch { cardActions.snooze(item, until) }
+    }
+
+    fun cancelSnooze(item: NotificationListItem) {
+        viewModelScope.launch { cardActions.cancelSnooze(item) }
+    }
 }

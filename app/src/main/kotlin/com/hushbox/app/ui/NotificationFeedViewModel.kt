@@ -150,6 +150,14 @@ class NotificationFeedViewModel @Inject constructor(
         viewModelScope.launch { cardActions.revertCorrection(item) }
     }
 
+    fun snooze(item: NotificationListItem, until: Long) {
+        viewModelScope.launch { cardActions.snooze(item, until) }
+    }
+
+    fun cancelSnooze(item: NotificationListItem) {
+        viewModelScope.launch { cardActions.cancelSnooze(item) }
+    }
+
     companion object {
         /**
          * Фильтр по пакету/тексту для экрана отладки ([DebugScreen]) — в отличие от
