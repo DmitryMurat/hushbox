@@ -26,6 +26,7 @@ import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.wrapContextWithAppLocale
 import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,8 +41,14 @@ data class LaunchTarget(val destination: HushboxDestination, val priority: Prior
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject lateinit var statusNotifier: HushboxStatusNotifier
-    @Inject lateinit var lastScreenStore: LastScreenStore
+    // Lazy, а не прямой @Inject: statusNotifier тянет за собой конструирование AppDatabase
+    // (Keystore-шифрование, возможная миграция БД) — на обычном холодном старте (без
+    // EXTRA_FROM_SHADE) он вообще не нужен, и его синхронная сборка здесь гонялась бы с фоновой
+    // сборкой того же синглтона в HushboxApp.onCreate() (см. AppEntryPoint.startBackgroundWork),
+    // блокируя главный поток, если Hilt успевал первым. lastScreenStore используется в тех же
+    // shade-ветках — оставлен Lazy для единообразия, хоть и дешевле.
+    @Inject lateinit var statusNotifier: Lazy<HushboxStatusNotifier>
+    @Inject lateinit var lastScreenStore: Lazy<LastScreenStore>
     @Inject lateinit var processingStateStore: ProcessingStateStore
 
     private var isAccessGranted by mutableStateOf(false)
@@ -77,11 +84,11 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
             isResolvingLaunchTarget = true
             launchTarget = LaunchTarget(
-                destination = HushboxDestination.fromRouteId(lastScreenStore.getLastRoute()) ?: HushboxDestination.Main,
-                priority = lastScreenStore.getLastTabPriority(),
+                destination = HushboxDestination.fromRouteId(lastScreenStore.get().getLastRoute()) ?: HushboxDestination.Main,
+                priority = lastScreenStore.get().getLastTabPriority(),
             )
             lifecycleScope.launch {
-                if (statusNotifier.hasUnreadHidden()) {
+                if (statusNotifier.get().hasUnreadHidden()) {
                     launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW)
                 }
                 isResolvingLaunchTarget = false
@@ -152,13 +159,13 @@ class MainActivity : ComponentActivity() {
             return
         }
         launchTarget = LaunchTarget(
-            destination = HushboxDestination.fromRouteId(lastScreenStore.getLastRoute()) ?: HushboxDestination.Main,
-            priority = lastScreenStore.getLastTabPriority(),
+            destination = HushboxDestination.fromRouteId(lastScreenStore.get().getLastRoute()) ?: HushboxDestination.Main,
+            priority = lastScreenStore.get().getLastTabPriority(),
         )
         // Проверка непрочитанных «Скрытых» требует похода в БД — оставляем асинхронной и,
         // если они есть, переопределяем цель на вкладку «Скрытые» уже поверх того, что решили выше.
         lifecycleScope.launch {
-            if (statusNotifier.hasUnreadHidden()) {
+            if (statusNotifier.get().hasUnreadHidden()) {
                 launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW)
             }
         }
