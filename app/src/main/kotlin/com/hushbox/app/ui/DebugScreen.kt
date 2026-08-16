@@ -60,7 +60,7 @@ fun DebugScreen(
         NotificationFeedViewModel.filterDebugNotifications(notifications, query, selectedPackage)
     }
 
-    rememberFilterScrollReset(
+    FilterScrollResetEffect(
         listState = listState,
         query = query,
         selectedPackage = selectedPackage,

@@ -46,7 +46,7 @@ fun FavoritesScreen(
 
     LaunchedEffect(query) { viewModel.setFavoritesQuery(query) }
     LaunchedEffect(selectedPackage) { viewModel.setFavoritesPackage(selectedPackage) }
-    rememberFilterScrollReset(
+    FilterScrollResetEffect(
         listState = listState,
         query = query,
         selectedPackage = selectedPackage,

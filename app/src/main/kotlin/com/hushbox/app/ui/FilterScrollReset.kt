@@ -16,7 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
  * нужно передавать ожидание завершения рефреша.
  */
 @Composable
-internal fun rememberFilterScrollReset(
+internal fun FilterScrollResetEffect(
     listState: LazyListState,
     query: String,
     selectedPackage: String?,

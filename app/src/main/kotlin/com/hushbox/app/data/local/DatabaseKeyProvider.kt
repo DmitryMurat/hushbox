@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -63,7 +64,10 @@ class DatabaseKeyProvider @Inject constructor(
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateWrapKey(), spec)
             cipher.doFinal(Base64.decode(ciphertextBase64, Base64.NO_WRAP))
         } catch (_: GeneralSecurityException) {
-            prefs.edit().remove(PREF_KEY_IV).remove(PREF_KEY_CIPHERTEXT).apply()
+            prefs.edit {
+                remove(PREF_KEY_IV)
+                remove(PREF_KEY_CIPHERTEXT)
+            }
             deleteStaleDatabaseFiles()
             null
         }
@@ -82,10 +86,10 @@ class DatabaseKeyProvider @Inject constructor(
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateWrapKey())
         val ciphertext = cipher.doFinal(passphraseBytes)
 
-        prefs.edit()
-            .putString(PREF_KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .putString(PREF_KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
-            .apply()
+        prefs.edit {
+            putString(PREF_KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            putString(PREF_KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+        }
     }
 
     private fun getOrCreateWrapKey(): SecretKey {

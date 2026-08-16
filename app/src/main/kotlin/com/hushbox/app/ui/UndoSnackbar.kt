@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.content.Context
+import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -50,6 +51,7 @@ internal suspend fun runUndoSnackbar(
 }
 
 private fun undoTimeoutMillis(context: Context): Long {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return DEFAULT_UNDO_TIMEOUT_MS.toLong()
     val accessibilityManager = context.getSystemService(AccessibilityManager::class.java)
     val recommended = accessibilityManager?.getRecommendedTimeoutMillis(
         DEFAULT_UNDO_TIMEOUT_MS,

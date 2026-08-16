@@ -45,7 +45,7 @@ fun HistoryScreen(
 
     LaunchedEffect(query) { viewModel.setHistoryQuery(query) }
     LaunchedEffect(selectedPackage) { viewModel.setHistoryPackage(selectedPackage) }
-    rememberFilterScrollReset(
+    FilterScrollResetEffect(
         listState = listState,
         query = query,
         selectedPackage = selectedPackage,

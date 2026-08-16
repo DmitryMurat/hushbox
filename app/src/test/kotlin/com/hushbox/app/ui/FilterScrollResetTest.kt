@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Проверяет [rememberFilterScrollReset] — общую логику сброса скролла на дебаг- и
+ * Проверяет [FilterScrollResetEffect] — общую логику сброса скролла на дебаг- и
  * history-экранах, вынесенную туда после бага, когда LazyColumn с key-based items откатывал
  * позицию обратно к элементу, найденному фильтром, если скроллить раньше, чем данные готовы.
  */
@@ -37,7 +37,7 @@ class FilterScrollResetTest {
     private fun setContent(awaitData: suspend () -> Unit = {}) {
         composeRule.setContent {
             listState = rememberLazyListState()
-            rememberFilterScrollReset(
+            FilterScrollResetEffect(
                 listState = listState,
                 query = query.value,
                 selectedPackage = selectedPackage.value,

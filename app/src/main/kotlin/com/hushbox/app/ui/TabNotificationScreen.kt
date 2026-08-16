@@ -119,8 +119,8 @@ fun TabNotificationScreen(
 internal fun NotificationCardList(
     cards: List<NotificationListItem>,
     emptyStateText: String,
-    emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     modifier: Modifier = Modifier,
+    emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     isLoading: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -174,8 +174,8 @@ internal fun NotificationCardList(
 internal fun NotificationCardPagingList(
     items: LazyPagingItems<NotificationListItem>,
     emptyStateText: String,
-    emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     modifier: Modifier = Modifier,
+    emptyStateIcon: ImageVector = Icons.Filled.HourglassEmpty,
     listState: LazyListState = rememberLazyListState(),
     favoritesScreen: Boolean = false,
     showReclassifyAction: Boolean = true,

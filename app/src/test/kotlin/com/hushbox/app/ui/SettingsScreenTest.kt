@@ -119,6 +119,9 @@ class SettingsScreenTest {
 
     private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
+    private fun plural(resId: Int, count: Int): String =
+        composeRule.activity.resources.getQuantityString(resId, count, count)
+
     @Test
     fun `show read notifications toggle is off by default`() {
         setContent()
@@ -158,7 +161,7 @@ class SettingsScreenTest {
     fun `retention subtitle shows the default retention days`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_retention_subtitle, 30)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_subtitle, 30)).assertIsDisplayed()
     }
 
     @Test
@@ -167,9 +170,9 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText(string(R.string.settings_retention_title)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_retention_days, 7)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_retention_days, 30)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_retention_days, 90)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 7)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 30)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 90)).assertIsDisplayed()
     }
 
     @Test
@@ -177,9 +180,9 @@ class SettingsScreenTest {
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_retention_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_retention_days, 7)).performClick()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 7)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_retention_subtitle, 7)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_subtitle, 7)).assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) { retentionStore.retentionDays.value == 7 }
     }
 

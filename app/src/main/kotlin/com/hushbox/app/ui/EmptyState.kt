@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 /** Заглушка «пусто» для списков — иконка вкладки/раздела (по умолчанию песочные часы) + пояснение,
  * используется на главном экране, экране правил и экране отладки. */
 @Composable
-fun EmptyState(text: String, icon: ImageVector = Icons.Filled.HourglassEmpty, modifier: Modifier = Modifier) {
+fun EmptyState(text: String, modifier: Modifier = Modifier, icon: ImageVector = Icons.Filled.HourglassEmpty) {
     Column(
         modifier = modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

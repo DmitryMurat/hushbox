@@ -18,7 +18,6 @@
     <string name="screen_settings">Настройки</string>
     <string name="screen_debug">Отладка</string>
     <string name="screen_about">О приложении</string>
-    <string name="screen_in_development">Экран в разработке</string>
 
     <!-- Экран статистики по событиям -->
     <string name="stats_top_apps_title">Топ-10 «шумных» приложений</string>
@@ -63,8 +62,18 @@
     <string name="settings_process_rules_description">Показывать уведомления из белого и чёрного списков в истории уведомлений</string>
 
     <string name="settings_retention_title">История уведомлений</string>
-    <string name="settings_retention_subtitle">Хранить полученные уведомления в базе данных приложения в течение %1$d дней</string>
-    <string name="settings_retention_days">%1$d дней</string>
+    <plurals name="settings_retention_subtitle">
+        <item quantity="one">Хранить полученные уведомления в базе данных приложения в течение %1$d дня</item>
+        <item quantity="few">Хранить полученные уведомления в базе данных приложения в течение %1$d дней</item>
+        <item quantity="many">Хранить полученные уведомления в базе данных приложения в течение %1$d дней</item>
+        <item quantity="other">Хранить полученные уведомления в базе данных приложения в течение %1$d дня</item>
+    </plurals>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
 
     <string name="settings_backup_subtitle_frequency">Копировать %1$s</string>
     <string name="settings_backup_subtitle_never">Последний снапшот: никогда</string>

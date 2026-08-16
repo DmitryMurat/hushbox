@@ -54,6 +54,9 @@ fun wrapContextWithAppLocale(base: Context): Context {
     return applyLocaleToContext(base, language)
 }
 
+// AppBundleLocaleChanges — ложное срабатывание: приложение не использует Play Core
+// language-split (все ресурсы для всех языков идут в единственном APK/бандле).
+@Suppress("AppBundleLocaleChanges")
 private fun applyLocaleToContext(context: Context, language: String): Context {
     val locale = Locale.Builder().setLanguage(language).build()
     val config = Configuration(context.resources.configuration)

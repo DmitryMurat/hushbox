@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,7 +74,7 @@ private data class RuleUiItem(val packageName: String, val channelId: String, va
  */
 @Composable
 fun RulesScreen(modifier: Modifier = Modifier, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }) {
-    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(modifier = modifier.fillMaxSize()) {
         SecondaryTabRow(selectedTabIndex = selectedTab) {
@@ -210,7 +211,7 @@ private fun <T> rulePhase(rulesState: LoadState<List<T>>, sortedRules: List<T>):
 @Composable
 private fun <T> sortedByAppAndChannel(rules: List<T>, key: (T) -> Pair<String, String>): List<T> {
     val context = LocalContext.current
-    var labelsVersion by remember { mutableStateOf(0) }
+    var labelsVersion by remember { mutableIntStateOf(0) }
     LaunchedEffect(rules) {
         rules.map { key(it).first }.distinct().forEach { packageName ->
             if (AppIconCache.peekLabel(packageName) == null) {
