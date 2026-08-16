@@ -66,38 +66,43 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             return
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
-        val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
-        // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
-        // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
-        // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
-        if (isUnhideableNotification && !isSystemPackage) return
 
-        // Пункт меню "Открыть приложение" — пытается сначала точный contentIntent именно этого
-        // показа уведомления, и только при неудаче делает generic-запуск приложения. Кэшируется
-        // здесь, а не после ingest, чтобы не зависеть от async-пайплайна ниже; переживает
-        // onNotificationRemoved (пользователь может смахнуть уведомление и вернуться к действию
-        // позже), чистится только по возрасту.
-        actionCache.put(sbn.key, sbn.notification.contentIntent, sbn.postTime)
-        actionCache.purgeOlderThan(timeProvider.nowMillis() - NotificationActionCache.TTL_MILLIS)
-
-        val extras = sbn.notification.extras
-        var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-        var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-        val channelId = sbn.notification.channelId
-
-        // publicVersion — урезанная версия для экрана блокировки, а не обход sensitive-редактирования,
-        // но иногда там остаётся хоть заголовок приложения/канала — подставляем как fallback, если есть.
-        if (NotificationRedaction.isHidden(title, text)) {
-            val publicExtras = sbn.notification.publicVersion?.extras
-            val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-            val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-            if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) title = publicTitle
-            if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
-        }
-
-        val notificationCategory = sbn.notification.category
-
+        // Всё, что нужно для решения "обрабатывать ли это уведомление" (включая
+        // SystemPackageResolver.isSystemPackage — PackageManager IPC, дорогой только на первое
+        // уведомление от каждого нового пакета за время жизни процесса, дальше кэшируется) и сама
+        // обработка теперь в одной корутине на applicationScope (IO), а не частично на потоке,
+        // которым система доставляет onNotificationPosted (обычно главный поток процесса).
         applicationScope.launch {
+            val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
+            // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
+            // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
+            // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
+            if (isUnhideableNotification && !isSystemPackage) return@launch
+
+            // Пункт меню "Открыть приложение" — пытается сначала точный contentIntent именно этого
+            // показа уведомления, и только при неудаче делает generic-запуск приложения. Переживает
+            // onNotificationRemoved (пользователь может смахнуть уведомление и вернуться к действию
+            // позже), чистится только по возрасту.
+            actionCache.put(sbn.key, sbn.notification.contentIntent, sbn.postTime)
+            actionCache.purgeOlderThan(timeProvider.nowMillis() - NotificationActionCache.TTL_MILLIS)
+
+            val extras = sbn.notification.extras
+            var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+            val channelId = sbn.notification.channelId
+
+            // publicVersion — урезанная версия для экрана блокировки, а не обход sensitive-редактирования,
+            // но иногда там остаётся хоть заголовок приложения/канала — подставляем как fallback, если есть.
+            if (NotificationRedaction.isHidden(title, text)) {
+                val publicExtras = sbn.notification.publicVersion?.extras
+                val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+                val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+                if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) title = publicTitle
+                if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
+            }
+
+            val notificationCategory = sbn.notification.category
+
             val gateResult = gate.resolve(
                 packageName = sbn.packageName,
                 channelId = channelId,
