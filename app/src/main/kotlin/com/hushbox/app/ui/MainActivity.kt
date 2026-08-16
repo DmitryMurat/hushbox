@@ -24,7 +24,7 @@ import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.wrapContextWithAppLocale
-import com.hushbox.app.ui.nav.HushboxDestinations
+import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -34,8 +34,8 @@ import javax.inject.Inject
  * решает [MainActivity.resolveLaunchTarget] (см. HushboxStatusNotifier). */
 const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
 
-/** Куда переключиться при открытии из шторки: маршрут (в частности MAIN) и, для MAIN — вкладка. */
-data class LaunchTarget(val route: String, val priority: Priority?)
+/** Куда переключиться при открытии из шторки: экран (в частности MAIN) и, для MAIN — вкладка. */
+data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -77,12 +77,12 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
             isResolvingLaunchTarget = true
             launchTarget = LaunchTarget(
-                route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
+                destination = HushboxDestination.fromRouteId(lastScreenStore.getLastRoute()) ?: HushboxDestination.Main,
                 priority = lastScreenStore.getLastTabPriority(),
             )
             lifecycleScope.launch {
                 if (statusNotifier.hasUnreadHidden()) {
-                    launchTarget = LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
+                    launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW)
                 }
                 isResolvingLaunchTarget = false
             }
@@ -152,14 +152,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         launchTarget = LaunchTarget(
-            route = lastScreenStore.getLastRoute() ?: HushboxDestinations.MAIN,
+            destination = HushboxDestination.fromRouteId(lastScreenStore.getLastRoute()) ?: HushboxDestination.Main,
             priority = lastScreenStore.getLastTabPriority(),
         )
         // Проверка непрочитанных «Скрытых» требует похода в БД — оставляем асинхронной и,
         // если они есть, переопределяем цель на вкладку «Скрытые» уже поверх того, что решили выше.
         lifecycleScope.launch {
             if (statusNotifier.hasUnreadHidden()) {
-                launchTarget = LaunchTarget(route = HushboxDestinations.MAIN, priority = Priority.LOW)
+                launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW)
             }
         }
     }

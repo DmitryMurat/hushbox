@@ -12,7 +12,7 @@ private const val KEY_LAST_ROUTE = "last_route"
 private const val KEY_LAST_TAB_PRIORITY = "last_tab_priority"
 
 /**
- * Последний открытый экран (маршрут HushboxDestinations) и, если это MAIN — последняя выбранная
+ * Последний открытый экран (routeId HushboxDestination) и, если это MAIN — последняя выбранная
  * вкладка. Нужно, чтобы при открытии приложения из шторки без непрочитанных «Скрытых» вернуться
  * туда, где пользователь был в прошлый раз, а не всегда на экран/вкладку по умолчанию.
  */

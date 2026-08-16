@@ -61,7 +61,7 @@ const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
 /** Тег переключателя «Обработка правил» — используется в UI-тестах. */
 const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
-/** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.SETTINGS]). */
+/** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Settings]). */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,

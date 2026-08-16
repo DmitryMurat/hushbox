@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
 
-/** Экран «Обратная связь» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.FEEDBACK]) —
+/** Экран «Обратная связь» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Feedback]) —
  * текстовый отзыв с опциональной анонимной диагностикой устройства, см. [FeedbackViewModel]. */
 @Composable
 fun FeedbackScreen(

@@ -77,7 +77,7 @@ internal fun groupNotificationsByPriority(
     notifications.filter { showAll || !it.notification.isRead }.groupBy { it.priority }
 
 /**
- * Экран «Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestinations.MAIN]): 4 вкладки,
+ * Экран «Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Main]): 4 вкладки,
  * каждая показывает уведомления, отфильтрованные по приоритету.
  */
 @OptIn(ExperimentalMaterial3Api::class)

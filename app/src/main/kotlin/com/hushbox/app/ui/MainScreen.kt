@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -58,34 +59,34 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
-import com.hushbox.app.ui.nav.HushboxDestinations
+import com.hushbox.app.ui.nav.HushboxDestination
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 @Composable
-private fun screenLabel(route: String): String = when (route) {
-    HushboxDestinations.MAIN -> stringResource(R.string.screen_main)
-    HushboxDestinations.STATISTICS -> stringResource(R.string.screen_statistics)
-    HushboxDestinations.RULES -> stringResource(R.string.screen_rules)
-    HushboxDestinations.HISTORY -> stringResource(R.string.screen_history)
-    HushboxDestinations.FAVORITES -> stringResource(R.string.screen_favorites)
-    HushboxDestinations.SETTINGS -> stringResource(R.string.screen_settings)
-    HushboxDestinations.DEBUG -> stringResource(R.string.screen_debug)
-    HushboxDestinations.ABOUT -> stringResource(R.string.screen_about)
-    HushboxDestinations.FEEDBACK -> stringResource(R.string.screen_feedback)
-    else -> ""
+private fun screenLabel(destination: HushboxDestination): String = when (destination) {
+    HushboxDestination.Main -> stringResource(R.string.screen_main)
+    HushboxDestination.Statistics -> stringResource(R.string.screen_statistics)
+    HushboxDestination.Rules -> stringResource(R.string.screen_rules)
+    HushboxDestination.History -> stringResource(R.string.screen_history)
+    HushboxDestination.Favorites -> stringResource(R.string.screen_favorites)
+    HushboxDestination.Settings -> stringResource(R.string.screen_settings)
+    HushboxDestination.Debug -> stringResource(R.string.screen_debug)
+    HushboxDestination.About -> stringResource(R.string.screen_about)
+    HushboxDestination.Feedback -> stringResource(R.string.screen_feedback)
 }
 
-/** Навигационный каркас Фазы 4: боковое меню + Navigation-Compose поверх экранов, каждый из
- * которых — либо главный список с вкладками по приоритету, либо один из вспомогательных экранов. */
+/** Навигационный каркас: боковое меню + Navigation 3 поверх экранов, каждый из которых — либо
+ * главный список с вкладками по приоритету, либо один из вспомогательных экранов. */
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
@@ -96,50 +97,46 @@ fun MainScreen(
     backupViewModel: BackupViewModel = hiltViewModel(),
     mainViewModel: MainViewModel = hiltViewModel(),
 ) {
-    val navController = rememberNavController()
-    // Захватываем маршрут только на момент первой композиции: launchTarget может измениться
-    // позже (см. LaunchedEffect ниже) — в NavHost это должен передаваться как стартовый экран
-    // графа, а не как повод обновлять startDestination повторно (Navigation-Compose этого не умеет).
-    val startRoute = remember { launchTarget?.route ?: HushboxDestinations.MAIN }
+    // Захватываем экран только на момент первой композиции: launchTarget может измениться
+    // позже (см. LaunchedEffect ниже) — в back stack это должен передаваться как стартовый экран,
+    // а не как повод пересоздавать backStack повторно.
+    val startDestination = remember { launchTarget?.destination ?: HushboxDestination.Main }
+    val backStack = rememberNavBackStack(startDestination)
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val processingEnabled by settingsViewModel.processingEnabled.collectAsState()
     var showDisableConfirm by rememberSaveable { mutableStateOf(false) }
 
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStackEntry?.destination?.route
+    val currentDestination = backStack.lastOrNull() as? HushboxDestination
 
     // Открытие из шторки (см. MainActivity.resolveLaunchTarget) может указывать не на MAIN
     // (последним открытым экраном мог быть, например, «Настройки») — если решение пришло уже
-    // после первой композиции NavHost (запрос к БД асинхронный), переключаемся на него явно,
-    // тем же паттерном popUpTo, что и navigateFromDrawer.
+    // после первой композиции back stack (запрос к БД асинхронный), переключаемся на него явно,
+    // тем же паттерном clear+add, что и navigateFromDrawer.
     // launchTarget — одноразовый сигнал: применили (навигация + запись вкладки) и тут же просим
-    // MainActivity сбросить его в null. Иначе launchTarget?.priority ниже в composable(MAIN)
-    // навсегда перебивал бы mainViewModel.lastTabPriority при каждом возврате на экран в течение
-    // всей сессии Activity, даже после того как пользователь сам переключил вкладку.
+    // MainActivity сбросить его в null. Иначе launchTarget?.priority ниже в entry(MAIN) навсегда
+    // перебивал бы mainViewModel.lastTabPriority при каждом возврате на экран в течение всей
+    // сессии Activity, даже после того как пользователь сам переключил вкладку.
     LaunchedEffect(launchTarget) {
         val target = launchTarget ?: return@LaunchedEffect
         target.priority?.let { mainViewModel.recordTab(it) }
-        if (target.route != currentRoute) {
-            navController.navigate(target.route) {
-                popUpTo(navController.graph.id) { inclusive = true }
-                launchSingleTop = true
-            }
+        if (target.destination != currentDestination) {
+            backStack.clear()
+            backStack.add(target.destination)
         }
         onLaunchTargetConsumed()
     }
 
     // Запоминаем каждый показанный экран — используется при следующем открытии из шторки,
     // если на тот момент не окажется непрочитанных «Скрытых».
-    // drop(1) пропускает начальное значение currentRoute при первой композиции — иначе при
-    // каждом холодном старте (startDestination всегда MAIN) эффект тут же перезаписывал бы
-    // ранее сохранённый маршрут (например, «История») значением MAIN, хотя пользователь
-    // туда не переходил.
-    LaunchedEffect(navController) {
-        snapshotFlow { currentBackStackEntry?.destination?.route }
+    // drop(1) пропускает начальное значение при первой композиции — иначе при каждом холодном
+    // старте (startDestination всегда MAIN) эффект тут же перезаписывал бы ранее сохранённый
+    // экран (например, «История») значением MAIN, хотя пользователь туда не переходил.
+    LaunchedEffect(backStack) {
+        snapshotFlow { backStack.lastOrNull() as? HushboxDestination }
             .filterNotNull()
             .drop(1)
-            .collect { route -> mainViewModel.recordRoute(route) }
+            .collect { destination -> mainViewModel.recordRoute(destination.routeId) }
     }
 
     // Уход приложения в фон (переключение на другое приложение, домашний экран) —
@@ -156,21 +153,18 @@ fun MainScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // popUpTo(graph.id, inclusive = true) полностью очищает стек навигации перед каждым
-    // переходом — в нём всегда ровно один экран. Иначе «Назад» с любого вторичного экрана
-    // либо возвращал бы на MAIN («Уведомления») вместо выхода из приложения, либо (если
-    // чистить только до MAIN, который после первого перехода уже не в стеке) переходы
-    // между самими вторичными экранами копились бы в истории.
-    fun navigateFromDrawer(route: String) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.id) { inclusive = true }
-            launchSingleTop = true
-        }
+    // clear()+add() перед каждым переходом полностью очищает back stack — в нём всегда ровно
+    // один экран. Иначе «Назад» с любого вторичного экрана либо возвращал бы на MAIN
+    // («Уведомления») вместо выхода из приложения, либо переходы между самими вторичными
+    // экранами копились бы в истории.
+    fun navigateFromDrawer(destination: HushboxDestination) {
+        backStack.clear()
+        backStack.add(destination)
         coroutineScope.launch { drawerState.close() }
     }
 
     fun openFeedback() {
-        navController.navigate(HushboxDestinations.FEEDBACK)
+        backStack.add(HushboxDestination.Feedback)
     }
 
     // BoxWithConstraints — чтобы знать ширину экрана и положить оверлей закрытия по тапу
@@ -203,153 +197,160 @@ fun MainScreen(
                     )
                 }
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.MAIN)) },
+                    label = { Text(screenLabel(HushboxDestination.Main)) },
                     icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.MAIN,
-                    onClick = { navigateFromDrawer(HushboxDestinations.MAIN) },
+                    selected = currentDestination == HushboxDestination.Main,
+                    onClick = { navigateFromDrawer(HushboxDestination.Main) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.FAVORITES)) },
+                    label = { Text(screenLabel(HushboxDestination.Favorites)) },
                     icon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.FAVORITES,
-                    onClick = { navigateFromDrawer(HushboxDestinations.FAVORITES) },
+                    selected = currentDestination == HushboxDestination.Favorites,
+                    onClick = { navigateFromDrawer(HushboxDestination.Favorites) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.STATISTICS)) },
+                    label = { Text(screenLabel(HushboxDestination.Statistics)) },
                     icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.STATISTICS,
-                    onClick = { navigateFromDrawer(HushboxDestinations.STATISTICS) },
+                    selected = currentDestination == HushboxDestination.Statistics,
+                    onClick = { navigateFromDrawer(HushboxDestination.Statistics) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.RULES)) },
+                    label = { Text(screenLabel(HushboxDestination.Rules)) },
                     icon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.RULES,
-                    onClick = { navigateFromDrawer(HushboxDestinations.RULES) },
+                    selected = currentDestination == HushboxDestination.Rules,
+                    onClick = { navigateFromDrawer(HushboxDestination.Rules) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.HISTORY)) },
+                    label = { Text(screenLabel(HushboxDestination.History)) },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.HISTORY,
-                    onClick = { navigateFromDrawer(HushboxDestinations.HISTORY) },
+                    selected = currentDestination == HushboxDestination.History,
+                    onClick = { navigateFromDrawer(HushboxDestination.History) },
                 )
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.SETTINGS)) },
+                    label = { Text(screenLabel(HushboxDestination.Settings)) },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.SETTINGS,
-                    onClick = { navigateFromDrawer(HushboxDestinations.SETTINGS) },
+                    selected = currentDestination == HushboxDestination.Settings,
+                    onClick = { navigateFromDrawer(HushboxDestination.Settings) },
                 )
                 // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
                 // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
                 if (BuildConfig.DEBUG) {
                     NavigationDrawerItem(
-                        label = { Text(screenLabel(HushboxDestinations.DEBUG)) },
+                        label = { Text(screenLabel(HushboxDestination.Debug)) },
                         icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
-                        selected = currentRoute == HushboxDestinations.DEBUG,
-                        onClick = { navigateFromDrawer(HushboxDestinations.DEBUG) },
+                        selected = currentDestination == HushboxDestination.Debug,
+                        onClick = { navigateFromDrawer(HushboxDestination.Debug) },
                     )
                 }
                 NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestinations.ABOUT)) },
+                    label = { Text(screenLabel(HushboxDestination.About)) },
                     icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                    selected = currentRoute == HushboxDestinations.ABOUT,
-                    onClick = { navigateFromDrawer(HushboxDestinations.ABOUT) },
+                    selected = currentDestination == HushboxDestination.About,
+                    onClick = { navigateFromDrawer(HushboxDestination.About) },
                 )
             }
         },
     ) {
-        NavHost(
-            navController = navController,
-            startDestination = startRoute,
-            enterTransition = { slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn() },
-            exitTransition = { fadeOut() },
-            popEnterTransition = { fadeIn() },
-            popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut() },
-        ) {
-            composable(HushboxDestinations.MAIN) {
-                NotificationsScreen(
-                    viewModel = feedViewModel,
-                    initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
-                    onTabSelected = { priority -> mainViewModel.recordTab(priority) },
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                )
-            }
-            composable(HushboxDestinations.STATISTICS) {
-                ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.STATISTICS),
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                ) { paddingValues ->
-                    StatisticsScreen(modifier = Modifier.padding(paddingValues))
-                }
-            }
-            composable(HushboxDestinations.RULES) {
-                val snackbarHostState = remember { SnackbarHostState() }
-                ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.RULES),
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                ) { paddingValues ->
-                    RulesScreen(
-                        modifier = Modifier.padding(paddingValues),
-                        snackbarHostState = snackbarHostState,
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+            transitionSpec = {
+                (slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn()) togetherWith fadeOut()
+            },
+            popTransitionSpec = {
+                fadeIn() togetherWith (slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut())
+            },
+            entryProvider = entryProvider {
+                entry<HushboxDestination.Main> {
+                    NotificationsScreen(
+                        viewModel = feedViewModel,
+                        initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
+                        onTabSelected = { priority -> mainViewModel.recordTab(priority) },
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     )
                 }
-            }
-            composable(HushboxDestinations.HISTORY) {
-                val snackbarHostState = remember { SnackbarHostState() }
-                ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.HISTORY),
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                ) { paddingValues ->
-                    HistoryScreen(
-                        modifier = Modifier.padding(paddingValues),
-                        snackbarHostState = snackbarHostState,
+                entry<HushboxDestination.Statistics> {
+                    ScreenScaffold(
+                        title = screenLabel(HushboxDestination.Statistics),
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    ) { paddingValues ->
+                        StatisticsScreen(modifier = Modifier.padding(paddingValues))
+                    }
+                }
+                entry<HushboxDestination.Rules> {
+                    val snackbarHostState = remember { SnackbarHostState() }
+                    ScreenScaffold(
+                        title = screenLabel(HushboxDestination.Rules),
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                    ) { paddingValues ->
+                        RulesScreen(
+                            modifier = Modifier.padding(paddingValues),
+                            snackbarHostState = snackbarHostState,
+                        )
+                    }
+                }
+                entry<HushboxDestination.History> {
+                    val snackbarHostState = remember { SnackbarHostState() }
+                    ScreenScaffold(
+                        title = screenLabel(HushboxDestination.History),
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                    ) { paddingValues ->
+                        HistoryScreen(
+                            modifier = Modifier.padding(paddingValues),
+                            snackbarHostState = snackbarHostState,
+                        )
+                    }
+                }
+                entry<HushboxDestination.Favorites> {
+                    val snackbarHostState = remember { SnackbarHostState() }
+                    ScreenScaffold(
+                        title = screenLabel(HushboxDestination.Favorites),
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                    ) { paddingValues ->
+                        FavoritesScreen(
+                            modifier = Modifier.padding(paddingValues),
+                            snackbarHostState = snackbarHostState,
+                        )
+                    }
+                }
+                entry<HushboxDestination.Settings> {
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        backupViewModel = backupViewModel,
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     )
                 }
-            }
-            composable(HushboxDestinations.FAVORITES) {
-                val snackbarHostState = remember { SnackbarHostState() }
-                ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.FAVORITES),
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                ) { paddingValues ->
-                    FavoritesScreen(
-                        modifier = Modifier.padding(paddingValues),
-                        snackbarHostState = snackbarHostState,
+                entry<HushboxDestination.Debug> {
+                    ScreenScaffold(
+                        title = screenLabel(HushboxDestination.Debug),
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    ) { paddingValues ->
+                        DebugScreen(modifier = Modifier.padding(paddingValues))
+                    }
+                }
+                entry<HushboxDestination.About> {
+                    ScreenScaffold(
+                        title = screenLabel(HushboxDestination.About),
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    ) { paddingValues ->
+                        AboutScreen(paddingValues = paddingValues, onFeedbackClick = { openFeedback() })
+                    }
+                }
+                entry<HushboxDestination.Feedback> {
+                    FeedbackScreen(
+                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onFeedbackSent = { backStack.removeLastOrNull() },
                     )
                 }
-            }
-            composable(HushboxDestinations.SETTINGS) {
-                SettingsScreen(
-                    viewModel = settingsViewModel,
-                    backupViewModel = backupViewModel,
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                )
-            }
-            composable(HushboxDestinations.DEBUG) {
-                ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.DEBUG),
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                ) { paddingValues ->
-                    DebugScreen(modifier = Modifier.padding(paddingValues))
-                }
-            }
-            composable(HushboxDestinations.ABOUT) {
-                ScreenScaffold(
-                    title = screenLabel(HushboxDestinations.ABOUT),
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                ) { paddingValues ->
-                    AboutScreen(paddingValues = paddingValues, onFeedbackClick = { openFeedback() })
-                }
-            }
-            composable(HushboxDestinations.FEEDBACK) {
-                FeedbackScreen(
-                    onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                    onFeedbackSent = { navController.popBackStack() },
-                )
-            }
-        }
+            },
+        )
     }
     // gesturesEnabled = false у ModalNavigationDrawer отключает не только жест свайпа
     // (конфликтующий со свайпом HorizontalPager), но заодно и штатное закрытие по тапу
@@ -377,12 +378,12 @@ fun MainScreen(
     }
     }
 
-    // NavController при каждой навигации переустанавливает свой OnBackPressedCallback и
-    // тем самым становится самым «свежим» в диспетчере (последний добавленный обрабатывает
-    // «Назад» первым) — поэтому обычный BackHandler(enabled = drawerState.isOpen), однажды
+    // NavDisplay при каждом изменении back stack переустанавливает свой back-callback и тем
+    // самым становится самым «свежим» в диспетчере (последний добавленный обрабатывает «Назад»
+    // первым) — поэтому обычный BackHandler(enabled = drawerState.isOpen), однажды
     // зарегистрированный, после первого перехода по меню перестаёт иметь приоритет и «Назад»
     // откатывает навигацию вместо закрытия меню. Регистрируем колбэк заново при каждом
-    // открытии меню — тогда он гарантированно оказывается новее, чем колбэк NavController.
+    // открытии меню — тогда он гарантированно оказывается новее, чем колбэк NavDisplay.
     // Условие — по targetValue, а не isOpen, по той же причине, что и у оверлея выше:
     // иначе «Назад», нажатая во время анимации открытия, не находила ещё не
     // зарегистрированный колбэк.

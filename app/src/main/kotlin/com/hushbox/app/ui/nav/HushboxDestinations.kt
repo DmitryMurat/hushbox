@@ -1,14 +1,39 @@
 package com.hushbox.app.ui.nav
 
-/** Маршруты Navigation-Compose для экранов, доступных из бокового меню — см. `MainScreen`. */
-object HushboxDestinations {
-    const val MAIN = "main"
-    const val STATISTICS = "statistics"
-    const val RULES = "rules"
-    const val HISTORY = "history"
-    const val FAVORITES = "favorites"
-    const val SETTINGS = "settings"
-    const val DEBUG = "debug"
-    const val ABOUT = "about"
-    const val FEEDBACK = "feedback"
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+
+/** Экраны, доступные из бокового меню — типизированные ключи Navigation 3 (см. MainScreen).
+ * @Serializable нужен rememberNavBackStack — он сохраняет back stack через rememberSaveable
+ * с полиморфной сериализацией NavKey. */
+@Serializable
+sealed interface HushboxDestination : NavKey {
+    /** Строковый идентификатор — раньше был самим route Navigation-Compose, теперь используется
+     * только для персиста последнего экрана в LastScreenStore (SharedPreferences хранит строки). */
+    val routeId: String
+
+    @Serializable data object Main : HushboxDestination { override val routeId = "main" }
+    @Serializable data object Statistics : HushboxDestination { override val routeId = "statistics" }
+    @Serializable data object Rules : HushboxDestination { override val routeId = "rules" }
+    @Serializable data object History : HushboxDestination { override val routeId = "history" }
+    @Serializable data object Favorites : HushboxDestination { override val routeId = "favorites" }
+    @Serializable data object Settings : HushboxDestination { override val routeId = "settings" }
+    @Serializable data object Debug : HushboxDestination { override val routeId = "debug" }
+    @Serializable data object About : HushboxDestination { override val routeId = "about" }
+    @Serializable data object Feedback : HushboxDestination { override val routeId = "feedback" }
+
+    companion object {
+        fun fromRouteId(routeId: String?): HushboxDestination? = when (routeId) {
+            Main.routeId -> Main
+            Statistics.routeId -> Statistics
+            Rules.routeId -> Rules
+            History.routeId -> History
+            Favorites.routeId -> Favorites
+            Settings.routeId -> Settings
+            Debug.routeId -> Debug
+            About.routeId -> About
+            Feedback.routeId -> Feedback
+            else -> null
+        }
+    }
 }
