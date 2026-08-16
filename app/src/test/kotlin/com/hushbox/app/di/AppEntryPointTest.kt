@@ -19,6 +19,7 @@ class AppEntryPointTest {
 
         startBackgroundWork(
             scope = this,
+            initializeFirebase = { calls += "firebase" },
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
@@ -35,6 +36,7 @@ class AppEntryPointTest {
 
         startBackgroundWork(
             scope = this,
+            initializeFirebase = { calls += "firebase" },
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
@@ -43,6 +45,24 @@ class AppEntryPointTest {
 
         advanceUntilIdle()
 
-        assertEquals(listOf("status", "retention", "backup", "autostart"), calls)
+        assertEquals(listOf("firebase", "status", "retention", "backup", "autostart"), calls)
+    }
+
+    @Test
+    fun `firebase is initialized before any other background work`() = runTest {
+        val calls = mutableListOf<String>()
+
+        startBackgroundWork(
+            scope = this,
+            initializeFirebase = { calls += "firebase" },
+            startStatusNotifier = { calls += "status" },
+            startRetentionRunner = { calls += "retention" },
+            startBackupSnapshotRunner = { calls += "backup" },
+            syncAutostartComponentState = { calls += "autostart" },
+        )
+
+        advanceUntilIdle()
+
+        assertEquals("firebase", calls.first())
     }
 }

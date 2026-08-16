@@ -21,6 +21,6 @@ class HushboxApp : Application() {
         // Debug-сброс онбординга на каждой переустановке временно отключён здесь — см.
         // debug.resetOnboardingOnEachDebugInstall, функция оставлена на будущее, при
         // необходимости снова отладить онбординг верните вызов.
-        AppEntryPoint.resolve(this).startBackgroundWork()
+        AppEntryPoint.resolve(this).startBackgroundWork(this)
     }
 }

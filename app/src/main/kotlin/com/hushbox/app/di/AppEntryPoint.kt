@@ -1,5 +1,7 @@
 package com.hushbox.app.di
 
+import android.content.Context
+import com.google.firebase.FirebaseApp
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationRetentionRunner
@@ -39,10 +41,15 @@ interface AppEntryPoint {
  * напрямую из Application.onCreate(), чтобы не блокировать главный поток на холодном старте.
  * По той же причине сюда же вынесена [ProcessingStateStore.syncAutostartComponentState] — тоже
  * синхронный PackageManager IPC, который раньше выполнялся в конструкторе синглтона.
+ *
+ * initializeFirebase — FirebaseInitProvider удалён из манифеста (см. AndroidManifest.xml),
+ * поэтому FirebaseApp.initializeApp() вызывается здесь же вручную, до остальной работы: Firestore
+ * (FeedbackRepository) и Crashlytics (FirebaseCrashReporter) требуют её отдельно.
  */
-fun AppEntryPoint.startBackgroundWork() {
+fun AppEntryPoint.startBackgroundWork(context: Context) {
     startBackgroundWork(
         scope = applicationScope(),
+        initializeFirebase = { FirebaseApp.initializeApp(context) },
         startStatusNotifier = { statusNotifier().start() },
         startRetentionRunner = { retentionRunner().start() },
         startBackupSnapshotRunner = { backupSnapshotRunner().start() },
@@ -55,12 +62,14 @@ fun AppEntryPoint.startBackgroundWork() {
  *  за собой весь граф репозиториев и AppDatabase) и проверить именно факт отложенного запуска. */
 internal fun startBackgroundWork(
     scope: CoroutineScope,
+    initializeFirebase: () -> Unit,
     startStatusNotifier: () -> Unit,
     startRetentionRunner: () -> Unit,
     startBackupSnapshotRunner: () -> Unit,
     syncAutostartComponentState: () -> Unit,
 ) {
     scope.launch {
+        initializeFirebase()
         startStatusNotifier()
         startRetentionRunner()
         startBackupSnapshotRunner()

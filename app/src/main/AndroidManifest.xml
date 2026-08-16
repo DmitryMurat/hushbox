@@ -74,6 +74,18 @@
             android:name=".notification.NotificationDisableReceiver"
             android:exported="false" />
 
+        <!-- Firebase иначе инициализируется синхронно ещё до Application.onCreate() через
+             собственный ContentProvider — убираем его и вызываем FirebaseApp.initializeApp()
+             сами, в фоне вместе с остальной отложенной тяжёлой работой (см.
+             AppEntryPoint.startBackgroundWork). Firestore/Crashlytics в этом приложении и так
+             используются только по требованию (отправка фидбэка, запись исключения), а не на
+             холодном старте — цена компромисса: крэш в первые доли секунды, до того как эта
+             корутина успеет выполниться, Crashlytics не поймает. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+
     </application>
 
 </manifest>
