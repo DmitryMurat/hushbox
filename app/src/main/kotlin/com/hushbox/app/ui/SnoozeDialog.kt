@@ -90,7 +90,9 @@ fun SnoozeDialog(
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
             },
         ) {
-            DatePicker(state = datePickerState)
+            // showModeToggle = false — сетку/ввод больше не нужно переключать (сетка всегда
+            // доступна), убирает лишнюю кнопку-переключатель в шапке, немного сокращая высоту.
+            DatePicker(state = datePickerState, showModeToggle = false)
         }
 
         SnoozeDialogStep.TIME -> AlertDialog(
