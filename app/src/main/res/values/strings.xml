@@ -238,6 +238,8 @@
     <!-- System notifications (channel, status bar summary) -->
     <string name="channel_status_name">App summary</string>
     <string name="channel_status_description">Persistent summary of the number of unread notifications</string>
+    <string name="channel_snooze_reminder_name">Snoozed notifications</string>
+    <string name="channel_snooze_reminder_description">Reminder shown when a snoozed notification is due</string>
     <plurals name="status_hidden_today">
         <item quantity="one">%1$d notifications hidden today</item>
         <item quantity="other">%1$d notifications hidden today</item>

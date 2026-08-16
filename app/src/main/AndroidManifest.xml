@@ -86,6 +86,17 @@
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
 
+        <!-- WorkManager иначе сам себя инициализирует ещё до Application.onCreate() через
+             собственный ContentProvider с дефолтным Configuration — убираем его, чтобы
+             WorkManager.getInstance() лениво инициализировался с нашим Configuration
+             (HiltWorkerFactory, см. HushboxApp.workManagerConfiguration), а не с двумя
+             конкурирующими конфигурациями сразу. -->
+        <provider
+            android:name="androidx.work.impl.WorkManagerInitializer"
+            android:authorities="${applicationId}.workmanager-init"
+            android:exported="false"
+            tools:node="remove" />
+
     </application>
 
 </manifest>

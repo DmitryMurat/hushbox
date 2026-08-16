@@ -81,6 +81,14 @@ interface NotificationRepository {
 
     /** Есть ли вообще избранные уведомления — см. [com.hushbox.app.data.local.NotificationDao.observeHasFavorites]. */
     fun observeHasFavorites(): Flow<Boolean>
+
+    /** Откладывает/снимает отложенность уведомления до момента [snoozedUntil] (epoch millis),
+     *  `null` снимает отложенность. См. [NotificationEntity.snoozedUntil]. */
+    suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?)
+
+    /** Отложенные уведомления, время которых уже наступило — см.
+     *  [com.hushbox.app.data.local.NotificationDao.getDueSnoozed]. */
+    suspend fun getDueSnoozed(now: Long): List<NotificationEntity>
 }
 
 @Singleton
@@ -152,4 +160,8 @@ class NotificationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun pruneOlderThan(thresholdMillis: Long): Int = notificationDao.deleteOlderThan(thresholdMillis)
+
+    override suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?) = notificationDao.setSnoozedUntil(id, snoozedUntil)
+
+    override suspend fun getDueSnoozed(now: Long): List<NotificationEntity> = notificationDao.getDueSnoozed(now)
 }

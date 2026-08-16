@@ -23,6 +23,7 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
+            startSnoozeWorkScheduler = { calls += "snooze" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 
@@ -40,12 +41,13 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
+            startSnoozeWorkScheduler = { calls += "snooze" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 
         advanceUntilIdle()
 
-        assertEquals(listOf("firebase", "status", "retention", "backup", "autostart"), calls)
+        assertEquals(listOf("firebase", "status", "retention", "backup", "snooze", "autostart"), calls)
     }
 
     @Test
@@ -58,6 +60,7 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
+            startSnoozeWorkScheduler = { calls += "snooze" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 

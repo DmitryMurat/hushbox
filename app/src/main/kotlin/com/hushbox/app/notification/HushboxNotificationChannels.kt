@@ -25,3 +25,21 @@ fun ensureStatusChannel(context: Context) {
     }
     context.getSystemService<NotificationManager>()?.createNotificationChannel(channel)
 }
+
+/**
+ * Канал для повторного показа отложенного ("Отложить уведомление") оповещения, когда наступает
+ * выбранное пользователем время (см. SnoozeCheckWorker). IMPORTANCE_DEFAULT — со звуком, но без
+ * heads-up, пользователь сам явно попросил напомнить именно сейчас.
+ */
+const val SNOOZE_REMINDER_CHANNEL_ID = "hushbox_snooze_reminder"
+
+fun ensureSnoozeReminderChannel(context: Context) {
+    val channel = NotificationChannel(
+        SNOOZE_REMINDER_CHANNEL_ID,
+        context.getString(R.string.channel_snooze_reminder_name),
+        NotificationManager.IMPORTANCE_DEFAULT,
+    ).apply {
+        description = context.getString(R.string.channel_snooze_reminder_description)
+    }
+    context.getSystemService<NotificationManager>()?.createNotificationChannel(channel)
+}
