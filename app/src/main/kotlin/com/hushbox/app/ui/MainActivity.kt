@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -73,7 +74,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // installSplashScreen() до super.onCreate() — держит фирменный сплэш (Theme.Hushbox.Starting,
+        // тот же значок/фон, что и у иконки приложения) на экране вместо системного дефолтного,
+        // пока идёт резолв launchTarget при запуске из шторки (см. isResolvingLaunchTarget ниже) —
+        // раньше после системного сплэша пользователь на кадр видел ещё и наш ручной пустой Surface.
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setKeepOnScreenCondition { isResolvingLaunchTarget }
         isOnboardingCompleted = processingStateStore.onboardingCompleted.value
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
         // На холодном старте (в отличие от onNewIntent, где контент уже на экране и просто
