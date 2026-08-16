@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
-import android.content.pm.ActivityInfo
-import android.content.pm.ResolveInfo
+import android.content.IntentFilter
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.R
 import org.junit.Assert.assertEquals
@@ -73,12 +72,9 @@ class ManufacturerAutostartTest {
     }
 
     private fun registerResolvable(intent: android.content.Intent) {
-        val resolveInfo = ResolveInfo().apply {
-            activityInfo = ActivityInfo().apply {
-                packageName = intent.component!!.packageName
-                name = intent.component!!.className
-            }
-        }
-        shadowOf(context.packageManager).addResolveInfoForIntent(intent, resolveInfo)
+        val componentName = intent.component!!
+        val shadowPackageManager = shadowOf(context.packageManager)
+        shadowPackageManager.addActivityIfNotPresent(componentName)
+        shadowPackageManager.addIntentFilterForActivity(componentName, IntentFilter())
     }
 }

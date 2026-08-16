@@ -1,9 +1,9 @@
 package com.hushbox.app.notification
 
+import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
-import android.content.pm.ResolveInfo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,17 +60,13 @@ class SystemPackageResolverTest {
     }
 
     private fun addLauncherActivity(packageName: String) {
-        val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            setPackage(packageName)
-        }
-        val resolveInfo = ResolveInfo().apply {
-            activityInfo = ActivityInfo().apply {
-                this.packageName = packageName
-                name = "$packageName.MainActivity"
-            }
-        }
-        shadowOf(context.packageManager).addResolveInfoForIntent(launcherIntent, resolveInfo)
+        val componentName = ComponentName(packageName, "$packageName.MainActivity")
+        val shadowPackageManager = shadowOf(context.packageManager)
+        shadowPackageManager.addActivityIfNotPresent(componentName)
+        shadowPackageManager.addIntentFilterForActivity(
+            componentName,
+            IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
+        )
     }
 
     private fun installApp(packageName: String, flags: Int) {
