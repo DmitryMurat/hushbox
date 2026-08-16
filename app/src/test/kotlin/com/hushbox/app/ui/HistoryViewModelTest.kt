@@ -14,6 +14,7 @@ import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
+import androidx.paging.testing.asSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -31,9 +32,10 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Экран «История оповещений» — выделен из [NotificationFeedViewModelTest] вместе с
  * [HistoryViewModel]. Действия над карточкой покрыты отдельно в
- * [com.hushbox.app.notification.NotificationCardActionsUseCaseTest]; сам постраничный список
- * (`historyItems`) — сквозным UI-тестом [HistoryScreenTest] через `collectAsLazyPagingItems()`.
- * Здесь — только фильтры/флаги, которые ViewModel считает сама.
+ * [com.hushbox.app.notification.NotificationCardActionsUseCaseTest]. Сходимость постраничного
+ * списка (`historyItems`) проверяется здесь через `androidx.paging.testing.asSnapshot()` — раньше
+ * это делал сквозной UI-тест в [HistoryScreenTest] через `collectAsLazyPagingItems()`, но он был
+ * недетерминированно флейковым (см. комментарий к [HistoryScreenTest] про `AndroidUiDispatcher`).
  */
 @RunWith(RobolectricTestRunner::class)
 class HistoryViewModelTest {
@@ -124,6 +126,24 @@ class HistoryViewModelTest {
         val packages = viewModel.availableHistoryPackages.first { it.size == 2 }
 
         assertTrue(packages.containsAll(listOf("com.example.app", "com.example.other")))
+    }
+
+    /**
+     * Сходимость [HistoryViewModel.historyItems] проверяется здесь, а не через Compose
+     * (`HistoryScreenTest`), потому что `collectAsLazyPagingItems()` из paging-compose 3.5.1
+     * применяет диффы страниц через собственный `AndroidUiDispatcher.Main`, а не через
+     * `Dispatchers.Main`/тестовый диспетчер — на полном прогоне тестов это стабильно давало
+     * недетерминированную сходимость в Compose-дереве (см. комментарий к [HistoryScreenTest]).
+     * `asSnapshot()` из `androidx.paging.testing` собирает `Pager` напрямую из `Flow`, без Compose
+     * в цепочке, поэтому сходится детерминированно на `TestCoroutineScheduler`.
+     */
+    @Test
+    fun `historyItems contains the notification once it exists in the repository`() = runTest(mainDispatcher) {
+        repository.upsert(sampleNotification(key = "key-1"))
+
+        val items = viewModel.historyItems.asSnapshot()
+
+        assertTrue(items.any { it.notification.notificationKey == "key-1" })
     }
 
     private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(
