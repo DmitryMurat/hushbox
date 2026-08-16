@@ -93,7 +93,7 @@ fun FavoritesScreen(
                     onRestore = { viewModel.restore(it) },
                     onAddToFavorites = { viewModel.addToFavorites(it) },
                     onRemoveFromFavorites = { viewModel.removeFromFavorites(it) },
-                    onSnoozeClick = { item -> snoozeDialogItem = item },
+                    onSnooze = { item -> snoozeDialogItem = item },
                 )
             }
         }
