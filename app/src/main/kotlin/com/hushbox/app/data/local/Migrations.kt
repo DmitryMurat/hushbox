@@ -62,8 +62,20 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет `notifications.scoreAfter` — вес, зафиксированный сразу после последнего действия
+     * пользователя над уведомлением (open/dismiss, перенос между IMPORTANT и LOW), в дополнение к
+     * `score`, фиксируемому на момент постановки (см. [NotificationEntity]).
+     */
+    val MIGRATION_31_32: Migration = object : Migration(31, 32) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN scoreAfter REAL")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
+        MIGRATION_31_32,
     )
 
     /**

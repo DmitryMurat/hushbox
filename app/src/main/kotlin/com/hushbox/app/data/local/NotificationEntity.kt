@@ -25,6 +25,12 @@ data class NotificationEntity(
     val correctedPriority: Priority? = null,
     /** Вес (вероятность "важно" от [com.hushbox.app.notification.OnlineLogisticRegression]) на момент постановки уведомления — для экрана отладки. */
     val score: Double? = null,
+    /** Вес, пересчитанный сразу после последнего действия пользователя над этим уведомлением
+     * (открытие/отклонение, перенос между IMPORTANT и LOW через меню на экране «Уведомления») —
+     * фиксирует состояние модели непосредственно после реакции на это уведомление, в отличие от
+     * [score], зафиксированного на момент постановки. Используется на экране отладки, чтобы
+     * показывать последовательное изменение веса между уведомлениями. */
+    val scoreAfter: Double? = null,
     /** Недискардируемое уведомление (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR, см.
      * [com.hushbox.app.notification.isUnhideable]) от системного пакета ОС (см.
      * [com.hushbox.app.notification.SystemPackageResolver]) — не проходит классификацию, всегда

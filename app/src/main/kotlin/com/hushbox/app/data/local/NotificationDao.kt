@@ -203,6 +203,9 @@ interface NotificationDao {
     @Query("UPDATE notifications SET score = :score WHERE id = :id")
     suspend fun updateScore(id: Long, score: Double?)
 
+    @Query("UPDATE notifications SET scoreAfter = :scoreAfter WHERE id = :id")
+    suspend fun updateScoreAfter(id: Long, scoreAfter: Double?)
+
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
 
