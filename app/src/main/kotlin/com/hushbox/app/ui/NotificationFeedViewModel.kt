@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import android.app.PendingIntent
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,7 +8,6 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.EnrichmentContext
-import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
@@ -50,7 +48,6 @@ class NotificationFeedViewModel @Inject constructor(
     private val classifierDataRepository: ClassifierDataRepository,
     private val cardActions: NotificationCardActionsUseCase,
     private val enricher: NotificationEnricher,
-    private val actionCache: NotificationActionCache,
     private val processingStateStore: ProcessingStateStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -137,12 +134,6 @@ class NotificationFeedViewModel @Inject constructor(
         if (items.isEmpty()) return
         viewModelScope.launch { cardActions.markAllRead(items, priority) }
     }
-
-    /** Кэшированный `contentIntent` этого показа уведомления (см. [NotificationActionCache]) — `null`,
-     *  если процесс перезапускался с момента постановки или прошло больше 24 часов; в этом случае
-     *  пункт меню "Открыть приложение" сразу делает generic-запуск приложения. */
-    fun contentIntentFor(item: NotificationListItem): PendingIntent? =
-        actionCache.contentIntent(item.notification.notificationKey)
 
     /** Не в viewModelScope: снимок (с признаками классификатора) нужен вызывающей стороне сразу,
      *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */

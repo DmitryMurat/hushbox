@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import android.app.PendingIntent
 import android.content.ClipData
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
@@ -90,7 +89,6 @@ fun TabNotificationScreen(
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
-    contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardList(
         cards = items,
@@ -106,7 +104,6 @@ fun TabNotificationScreen(
         onRestore = onRestore,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-        contentIntentFor = contentIntentFor,
     )
 }
 
@@ -131,7 +128,6 @@ internal fun NotificationCardList(
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
-    contentIntentFor: (NotificationListItem) -> PendingIntent? = { null },
 ) {
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
@@ -158,7 +154,6 @@ internal fun NotificationCardList(
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { onAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
-                    contentIntent = contentIntentFor(item),
                 )
             }
         }
@@ -322,7 +317,6 @@ internal fun NotificationCard(
     showUnreadIndicator: Boolean = true,
     onAddToFavoritesClick: () -> Unit = {},
     onRemoveFromFavoritesClick: () -> Unit = {},
-    contentIntent: PendingIntent? = null,
 ) {
     val notification = item.notification
     val context = LocalContext.current
@@ -417,20 +411,13 @@ internal fun NotificationCard(
                             leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
                             onClick = {
                                 showMenu = false
-                                // Сначала пробуем точное действие исходного уведомления (contentIntent
-                                // того самого показа, см. NotificationActionCache) — доступно, только
-                                // пока запись жива в кэше. Если его нет или оно протухло
-                                // (CanceledException), просто открываем приложение.
-                                val openedExact = contentIntent != null && try {
-                                    contentIntent.send()
-                                    true
-                                } catch (e: PendingIntent.CanceledException) {
-                                    false
-                                }
-                                if (!openedExact) {
-                                    context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
-                                        context.startActivity(it)
-                                    }
+                                // Точный contentIntent исходного уведомления убран (см. PLAN.md):
+                                // на Android 14+ Background Activity Launch policy молча блокирует
+                                // send() для чужого PendingIntent, без CanceledException — фоллбэк
+                                // не срабатывал, и пункт меню иногда ничего не делал. Всегда просто
+                                // открываем приложение.
+                                context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
+                                    context.startActivity(it)
                                 }
                             },
                         )

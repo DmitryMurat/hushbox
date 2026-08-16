@@ -17,7 +17,6 @@ import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
-import com.hushbox.app.notification.NotificationActionCache
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
@@ -65,7 +64,6 @@ class NotificationFeedViewModelTest {
     private lateinit var viewModel: NotificationFeedViewModel
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var cancellationBus: NotificationCancellationBus
-    private lateinit var actionCache: NotificationActionCache
 
     // viewModelScope runs on Dispatchers.Main, so it must share its scheduler with runTest's
     // virtual time — otherwise runTest's auto-advance never drives the ViewModel's coroutines
@@ -116,14 +114,12 @@ class NotificationFeedViewModelTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
         cancellationBus = NotificationCancellationBus()
-        actionCache = NotificationActionCache()
         cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus)
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
-            actionCache,
             processingStateStore,
             context,
         )
@@ -599,23 +595,6 @@ class NotificationFeedViewModelTest {
         assertEquals(weightsBeforeRead, classifierDataRepository.getWeights())
     }
 
-    @Test
-    fun `contentIntentFor looks up the cache by the item's notificationKey`() = runTest(mainDispatcher) {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
-        val intent = somePendingIntent()
-        actionCache.put("key-1", intent, postedAt = System.currentTimeMillis())
-
-        assertEquals(intent, viewModel.contentIntentFor(item))
-    }
-
-    @Test
-    fun `contentIntentFor returns null when nothing is cached for this item`() = runTest(mainDispatcher) {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val item = viewModel.notifications.firstList { it.isNotEmpty() }.single()
-
-        assertEquals(null, viewModel.contentIntentFor(item))
-    }
 
     // BuildConfig.DEBUG == true в testDebugUnitTest, поэтому NotificationRawDumper.exportHistory
     // реально пишет файл — гоняем экспорт через настоящую реализацию, а не мок (в проекте нет
@@ -672,7 +651,6 @@ class NotificationFeedViewModelTest {
             classifierDataRepository,
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
-            actionCache,
             processingStateStore,
             trackingContext,
         )
@@ -749,19 +727,8 @@ class NotificationFeedViewModelTest {
             classifierDataRepository,
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
-            actionCache,
             processingStateStore,
             trackingContext,
-        )
-    }
-
-    private fun somePendingIntent(): android.app.PendingIntent {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        return android.app.PendingIntent.getBroadcast(
-            context,
-            0,
-            android.content.Intent("some.action.${System.nanoTime()}"),
-            android.app.PendingIntent.FLAG_IMMUTABLE,
         )
     }
 

@@ -46,7 +46,6 @@ class NotificationServiceEntryPointTest {
         assertNotNull(entryPoint.processingStateStore())
         assertNotNull(entryPoint.statusNotifier())
         assertNotNull(entryPoint.cancellationBus())
-        assertNotNull(entryPoint.notificationActionCache())
     }
 
     @Test

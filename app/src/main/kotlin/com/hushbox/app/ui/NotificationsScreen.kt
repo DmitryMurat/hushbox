@@ -223,7 +223,6 @@ fun NotificationsScreen(
                 onRestore = { notification -> viewModel.restore(notification) },
                 onAddToFavorites = { item -> viewModel.addToFavorites(item) },
                 onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
-                contentIntentFor = viewModel::contentIntentFor,
             )
         }
     }

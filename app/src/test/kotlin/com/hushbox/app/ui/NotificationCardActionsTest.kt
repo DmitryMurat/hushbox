@@ -1,9 +1,7 @@
 package com.hushbox.app.ui
 
-import android.app.PendingIntent
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,21 +16,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Пункт меню "Open app" (P0) — карточка сама по себе действий не показывает (см. PLAN.md),
- * вся точная-действие/generic-фоллбэк логика собрана в этом пункте меню. Проверяет именно
- * риск, который не покрыт NotificationActionCacheTest: обработку PendingIntent.CanceledException
- * на реальном клике, а не просто данные в кэше.
+ * Пункт меню "Open app" (P0) — карточка сама по себе действий не показывает (см. PLAN.md).
+ * Точный contentIntent исходного уведомления убран целиком (Android 14+ Background Activity
+ * Launch policy молча блокирует send() для чужого PendingIntent, без CanceledException — фоллбэк
+ * не срабатывал), поэтому пункт меню всегда делает generic-запуск через getLaunchIntentForPackage.
  */
 @RunWith(RobolectricTestRunner::class)
 class NotificationCardActionsTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    private fun somePendingIntent(): PendingIntent {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        return PendingIntent.getBroadcast(context, 0, Intent("some.action.${System.nanoTime()}"), PendingIntent.FLAG_IMMUTABLE)
-    }
 
     private fun sampleItem() = NotificationListItem(
         notification = NotificationEntity(
@@ -53,7 +46,7 @@ class NotificationCardActionsTest {
         channelId = null,
     )
 
-    private fun setCard(contentIntent: PendingIntent? = null) {
+    private fun setCard() {
         composeRule.setContent {
             NotificationCard(
                 item = sampleItem(),
@@ -61,7 +54,6 @@ class NotificationCardActionsTest {
                 onReclassifyClick = {},
                 onRevertClick = {},
                 onDeleteClick = {},
-                contentIntent = contentIntent,
             )
         }
     }
@@ -73,29 +65,12 @@ class NotificationCardActionsTest {
     }
 
     @Test
-    fun `open app with a valid content intent sends it without crashing`() {
-        setCard(contentIntent = somePendingIntent())
-
-        openMenuAndClickOpenApp()
-    }
-
-    @Test
-    fun `open app with a canceled content intent does not crash and falls back to a generic launch`() {
-        val intent = somePendingIntent()
-        intent.cancel()
-        setCard(contentIntent = intent)
+    fun `open app menu item does not crash without an installed target package`() {
+        setCard()
 
         openMenuAndClickOpenApp()
         // getLaunchIntentForPackage("com.example.app") resolves to null in the Robolectric test
-        // package (no such app installed) — a thrown CanceledException here would fail the test,
-        // that's the actual regression this test guards against.
-    }
-
-    @Test
-    fun `open app without a cached content intent falls back to a generic launch`() {
-        setCard(contentIntent = null)
-
-        openMenuAndClickOpenApp()
+        // package (no such app installed) — this test guards against a crash on that path.
     }
 
     @Test
