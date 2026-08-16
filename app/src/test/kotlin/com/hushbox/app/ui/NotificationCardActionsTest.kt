@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.notification.Priority
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,7 +47,7 @@ class NotificationCardActionsTest {
         channelId = null,
     )
 
-    private fun setCard() {
+    private fun setCard(favoritesScreen: Boolean = false, onSnoozeClick: () -> Unit = {}) {
         composeRule.setContent {
             NotificationCard(
                 item = sampleItem(),
@@ -54,6 +55,8 @@ class NotificationCardActionsTest {
                 onReclassifyClick = {},
                 onRevertClick = {},
                 onDeleteClick = {},
+                favoritesScreen = favoritesScreen,
+                onSnoozeClick = onSnoozeClick,
             )
         }
     }
@@ -84,5 +87,26 @@ class NotificationCardActionsTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val clipboardManager = context.getSystemService(ClipboardManager::class.java)
         assertEquals("Title\nText", clipboardManager.primaryClip?.getItemAt(0)?.text.toString())
+    }
+
+    @Test
+    fun `snooze menu item invokes onSnoozeClick`() {
+        var clicked = false
+        setCard(onSnoozeClick = { clicked = true })
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Snooze notification").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(clicked)
+    }
+
+    @Test
+    fun `snooze menu item is hidden on the favorites screen`() {
+        setCard(favoritesScreen = true)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Snooze notification").assertDoesNotExist()
     }
 }

@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import android.app.AlarmManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -25,8 +26,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.Assert.assertNull
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Действия над карточкой уведомления — общие для главного экрана, истории и избранного
@@ -254,6 +257,27 @@ class NotificationCardActionsUseCaseTest {
         useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
 
         assertEquals("key-$id", received.await())
+    }
+
+    @Test
+    fun `snooze schedules an exact AlarmManager alarm at the given time`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
+
+        val alarmManager = shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(AlarmManager::class.java))
+        assertEquals(5_000L, alarmManager.nextScheduledAlarm?.triggerAtTime)
+    }
+
+    @Test
+    fun `cancelSnooze cancels the scheduled AlarmManager alarm`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
+
+        useCase.cancelSnooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+
+        val alarmManager = shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(AlarmManager::class.java))
+        assertNull(alarmManager.nextScheduledAlarm)
     }
 
     @Test
