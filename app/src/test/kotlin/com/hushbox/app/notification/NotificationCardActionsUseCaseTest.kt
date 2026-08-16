@@ -226,6 +226,27 @@ class NotificationCardActionsUseCaseTest {
         assertFalse(database.notificationDao().observeAll().first().single().isFavorite)
     }
 
+    @Test
+    fun `snooze sets snoozedUntil on the notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(5_000L, notification.snoozedUntil)
+    }
+
+    @Test
+    fun `cancelSnooze clears snoozedUntil`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
+
+        useCase.cancelSnooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.snoozedUntil)
+    }
+
     private fun sampleNotification(key: String, packageName: String = "com.example.app") = NotificationEntity(
         notificationKey = key,
         packageName = packageName,
