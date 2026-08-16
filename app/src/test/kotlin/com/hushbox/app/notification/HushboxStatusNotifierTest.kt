@@ -126,7 +126,7 @@ class HushboxStatusNotifierTest {
 
         notifier.updateNotification(listOf(low1, low2, important))
 
-        assertEquals("● Чёткий фокус", statusNotificationTitle())
+        assertEquals("● Глушилка", statusNotificationTitle())
         assertEquals("Сегодня скрыто 2 уведомления", statusNotificationText())
         assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
     }
@@ -336,14 +336,14 @@ class HushboxStatusNotifierTest {
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
 
         notifier.updateNotification(listOf(readLow))
-        assertEquals("Чёткий фокус", statusNotificationTitle())
+        assertEquals("Глушилка", statusNotificationTitle())
 
         val unreadLow = insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
         notifier.updateNotification(listOf(readLow, unreadLow))
-        assertEquals("● Чёткий фокус", statusNotificationTitle())
+        assertEquals("● Глушилка", statusNotificationTitle())
 
         notifier.updateNotification(listOf(readLow, unreadLow.copy(isRead = true)))
-        assertEquals("Чёткий фокус", statusNotificationTitle())
+        assertEquals("Глушилка", statusNotificationTitle())
     }
 
     @Test

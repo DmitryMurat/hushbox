@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Чёткий фокус</string>
+    <string name="app_name">Глушилка</string>
 
     <!-- Навигация: вкладки, экраны бокового меню -->
     <string name="tab_critical">Критичные</string>
@@ -33,7 +33,7 @@
     <string name="stats_tab_hidden">30 дней</string>
 
     <!-- Экран "О приложении" -->
-    <string name="about_title">Чёткий фокус</string>
+    <string name="about_title">Глушилка</string>
     <string name="about_body_1">Приложение помогает сохранять концентрацию, которая порой теряется из-за большого количества лишних уведомлений.</string>
     <string name="about_body_2">Уведомления автоматически сортируются по важности, скрывая рекламный и второстепенный шум, но оставляя на виду сообщения, звонки и другие действительно важные события.</string>
     <string name="about_body_3">Вы сами решаете, какие категории приложений считать важными, а какие можно отложить, чтобы телефон не отвлекал вас от текущей задачи.</string>
@@ -244,6 +244,6 @@
         <item quantity="many">Нажмите, чтобы увидеть %1$d новых</item>
         <item quantity="other">Нажмите, чтобы увидеть %1$d новых</item>
     </plurals>
-    <string name="status_notification_title">Чёткий фокус</string>
+    <string name="status_notification_title">Глушилка</string>
     <string name="status_notification_action_disable">Отключить</string>
 </resources>
