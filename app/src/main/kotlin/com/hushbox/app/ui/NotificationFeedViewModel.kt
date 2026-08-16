@@ -96,7 +96,10 @@ class NotificationFeedViewModel @Inject constructor(
     ) { list, ctx ->
         val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
         val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
-        filtered.map { enricher.toListItem(it, ctx, featuresById[it.id]) }
+        // includeDebugFields = true: этот расчёт делят между собой главный экран (notifications) и
+        // экран отладки (debugNotifications, см. ниже) — последнему нужны currentScore/reasons/
+        // affinityConfidence, поэтому выключить их только для главного экрана здесь нельзя.
+        filtered.map { enricher.toListItem(it, ctx, featuresById[it.id], includeDebugFields = true) }
     }
         .stateInLoadable(viewModelScope)
 

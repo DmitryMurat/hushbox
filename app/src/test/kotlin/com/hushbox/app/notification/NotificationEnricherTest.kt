@@ -214,6 +214,7 @@ class NotificationEnricherTest {
             entity,
             ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.IMPORTANT)),
             featureEntity,
+            includeDebugFields = true,
         )
 
         assertEquals(emptyList<String>(), result.reasons)
@@ -228,6 +229,7 @@ class NotificationEnricherTest {
             entity,
             ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW)),
             featureEntity,
+            includeDebugFields = true,
         )
 
         assertEquals(listOf("Понижено правилом"), result.reasons)
@@ -238,7 +240,7 @@ class NotificationEnricherTest {
         val entity = notification(score = 0.9)
         val featureEntity = features(hasSensitiveKeyword = true)
 
-        val result = enricher.toListItem(entity, ctx(), featureEntity)
+        val result = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true)
 
         assertEquals(listOf("похоже на код подтверждения/OTP"), result.reasons)
     }
@@ -248,7 +250,7 @@ class NotificationEnricherTest {
         val entity = notification(score = 0.9)
         val featureEntity = features(isCallOrAlarmCategory = true)
 
-        val result = enricher.toListItem(entity, ctx(), featureEntity)
+        val result = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true)
 
         assertEquals(listOf("похоже на звонок или будильник"), result.reasons)
     }
@@ -268,7 +270,7 @@ class NotificationEnricherTest {
         val entity = notification(score = 0.9)
         val featureEntity = features(hasSensitiveKeyword = false)
 
-        val result = enricher.toListItem(entity, ctx(), featureEntity)
+        val result = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true)
 
         assertTrue(result.reasons.none { it.startsWith("обычная реакция") || it.startsWith("важность канала") })
     }
@@ -283,6 +285,7 @@ class NotificationEnricherTest {
             entity,
             ctx(affinityByKey = mapOf(("com.example.app" to "channel-1") to aff)),
             featureEntity,
+            includeDebugFields = true,
         )
 
         assertEquals(0.8, result.affinityScore)
@@ -295,7 +298,7 @@ class NotificationEnricherTest {
         val entity = notification(packageName = "com.example.app", score = 0.9)
         val featureEntity = features(channelId = "channel-1")
 
-        val result = enricher.toListItem(entity, ctx(), featureEntity)
+        val result = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true)
 
         assertNull(result.affinityScore)
         assertEquals(AffinitySmoothing.confidence(0.0, 0.0), result.affinityConfidence)
@@ -313,6 +316,7 @@ class NotificationEnricherTest {
                 allChannelsRulePriority = mapOf("com.android.cellbroadcastreceiver" to Priority.LOW),
             ),
             featureEntity,
+            includeDebugFields = true,
         )
 
         assertEquals(Priority.CRITICAL, result.priority)
@@ -320,11 +324,11 @@ class NotificationEnricherTest {
     }
 
     @Test
-    fun `currentScore is present when features are not null`() {
+    fun `currentScore is present when features are not null and includeDebugFields is true`() {
         val entity = notification(score = 0.9)
         val featureEntity = features()
 
-        val result = enricher.toListItem(entity, ctx(), featureEntity)
+        val result = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true)
 
         assertNotNull(result.currentScore)
     }
@@ -347,13 +351,36 @@ class NotificationEnricherTest {
             updatedAt = 0L,
         )
 
-        val globalOnly = enricher.toListItem(entity, ctx(), featureEntity).currentScore!!
+        val globalOnly = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true).currentScore!!
         val withPair = enricher.toListItem(
             entity,
             ctx(pairWeightsByKey = mapOf(("com.example.app" to "channel-1") to trustedPair)),
             featureEntity,
+            includeDebugFields = true,
         ).currentScore!!
 
         assertNotEquals(globalOnly, withPair, 1e-6)
+    }
+
+    @Test
+    fun `includeDebugFields defaults to false and skips currentScore, affinityConfidence and reasons entirely`() {
+        // Регресс на находку "лишние вычисления в горячем пути": История/Избранное/Статистика не
+        // показывают эти поля и не должны платить за их расчёт на каждый элемент списка — см.
+        // NotificationEnricher.toListItem.
+        val entity = notification(packageName = "com.example.app", score = 0.9)
+        val featureEntity = features(hasSensitiveKeyword = true)
+        val aff = affinity("com.example.app", "channel-1", opens = 5.0, dismissals = 1.0, score = 0.8)
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(affinityByKey = mapOf(("com.example.app" to "channel-1") to aff)),
+            featureEntity,
+        )
+
+        assertNull(result.currentScore)
+        assertNull(result.affinityConfidence)
+        assertEquals(emptyList<String>(), result.reasons)
+        // Поля вне includeDebugFields (приоритет, affinityScore) считаются как обычно.
+        assertEquals(0.8, result.affinityScore)
     }
 }

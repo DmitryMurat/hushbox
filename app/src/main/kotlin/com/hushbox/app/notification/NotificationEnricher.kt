@@ -106,7 +106,23 @@ class NotificationEnricher @Inject constructor(
         )
     }
 
-    fun toListItem(entity: NotificationEntity, ctx: EnrichmentContext, features: NotificationFeatureEntity?): NotificationListItem = with(entity) {
+    /**
+     * [includeDebugFields] считает `currentScore`/`affinityConfidence`/`reasons` — используются
+     * только на [com.hushbox.app.ui.DebugScreen] (см. [NotificationListItem]), но без этого флага
+     * пришлось бы считать их для каждого элемента любого списка (Лента/История/Избранное), включая
+     * повторный прогон [NotificationClassifier.score] и построение [Explainability.topReasons] —
+     * заметная лишняя работа на каждую сборку контекста/страницу пагинации, если ничего из этого
+     * нигде не показывается. По умолчанию выключено; включает только
+     * [com.hushbox.app.ui.NotificationFeedViewModel] — там общий расчёт делят между собой главный
+     * экран и экран отладки, поэтому эти поля не могут быть выключены персонально для одного лишь
+     * главного экрана.
+     */
+    fun toListItem(
+        entity: NotificationEntity,
+        ctx: EnrichmentContext,
+        features: NotificationFeatureEntity?,
+        includeDebugFields: Boolean = false,
+    ): NotificationListItem = with(entity) {
         val weights = ctx.weights
         val removalReasonLabel = removalReasonName(ctx.lastReasonByNotificationId[id])
         val appCategory = AppCategoryResolver.resolve(context, packageName)
@@ -165,26 +181,35 @@ class NotificationEnricher @Inject constructor(
         // Только для экрана отладки: во что превратился бы скор этого же уведомления по текущим
         // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,
         // см. комментарий про NotificationClassifier.classifyFromScore.
-        val pairWeights = ctx.pairWeightsByKey[packageName to channelId]
-        val currentScore = NotificationClassifier.score(features, weights, opens, dismissals, pairWeights)
-        val affinityConfidence = AffinitySmoothing.confidence(opens, dismissals)
-        val originalReasons = if (isEmergencyPackage) {
-            listOf("экстренное оповещение (WEA/Cell Broadcast)")
-        } else if (rulePriority == Priority.IMPORTANT) {
-            // Не дублируем: совпадение с правилом «Показывать всегда» и так видно по полю
-            // «Классификация» (приоритет становится IMPORTANT).
-            emptyList()
-        } else if (rulePriority == Priority.LOW) {
-            listOf("Понижено правилом")
-        } else if (features.hasSensitiveKeyword) {
-            listOf("похоже на код подтверждения/OTP")
-        } else if (features.isCallOrAlarmCategory) {
-            listOf("похоже на звонок или будильник")
+        val currentScore: Double?
+        val affinityConfidence: Double?
+        val originalReasons: List<String>
+        if (includeDebugFields) {
+            val pairWeights = ctx.pairWeightsByKey[packageName to channelId]
+            currentScore = NotificationClassifier.score(features, weights, opens, dismissals, pairWeights)
+            affinityConfidence = AffinitySmoothing.confidence(opens, dismissals)
+            originalReasons = if (isEmergencyPackage) {
+                listOf("экстренное оповещение (WEA/Cell Broadcast)")
+            } else if (rulePriority == Priority.IMPORTANT) {
+                // Не дублируем: совпадение с правилом «Показывать всегда» и так видно по полю
+                // «Классификация» (приоритет становится IMPORTANT).
+                emptyList()
+            } else if (rulePriority == Priority.LOW) {
+                listOf("Понижено правилом")
+            } else if (features.hasSensitiveKeyword) {
+                listOf("похоже на код подтверждения/OTP")
+            } else if (features.isCallOrAlarmCategory) {
+                listOf("похоже на звонок или будильник")
+            } else {
+                // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
+                val vector = NotificationFeatureVector.from(features, opens, dismissals)
+                Explainability.topReasons(vector, weights)
+                    .filterNot { it.startsWith("обычная реакция") || it.startsWith("важность канала") }
+            }
         } else {
-            // weights здесь только для текста объяснения "почему" — сам priority выше от него не зависит.
-            val vector = NotificationFeatureVector.from(features, opens, dismissals)
-            Explainability.topReasons(vector, weights)
-                .filterNot { it.startsWith("обычная реакция") || it.startsWith("важность канала") }
+            currentScore = null
+            affinityConfidence = null
+            originalReasons = emptyList()
         }
         return NotificationListItem(
             notification = this,
