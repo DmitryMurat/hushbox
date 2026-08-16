@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -43,10 +44,13 @@ fun HistoryScreen(
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
     val hasHistory by viewModel.hasHistory.collectAsState()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
     var showExactAlarmPermissionDialog by remember { mutableStateOf(false) }
+    val snoozeRemovedMessage = stringResource(R.string.msg_snooze_removed)
+    val undoLabel = stringResource(R.string.action_undo)
     val listState = rememberLazyListState()
 
     LaunchedEffect(query) { viewModel.setHistoryQuery(query) }
@@ -122,8 +126,14 @@ fun HistoryScreen(
                 snoozeDialogItem = null
             },
             onCancelSnooze = {
+                val until = item.notification.snoozedUntil
                 viewModel.cancelSnooze(item)
                 snoozeDialogItem = null
+                if (until != null) {
+                    coroutineScope.showUndoSnackbar(snackbarHostState, context, snoozeRemovedMessage, undoLabel) {
+                        viewModel.snooze(item, until)
+                    }
+                }
             },
         )
     }

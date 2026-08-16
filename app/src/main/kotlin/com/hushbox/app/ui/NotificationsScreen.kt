@@ -135,6 +135,8 @@ fun NotificationsScreen(
     val context = LocalContext.current
     var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
     var showExactAlarmPermissionDialog by remember { mutableStateOf(false) }
+    val snoozeRemovedMessage = stringResource(R.string.msg_snooze_removed)
+    val undoLabel = stringResource(R.string.action_undo)
     val notificationsByPriority by remember {
         derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
     }
@@ -251,8 +253,14 @@ fun NotificationsScreen(
                 snoozeDialogItem = null
             },
             onCancelSnooze = {
+                val until = item.notification.snoozedUntil
                 viewModel.cancelSnooze(item)
                 snoozeDialogItem = null
+                if (until != null) {
+                    coroutineScope.showUndoSnackbar(snackbarHostState, context, snoozeRemovedMessage, undoLabel) {
+                        viewModel.snooze(item, until)
+                    }
+                }
             },
         )
     }

@@ -28,7 +28,7 @@ private enum class SnoozeDialogStep { DATE, TIME }
 
 /**
  * Диалог "Отложить уведомление" — вызывается из пункта меню карточки (см.
- * [NotificationCard]/[com.hushbox.app.notification.SnoozeCheckWorker]). Если уведомление уже
+ * [NotificationCard]/[com.hushbox.app.notification.SnoozeAlarmReceiver]). Если уведомление уже
  * отложено ([existingSnoozedUntil] != null), показывает только уже выбранные дату/время и кнопку
  * отмены — повторно менять время нельзя, нужно сначала снять текущую отложенность.
  */
@@ -45,10 +45,15 @@ fun SnoozeDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.snooze_dialog_already_snoozed_title)) },
             text = {
-                val formatted = remember(existingSnoozedUntil) {
-                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(existingSnoozedUntil))
+                // Короткие время/дата в формате текущей локали (например, dd.MM.yyyy для ru,
+                // M/d/yyyy для en-US) — а не единый DateFormat.getDateTimeInstance, чтобы текст
+                // читался как "появится в <время> <дата>", а не единой строкой с датой первой.
+                val (time, date) = remember(existingSnoozedUntil) {
+                    val instant = Date(existingSnoozedUntil)
+                    DateFormat.getTimeInstance(DateFormat.SHORT).format(instant) to
+                        DateFormat.getDateInstance(DateFormat.SHORT).format(instant)
                 }
-                Text(stringResource(R.string.snooze_dialog_already_snoozed_message, formatted))
+                Text(stringResource(R.string.snooze_dialog_already_snoozed_message, time, date))
             },
             confirmButton = {
                 TextButton(onClick = onCancelSnooze) {

@@ -207,8 +207,9 @@
     <string name="action_copy_text">Скопировать текст</string>
     <string name="action_snooze">Отложить уведомление</string>
     <string name="snooze_dialog_already_snoozed_title">Уже отложено</string>
-    <string name="snooze_dialog_already_snoozed_message">Уведомление снова появится %1$s</string>
-    <string name="snooze_dialog_cancel_snooze">Отменить отложение</string>
+    <string name="snooze_dialog_already_snoozed_message">Уведомление появится в %1$s %2$s</string>
+    <string name="snooze_dialog_cancel_snooze">Удалить напоминание</string>
+    <string name="msg_snooze_removed">Напоминание удалено</string>
     <string name="snooze_dialog_pick_time_title">Выберите время</string>
     <string name="snooze_dialog_time_in_past">Выберите время в будущем</string>
     <string name="exact_alarm_permission_title">Нужно разрешение</string>

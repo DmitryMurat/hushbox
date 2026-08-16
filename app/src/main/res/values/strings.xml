@@ -203,8 +203,9 @@
     <string name="action_copy_text">Copy text</string>
     <string name="action_snooze">Snooze notification</string>
     <string name="snooze_dialog_already_snoozed_title">Already snoozed</string>
-    <string name="snooze_dialog_already_snoozed_message">This notification will reappear on %1$s</string>
-    <string name="snooze_dialog_cancel_snooze">Cancel snooze</string>
+    <string name="snooze_dialog_already_snoozed_message">The notification will reappear at %1$s %2$s</string>
+    <string name="snooze_dialog_cancel_snooze">Remove reminder</string>
+    <string name="msg_snooze_removed">Reminder removed</string>
     <string name="snooze_dialog_pick_time_title">Pick a time</string>
     <string name="snooze_dialog_time_in_past">Pick a time in the future</string>
     <string name="exact_alarm_permission_title">Permission needed</string>

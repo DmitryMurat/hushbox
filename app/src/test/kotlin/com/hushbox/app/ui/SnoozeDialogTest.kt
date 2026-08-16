@@ -10,6 +10,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.text.DateFormat
+import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
 class SnoozeDialogTest {
@@ -35,7 +37,14 @@ class SnoozeDialogTest {
         // Пикер даты/времени не показывается — повторно менять уже выбранное время нельзя.
         composeRule.onNodeWithText("Next").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Cancel snooze").performClick()
+        // Время и дата — раздельными короткими форматами локали (см. SnoozeDialog.kt), а не
+        // единым DateFormat.getDateTimeInstance.
+        val instant = Date(4_102_444_800_000L)
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(instant)
+        val date = DateFormat.getDateInstance(DateFormat.SHORT).format(instant)
+        composeRule.onNodeWithText("The notification will reappear at $time $date").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Remove reminder").performClick()
 
         assertTrue(cancelled)
         assertFalse("onConfirm must not be called from the already-snoozed branch", confirmedUntil != null)

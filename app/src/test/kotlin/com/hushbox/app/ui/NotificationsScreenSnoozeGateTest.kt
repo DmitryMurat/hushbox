@@ -14,6 +14,7 @@ import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
+import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.di.SnoozeAlarmScheduler
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
@@ -31,6 +32,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +56,9 @@ class NotificationsScreenSnoozeGateTest {
     val composeRule = createComposeRule()
 
     private lateinit var database: AppDatabase
+    private lateinit var repository: NotificationRepository
     private lateinit var viewModel: NotificationFeedViewModel
+    private var notificationId: Long = -1
     private val mainDispatcher = StandardTestDispatcher()
 
     @Before
@@ -73,7 +77,7 @@ class NotificationsScreenSnoozeGateTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        val repository = NotificationRepositoryImpl(
+        repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
             database.notificationFeatureDao(),
@@ -108,7 +112,7 @@ class NotificationsScreenSnoozeGateTest {
         // correctedPriority — самый прямой способ форсировать IMPORTANT в тесте (см. тот же приём
         // в NotificationFeedViewModelTest), чтобы уведомление попало на открытую по умолчанию вкладку.
         runBlocking {
-            database.notificationDao().insert(
+            notificationId = database.notificationDao().insert(
                 NotificationEntity(
                     notificationKey = "key-1",
                     packageName = "com.example.app",
@@ -163,5 +167,32 @@ class NotificationsScreenSnoozeGateTest {
 
         composeRule.onNodeWithText("Permission needed").assertIsDisplayed()
         composeRule.onNodeWithText("Next").assertDoesNotExist()
+    }
+
+    @Test
+    fun `removing a reminder shows an undo snackbar that restores the snooze when tapped`() = runBlocking {
+        repository.setSnoozedUntil(notificationId, 4_102_444_800_000L) // 2100-01-01
+
+        composeRule.setContent {
+            NotificationsScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
+        }
+        mainDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Snooze notification").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Remove reminder").performClick()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        assertEquals(null, repository.findById(notificationId)?.snoozedUntil)
+        composeRule.onNodeWithText("Reminder removed").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Undo").performClick()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        assertEquals(4_102_444_800_000L, repository.findById(notificationId)?.snoozedUntil)
     }
 }
