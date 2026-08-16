@@ -205,6 +205,7 @@
     <string name="action_add_to_favorite">Добавить в избранное</string>
     <string name="action_remove_from_favorite">Убрать из избранного</string>
     <string name="action_copy_text">Скопировать текст</string>
+    <string name="action_snooze">Отложить уведомление</string>
 
     <!-- Разрешения -->
     <string name="permission_granted_text">Доступ к уведомлениям выдан. Теперь мы можем фильтровать уведомления в фоне.</string>

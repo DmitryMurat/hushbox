@@ -201,6 +201,7 @@
     <string name="action_add_to_favorite">Add to favorites</string>
     <string name="action_remove_from_favorite">Remove from favorites</string>
     <string name="action_copy_text">Copy text</string>
+    <string name="action_snooze">Snooze notification</string>
 
     <!-- Permissions -->
     <string name="permission_granted_text">Notification access granted. We can now filter notifications in the background.</string>

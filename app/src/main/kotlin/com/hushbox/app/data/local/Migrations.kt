@@ -73,9 +73,20 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет `notifications.snoozedUntil` — момент (epoch millis), на который уведомление
+     * отложено через пункт меню «Отложить уведомление» (см. [NotificationEntity]).
+     */
+    val MIGRATION_32_33: Migration = object : Migration(32, 33) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN snoozedUntil INTEGER")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
+        MIGRATION_32_33,
     )
 
     /**

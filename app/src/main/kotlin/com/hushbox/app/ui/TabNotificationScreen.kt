@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
@@ -317,6 +318,7 @@ internal fun NotificationCard(
     showUnreadIndicator: Boolean = true,
     onAddToFavoritesClick: () -> Unit = {},
     onRemoveFromFavoritesClick: () -> Unit = {},
+    onSnoozeClick: () -> Unit = {},
 ) {
     val notification = item.notification
     val context = LocalContext.current
@@ -434,6 +436,14 @@ internal fun NotificationCard(
                             },
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_snooze)) },
+                        leadingIcon = { Icon(Icons.Filled.Snooze, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onSnoozeClick()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_copy_text)) },
                         leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },

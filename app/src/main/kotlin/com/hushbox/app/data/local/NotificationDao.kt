@@ -206,6 +206,17 @@ interface NotificationDao {
     @Query("UPDATE notifications SET scoreAfter = :scoreAfter WHERE id = :id")
     suspend fun updateScoreAfter(id: Long, scoreAfter: Double?)
 
+    @Query("UPDATE notifications SET snoozedUntil = :snoozedUntil WHERE id = :id")
+    suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?)
+
+    /**
+     * Отложенные уведомления, для которых наступило (или уже прошло) выбранное пользователем
+     * время — забирает [SnoozeCheckWorker] на каждом периодическом прогоне, чтобы показать
+     * повторное системное уведомление и сбросить [NotificationEntity.snoozedUntil] в `null`.
+     */
+    @Query("SELECT * FROM notifications WHERE snoozedUntil IS NOT NULL AND snoozedUntil <= :now")
+    suspend fun getDueSnoozed(now: Long): List<NotificationEntity>
+
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>
 

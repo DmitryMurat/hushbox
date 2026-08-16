@@ -132,6 +132,31 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 32 to 33 adds nullable snoozedUntil column preserving existing rows`() {
+        val dbV32 = helper.createDatabase(TEST_DB, 32)
+        dbV32.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted)
+            VALUES
+                ('key-1', 'com.example.app', 'Заголовок', 'Текст', 1000, 0, 0.42, 0.5, 0, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV32.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 33, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT scoreAfter, snoozedUntil FROM notifications WHERE notificationKey = 'key-1'")
+        try {
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals(0.5, cursor.getDouble(0), 0.0001)
+            org.junit.Assert.assertTrue("snoozedUntil should be NULL for pre-existing rows", cursor.isNull(1))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
