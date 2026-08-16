@@ -209,13 +209,17 @@ interface NotificationDao {
     @Query("UPDATE notifications SET snoozedUntil = :snoozedUntil WHERE id = :id")
     suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?)
 
+    @Query("SELECT * FROM notifications WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): NotificationEntity?
+
     /**
-     * Отложенные уведомления, для которых наступило (или уже прошло) выбранное пользователем
-     * время — забирает [SnoozeCheckWorker] на каждом периодическом прогоне, чтобы показать
-     * повторное системное уведомление и сбросить [NotificationEntity.snoozedUntil] в `null`.
+     * Все ещё отложенные уведомления (независимо от того, наступило ли уже время) — забирает
+     * [com.hushbox.app.di.SnoozeAlarmScheduler.rescheduleAllPending] при каждом старте процесса,
+     * чтобы заново расставить точные будильники `AlarmManager`, которые система сбрасывает при
+     * перезагрузке устройства.
      */
-    @Query("SELECT * FROM notifications WHERE snoozedUntil IS NOT NULL AND snoozedUntil <= :now")
-    suspend fun getDueSnoozed(now: Long): List<NotificationEntity>
+    @Query("SELECT * FROM notifications WHERE snoozedUntil IS NOT NULL")
+    suspend fun getAllSnoozed(): List<NotificationEntity>
 
     @Query("SELECT id FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
     fun observeIdByKey(key: String): Flow<Long?>

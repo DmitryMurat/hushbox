@@ -14,7 +14,10 @@ import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.di.SnoozeAlarmScheduler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -82,7 +85,8 @@ class FavoritesViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val processingStateStore = ProcessingStateStore(context)
-        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus())
+        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
+        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler)
         val enricher = NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context)
         viewModel = FavoritesViewModel(repository, cardActions, enricher)
     }

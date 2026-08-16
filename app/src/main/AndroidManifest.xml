@@ -7,8 +7,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Разрешение "Будильники и напоминания" — на Android 13+ пользователь должен включить его
          вручную в системных настройках, обычный runtime-диалог не подходит (см.
-         com.hushbox.app.permission.ExactAlarmPermission). Пока не используется ни одним
-         AlarmManager.setExactAndAllowWhileIdle — появится в следующем шаге (отложенные уведомления). -->
+         com.hushbox.app.permission.ExactAlarmPermission). Используется SnoozeAlarmScheduler для
+         точного показа отложенных уведомлений. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!--
@@ -79,6 +79,12 @@
             android:name=".notification.NotificationDisableReceiver"
             android:exported="false" />
 
+        <!-- Принимает точные будильники AlarmManager от SnoozeAlarmScheduler ("Отложить
+             уведомление") — вызывается только через PendingIntent внутри приложения. -->
+        <receiver
+            android:name=".notification.SnoozeAlarmReceiver"
+            android:exported="false" />
+
         <!-- Firebase иначе инициализируется синхронно ещё до Application.onCreate() через
              собственный ContentProvider — убираем его и вызываем FirebaseApp.initializeApp()
              сами, в фоне вместе с остальной отложенной тяжёлой работой (см.
@@ -89,17 +95,6 @@
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
-            tools:node="remove" />
-
-        <!-- WorkManager иначе сам себя инициализирует ещё до Application.onCreate() через
-             собственный ContentProvider с дефолтным Configuration — убираем его, чтобы
-             WorkManager.getInstance() лениво инициализировался с нашим Configuration
-             (HiltWorkerFactory, см. HushboxApp.workManagerConfiguration), а не с двумя
-             конкурирующими конфигурациями сразу. -->
-        <provider
-            android:name="androidx.work.impl.WorkManagerInitializer"
-            android:authorities="${applicationId}.workmanager-init"
-            android:exported="false"
             tools:node="remove" />
 
     </application>

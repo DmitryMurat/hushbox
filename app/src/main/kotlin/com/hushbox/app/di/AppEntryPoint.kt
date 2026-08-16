@@ -1,7 +1,6 @@
 package com.hushbox.app.di
 
 import android.content.Context
-import androidx.hilt.work.HiltWorkerFactory
 import com.google.firebase.FirebaseApp
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.notification.HushboxStatusNotifier
@@ -25,8 +24,7 @@ interface AppEntryPoint {
     fun processingStateStore(): ProcessingStateStore
     fun retentionRunner(): NotificationRetentionRunner
     fun backupSnapshotRunner(): BackupSnapshotRunner
-    fun snoozeWorkScheduler(): SnoozeWorkScheduler
-    fun workerFactory(): HiltWorkerFactory
+    fun snoozeAlarmScheduler(): SnoozeAlarmScheduler
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope
@@ -56,7 +54,7 @@ fun AppEntryPoint.startBackgroundWork(context: Context) {
         startStatusNotifier = { statusNotifier().start() },
         startRetentionRunner = { retentionRunner().start() },
         startBackupSnapshotRunner = { backupSnapshotRunner().start() },
-        startSnoozeWorkScheduler = { snoozeWorkScheduler().start() },
+        startSnoozeAlarmScheduler = { snoozeAlarmScheduler().start() },
         syncAutostartComponentState = { processingStateStore().syncAutostartComponentState() },
     )
 }
@@ -70,7 +68,7 @@ internal fun startBackgroundWork(
     startStatusNotifier: () -> Unit,
     startRetentionRunner: () -> Unit,
     startBackupSnapshotRunner: () -> Unit,
-    startSnoozeWorkScheduler: () -> Unit,
+    startSnoozeAlarmScheduler: () -> Unit,
     syncAutostartComponentState: () -> Unit,
 ) {
     scope.launch {
@@ -78,7 +76,7 @@ internal fun startBackgroundWork(
         startStatusNotifier()
         startRetentionRunner()
         startBackupSnapshotRunner()
-        startSnoozeWorkScheduler()
+        startSnoozeAlarmScheduler()
         syncAutostartComponentState()
     }
 }

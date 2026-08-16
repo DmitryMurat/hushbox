@@ -86,9 +86,10 @@ interface NotificationRepository {
      *  `null` снимает отложенность. См. [NotificationEntity.snoozedUntil]. */
     suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?)
 
-    /** Отложенные уведомления, время которых уже наступило — см.
-     *  [com.hushbox.app.data.local.NotificationDao.getDueSnoozed]. */
-    suspend fun getDueSnoozed(now: Long): List<NotificationEntity>
+    suspend fun findById(id: Long): NotificationEntity?
+
+    /** Все ещё отложенные уведомления — см. [com.hushbox.app.data.local.NotificationDao.getAllSnoozed]. */
+    suspend fun getAllSnoozed(): List<NotificationEntity>
 }
 
 @Singleton
@@ -163,5 +164,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?) = notificationDao.setSnoozedUntil(id, snoozedUntil)
 
-    override suspend fun getDueSnoozed(now: Long): List<NotificationEntity> = notificationDao.getDueSnoozed(now)
+    override suspend fun findById(id: Long): NotificationEntity? = notificationDao.findById(id)
+
+    override suspend fun getAllSnoozed(): List<NotificationEntity> = notificationDao.getAllSnoozed()
 }

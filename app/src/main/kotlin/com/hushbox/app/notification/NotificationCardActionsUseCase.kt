@@ -4,6 +4,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.di.SnoozeAlarmScheduler
 import com.hushbox.app.ui.NotificationListItem
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +31,7 @@ class NotificationCardActionsUseCase @Inject constructor(
     private val classifierDataRepository: ClassifierDataRepository,
     private val classifierFeedback: ClassifierFeedbackUseCase,
     private val cancellationBus: NotificationCancellationBus,
+    private val snoozeAlarmScheduler: SnoozeAlarmScheduler,
 ) {
     /**
      * На первом прочтении LOW/IMPORTANT-уведомления внутри приложения (не через клик в шторке —
@@ -97,17 +99,20 @@ class NotificationCardActionsUseCase @Inject constructor(
         repository.setFavorite(item.notification.id, false)
     }
 
-    /** Откладывает уведомление до [until] (epoch millis) — см. [com.hushbox.app.notification.SnoozeCheckWorker].
-     *  Уведомление ещё может висеть в шторке (снуз не обязательно означает, что оно уже прочитано/
-     *  скрыто) — снимаем его оттуда сразу же, как и при коррекции в LOW (см. [correctPriority]),
-     *  иначе пользователь увидит один и тот же алерт и в шторке, и позже снова от [SnoozeCheckWorker]. */
+    /** Откладывает уведомление до [until] (epoch millis) — ставит точный будильник через
+     *  [SnoozeAlarmScheduler] (см. [SnoozeAlarmReceiver]). Уведомление ещё может висеть в шторке
+     *  (снуз не обязательно означает, что оно уже прочитано/скрыто) — снимаем его оттуда сразу же,
+     *  как и при коррекции в LOW (см. [correctPriority]), иначе пользователь увидит один и тот же
+     *  алерт и в шторке, и позже снова от [SnoozeAlarmReceiver]. */
     suspend fun snooze(item: NotificationListItem, until: Long) {
         repository.setSnoozedUntil(item.notification.id, until)
+        snoozeAlarmScheduler.schedule(item.notification.id, until)
         cancellationBus.requestCancel(item.notification.notificationKey)
     }
 
-    /** Снимает отложенность досрочно, не дожидаясь [com.hushbox.app.notification.SnoozeCheckWorker]. */
+    /** Снимает отложенность досрочно, не дожидаясь [SnoozeAlarmReceiver] — отменяет и сам будильник. */
     suspend fun cancelSnooze(item: NotificationListItem) {
         repository.setSnoozedUntil(item.notification.id, null)
+        snoozeAlarmScheduler.cancel(item.notification.id)
     }
 }

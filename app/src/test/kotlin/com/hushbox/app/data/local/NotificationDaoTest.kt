@@ -379,7 +379,7 @@ class NotificationDaoTest {
     }
 
     @Test
-    fun `getDueSnoozed returns only rows whose snoozedUntil has already passed`() = runTest {
+    fun `getAllSnoozed returns only rows with a non-null snoozedUntil, regardless of how far in the future`() = runTest {
         // Разные title — иначе upsert() схлопнул бы записи в одну по дедупликации содержимого
         // (см. NotificationDao.upsert/findRecentDuplicateByContent).
         val dueId = dao.upsert(sampleNotification(key = "key-due", title = "Due", postedAt = 1_000))
@@ -388,19 +388,17 @@ class NotificationDaoTest {
         dao.setSnoozedUntil(futureId, 20_000)
         dao.upsert(sampleNotification(key = "key-not-snoozed", title = "Not snoozed", postedAt = 3_000))
 
-        val due = dao.getDueSnoozed(now = 15_000)
+        val snoozed = dao.getAllSnoozed()
 
-        assertEquals(listOf("key-due"), due.map { it.notificationKey })
+        assertEquals(setOf("key-due", "key-future"), snoozed.map { it.notificationKey }.toSet())
     }
 
     @Test
-    fun `getDueSnoozed includes a row exactly at the boundary`() = runTest {
+    fun `findById returns the row for a known id and null for an unknown one`() = runTest {
         val id = dao.upsert(sampleNotification(key = "key-1"))
-        dao.setSnoozedUntil(id, 10_000)
 
-        val due = dao.getDueSnoozed(now = 10_000)
-
-        assertEquals(listOf("key-1"), due.map { it.notificationKey })
+        assertEquals("key-1", dao.findById(id)?.notificationKey)
+        assertNull(dao.findById(id + 1_000))
     }
 
     private fun sampleNotification(

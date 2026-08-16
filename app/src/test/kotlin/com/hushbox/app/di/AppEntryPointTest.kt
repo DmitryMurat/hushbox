@@ -23,7 +23,7 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
-            startSnoozeWorkScheduler = { calls += "snooze" },
+            startSnoozeAlarmScheduler = { calls += "snooze" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 
@@ -41,7 +41,7 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
-            startSnoozeWorkScheduler = { calls += "snooze" },
+            startSnoozeAlarmScheduler = { calls += "snooze" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 
@@ -60,7 +60,7 @@ class AppEntryPointTest {
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
-            startSnoozeWorkScheduler = { calls += "snooze" },
+            startSnoozeAlarmScheduler = { calls += "snooze" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 

@@ -9,8 +9,12 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.di.SnoozeAlarmScheduler
 import com.hushbox.app.ui.NotificationListItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -36,6 +40,7 @@ class NotificationCardActionsUseCaseTest {
     private lateinit var repository: NotificationRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var cancellationBus: NotificationCancellationBus
+    private lateinit var schedulerScope: CoroutineScope
     private lateinit var useCase: NotificationCardActionsUseCase
 
     @Before
@@ -71,11 +76,14 @@ class NotificationCardActionsUseCaseTest {
             database.classifierWeightsPairDao(),
         )
         cancellationBus = NotificationCancellationBus()
-        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus)
+        schedulerScope = CoroutineScope(SupervisorJob())
+        val snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)
+        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler)
     }
 
     @After
     fun tearDown() {
+        schedulerScope.cancel()
         database.close()
     }
 
