@@ -237,6 +237,18 @@ class NotificationCardActionsUseCaseTest {
     }
 
     @Test
+    fun `snooze requests cancellation of the already-posted notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        val received = async { cancellationBus.cancellations.first() }
+        yield()
+
+        useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
+
+        assertEquals("key-$id", received.await())
+    }
+
+    @Test
     fun `cancelSnooze clears snoozedUntil`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
         useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)

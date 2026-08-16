@@ -97,9 +97,13 @@ class NotificationCardActionsUseCase @Inject constructor(
         repository.setFavorite(item.notification.id, false)
     }
 
-    /** Откладывает уведомление до [until] (epoch millis) — см. [com.hushbox.app.notification.SnoozeCheckWorker]. */
+    /** Откладывает уведомление до [until] (epoch millis) — см. [com.hushbox.app.notification.SnoozeCheckWorker].
+     *  Уведомление ещё может висеть в шторке (снуз не обязательно означает, что оно уже прочитано/
+     *  скрыто) — снимаем его оттуда сразу же, как и при коррекции в LOW (см. [correctPriority]),
+     *  иначе пользователь увидит один и тот же алерт и в шторке, и позже снова от [SnoozeCheckWorker]. */
     suspend fun snooze(item: NotificationListItem, until: Long) {
         repository.setSnoozedUntil(item.notification.id, until)
+        cancellationBus.requestCancel(item.notification.notificationKey)
     }
 
     /** Снимает отложенность досрочно, не дожидаясь [com.hushbox.app.notification.SnoozeCheckWorker]. */
