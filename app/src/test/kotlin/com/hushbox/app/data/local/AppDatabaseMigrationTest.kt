@@ -107,6 +107,31 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 31 to 32 adds nullable scoreAfter column preserving existing rows`() {
+        val dbV31 = helper.createDatabase(TEST_DB, 31)
+        dbV31.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, isSystem, isFavorite, isWhitelisted, isBlacklisted)
+            VALUES
+                ('key-1', 'com.example.app', 'Заголовок', 'Текст', 1000, 0, 0.42, 0, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV31.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 32, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT score, scoreAfter FROM notifications WHERE notificationKey = 'key-1'")
+        try {
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals(0.42, cursor.getDouble(0), 0.0001)
+            org.junit.Assert.assertTrue("scoreAfter should be NULL for pre-existing rows", cursor.isNull(1))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

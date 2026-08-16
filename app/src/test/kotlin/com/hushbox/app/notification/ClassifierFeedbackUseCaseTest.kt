@@ -50,7 +50,7 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `affinityLabel 1 without revert increments opens`() = runTest {
-        useCase.apply("com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
@@ -59,7 +59,7 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `affinityLabel 0 without revert increments dismissals`() = runTest {
-        useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
@@ -68,9 +68,9 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `revert with affinityLabel 1 decrements opens back down`() = runTest {
-        useCase.apply("com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
 
-        useCase.apply("com.example.app", features = null, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
@@ -79,9 +79,9 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `revert with affinityLabel 0 decrements dismissals back down`() = runTest {
-        useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
 
-        useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 1, timestamp = 2_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 0, sgdLabel = 1, timestamp = 2_000, revert = true)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
@@ -92,7 +92,7 @@ class ClassifierFeedbackUseCaseTest {
     fun `weights are left untouched when features are null`() = runTest {
         val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
-        useCase.apply("com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
 
         assertEquals(before, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
     }
@@ -110,7 +110,7 @@ class ClassifierFeedbackUseCaseTest {
         val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
         // revert из IMPORTANT: affinityLabel=1 (декремент opens), но sgdLabel=0 (шаг SGD в сторону "не важно").
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
 
         val after = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
         assertNotEquals(before.wBias, after.wBias, 0.0)
@@ -129,7 +129,7 @@ class ClassifierFeedbackUseCaseTest {
         )
         val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
@@ -138,7 +138,7 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `magnitude is forwarded to the affinity increment`() = runTest {
-        useCase.apply("com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000, magnitude = 0.3)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000, magnitude = 0.3)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.3, affinity?.dismissals ?: -1.0, 0.0001)
@@ -159,7 +159,7 @@ class ClassifierFeedbackUseCaseTest {
             hourOfDay = 10,
         )
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
 
         val pair = database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!
         // wBias после одного SGD-шага сдвигается от wBias сидированной строки (driftedGlobal.wBias),
@@ -194,17 +194,17 @@ class ClassifierFeedbackUseCaseTest {
             hourOfDay = 10,
         )
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
         assertEquals(1, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 2_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 2_000)
         assertEquals(2, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 3_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 3_000, revert = true)
         assertEquals(1, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 4_000, revert = true)
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 5_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 4_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 5_000, revert = true)
         assertEquals(0, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
     }
 
@@ -220,7 +220,7 @@ class ClassifierFeedbackUseCaseTest {
         )
         val globalBefore = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
 
         val globalAfter = database.classifierWeightsDao().get()!!
         val pairAfter = database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!
@@ -244,7 +244,7 @@ class ClassifierFeedbackUseCaseTest {
             hourOfDay = 10,
         )
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
 
         assertEquals(null, database.classifierWeightsPairDao().get("com.example.app", "channel-1"))
     }
@@ -263,7 +263,7 @@ class ClassifierFeedbackUseCaseTest {
             hourOfDay = 10,
         )
 
-        useCase.apply("com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 1_000, revert = true)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 1_000, revert = true)
 
         val pair = database.classifierWeightsPairDao().get("com.example.app", "channel-1")
         assertEquals(0, pair?.updateCount)
@@ -280,11 +280,11 @@ class ClassifierFeedbackUseCaseTest {
             hourOfDay = 10,
         )
 
-        useCase.apply("com.example.app.tripled", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 3.0)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app.tripled", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 3.0)
         val tripledWeights = database.classifierWeightsDao().get()!!
 
         database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT)
-        useCase.apply("com.example.app.default", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 1.0)
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app.default", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 1.0)
         val defaultWeights = database.classifierWeightsDao().get()!!
 
         val defaultDelta = defaultWeights.wBias - ClassifierWeightsEntity.DEFAULT.wBias
@@ -294,7 +294,7 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `applyForEvent OPENED increments app_affinity opens`() = runTest {
-        useCase.applyForEvent("com.example.app", features = null, NotificationEventType.OPENED, timestamp = 1_000)
+        useCase.applyForEvent(TEST_NOTIFICATION_ID, "com.example.app", features = null, NotificationEventType.OPENED, timestamp = 1_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
@@ -303,7 +303,7 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `applyForEvent DISMISSED increments app_affinity dismissals`() = runTest {
-        useCase.applyForEvent("com.example.app", features = null, NotificationEventType.DISMISSED, timestamp = 1_000)
+        useCase.applyForEvent(TEST_NOTIFICATION_ID, "com.example.app", features = null, NotificationEventType.DISMISSED, timestamp = 1_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
@@ -312,7 +312,7 @@ class ClassifierFeedbackUseCaseTest {
 
     @Test
     fun `applyForEvent is a no-op for event types other than OPENED or DISMISSED`() = runTest {
-        useCase.applyForEvent("com.example.app", features = null, NotificationEventType.POSTED, timestamp = 1_000)
+        useCase.applyForEvent(TEST_NOTIFICATION_ID, "com.example.app", features = null, NotificationEventType.POSTED, timestamp = 1_000)
 
         assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
     }
@@ -320,7 +320,7 @@ class ClassifierFeedbackUseCaseTest {
     @Test
     fun `correctPriority moves classifier weights more than applyForEvent OPENED`() = runTest {
         val openedFeatures = sampleFeatures(notificationId = 1, channelId = "messages")
-        useCase.applyForEvent("com.example.app", openedFeatures, NotificationEventType.OPENED, timestamp = 1_000)
+        useCase.applyForEvent(TEST_NOTIFICATION_ID, "com.example.app", openedFeatures, NotificationEventType.OPENED, timestamp = 1_000)
         val afterOpened = database.classifierWeightsDao().get()!!
         val openedDelta = afterOpened.wBias - ClassifierWeightsEntity.DEFAULT.wBias
 
@@ -555,6 +555,94 @@ class ClassifierFeedbackUseCaseTest {
         assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
     }
 
+    @Test
+    fun `apply persists scoreAfter for the given notification id`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        val features = sampleFeatures(notificationId = id, channelId = "messages")
+
+        useCase.apply(id, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertNotEquals(null, notification.scoreAfter)
+    }
+
+    @Test
+    fun `apply does not touch scoreAfter when features are null`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.apply(id, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.scoreAfter)
+    }
+
+    @Test
+    fun `apply with updateWeights false still recomputes scoreAfter from the updated affinity`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        val features = sampleFeatures(notificationId = id, channelId = "messages")
+
+        useCase.apply(id, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertNotEquals(null, notification.scoreAfter)
+    }
+
+    @Test
+    fun `two notifications on the same package and channel get their own scoreAfter reflecting the order of reactions`() = runTest {
+        val firstId = database.notificationDao().upsert(sampleNotification(key = "first"))
+        val secondId = database.notificationDao().upsert(sampleNotification(key = "second"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = firstId, channelId = "messages"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = secondId, channelId = "messages"))
+
+        useCase.applyForEvent(firstId, "com.example.app", sampleFeatures(firstId, "messages"), NotificationEventType.OPENED, timestamp = 1_000)
+        val firstScoreAfter = database.notificationDao().observeAll().first().first { it.id == firstId }.scoreAfter
+
+        useCase.applyForEvent(secondId, "com.example.app", sampleFeatures(secondId, "messages"), NotificationEventType.DISMISSED, timestamp = 2_000)
+        val secondScoreAfter = database.notificationDao().observeAll().first().first { it.id == secondId }.scoreAfter
+
+        assertNotEquals(null, firstScoreAfter)
+        assertNotEquals(null, secondScoreAfter)
+        // Разные реакции (open vs dismiss) на общую affinity пары должны дать разный вес "после" —
+        // именно это и должна показывать последовательная цепочка на экране отладки.
+        assertNotEquals(firstScoreAfter, secondScoreAfter)
+    }
+
+    @Test
+    fun `correctPriority persists scoreAfter for the corrected notification`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertNotEquals(null, notification.scoreAfter)
+    }
+
+    @Test
+    fun `revertCorrection recomputes scoreAfter after compensating the correction`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        val afterCorrection = database.notificationDao().observeAll().first().single().scoreAfter
+
+        useCase.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+
+        val afterRevert = database.notificationDao().observeAll().first().single().scoreAfter
+        assertNotEquals(null, afterRevert)
+        assertNotEquals(afterCorrection, afterRevert)
+    }
+
+    @Test
+    fun `markReadWithFeedback also persists scoreAfter despite not moving classifier weights`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        useCase.markReadWithFeedback(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertNotEquals(null, notification.scoreAfter)
+    }
+
     private fun sampleNotification(key: String) = NotificationEntity(
         notificationKey = key,
         packageName = "com.example.app",
@@ -571,4 +659,8 @@ class ClassifierFeedbackUseCaseTest {
         hasSensitiveKeyword = false,
         hourOfDay = 10,
     )
+
+    private companion object {
+        const val TEST_NOTIFICATION_ID = 999L
+    }
 }
