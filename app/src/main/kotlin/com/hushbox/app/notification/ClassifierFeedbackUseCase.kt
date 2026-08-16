@@ -58,7 +58,15 @@ class ClassifierFeedbackUseCase @Inject constructor(
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
 ) {
+    /**
+     * После инкремента affinity и (если [updateWeights]) шага SGD всегда пересчитывает и сохраняет
+     * [com.hushbox.app.data.local.NotificationEntity.scoreAfter] для [notificationId] — вес модели
+     * непосредственно после этой реакции пользователя, по уже обновлённым affinity/весам. Так на
+     * экране отладки видна последовательная цепочка вес-до → вес-после между уведомлениями одной
+     * связки пакет+канал, а не один общий "текущий" вес для всех сразу.
+     */
     suspend fun apply(
+        notificationId: Long,
         packageName: String,
         features: NotificationFeatureEntity?,
         affinityLabel: Int,
@@ -77,43 +85,60 @@ class ClassifierFeedbackUseCase @Inject constructor(
             else -> appAffinityDao.decrementDismiss(packageName, channelId, timestamp, magnitude)
         }
 
-        if (!updateWeights || features == null) return
+        if (features == null) return
         val affinity = appAffinityDao.find(packageName, channelId)
-        val vector = NotificationFeatureVector.from(features, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0)
+        val opens = affinity?.opens ?: 0.0
+        val dismissals = affinity?.dismissals ?: 0.0
 
         val globalWeights = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
-        val updatedGlobal = OnlineLogisticRegression.update(
-            vector,
-            globalWeights,
-            sgdLabel,
-            timestamp,
-            learningRateMultiplier = weightMultiplier * GLOBAL_UPDATE_FRACTION,
-        )
-        classifierWeightsDao.upsert(updatedGlobal)
-
         val pairWeights = classifierWeightsPairDao.get(packageName, channelId)
             ?: ClassifierWeightsPairEntity.seedFrom(globalWeights, packageName, channelId)
-        val updatedPairModel = OnlineLogisticRegression.update(
-            vector,
-            pairWeights.toWeights(),
-            sgdLabel,
-            timestamp,
-            learningRateMultiplier = weightMultiplier,
-        )
-        val updatedCount = if (revert) (pairWeights.updateCount - 1).coerceAtLeast(0) else pairWeights.updateCount + 1
-        classifierWeightsPairDao.upsert(pairWeights.withUpdatedWeights(updatedPairModel, updatedCount))
+
+        val finalGlobalWeights: ClassifierWeightsEntity
+        val finalPairWeights: ClassifierWeightsPairEntity
+        if (updateWeights) {
+            val vector = NotificationFeatureVector.from(features, opens, dismissals)
+            val updatedGlobal = OnlineLogisticRegression.update(
+                vector,
+                globalWeights,
+                sgdLabel,
+                timestamp,
+                learningRateMultiplier = weightMultiplier * GLOBAL_UPDATE_FRACTION,
+            )
+            classifierWeightsDao.upsert(updatedGlobal)
+
+            val updatedPairModel = OnlineLogisticRegression.update(
+                vector,
+                pairWeights.toWeights(),
+                sgdLabel,
+                timestamp,
+                learningRateMultiplier = weightMultiplier,
+            )
+            val updatedCount = if (revert) (pairWeights.updateCount - 1).coerceAtLeast(0) else pairWeights.updateCount + 1
+            val updatedPairEntity = pairWeights.withUpdatedWeights(updatedPairModel, updatedCount)
+            classifierWeightsPairDao.upsert(updatedPairEntity)
+
+            finalGlobalWeights = updatedGlobal
+            finalPairWeights = updatedPairEntity
+        } else {
+            finalGlobalWeights = globalWeights
+            finalPairWeights = pairWeights
+        }
+
+        val scoreAfter = NotificationClassifier.score(features, finalGlobalWeights, opens, dismissals, finalPairWeights)
+        notificationDao.updateScoreAfter(notificationId, scoreAfter)
     }
 
     /** Feedback-половина [com.hushbox.app.data.repository.NotificationRepository.recordEventForKey] —
      *  событие уже записано вызывающей стороной, здесь только обучение на open/dismiss. Другие
      *  типы событий (POSTED, REMOVED и т.д.) не несут сигнала о намерении пользователя. */
-    suspend fun applyForEvent(packageName: String, features: NotificationFeatureEntity?, eventType: NotificationEventType, timestamp: Long) {
+    suspend fun applyForEvent(notificationId: Long, packageName: String, features: NotificationFeatureEntity?, eventType: NotificationEventType, timestamp: Long) {
         val label = when (eventType) {
             NotificationEventType.OPENED -> 1
             NotificationEventType.DISMISSED -> 0
             else -> return
         }
-        apply(packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
+        apply(notificationId, packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
     }
 
     /**
@@ -140,6 +165,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
 
         val features = notificationFeatureDao.findFor(notificationId) ?: return
         apply(
+            notificationId,
             packageName,
             features,
             affinityLabel = affinityLabel,
@@ -170,6 +196,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         val label = if (priority == Priority.IMPORTANT) 1 else 0
         val features = notificationFeatureDao.findFor(notificationId) ?: return
         apply(
+            notificationId,
             packageName,
             features,
             affinityLabel = label,
@@ -200,6 +227,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         // Компенсируем increment, сделанный в correctPriority, — той же связкой, но в обратную сторону,
         // с тем же усиленным weightMultiplier, чтобы обратный шаг оставался симметричным по силе прямому.
         apply(
+            notificationId,
             packageName,
             features,
             affinityLabel = originalLabel,

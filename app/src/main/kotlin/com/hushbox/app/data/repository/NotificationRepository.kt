@@ -130,7 +130,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
         val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
         val features = notificationFeatureDao.findFor(notificationId)
-        classifierFeedback.applyForEvent(packageName, features, eventType, timestamp)
+        classifierFeedback.applyForEvent(notificationId, packageName, features, eventType, timestamp)
     }
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
