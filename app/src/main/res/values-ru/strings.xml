@@ -21,12 +21,10 @@
 
     <!-- Экран статистики по событиям -->
     <string name="stats_top_apps_title">Топ-10 «шумных» приложений</string>
-    <string name="stats_top_apps_empty">Накопите больше данных для диаграммы</string>
+    <string name="stats_chart_empty">Накопите больше данных для диаграммы</string>
     <string name="stats_top_dismissed_channels_title">Топ-10 смахиваемых каналов</string>
-    <string name="stats_top_dismissed_channels_empty">Накопите больше данных для диаграммы</string>
     <string name="stats_unknown_channel">Без канала</string>
     <string name="stats_hidden_per_day_title">Скрытые уведомления за 30 дней</string>
-    <string name="stats_hidden_per_day_empty">Накопите больше данных для диаграммы</string>
     <string name="stats_tab_apps">Приложения</string>
     <string name="stats_tab_dismissed">Каналы</string>
     <string name="stats_tab_hidden">30 дней</string>
@@ -133,7 +131,6 @@
     <string name="debug_export_history_action">Экспортировать историю БД в XML</string>
     <string name="debug_export_history_success">История уведомлений экспортирована</string>
     <string name="debug_export_history_error">Не удалось экспортировать историю</string>
-    <string name="debug_no_notifications">Уведомления пока отсутствуют</string>
     <string name="debug_package">приложение: %1$s</string>
     <string name="debug_category">категория приложения: %1$s</string>
     <string name="debug_posted_at">время появления: %1$s</string>
@@ -186,7 +183,7 @@
     <string name="action_save">Сохранить</string>
 
     <!-- Карточки уведомлений -->
-    <string name="tab_empty_all">Уведомлены пока отсутствуют</string>
+    <string name="tab_empty_all">Уведомления пока отсутствуют</string>
     <string name="tab_empty_unread">Непрочитанные уведомления отсутствуют</string>
     <string name="action_undo">Отменить</string>
     <string name="msg_notification_deleted">Уведомление удалено</string>
@@ -249,7 +246,7 @@
     <string name="onboarding_battery_hint_oppo_manual">На OPPO/OnePlus/Realme (ColorOS) откройте «Использование батареи» для «%1$s» и включите «Разрешить работу в фоновом режиме».</string>
     <string name="action_open_battery_settings">Открыть настройки батареи</string>
     <string name="action_open_autostart_xiaomi">Открыть автозапуск MIUI</string>
-    <string name="action_open_autostart_samsung">Открыть настройки приложения</string>
+    <string name="action_open_autostart_samsung_fallback">Открыть настройки приложения</string>
     <string name="action_open_autostart_huawei">Открыть автозапуск в Диспетчере телефона</string>
     <string name="action_open_autostart_oppo">Открыть Диспетчер автозапуска ColorOS</string>
     <string name="action_open_autostart_oppo_fallback">Открыть настройки приложения</string>

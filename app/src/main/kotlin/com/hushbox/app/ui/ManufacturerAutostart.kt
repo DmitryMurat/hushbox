@@ -60,7 +60,7 @@ object ManufacturerAutostart {
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", packageName, null),
                     ),
-                    labelRes = R.string.action_open_autostart_samsung,
+                    labelRes = R.string.action_open_autostart_samsung_fallback,
                 ),
             )
             // Экран «Диспетчер телефона → Запуск приложений» в EMUI/Magic UI.

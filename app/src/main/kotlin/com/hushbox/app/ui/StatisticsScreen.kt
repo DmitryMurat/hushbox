@@ -116,7 +116,7 @@ private fun TopAppsChart(topApps: List<AppCount>) {
     ChartCard(title = stringResource(R.string.stats_top_apps_title)) {
         if (topApps.isEmpty()) {
             Text(
-                text = stringResource(R.string.stats_top_apps_empty),
+                text = stringResource(R.string.stats_chart_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -159,7 +159,7 @@ private fun TopDismissedChannelsChart(channels: List<DismissedChannel>) {
     ChartCard(title = stringResource(R.string.stats_top_dismissed_channels_title)) {
         if (channels.isEmpty()) {
             Text(
-                text = stringResource(R.string.stats_top_dismissed_channels_empty),
+                text = stringResource(R.string.stats_chart_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -200,7 +200,7 @@ private fun HiddenPerDayChart(hiddenPerDay: List<DailyHiddenCount>) {
     ChartCard(title = stringResource(R.string.stats_hidden_per_day_title)) {
         if (hiddenPerDay.isEmpty() || hiddenPerDay.all { it.count == 0 }) {
             Text(
-                text = stringResource(R.string.stats_hidden_per_day_empty),
+                text = stringResource(R.string.stats_chart_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

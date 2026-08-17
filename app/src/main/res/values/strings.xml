@@ -21,12 +21,10 @@
 
     <!-- Event stats screen -->
     <string name="stats_top_apps_title">Top 10 noisiest apps</string>
-    <string name="stats_top_apps_empty">Gather more data for the chart</string>
+    <string name="stats_chart_empty">Gather more data for the chart</string>
     <string name="stats_top_dismissed_channels_title">Top 10 dismissed channels</string>
-    <string name="stats_top_dismissed_channels_empty">Gather more data for the chart</string>
     <string name="stats_unknown_channel">No channel</string>
     <string name="stats_hidden_per_day_title">Hidden notifications in the last 30 days</string>
-    <string name="stats_hidden_per_day_empty">Gather more data for the chart</string>
     <string name="stats_tab_apps">Apps</string>
     <string name="stats_tab_dismissed">Channels</string>
     <string name="stats_tab_hidden">30 days</string>
@@ -129,7 +127,6 @@
     <string name="debug_export_history_action">Export DB history to XML</string>
     <string name="debug_export_history_success">Notification history exported</string>
     <string name="debug_export_history_error">Failed to export notification history</string>
-    <string name="debug_no_notifications">No notifications yet</string>
     <string name="debug_package">app: %1$s</string>
     <string name="debug_category">app category: %1$s</string>
     <string name="debug_posted_at">posted at: %1$s</string>
@@ -245,7 +242,7 @@
     <string name="onboarding_battery_hint_oppo_manual">On OPPO/OnePlus/Realme (ColorOS), open Battery usage for "%1$s" and enable Allow background activity.</string>
     <string name="action_open_battery_settings">Open battery settings</string>
     <string name="action_open_autostart_xiaomi">Open MIUI autostart</string>
-    <string name="action_open_autostart_samsung">Open app settings</string>
+    <string name="action_open_autostart_samsung_fallback">Open app settings</string>
     <string name="action_open_autostart_huawei">Open Phone Manager autostart</string>
     <string name="action_open_autostart_oppo">Open ColorOS Startup Manager</string>
     <string name="action_open_autostart_oppo_fallback">Open app settings</string>

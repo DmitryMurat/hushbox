@@ -37,7 +37,7 @@ class ManufacturerAutostartTest {
 
         assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, target.intent.action)
         assertEquals("package:com.hushbox.app", target.intent.data.toString())
-        assertEquals(R.string.action_open_autostart_samsung, target.labelRes)
+        assertEquals(R.string.action_open_autostart_samsung_fallback, target.labelRes)
     }
 
     @Test
