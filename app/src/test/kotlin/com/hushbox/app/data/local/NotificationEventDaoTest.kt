@@ -1,7 +1,5 @@
 package com.hushbox.app.data.local
 
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -20,13 +18,7 @@ class NotificationEventDaoTest {
 
     @Before
     fun setUp() {
-        database = Room.inMemoryDatabaseBuilder(
-            ApplicationProvider.getApplicationContext(),
-            AppDatabase::class.java,
-        ).allowMainThreadQueries()
-            .setQueryExecutor(Runnable::run)
-            .setTransactionExecutor(Runnable::run)
-            .build()
+        database = createInMemoryTestDatabase()
         notificationDao = database.notificationDao()
         eventDao = database.notificationEventDao()
     }

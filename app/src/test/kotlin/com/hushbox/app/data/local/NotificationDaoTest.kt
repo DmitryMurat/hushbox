@@ -1,7 +1,5 @@
 package com.hushbox.app.data.local
 
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -22,15 +20,7 @@ class NotificationDaoTest {
 
     @Before
     fun setUp() {
-        database = Room.inMemoryDatabaseBuilder(
-            ApplicationProvider.getApplicationContext(),
-            AppDatabase::class.java,
-        ).allowMainThreadQueries()
-            // Room's default invalidation-tracker executor is a real background thread that can
-            // outlive the test's Robolectric sandbox; forcing it synchronous avoids that race.
-            .setQueryExecutor(Runnable::run)
-            .setTransactionExecutor(Runnable::run)
-            .build()
+        database = createInMemoryTestDatabase()
         dao = database.notificationDao()
     }
 

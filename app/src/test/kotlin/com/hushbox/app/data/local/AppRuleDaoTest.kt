@@ -1,7 +1,5 @@
 package com.hushbox.app.data.local
 
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -27,13 +25,7 @@ class AppRuleDaoTest {
 
     @Before
     fun setUp() {
-        database = Room.inMemoryDatabaseBuilder(
-            ApplicationProvider.getApplicationContext(),
-            AppDatabase::class.java,
-        ).allowMainThreadQueries()
-            .setQueryExecutor(Runnable::run)
-            .setTransactionExecutor(Runnable::run)
-            .build()
+        database = createInMemoryTestDatabase()
         dao = database.appRuleDao()
     }
 
