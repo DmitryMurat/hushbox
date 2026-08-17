@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -34,6 +33,8 @@ class FavoritesViewModel @Inject constructor(
     private val cardActions: NotificationCardActionsUseCase,
     private val enricher: NotificationEnricher,
 ) : ViewModel() {
+
+    private val cardActionsDelegate = NotificationCardActionsDelegate(viewModelScope, cardActions)
 
     private val favoritesFilter = MutableStateFlow(HistoryFilter())
 
@@ -66,24 +67,18 @@ class FavoritesViewModel @Inject constructor(
         favoritesFilter.value = favoritesFilter.value.copy(packageName = packageName)
     }
 
-    fun markRead(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.markRead(item) }
-    }
+    fun markRead(item: NotificationListItem) = cardActionsDelegate.markRead(item)
 
     /** Не в viewModelScope: снимок (с признаками классификатора) нужен вызывающей стороне сразу,
      *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */
-    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActions.delete(item)
+    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActionsDelegate.delete(item)
 
     /** Отмена удаления (снэкбар "Отменить") — см. NotificationCardActionsUseCase.restore. */
-    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActions.restore(snapshot)
+    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActionsDelegate.restore(snapshot)
 
-    fun removeFromFavorites(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.removeFromFavorites(item) }
-    }
+    fun removeFromFavorites(item: NotificationListItem) = cardActionsDelegate.removeFromFavorites(item)
 
     /** Не показан в меню этого экрана (здесь только "Убрать из избранного") — используется
      *  только отменой ("Undo") этого действия из снэкбара. */
-    fun addToFavorites(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.addToFavorites(item) }
-    }
+    fun addToFavorites(item: NotificationListItem) = cardActionsDelegate.addToFavorites(item)
 }

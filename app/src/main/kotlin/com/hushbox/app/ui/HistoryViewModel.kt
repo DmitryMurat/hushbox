@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Снимок входных данных для `HistoryViewModel.historyItems`/`HistoryViewModel.hasHistory` —
@@ -52,6 +51,8 @@ class HistoryViewModel @Inject constructor(
     private val enricher: NotificationEnricher,
     private val processingStateStore: ProcessingStateStore,
 ) : ViewModel() {
+
+    private val cardActionsDelegate = NotificationCardActionsDelegate(viewModelScope, cardActions)
 
     private val historyFilter = MutableStateFlow(HistoryFilter())
 
@@ -103,38 +104,24 @@ class HistoryViewModel @Inject constructor(
         historyFilter.value = historyFilter.value.copy(packageName = packageName)
     }
 
-    fun markRead(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.markRead(item) }
-    }
+    fun markRead(item: NotificationListItem) = cardActionsDelegate.markRead(item)
 
     /** Не в viewModelScope: снимок (с признаками классификатора) нужен вызывающей стороне сразу,
      *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */
-    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActions.delete(item)
+    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActionsDelegate.delete(item)
 
     /** Отмена удаления (снэкбар "Отменить") — см. NotificationCardActionsUseCase.restore. */
-    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActions.restore(snapshot)
+    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActionsDelegate.restore(snapshot)
 
-    fun correctPriority(item: NotificationListItem, priority: Priority) {
-        viewModelScope.launch { cardActions.correctPriority(item, priority) }
-    }
+    fun correctPriority(item: NotificationListItem, priority: Priority) = cardActionsDelegate.correctPriority(item, priority)
 
-    fun revertCorrection(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.revertCorrection(item) }
-    }
+    fun revertCorrection(item: NotificationListItem) = cardActionsDelegate.revertCorrection(item)
 
-    fun addToFavorites(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.addToFavorites(item) }
-    }
+    fun addToFavorites(item: NotificationListItem) = cardActionsDelegate.addToFavorites(item)
 
-    fun removeFromFavorites(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.removeFromFavorites(item) }
-    }
+    fun removeFromFavorites(item: NotificationListItem) = cardActionsDelegate.removeFromFavorites(item)
 
-    fun snooze(item: NotificationListItem, until: Long) {
-        viewModelScope.launch { cardActions.snooze(item, until) }
-    }
+    fun snooze(item: NotificationListItem, until: Long) = cardActionsDelegate.snooze(item, until)
 
-    fun cancelSnooze(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.cancelSnooze(item) }
-    }
+    fun cancelSnooze(item: NotificationListItem) = cardActionsDelegate.cancelSnooze(item)
 }

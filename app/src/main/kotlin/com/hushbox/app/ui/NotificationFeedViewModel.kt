@@ -52,6 +52,8 @@ class NotificationFeedViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
+    private val cardActionsDelegate = NotificationCardActionsDelegate(viewModelScope, cardActions)
+
     /** Дефолт кнопки "Показать все/только новые" в TopAppBar главного экрана — см. тумблер
      * «Видимость прочитанных» на экране «Настройки» ([SettingsViewModel.showReadNotifications]). */
     val showReadNotifications: StateFlow<Boolean> = processingStateStore.showReadNotifications
@@ -117,17 +119,11 @@ class NotificationFeedViewModel @Inject constructor(
     val availableHistoryPackages: StateFlow<List<String>> = repository.observeDistinctPackages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun addToFavorites(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.addToFavorites(item) }
-    }
+    fun addToFavorites(item: NotificationListItem) = cardActionsDelegate.addToFavorites(item)
 
-    fun removeFromFavorites(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.removeFromFavorites(item) }
-    }
+    fun removeFromFavorites(item: NotificationListItem) = cardActionsDelegate.removeFromFavorites(item)
 
-    fun markRead(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.markRead(item) }
-    }
+    fun markRead(item: NotificationListItem) = cardActionsDelegate.markRead(item)
 
     fun markAllRead(priority: Priority) {
         val items = notifications.value.valueOrNull().orEmpty().filter { it.priority == priority && !it.notification.isRead }
@@ -137,26 +133,18 @@ class NotificationFeedViewModel @Inject constructor(
 
     /** Не в viewModelScope: снимок (с признаками классификатора) нужен вызывающей стороне сразу,
      *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */
-    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActions.delete(item)
+    suspend fun delete(item: NotificationListItem): DeletedNotificationSnapshot = cardActionsDelegate.delete(item)
 
     /** Отмена удаления (снэкбар "Отменить") — см. NotificationCardActionsUseCase.restore. */
-    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActions.restore(snapshot)
+    suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActionsDelegate.restore(snapshot)
 
-    fun correctPriority(item: NotificationListItem, priority: Priority) {
-        viewModelScope.launch { cardActions.correctPriority(item, priority) }
-    }
+    fun correctPriority(item: NotificationListItem, priority: Priority) = cardActionsDelegate.correctPriority(item, priority)
 
-    fun revertCorrection(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.revertCorrection(item) }
-    }
+    fun revertCorrection(item: NotificationListItem) = cardActionsDelegate.revertCorrection(item)
 
-    fun snooze(item: NotificationListItem, until: Long) {
-        viewModelScope.launch { cardActions.snooze(item, until) }
-    }
+    fun snooze(item: NotificationListItem, until: Long) = cardActionsDelegate.snooze(item, until)
 
-    fun cancelSnooze(item: NotificationListItem) {
-        viewModelScope.launch { cardActions.cancelSnooze(item) }
-    }
+    fun cancelSnooze(item: NotificationListItem) = cardActionsDelegate.cancelSnooze(item)
 
     companion object {
         /**
