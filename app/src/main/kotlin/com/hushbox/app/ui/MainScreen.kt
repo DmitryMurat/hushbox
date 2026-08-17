@@ -92,6 +92,7 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     launchTarget: LaunchTarget? = null,
     onLaunchTargetConsumed: () -> Unit = {},
+    onRequestBiometricConfirmation: (onSuccess: () -> Unit) -> Unit = { onSuccess -> onSuccess() },
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
@@ -326,6 +327,7 @@ fun MainScreen(
                         viewModel = settingsViewModel,
                         backupViewModel = backupViewModel,
                         lockViewModel = lockViewModel,
+                        onRequestBiometricConfirmation = onRequestBiometricConfirmation,
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     )
                 }

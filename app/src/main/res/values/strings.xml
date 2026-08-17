@@ -295,8 +295,11 @@
     <string name="settings_security_timeout_12h">After 12 hours</string>
     <string name="settings_security_timeout_24h">After 24 hours</string>
 
-    <string name="onboarding_biometric_offer_title">Enable fingerprint unlock?</string>
-    <string name="onboarding_biometric_offer_body">You can also turn this on or off later in Settings → Security.</string>
+    <string name="onboarding_biometric_offer_title">Fingerprint</string>
+    <string name="onboarding_biometric_offer_body">Do you want to allow opening the app with your fingerprint? You can configure this later in the app settings.</string>
     <string name="action_enable">Enable</string>
     <string name="action_not_now">Not now</string>
+    <string name="onboarding_pin_already_set_title">PIN set</string>
+    <string name="onboarding_pin_already_set_body">You can change it anytime in Settings → Security.</string>
+    <string name="security_enable_biometric_prompt_title">Confirm your fingerprint</string>
 </resources>

@@ -129,7 +129,11 @@ class MainActivity : FragmentActivity() {
                         onUnlocked = {},
                         verifyPin = { pin -> lockViewModel.verifyPin(pin) },
                         biometricEnabled = biometricEnabled && biometricAvailable,
-                        onBiometricRequested = { showBiometricPrompt() },
+                        onBiometricRequested = {
+                            showBiometricPrompt(getString(R.string.security_unlock_title)) {
+                                lockViewModel.markUnlockedByBiometric()
+                            }
+                        },
                     )
                 } else if (!isOnboardingCompleted) {
                     OnboardingScreen(
@@ -145,8 +149,13 @@ class MainActivity : FragmentActivity() {
                         manufacturerAutostartTarget = ManufacturerAutostart.resolve(this@MainActivity),
                         onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
                         onSetPin = { pin -> lockViewModel.setPin(pin) },
+                        isPinAlreadySet = lockEnabled,
                         isBiometricAvailable = biometricAvailable,
-                        onEnableBiometric = { lockViewModel.setBiometricEnabled(true) },
+                        onEnableBiometric = {
+                            showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title)) {
+                                lockViewModel.setBiometricEnabled(true)
+                            }
+                        },
                         onFinished = {
                             // Онбординг мог быть запущен после debug-сброса (см.
                             // DebugOnboardingReset), который заодно выключает обработку
@@ -161,6 +170,9 @@ class MainActivity : FragmentActivity() {
                     MainScreen(
                         launchTarget = launchTarget,
                         onLaunchTargetConsumed = { launchTarget = null },
+                        onRequestBiometricConfirmation = { onSuccess ->
+                            showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title), onSuccess)
+                        },
                     )
                 } else {
                     PermissionScreen(
@@ -232,20 +244,21 @@ class MainActivity : FragmentActivity() {
     }
 
     // Ошибки/отмена системного диалога (onAuthenticationError/onAuthenticationFailed) намеренно
-    // не обрабатываются отдельно — пользователь просто остаётся на AppLockScreen и может ввести
-    // PIN, который всегда работает как запасной вариант.
-    private fun showBiometricPrompt() {
+    // не обрабатываются отдельно — при разблокировке пользователь просто остаётся на
+    // AppLockScreen и может ввести PIN, а при включении биометрии в Настройках/онбординге
+    // тумблер/флаг просто не переключается, пока сканирование не пройдёт успешно.
+    private fun showBiometricPrompt(title: String, onSuccess: () -> Unit) {
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    lockViewModel.markUnlockedByBiometric()
+                    onSuccess()
                 }
             },
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.security_unlock_title))
+            .setTitle(title)
             .setNegativeButtonText(getString(R.string.action_cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()

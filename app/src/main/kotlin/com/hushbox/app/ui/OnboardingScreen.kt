@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ fun OnboardingScreen(
     manufacturerAutostartTarget: ManufacturerAutostartTarget?,
     onOpenManufacturerAutostart: (Intent) -> Unit,
     onSetPin: (String) -> Unit,
+    isPinAlreadySet: Boolean,
     isBiometricAvailable: Boolean,
     onEnableBiometric: () -> Unit,
     onFinished: () -> Unit,
@@ -72,9 +74,20 @@ fun OnboardingScreen(
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
     var showBiometricOfferDialog by remember { mutableStateOf(false) }
+    // Диалог должен всплыть один раз — сразу после того, как PIN действительно был установлен в
+    // рамках текущего прохождения онбординга, а не при каждом возврате на эту страницу (Back),
+    // пока isPinAlreadySet остаётся true.
+    var biometricOfferShown by remember { mutableStateOf(false) }
 
     fun goTo(page: Int) {
         scope.launch { pagerState.animateScrollToPage(page) }
+    }
+
+    LaunchedEffect(isPinAlreadySet) {
+        if (isPinAlreadySet && !biometricOfferShown) {
+            biometricOfferShown = true
+            if (isBiometricAvailable) showBiometricOfferDialog = true
+        }
     }
 
     Surface(modifier = modifier.fillMaxSize()) {
@@ -105,19 +118,15 @@ fun OnboardingScreen(
                     // Необязательный шаг — SetupPinScreen без onCancel, пропустить можно обычной
                     // кнопкой «Далее» в нижней навигации, как и остальные необязательные шаги
                     // (доступы/автозапуск) выше. Настроить PIN можно и позже, из «Настроек». После
-                    // подтверждения PIN, если устройство поддерживает биометрию, сразу предлагаем
-                    // включить вход по отпечатку (см. showBiometricOfferDialog) — иначе эта
-                    // возможность не всплывает вообще, пока пользователь сам не откроет Настройки.
-                    PAGE_LOCK_SETUP -> SetupPinScreen(
-                        onPinConfirmed = { pin ->
-                            onSetPin(pin)
-                            if (isBiometricAvailable) {
-                                showBiometricOfferDialog = true
-                            } else {
-                                goTo(PAGE_DONE)
-                            }
-                        },
-                    )
+                    // подтверждения isPinAlreadySet становится true (см. MainActivity — прокидывает
+                    // AppLockViewModel.lockEnabled), и та же страница сама переключается на
+                    // подтверждение вместо повторного показа формы ввода — в т.ч. при возврате
+                    // сюда кнопкой «Назад» с одной из следующих страниц.
+                    PAGE_LOCK_SETUP -> if (isPinAlreadySet) {
+                        PinAlreadySetPage()
+                    } else {
+                        SetupPinScreen(onPinConfirmed = onSetPin)
+                    }
                     PAGE_DONE -> DonePage()
                 }
             }
@@ -135,10 +144,7 @@ fun OnboardingScreen(
 
     if (showBiometricOfferDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showBiometricOfferDialog = false
-                goTo(PAGE_DONE)
-            },
+            onDismissRequest = { showBiometricOfferDialog = false },
             title = { Text(stringResource(R.string.onboarding_biometric_offer_title)) },
             text = { Text(stringResource(R.string.onboarding_biometric_offer_body)) },
             confirmButton = {
@@ -146,19 +152,13 @@ fun OnboardingScreen(
                     onClick = {
                         onEnableBiometric()
                         showBiometricOfferDialog = false
-                        goTo(PAGE_DONE)
                     },
                 ) {
                     Text(stringResource(R.string.action_enable))
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        showBiometricOfferDialog = false
-                        goTo(PAGE_DONE)
-                    },
-                ) {
+                TextButton(onClick = { showBiometricOfferDialog = false }) {
                     Text(stringResource(R.string.action_not_now))
                 }
             },
@@ -355,6 +355,14 @@ private fun manufacturerHint(appName: String, hasButton: Boolean): String? {
         else -> return null
     }
     return stringResource(resId, appName)
+}
+
+@Composable
+private fun PinAlreadySetPage() {
+    OnboardingPageScaffold(
+        title = stringResource(R.string.onboarding_pin_already_set_title),
+        body = stringResource(R.string.onboarding_pin_already_set_body),
+    )
 }
 
 @Composable

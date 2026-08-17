@@ -83,6 +83,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     backupViewModel: BackupViewModel,
     lockViewModel: AppLockViewModel,
+    onRequestBiometricConfirmation: (onSuccess: () -> Unit) -> Unit,
     onMenuClick: () -> Unit,
 ) {
     val lockEnabled by lockViewModel.lockEnabled.collectAsState()
@@ -437,7 +438,16 @@ fun SettingsScreen(
                         }
                         Switch(
                             checked = biometricEnabled,
-                            onCheckedChange = { lockViewModel.setBiometricEnabled(it) },
+                            onCheckedChange = { checked ->
+                                // Включение подтверждаем реальным сканированием отпечатка (см.
+                                // MainActivity.showBiometricPrompt) — выключение не требует
+                                // подтверждения, это просто отказ от уже настроенной возможности.
+                                if (checked) {
+                                    onRequestBiometricConfirmation { lockViewModel.setBiometricEnabled(true) }
+                                } else {
+                                    lockViewModel.setBiometricEnabled(false)
+                                }
+                            },
                             modifier = Modifier.testTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG),
                         )
                     }

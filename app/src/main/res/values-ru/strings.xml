@@ -303,8 +303,11 @@
     <string name="settings_security_timeout_12h">Через 12 часов</string>
     <string name="settings_security_timeout_24h">Через 24 часа</string>
 
-    <string name="onboarding_biometric_offer_title">Включить вход по отпечатку?</string>
-    <string name="onboarding_biometric_offer_body">Это можно включить или выключить позже, в Настройках → Безопасность.</string>
+    <string name="onboarding_biometric_offer_title">Отпечаток пальца</string>
+    <string name="onboarding_biometric_offer_body">Вы хотите разрешить открытие приложения по отпечатку пальца? Функцию можно будет настроить позже в настройках приложения.</string>
     <string name="action_enable">Включить</string>
     <string name="action_not_now">Не сейчас</string>
+    <string name="onboarding_pin_already_set_title">PIN-код установлен</string>
+    <string name="onboarding_pin_already_set_body">Вы всегда можете изменить его в Настройках → Безопасность.</string>
+    <string name="security_enable_biometric_prompt_title">Подтвердите отпечаток пальца</string>
 </resources>

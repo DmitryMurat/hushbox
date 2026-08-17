@@ -119,7 +119,13 @@ class SettingsScreenTest {
     private fun setContent() {
         composeRule.setContent {
             HushboxTheme {
-                SettingsScreen(viewModel = viewModel, backupViewModel = backupViewModel, lockViewModel = lockViewModel, onMenuClick = {})
+                SettingsScreen(
+                    viewModel = viewModel,
+                    backupViewModel = backupViewModel,
+                    lockViewModel = lockViewModel,
+                    onRequestBiometricConfirmation = { onSuccess -> onSuccess() },
+                    onMenuClick = {},
+                )
             }
         }
     }
