@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -18,12 +19,14 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -94,8 +97,21 @@ fun SnoozeDialog(
 
     val context = LocalContext.current
     var step by remember { mutableStateOf(SnoozeDialogStep.DATE) }
-    var timeError by remember { mutableStateOf(false) }
-    val nowCalendar = remember { Calendar.getInstance() }
+    // По умолчанию — не "сейчас", а "сейчас + 30 минут", округлённые до ближайших 5 минут (например,
+    // 12:44 -> 13:15, 13:32 -> 14:00): это и есть самое частое намерение пользователя при снузе,
+    // не нужно крутить пикеры от текущей минуты каждый раз вручную. Дата тоже считается от этого
+    // же скорректированного времени — если округление уводит за полночь, по умолчанию откроется
+    // уже завтрашняя дата, что и требуется.
+    val nowCalendar = remember {
+        Calendar.getInstance().apply {
+            add(Calendar.MINUTE, 30)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            val minute = get(Calendar.MINUTE)
+            val roundedMinute = ((minute + 2) / 5) * 5
+            add(Calendar.MINUTE, roundedMinute - minute)
+        }
+    }
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = nowCalendar.timeInMillis)
     val timePickerState = rememberTimePickerState(
         initialHour = nowCalendar.get(Calendar.HOUR_OF_DAY),
@@ -103,14 +119,14 @@ fun SnoozeDialog(
         is24Hour = android.text.format.DateFormat.is24HourFormat(context),
     )
 
-    fun confirmTime() {
-        // DatePicker хранит выбранную дату как полночь UTC — берём из неё только год/месяц/день,
-        // а время суток — из TimePicker в текущем часовом поясе.
+    // DatePicker хранит выбранную дату как полночь UTC — берём из неё только год/месяц/день,
+    // а время суток — из TimePicker в текущем часовом поясе.
+    fun targetMillis(): Long {
         val selectedDateMillis = datePickerState.selectedDateMillis ?: nowCalendar.timeInMillis
         val utcDate = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
             timeInMillis = selectedDateMillis
         }
-        val target = Calendar.getInstance().apply {
+        return Calendar.getInstance().apply {
             set(Calendar.YEAR, utcDate.get(Calendar.YEAR))
             set(Calendar.MONTH, utcDate.get(Calendar.MONTH))
             set(Calendar.DAY_OF_MONTH, utcDate.get(Calendar.DAY_OF_MONTH))
@@ -118,11 +134,30 @@ fun SnoozeDialog(
             set(Calendar.MINUTE, timePickerState.minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }
-        if (target.timeInMillis <= System.currentTimeMillis()) {
-            timeError = true
-        } else {
-            onConfirm(target.timeInMillis)
+        }.timeInMillis
+    }
+
+    // Пересчитывается при любом изменении выбранных даты/часа/минуты (все три — Compose State) —
+    // ошибка и блокировка кнопки "Поставить" реагируют сразу, не только по нажатию.
+    val isTimeInFuture by remember { derivedStateOf { targetMillis() > System.currentTimeMillis() } }
+
+    // Отдельная (более мягкая, чем isTimeInFuture) проверка для шага даты — сегодняшний день
+    // разрешён (время суток проверяется на следующем шаге), запрещены только прошедшие дни.
+    // DatePicker хранит выбор как полночь UTC — тот же приём распаковки, что и в targetMillis().
+    val isDateValid by remember {
+        derivedStateOf {
+            val selectedDateMillis = datePickerState.selectedDateMillis
+            if (selectedDateMillis == null) {
+                true
+            } else {
+                val selected = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = selectedDateMillis }
+                val today = Calendar.getInstance()
+                selected.get(Calendar.YEAR) > today.get(Calendar.YEAR) ||
+                    (
+                        selected.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                            selected.get(Calendar.DAY_OF_YEAR) >= today.get(Calendar.DAY_OF_YEAR)
+                        )
+            }
         }
     }
 
@@ -166,13 +201,38 @@ fun SnoozeDialog(
                                 DatePicker(state = datePickerState, showModeToggle = false, title = null)
                             }
                         },
+                        message = {
+                            // Box — всегда ровно один layout-узел, даже когда isDateValid == true и
+                            // внутренний if ничего не рендерит. DateContentWithMatchedWidth ждёт
+                            // РОВНО 4 измеримых элемента (title/picker/message/buttons) в плоском
+                            // списке Layout(content = {...}) — если message условно не создаёт узел
+                            // вообще, список схлопывается до 3 элементов и measurables[3] падает
+                            // с IndexOutOfBoundsException (было и упало именно так на устройстве).
+                            Box {
+                                // Под пикером, сразу над кнопками — тот же приём, что и у ошибки на
+                                // шаге времени. Слот измеряется с шириной, уже равной ширине
+                                // DatePicker (см. DateContentWithMatchedWidth), поэтому fillMaxWidth()
+                                // здесь не раздвигает диалог.
+                                if (!isDateValid) {
+                                    Text(
+                                        text = stringResource(R.string.snooze_dialog_date_in_past),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        },
                         buttons = {
                             Row(
                                 modifier = Modifier.padding(8.dp),
                                 horizontalArrangement = Arrangement.End,
                             ) {
                                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                                TextButton(onClick = { step = SnoozeDialogStep.TIME }) { Text(stringResource(R.string.action_next)) }
+                                TextButton(onClick = { step = SnoozeDialogStep.TIME }, enabled = isDateValid) {
+                                    Text(stringResource(R.string.action_next))
+                                }
                             }
                         },
                     )
@@ -212,12 +272,19 @@ fun SnoozeDialog(
                             TrimBottom(trim = 24.dp) {
                                 TimePicker(state = timePickerState)
                             }
-                            if (timeError) {
+                            if (!isTimeInFuture) {
+                                // align(CenterHorizontally), а не fillMaxWidth() — content-Column
+                                // здесь измеряется без верхнего предела по ширине (см.
+                                // TimeContentWithMatchedButtons), fillMaxWidth() потребовал бы всю
+                                // доступную (фактически — экрана) ширину и раздвигал бы весь диалог
+                                // при появлении текста. align центрирует в уже сложившейся ширине
+                                // (задана циферблатом), не влияя на неё.
                                 Text(
                                     text = stringResource(R.string.snooze_dialog_time_in_past),
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 8.dp),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
                                 )
                             }
                         }
@@ -233,7 +300,7 @@ fun SnoozeDialog(
                             TextButton(onClick = { step = SnoozeDialogStep.DATE }) {
                                 Text(stringResource(R.string.action_back))
                             }
-                            TextButton(onClick = ::confirmTime) {
+                            TextButton(onClick = { onConfirm(targetMillis()) }, enabled = isTimeInFuture) {
                                 Text(stringResource(R.string.snooze_dialog_confirm))
                             }
                         }
@@ -270,18 +337,21 @@ private fun TimeContentWithMatchedButtons(
 private fun DateContentWithMatchedWidth(
     title: @Composable () -> Unit,
     picker: @Composable () -> Unit,
+    message: @Composable () -> Unit,
     buttons: @Composable () -> Unit,
 ) {
-    Layout(content = { title(); picker(); buttons() }) { measurables, constraints ->
+    Layout(content = { title(); picker(); message(); buttons() }) { measurables, constraints ->
         val pickerPlaceable = measurables[1].measure(constraints.copy(minWidth = 0))
         val width = pickerPlaceable.width
         val titlePlaceable = measurables[0].measure(constraints.copy(minWidth = 0, maxWidth = width))
-        val buttonsPlaceable = measurables[2].measure(constraints.copy(minWidth = width, maxWidth = width))
-        val height = titlePlaceable.height + pickerPlaceable.height + buttonsPlaceable.height
+        val messagePlaceable = measurables[2].measure(constraints.copy(minWidth = width, maxWidth = width))
+        val buttonsPlaceable = measurables[3].measure(constraints.copy(minWidth = width, maxWidth = width))
+        val height = titlePlaceable.height + pickerPlaceable.height + messagePlaceable.height + buttonsPlaceable.height
         layout(width, height) {
             titlePlaceable.placeRelative(0, 0)
             pickerPlaceable.placeRelative(0, titlePlaceable.height)
-            buttonsPlaceable.placeRelative(0, titlePlaceable.height + pickerPlaceable.height)
+            messagePlaceable.placeRelative(0, titlePlaceable.height + pickerPlaceable.height)
+            buttonsPlaceable.placeRelative(0, titlePlaceable.height + pickerPlaceable.height + messagePlaceable.height)
         }
     }
 }

@@ -215,6 +215,7 @@
     <string name="snooze_dialog_pick_date_title">Выберите дату</string>
     <string name="snooze_dialog_pick_time_title">Выберите время</string>
     <string name="snooze_dialog_time_in_past">Выберите время в будущем</string>
+    <string name="snooze_dialog_date_in_past">Выберите дату в будущем</string>
     <string name="exact_alarm_permission_title">Нужно разрешение</string>
     <string name="exact_alarm_reason_snooze">Чтобы уведомление вернулось точно в выбранное время, разрешите Hushbox планировать точные будильники.</string>
     <string name="action_open_settings">Открыть настройки</string>
