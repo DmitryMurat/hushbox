@@ -33,7 +33,7 @@ class SnoozeDialogTest {
             )
         }
 
-        composeRule.onNodeWithText("Already snoozed").assertIsDisplayed()
+        composeRule.onNodeWithText("Reminder").assertIsDisplayed()
         // Пикер даты/времени не показывается — повторно менять уже выбранное время нельзя.
         composeRule.onNodeWithText("Next").assertDoesNotExist()
 
@@ -42,9 +42,9 @@ class SnoozeDialogTest {
         val instant = Date(4_102_444_800_000L)
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(instant)
         val date = DateFormat.getDateInstance(DateFormat.SHORT).format(instant)
-        composeRule.onNodeWithText("The notification will reappear at $time $date").assertIsDisplayed()
+        composeRule.onNodeWithText("The reminder is already set.\nSelected time: $time $date").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Remove reminder").performClick()
+        composeRule.onNodeWithText("Delete").performClick()
 
         assertTrue(cancelled)
         assertFalse("onConfirm must not be called from the already-snoozed branch", confirmedUntil != null)

@@ -46,6 +46,41 @@ import java.util.TimeZone
 
 private enum class SnoozeDialogStep { DATE, TIME }
 
+/** Собирает итоговое время отложенного уведомления: дата берётся из [selectedDateMillis]
+ *  (DatePicker хранит выбор как полночь UTC — распаковываются только год/месяц/день), время
+ *  суток — из [hour]/[minute] в текущем часовом поясе устройства. Вынесено из [SnoozeDialog] в
+ *  чистую функцию ради юнит-тестируемости без Compose. */
+internal fun snoozeTargetMillis(selectedDateMillis: Long, hour: Int, minute: Int): Long {
+    val utcDate = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = selectedDateMillis }
+    return Calendar.getInstance().apply {
+        set(Calendar.YEAR, utcDate.get(Calendar.YEAR))
+        set(Calendar.MONTH, utcDate.get(Calendar.MONTH))
+        set(Calendar.DAY_OF_MONTH, utcDate.get(Calendar.DAY_OF_MONTH))
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+/** true, если [selectedDateMillis] (полночь UTC выбранного дня, либо null — дата ещё не менялась)
+ *  не раньше сегодняшнего дня относительно [now]. Сегодня разрешён — время суток проверяется
+ *  отдельно в [isSnoozeTimeInFuture], запрещены только прошедшие дни. */
+internal fun isSnoozeDateValid(selectedDateMillis: Long?, now: Long = System.currentTimeMillis()): Boolean {
+    if (selectedDateMillis == null) return true
+    val selected = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = selectedDateMillis }
+    val today = Calendar.getInstance().apply { timeInMillis = now }
+    return selected.get(Calendar.YEAR) > today.get(Calendar.YEAR) ||
+        (
+            selected.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                selected.get(Calendar.DAY_OF_YEAR) >= today.get(Calendar.DAY_OF_YEAR)
+            )
+}
+
+/** true, если итоговое время снуза [targetMillis] всё ещё в будущем относительно [now]. */
+internal fun isSnoozeTimeInFuture(targetMillis: Long, now: Long = System.currentTimeMillis()): Boolean =
+    targetMillis > now
+
 // DatePicker не подстраивает под доступную ширину размер самих ячеек с числами (они фиксированного
 // размера по спецификации) — простое сужение контейнера не сжимает колонки, а просто обрезает
 // правые из них. Естественная ширина DatePicker всегда одна и та же (DatePickerModalTokens.
@@ -121,45 +156,20 @@ fun SnoozeDialog(
 
     // DatePicker хранит выбранную дату как полночь UTC — берём из неё только год/месяц/день,
     // а время суток — из TimePicker в текущем часовом поясе.
-    fun targetMillis(): Long {
-        val selectedDateMillis = datePickerState.selectedDateMillis ?: nowCalendar.timeInMillis
-        val utcDate = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-            timeInMillis = selectedDateMillis
-        }
-        return Calendar.getInstance().apply {
-            set(Calendar.YEAR, utcDate.get(Calendar.YEAR))
-            set(Calendar.MONTH, utcDate.get(Calendar.MONTH))
-            set(Calendar.DAY_OF_MONTH, utcDate.get(Calendar.DAY_OF_MONTH))
-            set(Calendar.HOUR_OF_DAY, timePickerState.hour)
-            set(Calendar.MINUTE, timePickerState.minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
+    fun targetMillis(): Long =
+        snoozeTargetMillis(
+            selectedDateMillis = datePickerState.selectedDateMillis ?: nowCalendar.timeInMillis,
+            hour = timePickerState.hour,
+            minute = timePickerState.minute,
+        )
 
     // Пересчитывается при любом изменении выбранных даты/часа/минуты (все три — Compose State) —
     // ошибка и блокировка кнопки "Поставить" реагируют сразу, не только по нажатию.
-    val isTimeInFuture by remember { derivedStateOf { targetMillis() > System.currentTimeMillis() } }
+    val isTimeInFuture by remember { derivedStateOf { isSnoozeTimeInFuture(targetMillis()) } }
 
     // Отдельная (более мягкая, чем isTimeInFuture) проверка для шага даты — сегодняшний день
     // разрешён (время суток проверяется на следующем шаге), запрещены только прошедшие дни.
-    // DatePicker хранит выбор как полночь UTC — тот же приём распаковки, что и в targetMillis().
-    val isDateValid by remember {
-        derivedStateOf {
-            val selectedDateMillis = datePickerState.selectedDateMillis
-            if (selectedDateMillis == null) {
-                true
-            } else {
-                val selected = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = selectedDateMillis }
-                val today = Calendar.getInstance()
-                selected.get(Calendar.YEAR) > today.get(Calendar.YEAR) ||
-                    (
-                        selected.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-                            selected.get(Calendar.DAY_OF_YEAR) >= today.get(Calendar.DAY_OF_YEAR)
-                        )
-            }
-        }
-    }
+    val isDateValid by remember { derivedStateOf { isSnoozeDateValid(datePickerState.selectedDateMillis) } }
 
     when (step) {
         // Встроенный DatePickerDialog даже с explicit modifier на самом себе продолжал

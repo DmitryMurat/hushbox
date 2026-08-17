@@ -95,7 +95,7 @@ class NotificationCardActionsTest {
         setCard(onSnoozeClick = { clicked = true })
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Snooze notification").performClick()
+        composeRule.onNodeWithText("Set reminder").performClick()
         composeRule.waitForIdle()
 
         assertTrue(clicked)
@@ -107,7 +107,7 @@ class NotificationCardActionsTest {
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
-        composeRule.onNodeWithText("Snooze notification").assertDoesNotExist()
+        composeRule.onNodeWithText("Set reminder").assertDoesNotExist()
     }
 
     @Test
@@ -116,6 +116,6 @@ class NotificationCardActionsTest {
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
-        composeRule.onNodeWithText("Snooze notification").assertDoesNotExist()
+        composeRule.onNodeWithText("Set reminder").assertDoesNotExist()
     }
 }

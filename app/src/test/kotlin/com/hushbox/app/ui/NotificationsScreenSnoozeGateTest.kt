@@ -143,7 +143,7 @@ class NotificationsScreenSnoozeGateTest {
         mainDispatcher.scheduler.advanceUntilIdle()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Snooze notification").performClick()
+        composeRule.onNodeWithText("Set reminder").performClick()
         composeRule.waitForIdle()
     }
 
@@ -179,10 +179,10 @@ class NotificationsScreenSnoozeGateTest {
         mainDispatcher.scheduler.advanceUntilIdle()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Snooze notification").performClick()
+        composeRule.onNodeWithText("Set reminder").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Remove reminder").performClick()
+        composeRule.onNodeWithText("Delete").performClick()
         mainDispatcher.scheduler.advanceUntilIdle()
         composeRule.waitForIdle()
 
