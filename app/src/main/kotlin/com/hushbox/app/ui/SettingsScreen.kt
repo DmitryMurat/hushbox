@@ -459,11 +459,16 @@ fun SettingsScreen(
                         .padding(16.dp),
                 ) {
                     Text(
+                        text = stringResource(R.string.settings_security_app_lock_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
                         text = stringResource(
                             R.string.settings_security_timeout_row,
                             stringResource(lockTimeoutLabelRes(lockTimeoutMinutes)).replaceFirstChar { it.lowercase() },
                         ),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
