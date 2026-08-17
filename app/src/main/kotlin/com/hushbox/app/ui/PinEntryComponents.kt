@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.ui.theme.Motion
 import kotlin.math.roundToInt
 
 /** Длина PIN-кода — фиксированная, экран разблокировки/установки отправляет значение
@@ -56,7 +57,7 @@ fun PinDotsIndicator(enteredLength: Int, modifier: Modifier = Modifier, shakeTri
         offsetX.animateTo(
             targetValue = 0f,
             animationSpec = keyframes {
-                durationMillis = 350
+                durationMillis = Motion.DURATION_LONG_MS
                 0f at 0
                 (-12f) at 50
                 12f at 100
@@ -75,11 +76,12 @@ fun PinDotsIndicator(enteredLength: Int, modifier: Modifier = Modifier, shakeTri
             val filled = index < enteredLength
             val color by animateColorAsState(
                 targetValue = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                animationSpec = Motion.softFade(Motion.DURATION_SHORT_MS),
                 label = "pin_dot_color",
             )
             val scale by animateFloatAsState(
                 targetValue = if (filled) 1f else 0.8f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                animationSpec = Motion.softSpring(),
                 label = "pin_dot_scale",
             )
             Box(

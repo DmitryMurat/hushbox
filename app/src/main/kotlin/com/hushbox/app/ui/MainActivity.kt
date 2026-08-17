@@ -14,7 +14,6 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,6 +35,7 @@ import com.hushbox.app.notification.wrapContextWithAppLocale
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
+import com.hushbox.app.ui.theme.Motion
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -137,7 +137,7 @@ class MainActivity : FragmentActivity() {
                 Crossfade(
                     targetState = topLevelScreen,
                     label = "main_activity_top_level",
-                    animationSpec = tween(durationMillis = 220),
+                    animationSpec = Motion.softFade(),
                 ) { screen ->
                     when (screen) {
                         TopLevelScreen.Loading ->

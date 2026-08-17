@@ -67,6 +67,7 @@ import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
+import com.hushbox.app.ui.theme.Motion
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -264,10 +265,16 @@ fun MainScreen(
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             transitionSpec = {
-                (slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn()) togetherWith fadeOut()
+                (
+                    slideInHorizontally(animationSpec = Motion.softSpring(), initialOffsetX = { it / 4 }) +
+                        fadeIn(animationSpec = Motion.softFade())
+                    ) togetherWith fadeOut(animationSpec = Motion.softFade())
             },
             popTransitionSpec = {
-                fadeIn() togetherWith (slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut())
+                fadeIn(animationSpec = Motion.softFade()) togetherWith (
+                    slideOutHorizontally(animationSpec = Motion.softSpring(), targetOffsetX = { it / 4 }) +
+                        fadeOut(animationSpec = Motion.softFade())
+                    )
             },
             entryProvider = entryProvider {
                 entry<HushboxDestination.Main> {
