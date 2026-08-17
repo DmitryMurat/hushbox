@@ -1,0 +1,106 @@
+package com.hushbox.app.security
+
+import android.content.Context
+import android.util.Base64
+import androidx.core.content.edit
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+private const val PREFS_NAME = "hushbox_app_lock"
+private const val KEY_LOCK_ENABLED = "lock_enabled"
+private const val KEY_PIN_HASH = "pin_hash"
+private const val KEY_PIN_SALT = "pin_salt"
+private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
+private const val KEY_LOCK_TIMEOUT_MINUTES = "lock_timeout_minutes"
+
+private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
+private const val PBKDF2_ITERATIONS = 210_000
+private const val PBKDF2_KEY_LENGTH_BITS = 256
+private const val SALT_BYTE_LENGTH = 16
+
+/** Пресеты таймаута повторной блокировки после ухода в фон (в минутах) — 0 значит "при каждом
+ * открытии". Используются и в UI выбора (Настройки), и как допустимые значения [AppLockStore]. */
+val LOCK_TIMEOUT_OPTIONS_MINUTES = listOf(0, 5, 15, 30, 60, 180, 360, 720, 1440)
+
+const val DEFAULT_LOCK_TIMEOUT_MINUTES = 0
+
+/**
+ * Хранилище настроек блокировки приложения PIN-кодом/биометрией. Сам PIN нигде не хранится —
+ * только соль и PBKDF2-хэш в обычных SharedPreferences: хэш необратим, поэтому в отличие от
+ * passphrase БД (см. [com.hushbox.app.data.local.DatabaseKeyProvider]) не требует обёртки
+ * Android Keystore — конфиденциальность самого PIN не зависит от того, что файл настроек
+ * теоретически читаем.
+ */
+@Singleton
+class AppLockStore @Inject constructor(@ApplicationContext private val context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _lockEnabled = MutableStateFlow(prefs.getBoolean(KEY_LOCK_ENABLED, false))
+    val lockEnabled: StateFlow<Boolean> = _lockEnabled.asStateFlow()
+
+    private val _biometricEnabled = MutableStateFlow(prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false))
+    val biometricEnabled: StateFlow<Boolean> = _biometricEnabled.asStateFlow()
+
+    private val _lockTimeoutMinutes = MutableStateFlow(prefs.getInt(KEY_LOCK_TIMEOUT_MINUTES, DEFAULT_LOCK_TIMEOUT_MINUTES))
+    val lockTimeoutMinutes: StateFlow<Int> = _lockTimeoutMinutes.asStateFlow()
+
+    fun isPinSet(): Boolean = prefs.contains(KEY_PIN_HASH)
+
+    /** Устанавливает новый PIN (первичная настройка или смена) и включает блокировку. */
+    fun setPin(pin: String) {
+        val salt = ByteArray(SALT_BYTE_LENGTH).also { SecureRandom().nextBytes(it) }
+        val hash = hashPin(pin, salt)
+        prefs.edit {
+            putString(KEY_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            putString(KEY_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+            putBoolean(KEY_LOCK_ENABLED, true)
+        }
+        _lockEnabled.value = true
+    }
+
+    /** Сверяет введённый PIN с сохранённым хэшем. false, если PIN ещё не задан. */
+    fun verifyPin(pin: String): Boolean {
+        val saltBase64 = prefs.getString(KEY_PIN_SALT, null) ?: return false
+        val expectedHashBase64 = prefs.getString(KEY_PIN_HASH, null) ?: return false
+        val salt = Base64.decode(saltBase64, Base64.NO_WRAP)
+        val actualHash = hashPin(pin, salt)
+        val expectedHash = Base64.decode(expectedHashBase64, Base64.NO_WRAP)
+        return actualHash.contentEquals(expectedHash)
+    }
+
+    /** Выключает блокировку и стирает PIN/биометрию — обратно к состоянию "лок не настроен". */
+    fun disableLock() {
+        prefs.edit {
+            remove(KEY_PIN_SALT)
+            remove(KEY_PIN_HASH)
+            putBoolean(KEY_LOCK_ENABLED, false)
+            putBoolean(KEY_BIOMETRIC_ENABLED, false)
+        }
+        _lockEnabled.value = false
+        _biometricEnabled.value = false
+    }
+
+    /** Вход по отпечатку имеет смысл только как альтернатива уже заданному PIN. */
+    fun setBiometricEnabled(value: Boolean) {
+        val enabled = value && isPinSet()
+        prefs.edit { putBoolean(KEY_BIOMETRIC_ENABLED, enabled) }
+        _biometricEnabled.value = enabled
+    }
+
+    fun setLockTimeoutMinutes(minutes: Int) {
+        prefs.edit { putInt(KEY_LOCK_TIMEOUT_MINUTES, minutes) }
+        _lockTimeoutMinutes.value = minutes
+    }
+
+    private fun hashPin(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LENGTH_BITS)
+        return SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+    }
+}
