@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -312,7 +313,20 @@ fun MainScreen(
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Favorites),
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        snackbarHost = {
+                            // Тот же стандартный Snackbar с action-слотом, что и на экране
+                            // "Уведомления" (см. NotificationsScreen) — без fillMaxWidth и без
+                            // ручной Row/Surface.
+                            SnackbarHost(snackbarHostState) { data ->
+                                Snackbar(
+                                    action = data.visuals.actionLabel?.let { actionLabel ->
+                                        { TextButton(onClick = { data.performAction() }) { Text(actionLabel) } }
+                                    },
+                                ) {
+                                    Text(data.visuals.message)
+                                }
+                            }
+                        },
                     ) { paddingValues ->
                         FavoritesScreen(
                             modifier = Modifier.padding(paddingValues),

@@ -2,8 +2,11 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +58,12 @@ fun ScreenScaffold(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             content(paddingValues)
-            Box(modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(16.dp),
+            ) {
                 snackbarHost()
             }
         }
