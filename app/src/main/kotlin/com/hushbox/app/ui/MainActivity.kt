@@ -7,24 +7,31 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.hushbox.app.R
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.wrapContextWithAppLocale
+import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.Lazy
@@ -40,7 +47,12 @@ const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
 data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?)
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+
+    // FragmentActivity, а не обычный ComponentActivity — этого требует androidx.biometric.
+    // BiometricPrompt (см. showBiometricPrompt): конструктор принимает только
+    // FragmentActivity/Fragment, обычный ComponentActivity не поддерживается.
+    private val lockViewModel: AppLockViewModel by viewModels()
 
     // Lazy, а не прямой @Inject: statusNotifier тянет за собой конструирование AppDatabase
     // (Keystore-шифрование, возможная миграция БД) — на обычном холодном старте (без
@@ -105,8 +117,20 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             HushboxTheme {
+                val lockEnabled by lockViewModel.lockEnabled.collectAsState()
+                val isUnlocked by lockViewModel.isUnlocked.collectAsState()
+                val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
+                val biometricAvailable = remember { isBiometricAvailable() }
+
                 if (isResolvingLaunchTarget) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+                } else if (isOnboardingCompleted && lockEnabled && !isUnlocked) {
+                    AppLockScreen(
+                        onUnlocked = {},
+                        verifyPin = { pin -> lockViewModel.verifyPin(pin) },
+                        biometricEnabled = biometricEnabled && biometricAvailable,
+                        onBiometricRequested = { showBiometricPrompt() },
+                    )
                 } else if (!isOnboardingCompleted) {
                     OnboardingScreen(
                         isNotificationAccessGranted = isAccessGranted,
@@ -180,6 +204,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        lockViewModel.onAppForegrounded(System.currentTimeMillis())
         isAccessGranted = NotificationAccessChecker.isEnabled(this)
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
         // Вне онбординга (уже пройден раньше) сохраняем старое поведение — просим POST_NOTIFICATIONS
@@ -201,5 +226,38 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
         return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isBiometricAvailable(): Boolean =
+        BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+
+    // Ошибки/отмена системного диалога (onAuthenticationError/onAuthenticationFailed) намеренно
+    // не обрабатываются отдельно — пользователь просто остаётся на AppLockScreen и может ввести
+    // PIN, который всегда работает как запасной вариант.
+    private fun showBiometricPrompt() {
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    lockViewModel.markUnlockedByBiometric()
+                }
+            },
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(getString(R.string.security_unlock_title))
+            .setNegativeButtonText(getString(R.string.action_cancel))
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .build()
+        prompt.authenticate(promptInfo)
+    }
+
+    // Отслеживаем уход/возврат для сравнения с настроенным таймаутом повторной блокировки
+    // (см. AppLockViewModel.onAppBackgrounded/onAppForegrounded) — onStop/onResume, а не
+    // onPause/onCreate, чтобы короткие системные диалоги поверх активности не считались уходом.
+    override fun onStop() {
+        super.onStop()
+        lockViewModel.onAppBackgrounded(System.currentTimeMillis())
     }
 }
