@@ -18,6 +18,8 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.security.AppLockStore
+import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -76,6 +78,8 @@ class SettingsScreenTest {
 
     private lateinit var viewModel: SettingsViewModel
     private lateinit var backupViewModel: BackupViewModel
+    private lateinit var lockStore: AppLockStore
+    private lateinit var lockViewModel: AppLockViewModel
 
     @Before
     fun setUp() {
@@ -89,6 +93,7 @@ class SettingsScreenTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_app_lock", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         viewModel = SettingsViewModel(
             processingStateStore,
             retentionStore,
@@ -102,6 +107,8 @@ class SettingsScreenTest {
             statusNotifier,
             context,
         )
+        lockStore = AppLockStore(context)
+        lockViewModel = AppLockViewModel(lockStore, context)
     }
 
     @After
@@ -112,7 +119,7 @@ class SettingsScreenTest {
     private fun setContent() {
         composeRule.setContent {
             HushboxTheme {
-                SettingsScreen(viewModel = viewModel, backupViewModel = backupViewModel, onMenuClick = {})
+                SettingsScreen(viewModel = viewModel, backupViewModel = backupViewModel, lockViewModel = lockViewModel, onMenuClick = {})
             }
         }
     }
@@ -344,5 +351,82 @@ class SettingsScreenTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { repository.observeAll().first().isEmpty() }
         }
+    }
+
+    @Test
+    fun `PIN toggle is off and change PIN row is hidden by default`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `enabling the PIN toggle opens the setup PIN screen`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+
+        composeRule.onNodeWithText(string(R.string.security_setup_pin_title_enter)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `completing PIN setup enables the lock and shows the change PIN row`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `cancelling PIN setup leaves the lock disabled`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `disabling an already set PIN hides the change PIN row again`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `opening the lock timeout dialog shows all available options`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_title)).performClick()
+
+        // "Every time" не проверяем отдельным assertIsDisplayed — это ещё и текущее значение
+        // подзаголовка строки настройки под диалогом, узел с этим текстом там не единственный.
+        composeRule.onAllNodesWithText(string(R.string.settings_security_timeout_immediately)).assertCountEquals(2)
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_30m)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_24h)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `selecting a lock timeout option updates the subtitle and the store`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_30m)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_30m)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) { lockStore.lockTimeoutMinutes.value == 30 }
     }
 }

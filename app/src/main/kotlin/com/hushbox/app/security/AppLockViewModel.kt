@@ -1,7 +1,10 @@
 package com.hushbox.app.security
 
+import android.content.Context
+import androidx.biometric.BiometricManager
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,10 +19,12 @@ import kotlinx.coroutines.flow.asStateFlow
 @HiltViewModel
 class AppLockViewModel @Inject constructor(
     private val appLockStore: AppLockStore,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     val lockEnabled: StateFlow<Boolean> = appLockStore.lockEnabled
     val biometricEnabled: StateFlow<Boolean> = appLockStore.biometricEnabled
+    val lockTimeoutMinutes: StateFlow<Int> = appLockStore.lockTimeoutMinutes
 
     private val _isUnlocked = MutableStateFlow(false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
@@ -69,4 +74,23 @@ class AppLockViewModel @Inject constructor(
 
     /** Показывать ли [com.hushbox.app.ui.AppLockScreen] вместо остального содержимого. */
     fun shouldShowLockScreen(): Boolean = lockEnabled.value && isPinSet() && !_isUnlocked.value
+
+    /** Тумблер «PIN-код» на экране «Настройки» — выключение стирает PIN и биометрию. */
+    fun disableLock() {
+        appLockStore.disableLock()
+    }
+
+    /** Тумблер «Вход по отпечатку» на экране «Настройки» — без действия, если PIN ещё не задан
+     * (см. [AppLockStore.setBiometricEnabled]). */
+    fun setBiometricEnabled(value: Boolean) {
+        appLockStore.setBiometricEnabled(value)
+    }
+
+    fun setLockTimeoutMinutes(minutes: Int) {
+        appLockStore.setLockTimeoutMinutes(minutes)
+    }
+
+    fun isBiometricAvailable(): Boolean =
+        BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            BiometricManager.BIOMETRIC_SUCCESS
 }

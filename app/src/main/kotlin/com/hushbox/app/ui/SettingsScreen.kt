@@ -42,6 +42,8 @@ import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
+import com.hushbox.app.security.AppLockViewModel
+import com.hushbox.app.security.LOCK_TIMEOUT_OPTIONS_MINUTES
 
 private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
     BACKUP_INTERVAL_MANUAL -> R.string.settings_backup_interval_manual
@@ -53,19 +55,56 @@ private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
     else -> R.string.settings_backup_interval_7d
 }
 
+private fun lockTimeoutLabelRes(minutes: Int): Int = when (minutes) {
+    0 -> R.string.settings_security_timeout_immediately
+    5 -> R.string.settings_security_timeout_5m
+    15 -> R.string.settings_security_timeout_15m
+    30 -> R.string.settings_security_timeout_30m
+    60 -> R.string.settings_security_timeout_1h
+    180 -> R.string.settings_security_timeout_3h
+    360 -> R.string.settings_security_timeout_6h
+    720 -> R.string.settings_security_timeout_12h
+    else -> R.string.settings_security_timeout_24h
+}
+
 /** Тег переключателя «Видимость прочитанных» — используется в UI-тестах. */
 const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
 
 /** Тег переключателя «Обработка правил» — используется в UI-тестах. */
 const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
+/** Тег переключателя «PIN-код» — используется в UI-тестах. */
+const val SETTINGS_PIN_LOCK_SWITCH_TEST_TAG = "settings_pin_lock_switch"
+
+/** Тег переключателя «Вход по отпечатку» — используется в UI-тестах. */
+const val SETTINGS_BIOMETRIC_SWITCH_TEST_TAG = "settings_biometric_switch"
+
 /** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Settings]). */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     backupViewModel: BackupViewModel,
+    lockViewModel: AppLockViewModel,
     onMenuClick: () -> Unit,
 ) {
+    val lockEnabled by lockViewModel.lockEnabled.collectAsState()
+    val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
+    val lockTimeoutMinutes by lockViewModel.lockTimeoutMinutes.collectAsState()
+    val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
+    var showSetupPin by remember { mutableStateOf(false) }
+    var showLockTimeoutDialog by remember { mutableStateOf(false) }
+
+    if (showSetupPin) {
+        SetupPinScreen(
+            onPinConfirmed = { pin ->
+                lockViewModel.setPin(pin)
+                showSetupPin = false
+            },
+            onCancel = { showSetupPin = false },
+        )
+        return
+    }
+
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val showReadNotifications by viewModel.showReadNotifications.collectAsState()
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
@@ -328,6 +367,100 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_backup_import_action))
                 }
             }
+            Text(
+                text = stringResource(R.string.settings_security_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_security_pin_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_security_pin_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Switch(
+                    checked = lockEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled) showSetupPin = true else lockViewModel.disableLock()
+                    },
+                    modifier = Modifier.testTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG),
+                )
+            }
+            if (lockEnabled) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showSetupPin = true }
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_security_change_pin_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                if (biometricAvailable) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_security_biometric_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_security_biometric_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = { lockViewModel.setBiometricEnabled(it) },
+                            modifier = Modifier.testTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showLockTimeoutDialog = true }
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_security_timeout_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(lockTimeoutLabelRes(lockTimeoutMinutes)),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -483,6 +616,42 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showBackupIntervalDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showLockTimeoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLockTimeoutDialog = false },
+            title = { Text(stringResource(R.string.settings_security_timeout_title)) },
+            text = {
+                Column {
+                    LOCK_TIMEOUT_OPTIONS_MINUTES.forEach { minutes ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showLockTimeoutDialog = false
+                                    if (minutes != lockTimeoutMinutes) lockViewModel.setLockTimeoutMinutes(minutes)
+                                },
+                        ) {
+                            RadioButton(
+                                selected = lockTimeoutMinutes == minutes,
+                                onClick = {
+                                    showLockTimeoutDialog = false
+                                    if (minutes != lockTimeoutMinutes) lockViewModel.setLockTimeoutMinutes(minutes)
+                                },
+                            )
+                            Text(stringResource(lockTimeoutLabelRes(minutes)))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLockTimeoutDialog = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

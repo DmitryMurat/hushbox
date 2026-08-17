@@ -22,7 +22,7 @@ class AppLockViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_app_lock", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         store = AppLockStore(context)
-        viewModel = AppLockViewModel(store)
+        viewModel = AppLockViewModel(store, context)
     }
 
     @Test

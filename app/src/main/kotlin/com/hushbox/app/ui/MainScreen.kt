@@ -65,6 +65,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
+import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -94,6 +95,7 @@ fun MainScreen(
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
+    lockViewModel: AppLockViewModel = hiltViewModel(),
     mainViewModel: MainViewModel = hiltViewModel(),
 ) {
     // Захватываем экран только на момент первой композиции: launchTarget может измениться
@@ -323,6 +325,7 @@ fun MainScreen(
                     SettingsScreen(
                         viewModel = settingsViewModel,
                         backupViewModel = backupViewModel,
+                        lockViewModel = lockViewModel,
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     )
                 }

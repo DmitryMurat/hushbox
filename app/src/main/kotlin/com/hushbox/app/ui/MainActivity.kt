@@ -120,7 +120,7 @@ class MainActivity : FragmentActivity() {
                 val lockEnabled by lockViewModel.lockEnabled.collectAsState()
                 val isUnlocked by lockViewModel.isUnlocked.collectAsState()
                 val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
-                val biometricAvailable = remember { isBiometricAvailable() }
+                val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
 
                 if (isResolvingLaunchTarget) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
@@ -228,10 +228,6 @@ class MainActivity : FragmentActivity() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
     }
-
-    private fun isBiometricAvailable(): Boolean =
-        BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-            BiometricManager.BIOMETRIC_SUCCESS
 
     // Ошибки/отмена системного диалога (onAuthenticationError/onAuthenticationFailed) намеренно
     // не обрабатываются отдельно — пользователь просто остаётся на AppLockScreen и может ввести
