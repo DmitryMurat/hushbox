@@ -38,6 +38,7 @@ fun AppLockScreen(
 ) {
     var currentInput by remember { mutableStateOf("") }
     var showWrongPinError by remember { mutableStateOf(false) }
+    var shakeTrigger by remember { mutableStateOf(0) }
 
     fun onDigit(digit: Int) {
         if (currentInput.length >= PIN_LENGTH) return
@@ -56,6 +57,7 @@ fun AppLockScreen(
             onUnlocked()
         } else {
             showWrongPinError = true
+            shakeTrigger++
             currentInput = ""
         }
     }
@@ -83,7 +85,7 @@ fun AppLockScreen(
                 color = MaterialTheme.colorScheme.error,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            PinDotsIndicator(enteredLength = currentInput.length)
+            PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger)
             Spacer(modifier = Modifier.height(32.dp))
             PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
             if (biometricEnabled) {

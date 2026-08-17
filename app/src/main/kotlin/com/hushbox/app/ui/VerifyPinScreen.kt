@@ -37,6 +37,7 @@ fun VerifyPinScreen(
 ) {
     var currentInput by remember { mutableStateOf("") }
     var showWrongPinError by remember { mutableStateOf(false) }
+    var shakeTrigger by remember { mutableStateOf(0) }
 
     fun onDigit(digit: Int) {
         if (currentInput.length >= PIN_LENGTH) return
@@ -54,6 +55,7 @@ fun VerifyPinScreen(
             onVerified()
         } else {
             showWrongPinError = true
+            shakeTrigger++
             currentInput = ""
         }
     }
@@ -73,7 +75,7 @@ fun VerifyPinScreen(
             color = MaterialTheme.colorScheme.error,
         )
         Spacer(modifier = Modifier.height(24.dp))
-        PinDotsIndicator(enteredLength = currentInput.length)
+        PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger)
         Spacer(modifier = Modifier.height(32.dp))
         PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
         Spacer(modifier = Modifier.height(16.dp))
