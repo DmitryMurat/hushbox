@@ -27,11 +27,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Состояние кнопки "Экспортировать историю БД в XML" на экране отладки — см.
- * [NotificationFeedViewModel.exportHistoryDump] и [com.hushbox.app.ui.FeedbackSendState] (тот же
- * паттерн, что и у отправки обратной связи). */
-enum class HistoryExportState { IDLE, EXPORTING, EXPORTED, ERROR }
-
 /** Экран «Уведомления» (Screen.MAIN) показывает только свежие уведомления — за последние сутки. */
 private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 
@@ -60,30 +55,30 @@ class NotificationFeedViewModel @Inject constructor(
 
     private val enrichmentContext: Flow<EnrichmentContext> = enricher.enrichmentContext
 
-    private val _historyExportState = MutableStateFlow(HistoryExportState.IDLE)
-    val historyExportState: StateFlow<HistoryExportState> = _historyExportState.asStateFlow()
+    private val _historyExportState = MutableStateFlow(AsyncOpState.IDLE)
+    val historyExportState: StateFlow<AsyncOpState> = _historyExportState.asStateFlow()
 
     /** Разовый снепшот уже накопленной в БД истории — см. [NotificationRawDumper.exportHistory]. */
     fun exportHistoryDump() {
-        if (_historyExportState.value == HistoryExportState.EXPORTING) return
-        _historyExportState.value = HistoryExportState.EXPORTING
+        if (_historyExportState.value == AsyncOpState.IN_PROGRESS) return
+        _historyExportState.value = AsyncOpState.IN_PROGRESS
         viewModelScope.launch {
             _historyExportState.value = try {
                 val all = repository.observeAll().first()
                 val features = classifierDataRepository.getFeatures(all.map { it.id })
                 val entries = all.map { entity -> Triple(entity.packageName, features[entity.id]?.channelId, entity) }
                 NotificationRawDumper.exportHistory(appContext, entries)
-                HistoryExportState.EXPORTED
+                AsyncOpState.SUCCESS
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                HistoryExportState.ERROR
+                AsyncOpState.ERROR
             }
         }
     }
 
     fun resetHistoryExportState() {
-        _historyExportState.value = HistoryExportState.IDLE
+        _historyExportState.value = AsyncOpState.IDLE
     }
 
     /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]), без фильтра по правилам —

@@ -56,7 +56,7 @@ class FeedbackViewModelTest {
 
         assertEquals("hello", repository.lastText)
         assertEquals(true, repository.lastIncludeDeviceStats)
-        assertEquals(FeedbackSendState.SENT, viewModel.sendState.value)
+        assertEquals(AsyncOpState.SUCCESS, viewModel.sendState.value)
     }
 
     @Test
@@ -64,12 +64,12 @@ class FeedbackViewModelTest {
         viewModel.submitFeedback("hello", includeDeviceStats = false)
         mainDispatcher.scheduler.runCurrent()
 
-        assertEquals(FeedbackSendState.SENDING, viewModel.sendState.value)
+        assertEquals(AsyncOpState.IN_PROGRESS, viewModel.sendState.value)
 
         repository.gate.complete(Unit)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(FeedbackSendState.SENT, viewModel.sendState.value)
+        assertEquals(AsyncOpState.SUCCESS, viewModel.sendState.value)
     }
 
     @Test
@@ -80,7 +80,7 @@ class FeedbackViewModelTest {
         viewModel.submitFeedback("hello", includeDeviceStats = false)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(FeedbackSendState.ERROR, viewModel.sendState.value)
+        assertEquals(AsyncOpState.ERROR, viewModel.sendState.value)
     }
 
     @Test
@@ -91,7 +91,7 @@ class FeedbackViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(null, repository.lastText)
-        assertEquals(FeedbackSendState.IDLE, viewModel.sendState.value)
+        assertEquals(AsyncOpState.IDLE, viewModel.sendState.value)
     }
 
     @Test
@@ -99,10 +99,10 @@ class FeedbackViewModelTest {
         repository.gate.complete(Unit)
         viewModel.submitFeedback("hello", includeDeviceStats = false)
         mainDispatcher.scheduler.advanceUntilIdle()
-        assertTrue(viewModel.sendState.value == FeedbackSendState.SENT)
+        assertTrue(viewModel.sendState.value == AsyncOpState.SUCCESS)
 
         viewModel.resetSendState()
 
-        assertEquals(FeedbackSendState.IDLE, viewModel.sendState.value)
+        assertEquals(AsyncOpState.IDLE, viewModel.sendState.value)
     }
 }

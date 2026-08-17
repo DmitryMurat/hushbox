@@ -86,28 +86,28 @@ fun SettingsNotificationsScreen(
 
     LaunchedEffect(exportState) {
         when (exportState) {
-            BackupTransferState.SUCCESS -> {
+            AsyncOpState.SUCCESS -> {
                 runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
                 backupViewModel.resetExportState()
             }
-            BackupTransferState.ERROR -> {
+            AsyncOpState.ERROR -> {
                 runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
                 backupViewModel.resetExportState()
             }
-            BackupTransferState.IDLE -> Unit
+            AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
         }
     }
     LaunchedEffect(importState) {
         when (importState) {
-            BackupTransferState.SUCCESS -> {
+            AsyncOpState.SUCCESS -> {
                 runTimedSnackbar(snackbarHostState, context, importSuccessMessage)
                 backupViewModel.resetImportState()
             }
-            BackupTransferState.ERROR -> {
+            AsyncOpState.ERROR -> {
                 runTimedSnackbar(snackbarHostState, context, importErrorMessage)
                 backupViewModel.resetImportState()
             }
-            BackupTransferState.IDLE -> Unit
+            AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
         }
     }
 

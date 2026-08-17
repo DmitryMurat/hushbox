@@ -20,9 +20,6 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
 
-/** Результат ручного экспорта/импорта снапшота — см. [BackupViewModel.exportSnapshotTo]/[BackupViewModel.importSnapshotFrom]. */
-enum class BackupTransferState { IDLE, SUCCESS, ERROR }
-
 /**
  * Резервное копирование состояния (правила/веса/настройки): периодический снапшот и ручной
  * экспорт/импорт через SAF на экране «Настройки». Вынесен из [SettingsViewModel] — раньше был
@@ -58,18 +55,18 @@ class BackupViewModel @Inject constructor(
     /** `createdAt` снапшота, восстановленного при обнаружении свежей установки — 0, если ещё не срабатывало. */
     val lastRestoredSnapshotAt: StateFlow<Long> = backupSettingsStore.lastRestoredSnapshotAt
 
-    private val _exportState = MutableStateFlow(BackupTransferState.IDLE)
-    val exportState: StateFlow<BackupTransferState> = _exportState.asStateFlow()
+    private val _exportState = MutableStateFlow(AsyncOpState.IDLE)
+    val exportState: StateFlow<AsyncOpState> = _exportState.asStateFlow()
 
     fun resetExportState() {
-        _exportState.value = BackupTransferState.IDLE
+        _exportState.value = AsyncOpState.IDLE
     }
 
-    private val _importState = MutableStateFlow(BackupTransferState.IDLE)
-    val importState: StateFlow<BackupTransferState> = _importState.asStateFlow()
+    private val _importState = MutableStateFlow(AsyncOpState.IDLE)
+    val importState: StateFlow<AsyncOpState> = _importState.asStateFlow()
 
     fun resetImportState() {
-        _importState.value = BackupTransferState.IDLE
+        _importState.value = AsyncOpState.IDLE
     }
 
     /** Кнопка «Сохранить в файл» — независимая от автоматического [backupSnapshotRunner]
@@ -85,11 +82,11 @@ class BackupViewModel @Inject constructor(
                 val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("openOutputStream returned null for $uri")
                 output.use { it.write(BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)) }
                 backupSettingsStore.setLastSnapshotAt(now)
-                BackupTransferState.SUCCESS
+                AsyncOpState.SUCCESS
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                BackupTransferState.ERROR
+                AsyncOpState.ERROR
             }
         }
     }
@@ -104,11 +101,11 @@ class BackupViewModel @Inject constructor(
                 val snapshot = BackupSnapshotSerializer.fromJson(String(bytes, Charsets.UTF_8))
                 backupRepository.applySnapshot(snapshot)
                 statusNotifier.refresh()
-                BackupTransferState.SUCCESS
+                AsyncOpState.SUCCESS
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                BackupTransferState.ERROR
+                AsyncOpState.ERROR
             }
         }
     }

@@ -74,7 +74,7 @@ fun DebugScreen(
     Box(modifier = modifier.fillMaxSize()) {
         if (isBaseEmpty) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
+                EmptyState(text = stringResource(R.string.tab_empty_all), icon = Icons.Filled.BugReport)
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -91,7 +91,7 @@ fun DebugScreen(
                         Box(modifier = Modifier.fillMaxSize())
                     } else if (filteredNotifications.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            EmptyState(text = stringResource(R.string.debug_no_notifications), icon = Icons.Filled.BugReport)
+                            EmptyState(text = stringResource(R.string.tab_empty_all), icon = Icons.Filled.BugReport)
                         }
                     } else {
                         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
@@ -126,11 +126,11 @@ private fun ExportHistoryButton(viewModel: NotificationFeedViewModel, snackbarHo
 
     LaunchedEffect(exportState) {
         when (exportState) {
-            HistoryExportState.EXPORTED -> {
+            AsyncOpState.SUCCESS -> {
                 runTimedSnackbar(snackbarHostState, context, successMessage)
                 viewModel.resetHistoryExportState()
             }
-            HistoryExportState.ERROR -> {
+            AsyncOpState.ERROR -> {
                 runTimedSnackbar(snackbarHostState, context, errorMessage)
                 viewModel.resetHistoryExportState()
             }
@@ -141,7 +141,7 @@ private fun ExportHistoryButton(viewModel: NotificationFeedViewModel, snackbarHo
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
         androidx.compose.material3.Button(
             onClick = { viewModel.exportHistoryDump() },
-            enabled = exportState != HistoryExportState.EXPORTING,
+            enabled = exportState != AsyncOpState.IN_PROGRESS,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.debug_export_history_action))

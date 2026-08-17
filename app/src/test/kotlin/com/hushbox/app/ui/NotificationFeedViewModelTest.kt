@@ -612,10 +612,10 @@ class NotificationFeedViewModelTest {
         val exportViewModel = viewModelWithExportDir(exportDir)
 
         exportViewModel.exportHistoryDump()
-        assertEquals(HistoryExportState.EXPORTING, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.IN_PROGRESS, exportViewModel.historyExportState.value)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(HistoryExportState.EXPORTED, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.SUCCESS, exportViewModel.historyExportState.value)
         val dumpFile = java.io.File(exportDir, "notification_history_dump.xml")
         assertTrue(dumpFile.exists())
         assertTrue(dumpFile.readText().contains("com.example.app"))
@@ -637,7 +637,7 @@ class NotificationFeedViewModelTest {
         exportViewModel.exportHistoryDump()
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(HistoryExportState.ERROR, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.ERROR, exportViewModel.historyExportState.value)
 
         exportViewModel.viewModelScope.cancel()
         mainDispatcher.scheduler.advanceUntilIdle()
@@ -665,7 +665,7 @@ class NotificationFeedViewModelTest {
         exportViewModel.exportHistoryDump()
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(HistoryExportState.EXPORTED, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.SUCCESS, exportViewModel.historyExportState.value)
         assertEquals(1, trackingContext.getExternalFilesDirCallCount)
 
         exportViewModel.viewModelScope.cancel()
@@ -678,11 +678,11 @@ class NotificationFeedViewModelTest {
         val exportViewModel = viewModelWithExportDir(exportDir)
 
         exportViewModel.exportHistoryDump()
-        assertEquals(HistoryExportState.EXPORTING, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.IN_PROGRESS, exportViewModel.historyExportState.value)
 
         exportViewModel.resetHistoryExportState()
 
-        assertEquals(HistoryExportState.IDLE, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.IDLE, exportViewModel.historyExportState.value)
 
         mainDispatcher.scheduler.advanceUntilIdle()
         exportViewModel.viewModelScope.cancel()
@@ -696,11 +696,11 @@ class NotificationFeedViewModelTest {
 
         exportViewModel.exportHistoryDump()
         mainDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(HistoryExportState.EXPORTED, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.SUCCESS, exportViewModel.historyExportState.value)
 
         exportViewModel.resetHistoryExportState()
 
-        assertEquals(HistoryExportState.IDLE, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.IDLE, exportViewModel.historyExportState.value)
         exportViewModel.viewModelScope.cancel()
         mainDispatcher.scheduler.advanceUntilIdle()
     }
@@ -711,11 +711,11 @@ class NotificationFeedViewModelTest {
 
         exportViewModel.exportHistoryDump()
         mainDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(HistoryExportState.ERROR, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.ERROR, exportViewModel.historyExportState.value)
 
         exportViewModel.resetHistoryExportState()
 
-        assertEquals(HistoryExportState.IDLE, exportViewModel.historyExportState.value)
+        assertEquals(AsyncOpState.IDLE, exportViewModel.historyExportState.value)
         exportViewModel.viewModelScope.cancel()
         mainDispatcher.scheduler.advanceUntilIdle()
     }

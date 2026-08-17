@@ -11,32 +11,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class FeedbackSendState { IDLE, SENDING, SENT, ERROR }
-
 @HiltViewModel
 class FeedbackViewModel @Inject constructor(
     private val repository: FeedbackRepository,
 ) : ViewModel() {
 
-    private val _sendState = MutableStateFlow(FeedbackSendState.IDLE)
-    val sendState: StateFlow<FeedbackSendState> = _sendState.asStateFlow()
+    private val _sendState = MutableStateFlow(AsyncOpState.IDLE)
+    val sendState: StateFlow<AsyncOpState> = _sendState.asStateFlow()
 
     fun submitFeedback(text: String, includeDeviceStats: Boolean) {
-        if (text.isBlank() || _sendState.value == FeedbackSendState.SENDING) return
-        _sendState.value = FeedbackSendState.SENDING
+        if (text.isBlank() || _sendState.value == AsyncOpState.IN_PROGRESS) return
+        _sendState.value = AsyncOpState.IN_PROGRESS
         viewModelScope.launch {
             _sendState.value = try {
                 repository.submitFeedback(text.trim(), includeDeviceStats)
-                FeedbackSendState.SENT
+                AsyncOpState.SUCCESS
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                FeedbackSendState.ERROR
+                AsyncOpState.ERROR
             }
         }
     }
 
     fun resetSendState() {
-        _sendState.value = FeedbackSendState.IDLE
+        _sendState.value = AsyncOpState.IDLE
     }
 }

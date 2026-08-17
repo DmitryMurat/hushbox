@@ -170,7 +170,7 @@ class BackupViewModelTest {
 
         val snapshot = BackupSnapshotSerializer.fromJson(file.readText())
         assertEquals(listOf("com.example.app"), snapshot.whitelistRules.map { it.packageName })
-        assertEquals(BackupTransferState.SUCCESS, viewModel.exportState.first())
+        assertEquals(AsyncOpState.SUCCESS, viewModel.exportState.first())
     }
 
     @Test
@@ -180,7 +180,7 @@ class BackupViewModelTest {
         viewModel.exportSnapshotTo(invalidUri)
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(BackupTransferState.ERROR, viewModel.exportState.first())
+        assertEquals(AsyncOpState.ERROR, viewModel.exportState.first())
         assertEquals(0L, viewModel.lastSnapshotAt.first())
     }
 
@@ -202,11 +202,11 @@ class BackupViewModelTest {
         file.deleteOnExit()
         viewModel.exportSnapshotTo(android.net.Uri.fromFile(file))
         mainDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(BackupTransferState.SUCCESS, viewModel.exportState.first())
+        assertEquals(AsyncOpState.SUCCESS, viewModel.exportState.first())
 
         viewModel.resetExportState()
 
-        assertEquals(BackupTransferState.IDLE, viewModel.exportState.first())
+        assertEquals(AsyncOpState.IDLE, viewModel.exportState.first())
     }
 
     @Test
@@ -238,7 +238,7 @@ class BackupViewModelTest {
 
         val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
         assertEquals(listOf("com.example.imported"), rules.map { it.packageName })
-        assertEquals(BackupTransferState.SUCCESS, viewModel.importState.first())
+        assertEquals(AsyncOpState.SUCCESS, viewModel.importState.first())
     }
 
     @Test
@@ -250,7 +250,7 @@ class BackupViewModelTest {
         viewModel.importSnapshotFrom(android.net.Uri.fromFile(file))
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(BackupTransferState.ERROR, viewModel.importState.first())
+        assertEquals(AsyncOpState.ERROR, viewModel.importState.first())
     }
 
     @Test
@@ -260,10 +260,10 @@ class BackupViewModelTest {
         file.writeText("not valid json")
         viewModel.importSnapshotFrom(android.net.Uri.fromFile(file))
         mainDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(BackupTransferState.ERROR, viewModel.importState.first())
+        assertEquals(AsyncOpState.ERROR, viewModel.importState.first())
 
         viewModel.resetImportState()
 
-        assertEquals(BackupTransferState.IDLE, viewModel.importState.first())
+        assertEquals(AsyncOpState.IDLE, viewModel.importState.first())
     }
 }

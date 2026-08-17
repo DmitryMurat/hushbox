@@ -50,13 +50,13 @@ fun FeedbackScreen(
 
     LaunchedEffect(sendState) {
         when (sendState) {
-            FeedbackSendState.SENT -> {
+            AsyncOpState.SUCCESS -> {
                 text = ""
                 runTimedSnackbar(snackbarHostState, context, sentMessage)
                 viewModel.resetSendState()
                 onFeedbackSent()
             }
-            FeedbackSendState.ERROR -> {
+            AsyncOpState.ERROR -> {
                 runTimedSnackbar(snackbarHostState, context, errorMessage)
                 viewModel.resetSendState()
             }
@@ -111,8 +111,8 @@ fun FeedbackScreen(
                 // произошёл переход назад на "О приложении", пользователь не должен видеть, как
                 // кнопка на миг разблокируется.
                 enabled = text.isNotBlank() &&
-                    sendState != FeedbackSendState.SENDING &&
-                    sendState != FeedbackSendState.SENT,
+                    sendState != AsyncOpState.IN_PROGRESS &&
+                    sendState != AsyncOpState.SUCCESS,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.action_send))
