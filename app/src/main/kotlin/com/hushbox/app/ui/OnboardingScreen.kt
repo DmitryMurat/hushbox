@@ -292,6 +292,8 @@ private fun manufacturerHint(appName: String, hasButton: Boolean): String? {
             if (hasButton) R.string.onboarding_battery_hint_samsung_button else R.string.onboarding_battery_hint_samsung_manual
         "huawei" in manufacturer || "honor" in manufacturer ->
             if (hasButton) R.string.onboarding_battery_hint_huawei_button else R.string.onboarding_battery_hint_huawei_manual
+        "oppo" in manufacturer || "oneplus" in manufacturer || "realme" in manufacturer ->
+            if (hasButton) R.string.onboarding_battery_hint_oppo_button else R.string.onboarding_battery_hint_oppo_manual
         else -> return null
     }
     return stringResource(resId, appName)

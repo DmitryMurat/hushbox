@@ -238,10 +238,13 @@
     <string name="onboarding_battery_hint_samsung_manual">On Samsung that screen may not be enough — it can also be set manually via Settings → Apps → "%1$s" → Battery, by choosing Unrestricted.</string>
     <string name="onboarding_battery_hint_huawei_button">The button below opens Phone Manager → App launch — find "%1$s" there, switch it to Manage manually, and enable Auto-launch and Run in background.</string>
     <string name="onboarding_battery_hint_huawei_manual">On Huawei/Honor that screen may not be enough — it can also be set manually via Phone Manager → App launch, by finding "%1$s", switching it to Manage manually, and enabling Auto-launch and Run in background.</string>
+    <string name="onboarding_battery_hint_oppo_button">The button below opens the ColorOS Startup Manager — turn on autostart for "%1$s" there. It also helps to open Battery → App Battery Management → "%1$s" and enable Allow background activity.</string>
+    <string name="onboarding_battery_hint_oppo_manual">On OPPO/OnePlus/Realme (ColorOS) that screen may not be enough — it can also be set manually via Settings → Privacy → Startup Manager, by enabling autostart for "%1$s", and via Battery → App Battery Management → "%1$s", by enabling Allow background activity.</string>
     <string name="action_open_battery_settings">Open battery settings</string>
     <string name="action_open_autostart_xiaomi">Open MIUI autostart</string>
     <string name="action_open_autostart_samsung">Open app settings</string>
     <string name="action_open_autostart_huawei">Open Phone Manager autostart</string>
+    <string name="action_open_autostart_oppo">Open ColorOS Startup Manager</string>
     <string name="onboarding_done_title">All set</string>
     <string name="onboarding_done_body">You can revisit these settings any time from the app\'s side menu. Start using "%1$s".</string>
     <string name="action_next">Next</string>
