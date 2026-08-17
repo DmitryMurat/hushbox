@@ -1,0 +1,89 @@
+package com.hushbox.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.hushbox.app.R
+
+/**
+ * Экран установки/смены PIN-кода: сначала ввод нового PIN, затем повторный ввод для
+ * подтверждения. При несовпадении — сообщение об ошибке и возврат к первому шагу. Используется
+ * и как шаг онбординга ([OnboardingScreen]), и при смене PIN из «Настроек».
+ */
+@Composable
+fun SetupPinScreen(
+    onPinConfirmed: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null,
+) {
+    var firstPin by remember { mutableStateOf<String?>(null) }
+    var currentInput by remember { mutableStateOf("") }
+    var showMismatchError by remember { mutableStateOf(false) }
+
+    fun onDigit(digit: Int) {
+        if (currentInput.length >= PIN_LENGTH) return
+        val next = currentInput + digit
+        currentInput = next
+        if (next.length != PIN_LENGTH) return
+
+        val pendingFirstPin = firstPin
+        if (pendingFirstPin == null) {
+            firstPin = next
+            currentInput = ""
+            showMismatchError = false
+        } else if (next == pendingFirstPin) {
+            onPinConfirmed(pendingFirstPin)
+        } else {
+            firstPin = null
+            currentInput = ""
+            showMismatchError = true
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(
+                if (firstPin == null) R.string.security_setup_pin_title_enter else R.string.security_setup_pin_title_confirm,
+            ),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = if (showMismatchError) stringResource(R.string.security_setup_pin_mismatch) else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        PinDotsIndicator(enteredLength = currentInput.length)
+        Spacer(modifier = Modifier.height(32.dp))
+        PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
+        if (onCancel != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    }
+}

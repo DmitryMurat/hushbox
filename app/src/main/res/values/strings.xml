@@ -268,4 +268,13 @@
     </plurals>
     <string name="status_notification_title">Hushbox</string>
     <string name="status_notification_action_disable">Disable</string>
+
+    <!-- App lock: PIN setup/entry -->
+    <string name="security_setup_pin_title_enter">Create a PIN</string>
+    <string name="security_setup_pin_title_confirm">Confirm the PIN</string>
+    <string name="security_setup_pin_mismatch">PINs didn\'t match, try again</string>
+    <string name="security_unlock_title">Enter your PIN</string>
+    <string name="security_unlock_wrong_pin">Wrong PIN, try again</string>
+    <string name="security_unlock_use_biometric">Use fingerprint</string>
+    <string name="action_pin_backspace">Delete digit</string>
 </resources>

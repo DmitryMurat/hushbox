@@ -276,4 +276,13 @@
     </plurals>
     <string name="status_notification_title">Глушилка</string>
     <string name="status_notification_action_disable">Отключить</string>
+
+    <!-- Блокировка приложения: установка/ввод PIN-кода -->
+    <string name="security_setup_pin_title_enter">Придумайте PIN-код</string>
+    <string name="security_setup_pin_title_confirm">Повторите PIN-код</string>
+    <string name="security_setup_pin_mismatch">PIN-коды не совпадают, попробуйте снова</string>
+    <string name="security_unlock_title">Введите PIN-код</string>
+    <string name="security_unlock_wrong_pin">Неверный PIN-код, попробуйте снова</string>
+    <string name="security_unlock_use_biometric">Войти по отпечатку</string>
+    <string name="action_pin_backspace">Удалить цифру</string>
 </resources>
