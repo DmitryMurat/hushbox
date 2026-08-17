@@ -19,8 +19,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +45,7 @@ import com.hushbox.app.notification.Priority
 fun DebugScreen(
     modifier: Modifier = Modifier,
     viewModel: NotificationFeedViewModel = hiltViewModel(),
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val notificationsState by viewModel.debugNotifications.collectAsState()
     val notifications = notificationsState.valueOrNull().orEmpty()
@@ -103,7 +102,7 @@ fun DebugScreen(
                     }
                 }
 
-                ExportHistoryButton(viewModel)
+                ExportHistoryButton(viewModel, snackbarHostState)
             }
         }
     }
@@ -114,47 +113,38 @@ fun DebugScreen(
  * незашифрованный XML-файл на внешнем хранилище приложения (см. [NotificationRawDumper]) —
  * чтобы вытащить его `adb pull` без расшифровки основной (SQLCipher) БД, для разбора
  * применимости персонализации по отправителю на реальных уведомлениях конкретных приложений.
- * Показывается только в debug-сборке. Успех/ошибка — снекбар, тот же паттерн, что и у отправки
- * обратной связи (см. [FeedbackScreen]).
+ * Показывается только в debug-сборке. Успех/ошибка — снекбар (см. [HushboxSnackbarHost]).
  */
 @Composable
-private fun ExportHistoryButton(viewModel: NotificationFeedViewModel) {
+private fun ExportHistoryButton(viewModel: NotificationFeedViewModel, snackbarHostState: SnackbarHostState) {
     if (!com.hushbox.app.BuildConfig.DEBUG) return
 
     val exportState by viewModel.historyExportState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     val successMessage = stringResource(R.string.debug_export_history_success)
     val errorMessage = stringResource(R.string.debug_export_history_error)
 
     LaunchedEffect(exportState) {
         when (exportState) {
             HistoryExportState.EXPORTED -> {
-                snackbarHostState.showSnackbar(successMessage)
+                runTimedSnackbar(snackbarHostState, context, successMessage)
                 viewModel.resetHistoryExportState()
             }
             HistoryExportState.ERROR -> {
-                snackbarHostState.showSnackbar(errorMessage)
+                runTimedSnackbar(snackbarHostState, context, errorMessage)
                 viewModel.resetHistoryExportState()
             }
             else -> Unit
         }
     }
 
-    Box {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            androidx.compose.material3.Button(
-                onClick = { viewModel.exportHistoryDump() },
-                enabled = exportState != HistoryExportState.EXPORTING,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.debug_export_history_action))
-            }
-        }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-        ) { data ->
-            Snackbar { Text(data.visuals.message) }
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        androidx.compose.material3.Button(
+            onClick = { viewModel.exportHistoryDump() },
+            enabled = exportState != HistoryExportState.EXPORTING,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.debug_export_history_action))
         }
     }
 }

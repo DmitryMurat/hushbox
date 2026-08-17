@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -102,11 +99,11 @@ fun SettingsScreen(
     LaunchedEffect(exportState) {
         when (exportState) {
             BackupTransferState.SUCCESS -> {
-                snackbarHostState.showSnackbar(exportSuccessMessage)
+                runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
                 backupViewModel.resetExportState()
             }
             BackupTransferState.ERROR -> {
-                snackbarHostState.showSnackbar(exportErrorMessage)
+                runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
                 backupViewModel.resetExportState()
             }
             BackupTransferState.IDLE -> Unit
@@ -115,25 +112,25 @@ fun SettingsScreen(
     LaunchedEffect(importState) {
         when (importState) {
             BackupTransferState.SUCCESS -> {
-                snackbarHostState.showSnackbar(importSuccessMessage)
+                runTimedSnackbar(snackbarHostState, context, importSuccessMessage)
                 backupViewModel.resetImportState()
             }
             BackupTransferState.ERROR -> {
-                snackbarHostState.showSnackbar(importErrorMessage)
+                runTimedSnackbar(snackbarHostState, context, importErrorMessage)
                 backupViewModel.resetImportState()
             }
             BackupTransferState.IDLE -> Unit
         }
     }
 
-    ScreenScaffold(title = stringResource(R.string.screen_settings), onMenuClick = onMenuClick) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-        ) {
+    ScreenScaffold(
+        title = stringResource(R.string.screen_settings),
+        onMenuClick = onMenuClick,
+        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
+    ) { paddingValues ->
         Column(
             modifier = Modifier
+                .padding(paddingValues)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
@@ -347,13 +344,6 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-        }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-        ) { data ->
-            Snackbar { Text(data.visuals.message) }
-        }
         }
     }
 

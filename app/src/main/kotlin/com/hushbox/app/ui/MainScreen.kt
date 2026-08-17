@@ -33,8 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -287,7 +285,7 @@ fun MainScreen(
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Rules),
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         RulesScreen(
                             modifier = Modifier.padding(paddingValues),
@@ -300,7 +298,7 @@ fun MainScreen(
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.History),
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         HistoryScreen(
                             modifier = Modifier.padding(paddingValues),
@@ -313,20 +311,7 @@ fun MainScreen(
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Favorites),
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
-                        snackbarHost = {
-                            // Тот же стандартный Snackbar с action-слотом, что и на экране
-                            // "Уведомления" (см. NotificationsScreen) — без fillMaxWidth и без
-                            // ручной Row/Surface.
-                            SnackbarHost(snackbarHostState) { data ->
-                                Snackbar(
-                                    action = data.visuals.actionLabel?.let { actionLabel ->
-                                        { TextButton(onClick = { data.performAction() }) { Text(actionLabel) } }
-                                    },
-                                ) {
-                                    Text(data.visuals.message)
-                                }
-                            }
-                        },
+                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         FavoritesScreen(
                             modifier = Modifier.padding(paddingValues),
@@ -342,11 +327,13 @@ fun MainScreen(
                     )
                 }
                 entry<HushboxDestination.Debug> {
+                    val snackbarHostState = remember { SnackbarHostState() }
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Debug),
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
-                        DebugScreen(modifier = Modifier.padding(paddingValues))
+                        DebugScreen(modifier = Modifier.padding(paddingValues), snackbarHostState = snackbarHostState)
                     }
                 }
                 entry<HushboxDestination.About> {

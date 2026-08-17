@@ -99,8 +99,9 @@ class FeedbackScreenTest {
 
         // onFeedbackSent() запускается только после того, как снекбар сам закроется (см.
         // FeedbackScreen.LaunchedEffect), поэтому дожидаться его показа отдельно уже нельзя —
-        // к моменту, когда sent == true, снекбар неизбежно скрыт.
-        composeRule.waitUntil(timeoutMillis = 5_000) { sent }
+        // к моменту, когда sent == true, снекбар неизбежно скрыт. Снекбар живёт 5с
+        // (showTimedSnackbar) — таймаут ожидания взят с запасом.
+        composeRule.waitUntil(timeoutMillis = 7_000) { sent }
     }
 
     @Test
@@ -114,8 +115,9 @@ class FeedbackScreenTest {
 
         // Снекбар с ошибкой сам скрывается ещё до того, как resetSendState() успевает отработать
         // (см. FeedbackScreen.LaunchedEffect) — ждём именно возврата в IDLE, а не видимости снекбара,
-        // иначе проверка ловит гонку между показом и автоскрытием снекбара.
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.sendState.value == FeedbackSendState.IDLE }
+        // иначе проверка ловит гонку между показом и автоскрытием снекбара. Снекбар живёт 5с
+        // (showTimedSnackbar) — таймаут ожидания взят с запасом.
+        composeRule.waitUntil(timeoutMillis = 7_000) { viewModel.sendState.value == FeedbackSendState.IDLE }
         // Текст поля не сбрасывается при ошибке (в отличие от SENT) — пользователю не нужно вводить отзыв заново.
         composeRule.onNodeWithText("Some feedback").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_send)).assertIsEnabled()

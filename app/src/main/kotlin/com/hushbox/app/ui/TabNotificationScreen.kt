@@ -284,10 +284,7 @@ private fun NotificationCardListScaffold(
                 else -> content(
                     { item ->
                         onAddToFavorites(item)
-                        scope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(message = addedToFavoriteMessage)
-                        }
+                        scope.showTimedSnackbar(snackbarHostState, context, addedToFavoriteMessage)
                     },
                     { item ->
                         scope.launch {

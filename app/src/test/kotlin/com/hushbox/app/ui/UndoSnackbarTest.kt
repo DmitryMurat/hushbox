@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 /**
  * Регресс на баг: getRecommendedTimeoutMillis (API 29) вызывался без проверки SDK_INT при
  * minSdk=26 — на реальных устройствах c API 26-28 это падало с NewApi-крашем (см.
- * undoTimeoutMillis в UndoSnackbar.kt).
+ * snackbarTimeoutMillis в UndoSnackbar.kt). Таймаут общий для showUndoSnackbar и showTimedSnackbar.
  */
 @RunWith(RobolectricTestRunner::class)
 class UndoSnackbarTest {
@@ -43,5 +43,15 @@ class UndoSnackbarTest {
             undo = { undoCalled = true },
         )
         assertFalse(undoCalled)
+    }
+
+    @Config(sdk = [29])
+    @Test
+    fun `runTimedSnackbar does not hang and does not crash on API 29 and above`() = runTest {
+        runTimedSnackbar(
+            snackbarHostState = SnackbarHostState(),
+            context = ApplicationProvider.getApplicationContext(),
+            message = "message",
+        )
     }
 }

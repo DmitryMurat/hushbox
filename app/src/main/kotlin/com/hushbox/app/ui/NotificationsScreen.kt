@@ -26,11 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -212,8 +209,9 @@ fun NotificationsScreen(
         },
         // snackbarHost НЕ передаётся в штатный слот Scaffold — тот кладёт его в отдельную зону над
         // контентом и над bottomBar (NavigationBar), из-за чего снэкбар зависает заметно выше, чем
-        // на экране "Обратная связь". Рисуем его сами поверх контента, прижатым к низу content-зоны
-        // (сразу над NavigationBar) с тем же отступом 16dp, что и в FeedbackScreen.
+        // нужно. Рисуем его сами поверх контента, прижатым к низу content-зоны (сразу над
+        // NavigationBar) — вариант позиционирования для экранов со своим нижним переключателем
+        // вкладок (см. HushboxSnackbarHost).
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
             HorizontalPager(
@@ -247,20 +245,10 @@ fun NotificationsScreen(
                     },
                 )
             }
-            // Тот же системный снэкбар, что и на экране "Отладка" (DebugScreen) — без fillMaxWidth и
-            // без ручной Row/Surface, только стандартный Snackbar с action-слотом для кнопки.
-            SnackbarHost(
+            HushboxSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-            ) { data ->
-                Snackbar(
-                    action = data.visuals.actionLabel?.let { actionLabel ->
-                        { TextButton(onClick = { data.performAction() }) { Text(actionLabel) } }
-                    },
-                ) {
-                    Text(data.visuals.message)
-                }
-            }
+            )
         }
     }
 
@@ -271,7 +259,7 @@ fun NotificationsScreen(
             onConfirm = { until ->
                 viewModel.snooze(item, until)
                 snoozeDialogItem = null
-                coroutineScope.launch { snackbarHostState.showSnackbar(snoozeSetMessage) }
+                coroutineScope.showTimedSnackbar(snackbarHostState, context, snoozeSetMessage)
             },
             onCancelSnooze = {
                 val until = item.notification.snoozedUntil

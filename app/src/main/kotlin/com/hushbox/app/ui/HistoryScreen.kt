@@ -28,7 +28,6 @@ import com.hushbox.app.R
 import com.hushbox.app.permission.ExactAlarmPermission
 import com.hushbox.app.permission.ExactAlarmPermissionDialog
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /**
  * Полный список уведомлений (все приоритеты, включая прочитанные) с фильтром по приложению
@@ -126,7 +125,7 @@ fun HistoryScreen(
             onConfirm = { until ->
                 viewModel.snooze(item, until)
                 snoozeDialogItem = null
-                coroutineScope.launch { snackbarHostState.showSnackbar(snoozeSetMessage) }
+                coroutineScope.showTimedSnackbar(snackbarHostState, context, snoozeSetMessage)
             },
             onCancelSnooze = {
                 val until = item.notification.snoozedUntil
