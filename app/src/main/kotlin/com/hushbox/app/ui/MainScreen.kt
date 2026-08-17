@@ -349,8 +349,9 @@ fun MainScreen(
                 }
                 entry<HushboxDestination.SettingsSecurity> {
                     SettingsSecurityScreen(
-                        onBackClick = { backStack.removeLastOrNull() },
+                        lockViewModel = lockViewModel,
                         onRequestBiometricConfirmation = onRequestBiometricConfirmation,
+                        onBackClick = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<HushboxDestination.Debug> {

@@ -71,11 +71,8 @@ const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
 /** Тег переключателя «Обработка правил» — используется в UI-тестах. */
 const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
-/** Тег переключателя «PIN-код» — используется в UI-тестах. */
-const val SETTINGS_PIN_LOCK_SWITCH_TEST_TAG = "settings_pin_lock_switch"
-
-/** Тег переключателя «Вход по отпечатку» — используется в UI-тестах. */
-const val SETTINGS_BIOMETRIC_SWITCH_TEST_TAG = "settings_biometric_switch"
+// SETTINGS_PIN_LOCK_SWITCH_TEST_TAG и SETTINGS_BIOMETRIC_SWITCH_TEST_TAG теперь объявлены
+// в SettingsSecurityScreen.kt (тот же пакет).
 
 /** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Settings]). */
 @Composable
