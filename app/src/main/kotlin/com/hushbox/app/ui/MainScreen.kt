@@ -80,6 +80,9 @@ private fun screenLabel(destination: HushboxDestination): String = when (destina
     HushboxDestination.History -> stringResource(R.string.screen_history)
     HushboxDestination.Favorites -> stringResource(R.string.screen_favorites)
     HushboxDestination.Settings -> stringResource(R.string.screen_settings)
+    HushboxDestination.SettingsGeneral -> stringResource(R.string.settings_general_title)
+    HushboxDestination.SettingsNotifications -> stringResource(R.string.settings_notifications_title)
+    HushboxDestination.SettingsSecurity -> stringResource(R.string.settings_security_title)
     HushboxDestination.Debug -> stringResource(R.string.screen_debug)
     HushboxDestination.About -> stringResource(R.string.screen_about)
     HushboxDestination.Feedback -> stringResource(R.string.screen_feedback)
@@ -329,6 +332,22 @@ fun MainScreen(
                         lockViewModel = lockViewModel,
                         onRequestBiometricConfirmation = onRequestBiometricConfirmation,
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                    )
+                }
+                entry<HushboxDestination.SettingsGeneral> {
+                    SettingsGeneralScreen(
+                        onBackClick = { backStack.removeLastOrNull() },
+                    )
+                }
+                entry<HushboxDestination.SettingsNotifications> {
+                    SettingsNotificationsScreen(
+                        onBackClick = { backStack.removeLastOrNull() },
+                    )
+                }
+                entry<HushboxDestination.SettingsSecurity> {
+                    SettingsSecurityScreen(
+                        onBackClick = { backStack.removeLastOrNull() },
+                        onRequestBiometricConfirmation = onRequestBiometricConfirmation,
                     )
                 }
                 entry<HushboxDestination.Debug> {

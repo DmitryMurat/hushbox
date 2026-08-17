@@ -46,8 +46,11 @@
     <string name="feedback_error">Failed to send feedback. Please try again.</string>
 
     <string name="cd_menu">Menu</string>
+    <string name="cd_back">Back</string>
 
     <!-- Settings -->
+    <string name="settings_general_title">General</string>
+    <string name="settings_notifications_title">Notifications</string>
     <string name="settings_language_title">App language</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>

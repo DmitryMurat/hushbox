@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,12 +31,18 @@ const val SCREEN_TITLE_TEST_TAG = "screen_title"
 /**
  * Общий каркас (TopAppBar с кнопкой меню + Scaffold) для экранов бокового меню, кроме главного —
  * у него свой bottomBar/actions, см. [NotificationsScreen].
+ *
+ * [showBackArrow] переключает иконку навигации с гамбургера на стрелку «Назад» — для экранов,
+ * на которые переходят не из бокового меню, а с другого экрана (push, см. подэкраны «Настроек»).
+ * Клик по обеим иконкам ведёт на один и тот же [onMenuClick] — какое действие он выполняет
+ * (открыть меню или уйти назад), решает вызывающая сторона.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenScaffold(
     title: String,
     onMenuClick: () -> Unit,
+    showBackArrow: Boolean = false,
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -45,7 +52,11 @@ fun ScreenScaffold(
                 title = { Text(title, modifier = Modifier.testTag(SCREEN_TITLE_TEST_TAG)) },
                 navigationIcon = {
                     IconButton(onClick = onMenuClick) {
-                        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
+                        if (showBackArrow) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                        } else {
+                            Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
+                        }
                     }
                 },
             )
