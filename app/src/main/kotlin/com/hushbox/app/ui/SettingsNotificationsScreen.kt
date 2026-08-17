@@ -46,9 +46,11 @@ private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
     else -> R.string.settings_backup_interval_7d
 }
 
-// SETTINGS_SHOW_READ_SWITCH_TEST_TAG и SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG пока объявлены
-// в SettingsScreen.kt (тот же пакет) — переедут сюда на шаге 6, когда SettingsScreen.kt
-// станет экраном списка категорий и старые константы из него уберутся.
+/** Тег переключателя «Видимость прочитанных» — используется в UI-тестах. */
+const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
+
+/** Тег переключателя «Обработка правил» — используется в UI-тестах. */
+const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
 /** Экран «Настройки → Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsNotifications]):
  * видимость прочитанных, обработка правил, интервал резервного копирования и экспорт/импорт снапшота. */

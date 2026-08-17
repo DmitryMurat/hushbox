@@ -327,10 +327,9 @@ fun MainScreen(
                 }
                 entry<HushboxDestination.Settings> {
                     SettingsScreen(
-                        viewModel = settingsViewModel,
-                        backupViewModel = backupViewModel,
-                        lockViewModel = lockViewModel,
-                        onRequestBiometricConfirmation = onRequestBiometricConfirmation,
+                        onOpenGeneral = { backStack.add(HushboxDestination.SettingsGeneral) },
+                        onOpenNotifications = { backStack.add(HushboxDestination.SettingsNotifications) },
+                        onOpenSecurity = { backStack.add(HushboxDestination.SettingsSecurity) },
                         onMenuClick = { coroutineScope.launch { drawerState.open() } },
                     )
                 }
