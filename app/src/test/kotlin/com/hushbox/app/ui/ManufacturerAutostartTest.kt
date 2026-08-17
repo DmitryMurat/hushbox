@@ -51,11 +51,11 @@ class ManufacturerAutostartTest {
     }
 
     @Test
-    fun `candidates targets the ColorOS Startup Manager for Oppo, OnePlus and Realme`() {
+    fun `candidates targets the ColorOS Startup Manager for Oppo, OnePlus and Realme, with an app details fallback`() {
         for (manufacturer in listOf("OPPO", "oneplus", "realme")) {
             val targets = ManufacturerAutostart.candidates(manufacturer, "com.hushbox.app")
 
-            assertEquals(3, targets.size)
+            assertEquals(4, targets.size)
             assertEquals("com.coloros.safecenter", targets[0].intent.component?.packageName)
             assertEquals(
                 "com.coloros.safecenter.startupapp.StartupAppListActivity",
@@ -64,6 +64,13 @@ class ManufacturerAutostartTest {
             assertEquals("com.coloros.safecenter", targets[1].intent.component?.packageName)
             assertEquals("com.oppo.safe", targets[2].intent.component?.packageName)
             assertEquals(R.string.action_open_autostart_oppo, targets[0].labelRes)
+
+            // Ни один из трёх вариантов Диспетчера автозапуска ColorOS не гарантирован (проверено:
+            // на ColorOS 16 не резолвится ни один) — последним кандидатом гарантированно
+            // резолвящийся общий экран приложения, как у Samsung.
+            assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, targets[3].intent.action)
+            assertEquals("package:com.hushbox.app", targets[3].intent.data.toString())
+            assertEquals(R.string.action_open_autostart_oppo_fallback, targets[3].labelRes)
         }
     }
 
@@ -97,6 +104,30 @@ class ManufacturerAutostartTest {
         val resolved = ManufacturerAutostart.resolve(context)
 
         assertEquals(targets[1].intent.component, resolved?.intent?.component)
+    }
+
+    @Test
+    fun `resolve falls back to the app details screen on Oppo when no ColorOS Startup Manager variant is installed`() {
+        // Реальный сценарий на ColorOS 16 (проверено на устройстве) — ни один из трёх
+        // vendor-кандидатов не резолвится, остаётся только общий экран приложения.
+        ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", "OPPO")
+        val targets = ManufacturerAutostart.candidates("OPPO", context.packageName)
+        val shadowPackageManager = shadowOf(context.packageManager)
+        shadowPackageManager.addActivityIfNotPresent(
+            android.content.ComponentName(context.packageName, "com.hushbox.app.MainActivity"),
+        )
+        shadowPackageManager.addIntentFilterForActivity(
+            android.content.ComponentName(context.packageName, "com.hushbox.app.MainActivity"),
+            IntentFilter(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                addCategory(android.content.Intent.CATEGORY_DEFAULT)
+                addDataScheme("package")
+            },
+        )
+
+        val resolved = ManufacturerAutostart.resolve(context)
+
+        assertEquals(targets[3].intent.action, resolved?.intent?.action)
+        assertEquals(R.string.action_open_autostart_oppo_fallback, resolved?.labelRes)
     }
 
     private fun registerResolvable(intent: android.content.Intent) {

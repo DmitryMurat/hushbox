@@ -242,13 +242,14 @@
     <string name="onboarding_battery_hint_samsung_manual">На Samsung этого экрана может быть недостаточно — то же самое можно настроить вручную через Настройки → Приложения → «%1$s» → Батарея, выбрав «Не ограничено».</string>
     <string name="onboarding_battery_hint_huawei_button">Кнопка ниже откроет Диспетчер телефона → Запуск приложений — найдите там «%1$s», переключите на ручное управление и включите автозапуск и работу в фоне.</string>
     <string name="onboarding_battery_hint_huawei_manual">На Huawei/Honor этого экрана может быть недостаточно — то же самое можно настроить вручную через Диспетчер телефона → Запуск приложений, найдя «%1$s», переключив на ручное управление и включив автозапуск и работу в фоне.</string>
-    <string name="onboarding_battery_hint_oppo_button">Кнопка ниже откроет Диспетчер автозапуска ColorOS — включите там автозапуск для «%1$s». Дополнительно стоит зайти в Батарея → Управление энергопотреблением приложений → «%1$s» и включить «Allow background activity».</string>
-    <string name="onboarding_battery_hint_oppo_manual">На OPPO/OnePlus/Realme (ColorOS) этого экрана может быть недостаточно — то же самое можно настроить вручную через Настройки → Конфиденциальность → Диспетчер автозапуска, включив автозапуск для «%1$s», а также через Батарея → Управление энергопотреблением приложений → «%1$s», включив «Allow background activity».</string>
+    <string name="onboarding_battery_hint_oppo_button">Кнопка ниже откроет настройки приложения — оттуда зайдите в «Использование батареи» и включите «Разрешить работу в фоновом режиме» для «%1$s».</string>
+    <string name="onboarding_battery_hint_oppo_manual">На OPPO/OnePlus/Realme (ColorOS) откройте «Использование батареи» для «%1$s» и включите «Разрешить работу в фоновом режиме».</string>
     <string name="action_open_battery_settings">Открыть настройки батареи</string>
     <string name="action_open_autostart_xiaomi">Открыть автозапуск MIUI</string>
     <string name="action_open_autostart_samsung">Открыть настройки приложения</string>
     <string name="action_open_autostart_huawei">Открыть автозапуск в Диспетчере телефона</string>
     <string name="action_open_autostart_oppo">Открыть Диспетчер автозапуска ColorOS</string>
+    <string name="action_open_autostart_oppo_fallback">Открыть настройки приложения</string>
     <string name="onboarding_done_title">Всё готово</string>
     <string name="onboarding_done_body">Эти настройки всегда можно изменить в боковом меню приложения. Начните пользоваться приложением «%1$s».</string>
     <string name="action_next">Далее</string>

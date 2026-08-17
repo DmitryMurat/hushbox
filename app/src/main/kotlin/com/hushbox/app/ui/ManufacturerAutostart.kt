@@ -75,7 +75,11 @@ object ManufacturerAutostart {
             )
             // Экран «Диспетчер безопасности → Автозапуск» в ColorOS (OPPO/OnePlus/Realme — общий
             // движок ColorOS начиная с объединения кодовой базы). ComponentName менялся между
-            // версиями прошивки, поэтому пробуем несколько известных вариантов по очереди.
+            // версиями прошивки, поэтому пробуем несколько известных вариантов по очереди. На
+            // ColorOS 16 (проверено на реальном OPPO CPH2671) ни один из них не резолвится —
+            // похоже, отдельного экспортируемого экрана автозапуска там больше нет вовсе, поэтому
+            // последним кандидатом — тот же гарантированно резолвящийся общий экран приложения,
+            // что и у Samsung.
             "oppo" in lower || "oneplus" in lower || "realme" in lower -> listOf(
                 ManufacturerAutostartTarget(
                     intent = Intent().setClassName(
@@ -97,6 +101,13 @@ object ManufacturerAutostart {
                         "com.oppo.safe.permission.startup.StartupAppListActivity",
                     ),
                     labelRes = R.string.action_open_autostart_oppo,
+                ),
+                ManufacturerAutostartTarget(
+                    intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null),
+                    ),
+                    labelRes = R.string.action_open_autostart_oppo_fallback,
                 ),
             )
             else -> emptyList()
