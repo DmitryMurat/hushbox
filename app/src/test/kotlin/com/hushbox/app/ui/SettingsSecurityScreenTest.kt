@@ -15,6 +15,8 @@ import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,13 +53,17 @@ class SettingsSecurityScreenTest {
         lockViewModel = AppLockViewModel(lockStore, context)
     }
 
-    private fun setContent() {
+    private fun setContent(
+        biometricAvailable: Boolean = false,
+        onRequestBiometricConfirmation: (onSuccess: () -> Unit) -> Unit = { onSuccess -> onSuccess() },
+    ) {
         composeRule.setContent {
             HushboxTheme {
                 SettingsSecurityScreen(
                     lockViewModel = lockViewModel,
-                    onRequestBiometricConfirmation = { onSuccess -> onSuccess() },
+                    onRequestBiometricConfirmation = onRequestBiometricConfirmation,
                     onBackClick = {},
+                    biometricAvailable = biometricAvailable,
                 )
             }
         }
@@ -198,6 +204,87 @@ class SettingsSecurityScreenTest {
 
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 2_000) { lockStore.verifyPin("1234") }
+    }
+
+    @Test
+    fun `completing the change PIN flow replaces the old PIN with the new one`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
+        enterPin("1234")
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_enter)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        enterPin("5678")
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
+        enterPin("5678")
+
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_security_change_pin_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertFalse(lockStore.verifyPin("1234"))
+        assertTrue(lockStore.verifyPin("5678"))
+    }
+
+    @Test
+    fun `biometric switch is hidden when biometric auth is not available`() {
+        lockStore.setPin("1234")
+        setContent(biometricAvailable = false)
+
+        composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `biometric switch is shown when a PIN is set and biometric auth is available`() {
+        lockStore.setPin("1234")
+        setContent(biometricAvailable = true)
+
+        composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `enabling the biometric switch requests confirmation before persisting it`() {
+        lockStore.setPin("1234")
+        var confirmationRequested = false
+        setContent(
+            biometricAvailable = true,
+            onRequestBiometricConfirmation = { confirmationRequested = true },
+        )
+
+        composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).performClick()
+
+        assertTrue(confirmationRequested)
+        assertFalse(lockStore.biometricEnabled.value)
+    }
+
+    @Test
+    fun `enabling the biometric switch persists it once confirmation succeeds`() {
+        lockStore.setPin("1234")
+        setContent(biometricAvailable = true)
+
+        composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 2_000) { lockStore.biometricEnabled.value }
+    }
+
+    @Test
+    fun `disabling the biometric switch does not request confirmation`() {
+        lockStore.setPin("1234")
+        lockStore.setBiometricEnabled(true)
+        var confirmationRequested = false
+        setContent(
+            biometricAvailable = true,
+            onRequestBiometricConfirmation = { confirmationRequested = true },
+        )
+
+        composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).performClick()
+
+        assertFalse(confirmationRequested)
+        composeRule.waitUntil(timeoutMillis = 2_000) { !lockStore.biometricEnabled.value }
     }
 
     private fun lockTimeoutRowText(labelResId: Int): String =

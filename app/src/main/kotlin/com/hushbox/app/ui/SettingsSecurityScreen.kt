@@ -52,11 +52,14 @@ fun SettingsSecurityScreen(
     lockViewModel: AppLockViewModel,
     onRequestBiometricConfirmation: (onSuccess: () -> Unit) -> Unit,
     onBackClick: () -> Unit,
+    // По умолчанию берётся из реального BiometricManager (см. AppLockViewModel.isBiometricAvailable);
+    // параметр вынесен наружу, чтобы UI-тесты могли форсировать true — под Robolectric у устройства
+    // нет биометрического железа, и реальная проверка всегда возвращает false.
+    biometricAvailable: Boolean = remember { lockViewModel.isBiometricAvailable() },
 ) {
     val lockEnabled by lockViewModel.lockEnabled.collectAsState()
     val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
     val lockTimeoutMinutes by lockViewModel.lockTimeoutMinutes.collectAsState()
-    val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
     var showSetupPin by remember { mutableStateOf(false) }
     var showLockTimeoutDialog by remember { mutableStateOf(false) }
     var pendingPinVerification by remember { mutableStateOf<PendingPinVerification?>(null) }

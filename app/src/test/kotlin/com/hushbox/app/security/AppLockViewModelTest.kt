@@ -150,4 +150,39 @@ class AppLockViewModelTest {
         assertEquals(store.lockEnabled.first(), viewModel.lockEnabled.first())
         assertEquals(store.biometricEnabled.first(), viewModel.biometricEnabled.first())
     }
+
+    @Test
+    fun `disableLock clears the PIN in the underlying store`() = runTest {
+        store.setPin("1234")
+
+        viewModel.disableLock()
+
+        assertFalse(store.lockEnabled.first())
+        assertFalse(store.verifyPin("1234"))
+        assertFalse(viewModel.isPinSet())
+    }
+
+    @Test
+    fun `setBiometricEnabled persists the value in the underlying store`() = runTest {
+        store.setPin("1234")
+
+        viewModel.setBiometricEnabled(true)
+
+        assertTrue(store.biometricEnabled.first())
+    }
+
+    @Test
+    fun `setBiometricEnabled true is ignored when no PIN is set`() = runTest {
+        viewModel.setBiometricEnabled(true)
+
+        assertFalse(store.biometricEnabled.first())
+    }
+
+    @Test
+    fun `setLockTimeoutMinutes persists the value in the underlying store`() = runTest {
+        viewModel.setLockTimeoutMinutes(30)
+
+        assertEquals(30, store.lockTimeoutMinutes.first())
+        assertEquals(30, viewModel.lockTimeoutMinutes.first())
+    }
 }
