@@ -2,7 +2,6 @@ package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
@@ -11,36 +10,19 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 /**
  * [SettingsGeneralScreen] — язык, автозапуск и очистка данных (перенесено из бывшего
  * монолитного [SettingsScreenTest]).
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class SettingsGeneralScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class SettingsGeneralScreenTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var processingStateStore: ProcessingStateStore
@@ -57,9 +39,8 @@ class SettingsGeneralScreenTest {
     private lateinit var viewModel: SettingsViewModel
 
     @Before
-    fun setUp() {
+    fun setUpSettings() {
         RuntimeEnvironment.setQualifiers("+w360dp-h1600dp")
-        hiltRule.inject()
         val context = composeRule.activity.applicationContext
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
@@ -81,8 +62,6 @@ class SettingsGeneralScreenTest {
             }
         }
     }
-
-    private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
     @Test
     fun `clear data row shows the current strings from resources`() {

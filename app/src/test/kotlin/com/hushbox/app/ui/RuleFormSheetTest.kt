@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,19 +19,11 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [RuleFormSheet] — форма создания/редактирования allowlist-правила: выбор приложения/канала,
@@ -40,16 +31,7 @@ import org.robolectric.annotation.Config
  * выбирается (см. [AppRuleEntity] с `kind == RuleKind.WHITELIST` — правило всегда поднимает уведомление до IMPORTANT), поэтому
  * приоритетный селектор здесь не проверяется. Использует настоящий Hilt-граф (in-memory БД).
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class RuleFormSheetTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class RuleFormSheetTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
@@ -63,8 +45,7 @@ class RuleFormSheetTest {
     private lateinit var viewModel: RulesViewModel
 
     @Before
-    fun setUp() {
-        hiltRule.inject()
+    fun setUpViewModel() {
         viewModel = RulesViewModel(appWhitelistRuleRepository)
     }
 
@@ -90,8 +71,6 @@ class RuleFormSheetTest {
             }
         }
     }
-
-    private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
     /** Заводит уведомление с сохранёнными признаками, чтобы [RulesViewModel.availableApps] и
      * [RulesViewModel.channelsFor] увидели это приложение/канал — оба читаются из истории оповещений. */

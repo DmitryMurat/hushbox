@@ -2,7 +2,6 @@ package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,20 +16,11 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [RulesScreen] — вкладки «Белый список»/«Чёрный список» поверх общих [RuleFormSheet] и списка
@@ -39,16 +29,7 @@ import org.robolectric.annotation.Config
  * [BlacklistRulesViewModel] (hiltViewModel() внутри RulesScreen, поэтому нужен настоящий
  * Hilt-граф — как в [MainScreenNavigationTest]).
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class RulesScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class RulesScreenTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var notificationRepository: NotificationRepository
@@ -59,11 +40,6 @@ class RulesScreenTest {
     @Inject
     lateinit var classifierDataRepository: ClassifierDataRepository
 
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
-
     private fun setContent() {
         composeRule.setContent {
             HushboxTheme {
@@ -71,8 +47,6 @@ class RulesScreenTest {
             }
         }
     }
-
-    private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
     /** Кликает последний узел с этим текстом — используется, когда та же строка уже отображена в
      *  списке правил под открытой шторкой формы (сама форма добавлена в дерево позже). */

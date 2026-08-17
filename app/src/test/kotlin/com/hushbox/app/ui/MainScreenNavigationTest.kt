@@ -5,24 +5,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.notification.ProcessingStateStore
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * Навигационный каркас MainScreen (Фаза "Navigation-Compose"): переходы по боковому меню,
@@ -30,16 +21,7 @@ import org.robolectric.annotation.Config
  * БД вместо продовой) — иначе RulesScreen/HistoryScreen/Debug-экран, сами берущие
  * hiltViewModel(), не соберутся.
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class MainScreenNavigationTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class MainScreenNavigationTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var processingStateStore: ProcessingStateStore
@@ -48,8 +30,7 @@ class MainScreenNavigationTest {
     lateinit var lastScreenStore: LastScreenStore
 
     @Before
-    fun setUp() {
-        hiltRule.inject()
+    fun clearSharedPreferences() {
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестами.
         val context = composeRule.activity.applicationContext
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()

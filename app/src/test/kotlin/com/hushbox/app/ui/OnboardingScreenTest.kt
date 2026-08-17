@@ -7,45 +7,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [OnboardingScreen] — единственный флоу первого запуска: пока он не пройден, пользователь не
  * попадает ни в PermissionScreen, ни в MainScreen (см. MainActivity), поэтому регрессия здесь
  * блокирует использование приложения целиком, а не одну функцию.
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class OnboardingScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
-
-    private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
+class OnboardingScreenTest : HiltComposeScreenTest() {
 
     private fun setContent(
         isNotificationAccessGranted: Boolean = false,

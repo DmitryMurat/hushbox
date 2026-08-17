@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -11,48 +10,25 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.Priority
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [StatisticsScreen] — экран «Статистика по событиям»: пустое состояние и отображение блоков при
  * наличии данных. Использует настоящий Hilt-граф (in-memory БД, см. [MainScreenNavigationTest]),
  * т.к. экран сам берёт [StatisticsViewModel] через `hiltViewModel()`.
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class StatisticsScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class StatisticsScreenTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var repository: NotificationRepository
 
     @Inject
     lateinit var appAffinityDao: AppAffinityDao
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
 
     private fun setContent() {
         composeRule.setContent {
@@ -74,7 +50,7 @@ class StatisticsScreenTest {
         setContent()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty)).assertIsDisplayed()
     }
 
     @Test
@@ -151,7 +127,7 @@ class StatisticsScreenTest {
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_hidden)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_hidden_per_day_empty))
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty))
             .performScrollTo()
             .assertIsDisplayed()
     }
@@ -167,7 +143,7 @@ class StatisticsScreenTest {
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_dismissed_channels_empty))
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty))
             .assertIsDisplayed()
     }
 
@@ -206,7 +182,7 @@ class StatisticsScreenTest {
         setContent()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty)).assertIsDisplayed()
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
         composeRule.waitForIdle()

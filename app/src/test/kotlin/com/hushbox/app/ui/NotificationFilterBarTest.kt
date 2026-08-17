@@ -5,47 +5,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [NotificationFilterBar] — панель поиска по тексту и фильтра по приложению, переиспользуемая
  * [HistoryScreen]/[DebugScreen]. `internal` — доступна из тестового
  * сорс-сета так же, как [groupNotificationsByPriority][NotificationsScreenGroupingTest].
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class NotificationFilterBarTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class NotificationFilterBarTest : HiltComposeScreenTest() {
 
     private var lastQuery: String = ""
     private var lastSelectedPackage: String? = "unset"
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
 
     private fun setContent(
         availableApps: List<String> = emptyList(),
@@ -65,8 +41,6 @@ class NotificationFilterBarTest {
             }
         }
     }
-
-    private fun string(resId: Int): String = composeRule.activity.getString(resId)
 
     @Test
     fun `search field and filter button render with placeholder`() {

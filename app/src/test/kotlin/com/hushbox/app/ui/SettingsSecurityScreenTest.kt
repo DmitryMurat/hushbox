@@ -2,7 +2,6 @@ package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -10,43 +9,25 @@ import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
 import com.hushbox.app.security.AppLockStore
 import com.hushbox.app.security.AppLockViewModel
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 /**
  * [SettingsSecurityScreen] — PIN-код, вход по отпечатку и время повторной блокировки
  * (перенесено из бывшего монолитного [SettingsScreenTest]).
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class SettingsSecurityScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     private lateinit var lockStore: AppLockStore
     private lateinit var lockViewModel: AppLockViewModel
 
     @Before
-    fun setUp() {
+    fun setUpSecurity() {
         RuntimeEnvironment.setQualifiers("+w360dp-h1600dp")
-        hiltRule.inject()
         val context = composeRule.activity.applicationContext
         context.getSharedPreferences("hushbox_app_lock", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         lockStore = AppLockStore(context)
@@ -68,8 +49,6 @@ class SettingsSecurityScreenTest {
             }
         }
     }
-
-    private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
     private fun enterPin(pin: String) {
         pin.forEach { digit -> composeRule.onNodeWithText(digit.toString()).performClick() }

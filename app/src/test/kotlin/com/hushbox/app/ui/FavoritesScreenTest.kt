@@ -1,20 +1,10 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.hushbox.app.R
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [FavoritesScreen] — как [HistoryScreenTest], только пустое состояние по умолчанию.
@@ -30,21 +20,7 @@ import org.robolectric.annotation.Config
  * [FavoritesViewModelTest] (тест `favoriteItems contains the notification once it is marked as
  * favorite`). Здесь остаётся только Compose-smoke-тест начального (пустого) состояния экрана.
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class FavoritesScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
+class FavoritesScreenTest : HiltComposeScreenTest() {
 
     private fun setContent() {
         composeRule.setContent {
@@ -53,8 +29,6 @@ class FavoritesScreenTest {
             }
         }
     }
-
-    private fun string(resId: Int): String = composeRule.activity.getString(resId)
 
     @Test
     fun `shows the empty state when there are no favorites`() {

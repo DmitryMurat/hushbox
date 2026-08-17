@@ -3,24 +3,15 @@ package com.hushbox.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
 import com.hushbox.app.data.repository.FeedbackRepository
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 private class GatedFakeFeedbackRepository : FeedbackRepository {
     var shouldFail = false
@@ -39,28 +30,16 @@ private class GatedFakeFeedbackRepository : FeedbackRepository {
  * зависит от Material3-компонентов (OutlinedTextField/Switch/Snackbar), которые чаще всего меняют
  * поведение/вид между релизами библиотеки.
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class FeedbackScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class FeedbackScreenTest : HiltComposeScreenTest() {
 
     private lateinit var repository: GatedFakeFeedbackRepository
     private lateinit var viewModel: FeedbackViewModel
 
     @Before
-    fun setUp() {
-        hiltRule.inject()
+    fun setUpFeedback() {
         repository = GatedFakeFeedbackRepository()
         viewModel = FeedbackViewModel(repository)
     }
-
-    private fun string(resId: Int): String = composeRule.activity.getString(resId)
 
     private fun setContent(onFeedbackSent: () -> Unit = {}) {
         composeRule.setContent {
@@ -117,7 +96,7 @@ class FeedbackScreenTest {
         // (см. FeedbackScreen.LaunchedEffect) — ждём именно возврата в IDLE, а не видимости снекбара,
         // иначе проверка ловит гонку между показом и автоскрытием снекбара. Снекбар живёт 5с
         // (showTimedSnackbar) — таймаут ожидания взят с запасом.
-        composeRule.waitUntil(timeoutMillis = 7_000) { viewModel.sendState.value == FeedbackSendState.IDLE }
+        composeRule.waitUntil(timeoutMillis = 7_000) { viewModel.sendState.value == AsyncOpState.IDLE }
         // Текст поля не сбрасывается при ошибке (в отличие от SENT) — пользователю не нужно вводить отзыв заново.
         composeRule.onNodeWithText("Some feedback").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_send)).assertIsEnabled()

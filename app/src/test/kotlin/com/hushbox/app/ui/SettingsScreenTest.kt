@@ -1,46 +1,22 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * [SettingsScreen] — теперь только список из трёх категорий (Общие/Уведомления/Безопасность),
  * каждая строка — push на свой подэкран. Содержимое подэкранов проверяется в
  * [SettingsGeneralScreenTest], [SettingsNotificationsScreenTest], [SettingsSecurityScreenTest].
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class SettingsScreenTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class SettingsScreenTest : HiltComposeScreenTest() {
 
     private var openGeneralCount = 0
     private var openNotificationsCount = 0
     private var openSecurityCount = 0
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
 
     private fun setContent() {
         composeRule.setContent {
@@ -54,8 +30,6 @@ class SettingsScreenTest {
             }
         }
     }
-
-    private fun string(resId: Int): String = composeRule.activity.getString(resId)
 
     @Test
     fun `shows all three category rows`() {

@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -9,46 +8,23 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.Priority
-import com.hushbox.app.test.HiltTestActivity
 import com.hushbox.app.ui.theme.HushboxTheme
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * Точка-индикатор непрочитанных на вкладках [NotificationsScreen]: появляется, когда во вкладке есть
  * непрочитанные уведомления, и пропадает после того, как они прочитаны (по карточке или кнопкой
  * "пометить все прочитанными"). Использует настоящий Hilt-граф, как [MainScreenNavigationTest].
  */
-@HiltAndroidTest
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class)
-class NotificationsBadgeTest {
-
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+class NotificationsBadgeTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var repository: NotificationRepository
 
     @Inject
     lateinit var processingStateStore: ProcessingStateStore
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
 
     private fun setContent() {
         composeRule.setContent {
