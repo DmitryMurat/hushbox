@@ -29,12 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.net.Uri
 import com.hushbox.app.R
 import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
 import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
+import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
 
 private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
     BACKUP_INTERVAL_MANUAL -> R.string.settings_backup_interval_manual
@@ -53,7 +55,8 @@ const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
 const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
 /** Экран «Настройки → Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsNotifications]):
- * видимость прочитанных, обработка правил, интервал резервного копирования и экспорт/импорт снапшота. */
+ * видимость прочитанных, обработка правил, горизонт хранения истории, интервал резервного
+ * копирования и экспорт/импорт снапшота. */
 @Composable
 fun SettingsNotificationsScreen(
     viewModel: SettingsViewModel,
@@ -62,11 +65,13 @@ fun SettingsNotificationsScreen(
 ) {
     val showReadNotifications by viewModel.showReadNotifications.collectAsState()
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
+    val retentionDays by viewModel.retentionDays.collectAsState()
     val backupIntervalHours by backupViewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by backupViewModel.lastSnapshotAt.collectAsState()
     val exportState by backupViewModel.exportState.collectAsState()
     val importState by backupViewModel.importState.collectAsState()
     val context = LocalContext.current
+    var showRetentionDialog by remember { mutableStateOf(false) }
     var showBackupIntervalDialog by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -136,6 +141,11 @@ fun SettingsNotificationsScreen(
                 modifier = Modifier.testTag(SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG),
             )
             SettingsClickableRow(
+                title = stringResource(R.string.settings_retention_title),
+                subtitle = pluralStringResource(R.plurals.settings_retention_subtitle, retentionDays, retentionDays),
+                onClick = { showRetentionDialog = true },
+            )
+            SettingsClickableRow(
                 title = stringResource(R.string.settings_backup_interval_title),
                 subtitle = stringResource(
                     R.string.settings_backup_subtitle_frequency,
@@ -174,6 +184,42 @@ fun SettingsNotificationsScreen(
                 }
             }
         }
+    }
+
+    if (showRetentionDialog) {
+        AlertDialog(
+            onDismissRequest = { showRetentionDialog = false },
+            title = { Text(stringResource(R.string.settings_retention_title)) },
+            text = {
+                Column {
+                    RETENTION_DAYS_OPTIONS.forEach { days ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showRetentionDialog = false
+                                    if (days != retentionDays) viewModel.setRetentionDays(days)
+                                },
+                        ) {
+                            RadioButton(
+                                selected = retentionDays == days,
+                                onClick = {
+                                    showRetentionDialog = false
+                                    if (days != retentionDays) viewModel.setRetentionDays(days)
+                                },
+                            )
+                            Text(pluralStringResource(R.plurals.settings_retention_days, days, days))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRetentionDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 
     if (showBackupIntervalDialog) {

@@ -32,8 +32,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * [SettingsNotificationsScreen] — видимость прочитанных, обработка правил, интервал резервного
- * копирования и экспорт/импорт снапшота (перенесено из бывшего монолитного [SettingsScreenTest]).
+ * [SettingsNotificationsScreen] — видимость прочитанных, обработка правил, горизонт хранения
+ * истории, интервал резервного копирования и экспорт/импорт снапшота (перенесено из бывшего
+ * монолитного [SettingsScreenTest]).
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -111,6 +112,38 @@ class SettingsNotificationsScreenTest {
     }
 
     private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
+
+    private fun plural(resId: Int, count: Int): String =
+        composeRule.activity.resources.getQuantityString(resId, count, count)
+
+    @Test
+    fun `retention subtitle shows the default retention days`() {
+        setContent()
+
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_subtitle, 30)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `opening the retention dialog shows all available options`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_retention_title)).performClick()
+
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 7)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 30)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 90)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `selecting a retention option updates the subtitle and the store`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_retention_title)).performClick()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 7)).performClick()
+
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_subtitle, 7)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) { retentionStore.retentionDays.value == 7 }
+    }
 
     @Test
     fun `show read notifications toggle is off by default`() {

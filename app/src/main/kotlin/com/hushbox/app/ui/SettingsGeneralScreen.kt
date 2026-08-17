@@ -22,16 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.hushbox.app.R
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
-import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
 
 /** Экран «Настройки → Общие» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsGeneral]):
- * язык приложения, автозапуск, диплинк на автозапуск производителя, горизонт хранения истории
- * и очистка данных. */
+ * язык приложения, автозапуск, диплинк на автозапуск производителя и очистка данных. */
 @Composable
 fun SettingsGeneralScreen(
     viewModel: SettingsViewModel,
@@ -39,13 +36,11 @@ fun SettingsGeneralScreen(
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
-    val retentionDays by viewModel.retentionDays.collectAsState()
     val context = LocalContext.current
     val activity = context as? Activity
     val manufacturerAutostartTarget = remember { ManufacturerAutostart.resolve(context) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showRetentionDialog by remember { mutableStateOf(false) }
 
     ScreenScaffold(
         title = stringResource(R.string.settings_general_title),
@@ -84,11 +79,6 @@ fun SettingsGeneralScreen(
                     onClick = { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) },
                 )
             }
-            SettingsClickableRow(
-                title = stringResource(R.string.settings_retention_title),
-                subtitle = pluralStringResource(R.plurals.settings_retention_subtitle, retentionDays, retentionDays),
-                onClick = { showRetentionDialog = true },
-            )
             SettingsClickableRow(
                 title = stringResource(R.string.settings_clear_data_title),
                 subtitle = stringResource(R.string.settings_clear_data_description),
@@ -161,42 +151,6 @@ fun SettingsGeneralScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
-    if (showRetentionDialog) {
-        AlertDialog(
-            onDismissRequest = { showRetentionDialog = false },
-            title = { Text(stringResource(R.string.settings_retention_title)) },
-            text = {
-                Column {
-                    RETENTION_DAYS_OPTIONS.forEach { days ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showRetentionDialog = false
-                                    if (days != retentionDays) viewModel.setRetentionDays(days)
-                                },
-                        ) {
-                            RadioButton(
-                                selected = retentionDays == days,
-                                onClick = {
-                                    showRetentionDialog = false
-                                    if (days != retentionDays) viewModel.setRetentionDays(days)
-                                },
-                            )
-                            Text(pluralStringResource(R.plurals.settings_retention_days, days, days))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showRetentionDialog = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
