@@ -188,6 +188,7 @@
     <string name="action_undo">Отменить</string>
     <string name="msg_notification_deleted">Уведомление удалено</string>
     <string name="msg_removed_from_favorite">Убрано из избранного</string>
+    <string name="msg_added_to_favorite">Добавлено в избранное</string>
     <string name="msg_moved_to_hidden">Перемещено в скрытые</string>
     <string name="msg_moved_to_important">Перемещено в важные</string>
     <string name="msg_priority_reverted">Классификация возвращена</string>

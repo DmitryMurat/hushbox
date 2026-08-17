@@ -184,6 +184,7 @@
     <string name="action_undo">Undo</string>
     <string name="msg_notification_deleted">Notification deleted</string>
     <string name="msg_removed_from_favorite">Removed from favorites</string>
+    <string name="msg_added_to_favorite">Added to favorites</string>
     <string name="msg_moved_to_hidden">Moved to hidden</string>
     <string name="msg_moved_to_important">Moved to important</string>
     <string name="msg_priority_reverted">Classification reverted</string>

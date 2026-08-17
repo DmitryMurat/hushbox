@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -146,7 +147,7 @@ internal fun NotificationCardList(
         onRevert = onRevert,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-    ) { requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
+    ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(items = cards, key = { item -> item.notification.id }) { item ->
                 NotificationCard(
@@ -156,7 +157,7 @@ internal fun NotificationCardList(
                     onReclassifyClick = { target -> requestReclassify(item, target) },
                     onRevertClick = { requestRevert(item) },
                     onDeleteClick = { requestDelete(item) },
-                    onAddToFavoritesClick = { onAddToFavorites(item) },
+                    onAddToFavoritesClick = { requestAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                     onSnoozeClick = { onSnooze(item) },
                 )
@@ -182,6 +183,7 @@ internal fun NotificationCardPagingList(
     showListStatusIcon: Boolean = false,
     showUnreadIndicator: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    scope: CoroutineScope = rememberCoroutineScope(),
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
     onRevert: (item: NotificationListItem) -> Unit = {},
@@ -200,13 +202,14 @@ internal fun NotificationCardPagingList(
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
+        scope = scope,
         onDelete = onDelete,
         onRestore = onRestore,
         onReclassify = onReclassify,
         onRevert = onRevert,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-    ) { requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
+    ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(count = items.itemCount, key = items.itemKey { it.notification.id }) { index ->
                 val item = items[index] ?: return@items
@@ -221,7 +224,7 @@ internal fun NotificationCardPagingList(
                     onReclassifyClick = { target -> requestReclassify(item, target) },
                     onRevertClick = { requestRevert(item) },
                     onDeleteClick = { requestDelete(item) },
-                    onAddToFavoritesClick = { onAddToFavorites(item) },
+                    onAddToFavoritesClick = { requestAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                     onSnoozeClick = { onSnooze(item) },
                 )
@@ -250,19 +253,21 @@ private fun NotificationCardListScaffold(
     onReclassify: (item: NotificationListItem, priority: Priority) -> Unit,
     onRevert: (item: NotificationListItem) -> Unit,
     isLoading: Boolean = false,
+    scope: CoroutineScope = rememberCoroutineScope(),
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     content: @Composable (
+        requestAddToFavorites: (NotificationListItem) -> Unit,
         requestDelete: (NotificationListItem) -> Unit,
         requestRemoveFromFavorites: (NotificationListItem) -> Unit,
         requestReclassify: (item: NotificationListItem, priority: Priority) -> Unit,
         requestRevert: (NotificationListItem) -> Unit,
     ) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val undoLabel = stringResource(R.string.action_undo)
     val deletedMessage = stringResource(R.string.msg_notification_deleted)
+    val addedToFavoriteMessage = stringResource(R.string.msg_added_to_favorite)
     val removedFromFavoriteMessage = stringResource(R.string.msg_removed_from_favorite)
     val movedToHiddenMessage = stringResource(R.string.msg_moved_to_hidden)
     val movedToImportantMessage = stringResource(R.string.msg_moved_to_important)
@@ -277,6 +282,13 @@ private fun NotificationCardListScaffold(
                     EmptyState(text = emptyStateText, icon = emptyStateIcon)
                 }
                 else -> content(
+                    { item ->
+                        onAddToFavorites(item)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(message = addedToFavoriteMessage)
+                        }
+                    },
                     { item ->
                         scope.launch {
                             val snapshot = onDelete(item)

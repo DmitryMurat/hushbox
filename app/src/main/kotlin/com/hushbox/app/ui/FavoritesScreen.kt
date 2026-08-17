@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -44,6 +45,11 @@ fun FavoritesScreen(
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    // Скоуп заводим здесь, а не внутри NotificationCardListScaffold (её обычное поведение по
+    // умолчанию) — при удалении последнего избранного hasFavorites переключает `when` ниже на ветку
+    // "false" раньше, чем успевает отработать снэкбар "Отменить", и уничтожает композицию вместе с
+    // её собственным rememberCoroutineScope, обрывая ещё не завершившийся showUndoSnackbar.
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(query) { viewModel.setFavoritesQuery(query) }
     LaunchedEffect(selectedPackage) { viewModel.setFavoritesPackage(selectedPackage) }
@@ -88,6 +94,7 @@ fun FavoritesScreen(
                     listState = listState,
                     favoritesScreen = true,
                     snackbarHostState = snackbarHostState,
+                    scope = scope,
                     onCardClick = { viewModel.markRead(it) },
                     onDelete = { viewModel.delete(it) },
                     onRestore = { viewModel.restore(it) },
