@@ -142,6 +142,7 @@ internal fun NotificationFilterBar(
                                     onPackageSelected(packageName)
                                     closeSheet()
                                 },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                         if (filteredApps.isEmpty()) {
@@ -168,10 +169,11 @@ private fun AppFilterRow(
     packageName: String?,
     checked: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val (iconBitmap, resolvedLabel) = rememberAppIcon(packageName)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),

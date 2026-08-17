@@ -240,7 +240,7 @@ private fun ChannelPicker(channels: List<String>, onSelect: (String) -> Unit) {
         }
         items(channels, key = { it }) { channelId ->
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(channelId) }.padding(vertical = 12.dp),
+                modifier = Modifier.animateItem().fillMaxWidth().clickable { onSelect(channelId) }.padding(vertical = 12.dp),
             ) {
                 Text(channelId, style = MaterialTheme.typography.bodyLarge)
             }

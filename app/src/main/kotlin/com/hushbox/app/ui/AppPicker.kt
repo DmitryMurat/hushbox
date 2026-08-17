@@ -61,7 +61,11 @@ fun AppPicker(
     )
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(vertical = 8.dp)) {
         items(filteredApps, key = { it }) { packageName ->
-            SelectableAppRow(packageName = packageName, onClick = { onSelect(packageName) })
+            SelectableAppRow(
+                packageName = packageName,
+                onClick = { onSelect(packageName) },
+                modifier = Modifier.animateItem(),
+            )
         }
         if (filteredApps.isEmpty()) {
             item(key = "empty") {
@@ -77,10 +81,10 @@ fun AppPicker(
 }
 
 @Composable
-private fun SelectableAppRow(packageName: String, onClick: () -> Unit) {
+private fun SelectableAppRow(packageName: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (iconBitmap, label) = rememberAppIcon(packageName)
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(24.dp)) {
