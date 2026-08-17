@@ -289,13 +289,13 @@ fun MainScreen(
             transitionSpec = {
                 val sign = if (drawerSlideForward) 1 else -1
                 (
-                    slideInHorizontally(animationSpec = Motion.softSpring(), initialOffsetX = { fullWidth -> sign * fullWidth / 4 }) +
+                    slideInHorizontally(animationSpec = Motion.screenSlideSpring(), initialOffsetX = { fullWidth -> sign * fullWidth / 4 }) +
                         fadeIn(animationSpec = Motion.softFade())
                     ) togetherWith fadeOut(animationSpec = Motion.softFade())
             },
             popTransitionSpec = {
                 fadeIn(animationSpec = Motion.softFade()) togetherWith (
-                    slideOutHorizontally(animationSpec = Motion.softSpring(), targetOffsetX = { it / 4 }) +
+                    slideOutHorizontally(animationSpec = Motion.screenSlideSpring(), targetOffsetX = { it / 4 }) +
                         fadeOut(animationSpec = Motion.softFade())
                     )
             },

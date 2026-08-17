@@ -30,4 +30,9 @@ object Motion {
         dampingRatio: Float = Spring.DampingRatioMediumBouncy,
         stiffness: Float = Spring.StiffnessMedium,
     ): FiniteAnimationSpec<T> = spring(dampingRatio = dampingRatio, stiffness = stiffness)
+
+    /** Некритично-затухающая пружина (без отскока) для слайда целых экранов — [softSpring]
+     * с его отскоком тут смотрится как дёрганье вправо-влево на подлёте к финальной позиции. */
+    fun <T> screenSlideSpring(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
 }
