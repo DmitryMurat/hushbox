@@ -342,6 +342,8 @@ fun MainScreen(
                 }
                 entry<HushboxDestination.SettingsNotifications> {
                     SettingsNotificationsScreen(
+                        viewModel = settingsViewModel,
+                        backupViewModel = backupViewModel,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }
