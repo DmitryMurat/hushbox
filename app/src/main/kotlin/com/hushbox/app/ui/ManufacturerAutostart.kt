@@ -18,8 +18,8 @@ data class ManufacturerAutostartTarget(val intent: Intent, @StringRes val labelR
 object ManufacturerAutostart {
 
     fun resolve(context: Context): ManufacturerAutostartTarget? {
-        val target = candidate(Build.MANUFACTURER, context.packageName) ?: return null
-        return target.takeIf { context.packageManager.resolveActivity(it.intent, 0) != null }
+        val list = candidates(Build.MANUFACTURER, context.packageName)
+        return list.firstOrNull { context.packageManager.resolveActivity(it.intent, 0) != null }
     }
 
     // resolveActivity() в resolve() уже подтвердил, что экран есть на устройстве, но на части
@@ -34,36 +34,72 @@ object ManufacturerAutostart {
         }
     }
 
-    internal fun candidate(manufacturer: String, packageName: String): ManufacturerAutostartTarget? {
+    // Возвращает кандидатов в порядке приоритета, а не один Intent — на части производителей (в
+    // первую очередь ColorOS с его версионным разбродом) верный ComponentName экрана автозапуска
+    // отличается между прошивками, и заранее не известно, какой из них резолвится на конкретном
+    // устройстве. resolve() перебирает список и берёт первый прошедший resolveActivity().
+    internal fun candidates(manufacturer: String, packageName: String): List<ManufacturerAutostartTarget> {
         val lower = manufacturer.lowercase()
         return when {
             // Экран «Приложение «Безопасность» → Разрешения → Автозапуск» в MIUI. Может отсутствовать
             // или иметь другой ComponentName на HyperOS — в этом случае resolveActivity() выше вернёт null.
-            "xiaomi" in lower -> ManufacturerAutostartTarget(
-                intent = Intent().setClassName(
-                    "com.miui.securitycenter",
-                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+            "xiaomi" in lower -> listOf(
+                ManufacturerAutostartTarget(
+                    intent = Intent().setClassName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                    ),
+                    labelRes = R.string.action_open_autostart_xiaomi,
                 ),
-                labelRes = R.string.action_open_autostart_xiaomi,
             )
             // У Samsung нет отдельного экрана автозапуска — используем стандартный системный экран
             // деталей приложения, откуда до переключателя «Батарея → Без ограничений» на один тап ближе.
-            "samsung" in lower -> ManufacturerAutostartTarget(
-                intent = Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", packageName, null),
+            "samsung" in lower -> listOf(
+                ManufacturerAutostartTarget(
+                    intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null),
+                    ),
+                    labelRes = R.string.action_open_autostart_samsung,
                 ),
-                labelRes = R.string.action_open_autostart_samsung,
             )
             // Экран «Диспетчер телефона → Запуск приложений» в EMUI/Magic UI.
-            "huawei" in lower || "honor" in lower -> ManufacturerAutostartTarget(
-                intent = Intent().setClassName(
-                    "com.huawei.systemmanager",
-                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            "huawei" in lower || "honor" in lower -> listOf(
+                ManufacturerAutostartTarget(
+                    intent = Intent().setClassName(
+                        "com.huawei.systemmanager",
+                        "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                    ),
+                    labelRes = R.string.action_open_autostart_huawei,
                 ),
-                labelRes = R.string.action_open_autostart_huawei,
             )
-            else -> null
+            // Экран «Диспетчер безопасности → Автозапуск» в ColorOS (OPPO/OnePlus/Realme — общий
+            // движок ColorOS начиная с объединения кодовой базы). ComponentName менялся между
+            // версиями прошивки, поэтому пробуем несколько известных вариантов по очереди.
+            "oppo" in lower || "oneplus" in lower || "realme" in lower -> listOf(
+                ManufacturerAutostartTarget(
+                    intent = Intent().setClassName(
+                        "com.coloros.safecenter",
+                        "com.coloros.safecenter.startupapp.StartupAppListActivity",
+                    ),
+                    labelRes = R.string.action_open_autostart_oppo,
+                ),
+                ManufacturerAutostartTarget(
+                    intent = Intent().setClassName(
+                        "com.coloros.safecenter",
+                        "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                    ),
+                    labelRes = R.string.action_open_autostart_oppo,
+                ),
+                ManufacturerAutostartTarget(
+                    intent = Intent().setClassName(
+                        "com.oppo.safe",
+                        "com.oppo.safe.permission.startup.StartupAppListActivity",
+                    ),
+                    labelRes = R.string.action_open_autostart_oppo,
+                ),
+            )
+            else -> emptyList()
         }
     }
 }

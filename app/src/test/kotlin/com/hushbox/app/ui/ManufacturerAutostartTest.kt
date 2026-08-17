@@ -13,9 +13,9 @@ import org.robolectric.util.ReflectionHelpers
 
 /**
  * [ManufacturerAutostart] — диплинк на экран автозапуска/энергосбережения конкретного
- * производителя (см. OnboardingScreen.BatteryOptimizationPage и SettingsScreen). candidate()
- * проверяется отдельно от resolve() — первый определяет, какой Intent в принципе подходит для
- * производителя, второй — есть ли такой экран реально на этом устройстве/прошивке.
+ * производителя (см. OnboardingScreen.BatteryOptimizationPage и SettingsScreen). candidates()
+ * проверяется отдельно от resolve() — первый определяет, какие Intent'ы в принципе подходят для
+ * производителя, второй — какой из них реально есть на этом устройстве/прошивке.
  */
 @RunWith(RobolectricTestRunner::class)
 class ManufacturerAutostartTest {
@@ -23,52 +23,80 @@ class ManufacturerAutostartTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test
-    fun `candidate targets the MIUI autostart screen for Xiaomi and Redmi`() {
-        val target = ManufacturerAutostart.candidate("Xiaomi", "com.hushbox.app")
+    fun `candidates targets the MIUI autostart screen for Xiaomi and Redmi`() {
+        val target = ManufacturerAutostart.candidates("Xiaomi", "com.hushbox.app").single()
 
-        assertEquals("com.miui.securitycenter", target?.intent?.component?.packageName)
-        assertEquals("com.miui.permcenter.autostart.AutoStartManagementActivity", target?.intent?.component?.className)
-        assertEquals(R.string.action_open_autostart_xiaomi, target?.labelRes)
+        assertEquals("com.miui.securitycenter", target.intent.component?.packageName)
+        assertEquals("com.miui.permcenter.autostart.AutoStartManagementActivity", target.intent.component?.className)
+        assertEquals(R.string.action_open_autostart_xiaomi, target.labelRes)
     }
 
     @Test
-    fun `candidate targets the app details screen for Samsung`() {
-        val target = ManufacturerAutostart.candidate("samsung", "com.hushbox.app")
+    fun `candidates targets the app details screen for Samsung`() {
+        val target = ManufacturerAutostart.candidates("samsung", "com.hushbox.app").single()
 
-        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, target?.intent?.action)
-        assertEquals("package:com.hushbox.app", target?.intent?.data.toString())
-        assertEquals(R.string.action_open_autostart_samsung, target?.labelRes)
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, target.intent.action)
+        assertEquals("package:com.hushbox.app", target.intent.data.toString())
+        assertEquals(R.string.action_open_autostart_samsung, target.labelRes)
     }
 
     @Test
-    fun `candidate targets the Phone Manager startup screen for Huawei and Honor`() {
-        val huawei = ManufacturerAutostart.candidate("HUAWEI", "com.hushbox.app")
-        val honor = ManufacturerAutostart.candidate("HONOR", "com.hushbox.app")
+    fun `candidates targets the Phone Manager startup screen for Huawei and Honor`() {
+        val huawei = ManufacturerAutostart.candidates("HUAWEI", "com.hushbox.app").single()
+        val honor = ManufacturerAutostart.candidates("HONOR", "com.hushbox.app").single()
 
-        assertEquals("com.huawei.systemmanager", huawei?.intent?.component?.packageName)
-        assertEquals(R.string.action_open_autostart_huawei, huawei?.labelRes)
-        assertEquals("com.huawei.systemmanager", honor?.intent?.component?.packageName)
+        assertEquals("com.huawei.systemmanager", huawei.intent.component?.packageName)
+        assertEquals(R.string.action_open_autostart_huawei, huawei.labelRes)
+        assertEquals("com.huawei.systemmanager", honor.intent.component?.packageName)
     }
 
     @Test
-    fun `candidate returns null for a manufacturer with no known autostart screen`() {
-        assertNull(ManufacturerAutostart.candidate("Google", "com.hushbox.app"))
+    fun `candidates targets the ColorOS Startup Manager for Oppo, OnePlus and Realme`() {
+        for (manufacturer in listOf("OPPO", "oneplus", "realme")) {
+            val targets = ManufacturerAutostart.candidates(manufacturer, "com.hushbox.app")
+
+            assertEquals(3, targets.size)
+            assertEquals("com.coloros.safecenter", targets[0].intent.component?.packageName)
+            assertEquals(
+                "com.coloros.safecenter.startupapp.StartupAppListActivity",
+                targets[0].intent.component?.className,
+            )
+            assertEquals("com.coloros.safecenter", targets[1].intent.component?.packageName)
+            assertEquals("com.oppo.safe", targets[2].intent.component?.packageName)
+            assertEquals(R.string.action_open_autostart_oppo, targets[0].labelRes)
+        }
     }
 
     @Test
-    fun `resolve returns null when the candidate screen is not installed on this device`() {
+    fun `candidates returns an empty list for a manufacturer with no known autostart screen`() {
+        assertEquals(emptyList<ManufacturerAutostartTarget>(), ManufacturerAutostart.candidates("Google", "com.hushbox.app"))
+    }
+
+    @Test
+    fun `resolve returns null when no candidate screen is installed on this device`() {
         assertNull(ManufacturerAutostart.resolve(context))
     }
 
     @Test
-    fun `resolve returns the target when the candidate screen is installed on this device`() {
+    fun `resolve returns the target when the first candidate screen is installed on this device`() {
         ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", "Xiaomi")
-        val target = ManufacturerAutostart.candidate("Xiaomi", context.packageName)!!
+        val target = ManufacturerAutostart.candidates("Xiaomi", context.packageName).single()
         registerResolvable(target.intent)
 
         val resolved = ManufacturerAutostart.resolve(context)
 
         assertEquals(target.intent.component, resolved?.intent?.component)
+    }
+
+    @Test
+    fun `resolve falls back to the second candidate when the first is not installed`() {
+        ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", "OPPO")
+        val targets = ManufacturerAutostart.candidates("OPPO", context.packageName)
+        registerResolvable(targets[1].intent)
+
+        val resolved = ManufacturerAutostart.resolve(context)
+
+        assertEquals(targets[1].intent.component, resolved?.intent?.component)
     }
 
     private fun registerResolvable(intent: android.content.Intent) {
