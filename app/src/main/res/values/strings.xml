@@ -290,7 +290,7 @@
     <string name="settings_security_biometric_description">Use your fingerprint instead of entering your PIN</string>
     <string name="settings_security_change_pin_title">Change PIN</string>
     <string name="settings_security_app_lock_title">App lock</string>
-    <string name="settings_security_timeout_title">Re-lock after</string>
+    <string name="settings_security_timeout_title">Restrict access</string>
     <string name="settings_security_timeout_row">Restrict access %1$s</string>
     <string name="settings_security_timeout_immediately">Every time</string>
     <string name="settings_security_timeout_30m">After 30 minutes</string>

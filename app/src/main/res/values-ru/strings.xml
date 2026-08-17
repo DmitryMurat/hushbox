@@ -298,7 +298,7 @@
     <string name="settings_security_biometric_description">Использовать отпечаток пальца вместо ввода PIN-кода</string>
     <string name="settings_security_change_pin_title">Изменить PIN-код</string>
     <string name="settings_security_app_lock_title">Блокировка приложения</string>
-    <string name="settings_security_timeout_title">Повторная блокировка</string>
+    <string name="settings_security_timeout_title">Блокировать доступ</string>
     <string name="settings_security_timeout_row">Блокировать доступ %1$s</string>
     <string name="settings_security_timeout_immediately">При каждом открытии</string>
     <string name="settings_security_timeout_30m">Через 30 минут</string>
