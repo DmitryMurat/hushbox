@@ -3,6 +3,10 @@ package com.hushbox.app.ui
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import kotlinx.coroutines.flow.first
 
 /**
  * Скроллит [listState] наверх при смене [query] или [selectedPackage] — общая логика для
@@ -27,4 +31,13 @@ internal fun FilterScrollResetEffect(
         awaitData()
         if (itemCount() > 0) listState.scrollToItem(0)
     }
+}
+
+/**
+ * Дожидается завершения текущего рефреша [pagedItems] (сначала входа в Loading, затем выхода из
+ * него) — стандартный [awaitData] для [FilterScrollResetEffect] над Paging-списками.
+ */
+suspend fun awaitPagingRefresh(pagedItems: LazyPagingItems<*>) {
+    snapshotFlow { pagedItems.loadState.refresh }.first { it is LoadState.Loading }
+    snapshotFlow { pagedItems.loadState.refresh }.first { it !is LoadState.Loading }
 }

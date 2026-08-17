@@ -6,13 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.hushbox.app.R
 
 /**
  * Строка-переключатель настроек: заголовок + опциональное описание слева, [Switch] справа.
@@ -95,4 +100,47 @@ fun SettingsClickableRow(
             )
         }
     }
+}
+
+/**
+ * Диалог выбора одного варианта из списка (радио-кнопки) — общий вид для диалогов настроек:
+ * таймаут блокировки, язык, срок хранения, интервал бэкапа. [onSelect] сам решает, закрывать ли
+ * диалог и применять ли выбор (обычно — закрыть всегда, применить только если значение изменилось).
+ */
+@Composable
+fun <T> SingleChoiceDialog(
+    title: String,
+    options: List<T>,
+    selectedOption: T,
+    label: @Composable (T) -> String,
+    onDismiss: () -> Unit,
+    onSelect: (T) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(option) },
+                    ) {
+                        RadioButton(
+                            selected = option == selectedOption,
+                            onClick = { onSelect(option) },
+                        )
+                        Text(label(option))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }

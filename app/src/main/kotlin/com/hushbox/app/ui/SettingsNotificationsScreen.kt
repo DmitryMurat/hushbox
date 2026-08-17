@@ -3,7 +3,6 @@ package com.hushbox.app.ui
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -187,73 +184,29 @@ fun SettingsNotificationsScreen(
     }
 
     if (showRetentionDialog) {
-        AlertDialog(
-            onDismissRequest = { showRetentionDialog = false },
-            title = { Text(stringResource(R.string.settings_retention_title)) },
-            text = {
-                Column {
-                    RETENTION_DAYS_OPTIONS.forEach { days ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showRetentionDialog = false
-                                    if (days != retentionDays) viewModel.setRetentionDays(days)
-                                },
-                        ) {
-                            RadioButton(
-                                selected = retentionDays == days,
-                                onClick = {
-                                    showRetentionDialog = false
-                                    if (days != retentionDays) viewModel.setRetentionDays(days)
-                                },
-                            )
-                            Text(pluralStringResource(R.plurals.settings_retention_days, days, days))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showRetentionDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_retention_title),
+            options = RETENTION_DAYS_OPTIONS,
+            selectedOption = retentionDays,
+            label = { pluralStringResource(R.plurals.settings_retention_days, it, it) },
+            onDismiss = { showRetentionDialog = false },
+            onSelect = { days ->
+                showRetentionDialog = false
+                if (days != retentionDays) viewModel.setRetentionDays(days)
             },
         )
     }
 
     if (showBackupIntervalDialog) {
-        AlertDialog(
-            onDismissRequest = { showBackupIntervalDialog = false },
-            title = { Text(stringResource(R.string.settings_backup_interval_title)) },
-            text = {
-                Column {
-                    BACKUP_INTERVAL_HOURS_OPTIONS.forEach { hours ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showBackupIntervalDialog = false
-                                    if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
-                                },
-                        ) {
-                            RadioButton(
-                                selected = backupIntervalHours == hours,
-                                onClick = {
-                                    showBackupIntervalDialog = false
-                                    if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
-                                },
-                            )
-                            Text(stringResource(backupIntervalLabelRes(hours)))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showBackupIntervalDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_backup_interval_title),
+            options = BACKUP_INTERVAL_HOURS_OPTIONS,
+            selectedOption = backupIntervalHours,
+            label = { stringResource(backupIntervalLabelRes(it)) },
+            onDismiss = { showBackupIntervalDialog = false },
+            onSelect = { hours ->
+                showBackupIntervalDialog = false
+                if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
             },
         )
     }

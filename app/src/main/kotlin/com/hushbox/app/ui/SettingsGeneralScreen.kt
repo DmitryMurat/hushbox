@@ -2,16 +2,12 @@ package com.hushbox.app.ui
 
 import android.app.Activity
 import android.os.Build
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,13 +16,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.hushbox.app.R
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
+
+private fun languageLabelRes(language: String): Int = when (language) {
+    LANGUAGE_RU -> R.string.language_russian
+    else -> R.string.language_english
+}
 
 /** Экран «Настройки → Общие» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsGeneral]):
  * язык приложения, автозапуск, диплинк на автозапуск производителя и очистка данных. */
@@ -114,49 +114,19 @@ fun SettingsGeneralScreen(
     }
 
     if (showLanguageDialog) {
-        AlertDialog(
-            onDismissRequest = { showLanguageDialog = false },
-            title = { Text(stringResource(R.string.settings_language_title)) },
-            text = {
-                Column {
-                    listOf(
-                        LANGUAGE_EN to R.string.language_english,
-                        LANGUAGE_RU to R.string.language_russian,
-                    ).forEach { (language, labelRes) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showLanguageDialog = false
-                                    if (language != appLanguage) {
-                                        viewModel.setAppLanguage(language)
-                                        if (shouldManuallyRecreateForLanguageChange(Build.VERSION.SDK_INT)) {
-                                            activity?.recreate()
-                                        }
-                                    }
-                                },
-                        ) {
-                            RadioButton(
-                                selected = appLanguage == language,
-                                onClick = {
-                                    showLanguageDialog = false
-                                    if (language != appLanguage) {
-                                        viewModel.setAppLanguage(language)
-                                        if (shouldManuallyRecreateForLanguageChange(Build.VERSION.SDK_INT)) {
-                                            activity?.recreate()
-                                        }
-                                    }
-                                },
-                            )
-                            Text(stringResource(labelRes))
-                        }
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_language_title),
+            options = listOf(LANGUAGE_EN, LANGUAGE_RU),
+            selectedOption = appLanguage,
+            label = { stringResource(languageLabelRes(it)) },
+            onDismiss = { showLanguageDialog = false },
+            onSelect = { language ->
+                showLanguageDialog = false
+                if (language != appLanguage) {
+                    viewModel.setAppLanguage(language)
+                    if (shouldManuallyRecreateForLanguageChange(Build.VERSION.SDK_INT)) {
+                        activity?.recreate()
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLanguageDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
