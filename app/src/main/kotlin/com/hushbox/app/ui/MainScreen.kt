@@ -115,6 +115,23 @@ fun MainScreen(
 
     val currentDestination = backStack.lastOrNull() as? HushboxDestination
 
+    // Порядок пунктов бокового меню (см. drawerContent ниже) — задаёт направление слайда при
+    // переходе между разделами: вниз по списку "вперёд" (справа), вверх "назад" (слева), вместо
+    // того чтобы всегда ехать в одну сторону независимо от того, куда в меню ткнул пользователь.
+    val drawerOrder = remember {
+        listOfNotNull(
+            HushboxDestination.Main,
+            HushboxDestination.Favorites,
+            HushboxDestination.Statistics,
+            HushboxDestination.Rules,
+            HushboxDestination.History,
+            HushboxDestination.Settings,
+            HushboxDestination.Debug.takeIf { BuildConfig.DEBUG },
+            HushboxDestination.About,
+        )
+    }
+    var drawerSlideForward by remember { mutableStateOf(true) }
+
     // Открытие из шторки (см. MainActivity.resolveLaunchTarget) может указывать не на MAIN
     // (последним открытым экраном мог быть, например, «Настройки») — если решение пришло уже
     // после первой композиции back stack (запрос к БД асинхронный), переключаемся на него явно,
@@ -164,6 +181,11 @@ fun MainScreen(
     // («Уведомления») вместо выхода из приложения, либо переходы между самими вторичными
     // экранами копились бы в истории.
     fun navigateFromDrawer(destination: HushboxDestination) {
+        val fromIndex = drawerOrder.indexOf(currentDestination)
+        val toIndex = drawerOrder.indexOf(destination)
+        if (fromIndex >= 0 && toIndex >= 0) {
+            drawerSlideForward = toIndex >= fromIndex
+        }
         backStack.clear()
         backStack.add(destination)
         coroutineScope.launch { drawerState.close() }
@@ -265,8 +287,9 @@ fun MainScreen(
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             transitionSpec = {
+                val sign = if (drawerSlideForward) 1 else -1
                 (
-                    slideInHorizontally(animationSpec = Motion.softSpring(), initialOffsetX = { it / 4 }) +
+                    slideInHorizontally(animationSpec = Motion.softSpring(), initialOffsetX = { fullWidth -> sign * fullWidth / 4 }) +
                         fadeIn(animationSpec = Motion.softFade())
                     ) togetherWith fadeOut(animationSpec = Motion.softFade())
             },
