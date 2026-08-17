@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,7 +86,11 @@ class SnoozeDialogTest {
             SnoozeDialog(existingSnoozedUntil = null, onDismiss = {}, onConfirm = {}, onCancelSnooze = {})
         }
 
-        composeRule.onNodeWithText("Next").performClick()
+        // По умолчанию выбран сегодняшний день (см. utcMidnightOfLocalDay в SnoozeDialog.kt) —
+        // "Next" должна быть активна независимо от текущего времени суток и часового пояса
+        // устройства. Явная проверка enabled даёт понятную ошибку, если этот инвариант снова
+        // сломается, вместо непрямого падения на отсутствии экрана времени ниже.
+        composeRule.onNodeWithText("Next").assertIsEnabled().performClick()
 
         composeRule.onNodeWithText("Pick a time").assertIsDisplayed()
         composeRule.onNodeWithText("Back").assertIsDisplayed()

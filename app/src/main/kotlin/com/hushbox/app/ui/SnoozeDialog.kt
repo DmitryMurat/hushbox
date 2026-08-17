@@ -81,6 +81,18 @@ internal fun isSnoozeDateValid(selectedDateMillis: Long?, now: Long = System.cur
 internal fun isSnoozeTimeInFuture(targetMillis: Long, now: Long = System.currentTimeMillis()): Boolean =
     targetMillis > now
 
+/** UTC-полночь календарного дня, который [calendar] показывает в СВОЕЙ (обычно локальной) зоне.
+ *  Единственный формат, который переживает round-trip через [isSnoozeDateValid]/[snoozeTargetMillis]
+ *  (те читают год/месяц/день выбранной даты через UTC-зону, как и хранит её сам DatePicker) — если
+ *  вместо этого отдать DatePicker сырые локальные миллисекунды с ненулевым временем суток, для
+ *  часовых поясов восточнее UTC (например, MSK) в окне "по местному уже другой день, а по UTC ещё
+ *  нет" день "съезжает" на вчера и isSnoozeDateValid ошибочно считает сегодняшнюю дату прошедшей. */
+internal fun utcMidnightOfLocalDay(calendar: Calendar): Long =
+    Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+
 // DatePicker не подстраивает под доступную ширину размер самих ячеек с числами (они фиксированного
 // размера по спецификации) — простое сужение контейнера не сжимает колонки, а просто обрезает
 // правые из них. Естественная ширина DatePicker всегда одна и та же (DatePickerModalTokens.
@@ -147,7 +159,7 @@ fun SnoozeDialog(
             add(Calendar.MINUTE, roundedMinute - minute)
         }
     }
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = nowCalendar.timeInMillis)
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = utcMidnightOfLocalDay(nowCalendar))
     val timePickerState = rememberTimePickerState(
         initialHour = nowCalendar.get(Calendar.HOUR_OF_DAY),
         initialMinute = nowCalendar.get(Calendar.MINUTE),
