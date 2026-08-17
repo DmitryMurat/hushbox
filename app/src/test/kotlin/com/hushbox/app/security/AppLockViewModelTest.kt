@@ -134,7 +134,7 @@ class AppLockViewModelTest {
         store.setPin("1234")
         store.setLockTimeoutMinutes(30)
         viewModel.verifyPin("1234")
-        viewModel.onAppBackgrounded(nowMillis = 0L)
+        viewModel.onAppBackgrounded(nowMillis = System.currentTimeMillis() - 10 * 60_000)
 
         val recreatedViewModel = AppLockViewModel(store, ApplicationProvider.getApplicationContext())
 
