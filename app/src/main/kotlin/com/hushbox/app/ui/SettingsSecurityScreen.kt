@@ -42,6 +42,9 @@ const val SETTINGS_PIN_LOCK_SWITCH_TEST_TAG = "settings_pin_lock_switch"
 /** Тег переключателя «Вход по отпечатку» — используется в UI-тестах. */
 const val SETTINGS_BIOMETRIC_SWITCH_TEST_TAG = "settings_biometric_switch"
 
+/** Действие, ожидающее подтверждения текущим PIN-кодом (см. [VerifyPinScreen]). */
+private enum class PendingPinVerification { CHANGE_PIN, DISABLE_LOCK }
+
 /** Экран «Настройки → Безопасность» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsSecurity]):
  * PIN-код, вход по отпечатку и время повторной блокировки. */
 @Composable
@@ -56,6 +59,23 @@ fun SettingsSecurityScreen(
     val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
     var showSetupPin by remember { mutableStateOf(false) }
     var showLockTimeoutDialog by remember { mutableStateOf(false) }
+    var pendingPinVerification by remember { mutableStateOf<PendingPinVerification?>(null) }
+
+    pendingPinVerification?.let { pending ->
+        VerifyPinScreen(
+            title = stringResource(R.string.security_verify_pin_title),
+            verifyPin = lockViewModel::verifyPin,
+            onVerified = {
+                when (pending) {
+                    PendingPinVerification.CHANGE_PIN -> showSetupPin = true
+                    PendingPinVerification.DISABLE_LOCK -> lockViewModel.disableLock()
+                }
+                pendingPinVerification = null
+            },
+            onCancel = { pendingPinVerification = null },
+        )
+        return
+    }
 
     if (showSetupPin) {
         SetupPinScreen(
@@ -84,14 +104,18 @@ fun SettingsSecurityScreen(
                 description = stringResource(R.string.settings_security_pin_description),
                 checked = lockEnabled,
                 onCheckedChange = { enabled ->
-                    if (enabled) showSetupPin = true else lockViewModel.disableLock()
+                    if (enabled) {
+                        showSetupPin = true
+                    } else {
+                        pendingPinVerification = PendingPinVerification.DISABLE_LOCK
+                    }
                 },
                 modifier = Modifier.testTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG),
             )
             if (lockEnabled) {
                 SettingsClickableRow(
                     title = stringResource(R.string.settings_security_change_pin_title),
-                    onClick = { showSetupPin = true },
+                    onClick = { pendingPinVerification = PendingPinVerification.CHANGE_PIN },
                 )
                 if (biometricAvailable) {
                     SettingsSwitchRow(

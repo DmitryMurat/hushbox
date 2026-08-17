@@ -287,18 +287,19 @@
     <string name="security_unlock_title">Введите PIN-код</string>
     <string name="security_unlock_wrong_pin">Неверный PIN-код, попробуйте снова</string>
     <string name="security_unlock_use_biometric">Войти по отпечатку</string>
+    <string name="security_verify_pin_title">Введите текущий PIN-код</string>
     <string name="action_pin_backspace">Удалить цифру</string>
 
     <!-- Настройки: раздел «Безопасность» -->
     <string name="settings_security_title">Безопасность</string>
     <string name="settings_security_pin_title">Блокировка PIN-кодом</string>
     <string name="settings_security_pin_description">Запрашивать PIN-код при открытии приложения</string>
-    <string name="settings_security_biometric_title">Вход по отпечатку</string>
-    <string name="settings_security_biometric_description">Использовать отпечаток пальца вместо PIN-кода</string>
+    <string name="settings_security_biometric_title">Вход по отпечатку пальца</string>
+    <string name="settings_security_biometric_description">Использовать отпечаток пальца вместо ввода PIN-кода</string>
     <string name="settings_security_change_pin_title">Изменить PIN-код</string>
     <string name="settings_security_app_lock_title">Блокировка приложения</string>
     <string name="settings_security_timeout_title">Повторная блокировка</string>
-    <string name="settings_security_timeout_row">Блокировать доступ: %1$s</string>
+    <string name="settings_security_timeout_row">Блокировать доступ %1$s</string>
     <string name="settings_security_timeout_immediately">При каждом открытии</string>
     <string name="settings_security_timeout_30m">Через 30 минут</string>
     <string name="settings_security_timeout_1h">Через 1 час</string>

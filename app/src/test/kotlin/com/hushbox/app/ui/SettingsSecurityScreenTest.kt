@@ -65,6 +65,10 @@ class SettingsSecurityScreenTest {
 
     private fun string(resId: Int, vararg args: Any): String = composeRule.activity.getString(resId, *args)
 
+    private fun enterPin(pin: String) {
+        pin.forEach { digit -> composeRule.onNodeWithText(digit.toString()).performClick() }
+    }
+
     @Test
     fun `PIN toggle is off and change PIN row is hidden by default`() {
         setContent()
@@ -114,13 +118,86 @@ class SettingsSecurityScreenTest {
     }
 
     @Test
-    fun `disabling an already set PIN hides the change PIN row again`() {
+    fun `disabling an already set PIN asks for the current PIN before turning it off`() {
         lockStore.setPin("1234")
         setContent()
 
         composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.security_verify_pin_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `entering the wrong PIN when disabling shows an error and keeps the lock enabled`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+        enterPin("0000")
+
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_unlock_wrong_pin)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(string(R.string.security_verify_pin_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `entering the correct PIN when disabling hides the change PIN row again`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+        enterPin("1234")
+
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_security_change_pin_title)).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun `cancelling the disable verification leaves the lock enabled`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `changing PIN asks for the current PIN before opening the setup screen`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.security_verify_pin_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `entering the correct PIN when changing opens the setup PIN screen`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
+        enterPin("1234")
+
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_enter)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `cancelling the change PIN verification leaves the original PIN intact`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 2_000) { lockStore.verifyPin("1234") }
     }
 
     private fun lockTimeoutRowText(labelResId: Int): String =
