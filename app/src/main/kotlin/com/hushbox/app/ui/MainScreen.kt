@@ -371,7 +371,7 @@ fun MainScreen(
                 }
                 entry<HushboxDestination.Feedback> {
                     FeedbackScreen(
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onBackClick = { backStack.removeLastOrNull() },
                         onFeedbackSent = { backStack.removeLastOrNull() },
                     )
                 }

@@ -35,7 +35,7 @@ import com.hushbox.app.R
  * текстовый отзыв с опциональной анонимной диагностикой устройства, см. [FeedbackViewModel]. */
 @Composable
 fun FeedbackScreen(
-    onMenuClick: () -> Unit,
+    onBackClick: () -> Unit,
     onFeedbackSent: () -> Unit,
     viewModel: FeedbackViewModel = hiltViewModel(),
 ) {
@@ -66,7 +66,8 @@ fun FeedbackScreen(
 
     ScreenScaffold(
         title = stringResource(R.string.screen_feedback),
-        onMenuClick = onMenuClick,
+        onMenuClick = onBackClick,
+        showBackArrow = true,
         snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
