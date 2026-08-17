@@ -303,4 +303,9 @@
     <string name="settings_security_timeout_6h">Через 6 часов</string>
     <string name="settings_security_timeout_12h">Через 12 часов</string>
     <string name="settings_security_timeout_24h">Через 24 часа</string>
+
+    <string name="onboarding_biometric_offer_title">Включить вход по отпечатку?</string>
+    <string name="onboarding_biometric_offer_body">Это можно включить или выключить позже, в Настройках → Безопасность.</string>
+    <string name="action_enable">Включить</string>
+    <string name="action_not_now">Не сейчас</string>
 </resources>

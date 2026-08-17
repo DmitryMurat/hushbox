@@ -21,13 +21,18 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,11 +64,14 @@ fun OnboardingScreen(
     manufacturerAutostartTarget: ManufacturerAutostartTarget?,
     onOpenManufacturerAutostart: (Intent) -> Unit,
     onSetPin: (String) -> Unit,
+    isBiometricAvailable: Boolean,
+    onEnableBiometric: () -> Unit,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
+    var showBiometricOfferDialog by remember { mutableStateOf(false) }
 
     fun goTo(page: Int) {
         scope.launch { pagerState.animateScrollToPage(page) }
@@ -96,11 +104,18 @@ fun OnboardingScreen(
                     )
                     // Необязательный шаг — SetupPinScreen без onCancel, пропустить можно обычной
                     // кнопкой «Далее» в нижней навигации, как и остальные необязательные шаги
-                    // (доступы/автозапуск) выше. Настроить PIN можно и позже, из «Настроек».
+                    // (доступы/автозапуск) выше. Настроить PIN можно и позже, из «Настроек». После
+                    // подтверждения PIN, если устройство поддерживает биометрию, сразу предлагаем
+                    // включить вход по отпечатку (см. showBiometricOfferDialog) — иначе эта
+                    // возможность не всплывает вообще, пока пользователь сам не откроет Настройки.
                     PAGE_LOCK_SETUP -> SetupPinScreen(
                         onPinConfirmed = { pin ->
                             onSetPin(pin)
-                            goTo(PAGE_DONE)
+                            if (isBiometricAvailable) {
+                                showBiometricOfferDialog = true
+                            } else {
+                                goTo(PAGE_DONE)
+                            }
                         },
                     )
                     PAGE_DONE -> DonePage()
@@ -116,6 +131,38 @@ fun OnboardingScreen(
                 onFinish = onFinished,
             )
         }
+    }
+
+    if (showBiometricOfferDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showBiometricOfferDialog = false
+                goTo(PAGE_DONE)
+            },
+            title = { Text(stringResource(R.string.onboarding_biometric_offer_title)) },
+            text = { Text(stringResource(R.string.onboarding_biometric_offer_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEnableBiometric()
+                        showBiometricOfferDialog = false
+                        goTo(PAGE_DONE)
+                    },
+                ) {
+                    Text(stringResource(R.string.action_enable))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showBiometricOfferDialog = false
+                        goTo(PAGE_DONE)
+                    },
+                ) {
+                    Text(stringResource(R.string.action_not_now))
+                }
+            },
+        )
     }
 }
 

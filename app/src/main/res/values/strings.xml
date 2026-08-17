@@ -295,4 +295,9 @@
     <string name="settings_security_timeout_6h">After 6 hours</string>
     <string name="settings_security_timeout_12h">After 12 hours</string>
     <string name="settings_security_timeout_24h">After 24 hours</string>
+
+    <string name="onboarding_biometric_offer_title">Enable fingerprint unlock?</string>
+    <string name="onboarding_biometric_offer_body">You can also turn this on or off later in Settings → Security.</string>
+    <string name="action_enable">Enable</string>
+    <string name="action_not_now">Not now</string>
 </resources>

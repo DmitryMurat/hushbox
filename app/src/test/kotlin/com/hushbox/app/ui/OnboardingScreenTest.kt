@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
@@ -48,6 +49,8 @@ class OnboardingScreenTest {
         manufacturerAutostartTarget: ManufacturerAutostartTarget? = null,
         onOpenManufacturerAutostart: (android.content.Intent) -> Unit = {},
         onSetPin: (String) -> Unit = {},
+        isBiometricAvailable: Boolean = false,
+        onEnableBiometric: () -> Unit = {},
         onFinished: () -> Unit = {},
     ) {
         composeRule.setContent {
@@ -61,6 +64,8 @@ class OnboardingScreenTest {
                     manufacturerAutostartTarget = manufacturerAutostartTarget,
                     onOpenManufacturerAutostart = onOpenManufacturerAutostart,
                     onSetPin = onSetPin,
+                    isBiometricAvailable = isBiometricAvailable,
+                    onEnableBiometric = onEnableBiometric,
                     onFinished = onFinished,
                 )
             }
@@ -182,11 +187,83 @@ class OnboardingScreenTest {
         repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
         repeat(2) { composeRule.onNodeWithText("1").performClick() }
         repeat(2) { composeRule.onNodeWithText("3").performClick() }
-        composeRule.onNodeWithText(string(R.string.security_setup_pin_title_confirm)).assertIsDisplayed()
+        // Обработка четвёртой цифры отложена на кадр (см. SetupPinScreen) — ждём перехода к шагу
+        // подтверждения, а не проверяем сразу же после клика.
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
         repeat(2) { composeRule.onNodeWithText("1").performClick() }
         repeat(2) { composeRule.onNodeWithText("3").performClick() }
 
-        composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.onboarding_done_title)).fetchSemanticsNodes().isNotEmpty()
+        }
         assert(confirmedPin == "1133") { "onSetPin was not invoked with the confirmed PIN, got $confirmedPin" }
+    }
+
+    @Test
+    fun `confirming a PIN offers biometric setup when the device supports it`() {
+        var biometricEnabled = false
+        setContent(isBiometricAvailable = true, onEnableBiometric = { biometricEnabled = true })
+
+        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.onboarding_biometric_offer_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText(string(R.string.action_enable)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
+        assert(biometricEnabled) { "onEnableBiometric was not invoked" }
+    }
+
+    @Test
+    fun `declining the biometric offer still advances to done without enabling it`() {
+        var biometricEnabled = false
+        setContent(isBiometricAvailable = true, onEnableBiometric = { biometricEnabled = true })
+
+        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.onboarding_biometric_offer_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText(string(R.string.action_not_now)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
+        assert(!biometricEnabled) { "onEnableBiometric should not be invoked when declined" }
+    }
+
+    @Test
+    fun `confirming a PIN skips the biometric offer when unavailable`() {
+        var biometricEnabled = false
+        setContent(isBiometricAvailable = false, onEnableBiometric = { biometricEnabled = true })
+
+        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.onboarding_done_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assert(!biometricEnabled) { "onEnableBiometric should not be invoked when biometrics are unavailable" }
     }
 }

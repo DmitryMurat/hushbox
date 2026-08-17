@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import kotlinx.coroutines.delay
 
 /**
  * Экран разблокировки приложения (см. гейт в MainActivity): ввод PIN, а при включённой
@@ -41,11 +42,17 @@ fun AppLockScreen(
     fun onDigit(digit: Int) {
         if (currentInput.length >= PIN_LENGTH) return
         showWrongPinError = false
-        val next = currentInput + digit
-        currentInput = next
-        if (next.length != PIN_LENGTH) return
+        currentInput += digit.toString()
+    }
 
-        if (verifyPin(next)) {
+    // Отложено на кадр после ввода последней цифры — иначе currentInput тут же сбрасывается
+    // (при неверном PIN) в той же синхронной функции, и Compose ни разу не успевает
+    // отрисовать кадр с четвёртой точкой PinDotsIndicator.
+    LaunchedEffect(currentInput) {
+        if (currentInput.length != PIN_LENGTH) return@LaunchedEffect
+        delay(150)
+
+        if (verifyPin(currentInput)) {
             onUnlocked()
         } else {
             showWrongPinError = true

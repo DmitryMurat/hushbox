@@ -377,10 +377,17 @@ class SettingsScreenTest {
         composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
         repeat(2) { composeRule.onNodeWithText("1").performClick() }
         repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        // Обработка четвёртой цифры отложена на кадр (см. SetupPinScreen) — ждём перехода к шагу
+        // подтверждения, иначе клики второго набора цифр уйдут в тот же (ещё не сброшенный) ввод.
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.security_setup_pin_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
         repeat(2) { composeRule.onNodeWithText("1").performClick() }
         repeat(2) { composeRule.onNodeWithText("3").performClick() }
 
-        composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_security_change_pin_title)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

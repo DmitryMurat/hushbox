@@ -145,6 +145,8 @@ class MainActivity : FragmentActivity() {
                         manufacturerAutostartTarget = ManufacturerAutostart.resolve(this@MainActivity),
                         onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
                         onSetPin = { pin -> lockViewModel.setPin(pin) },
+                        isBiometricAvailable = biometricAvailable,
+                        onEnableBiometric = { lockViewModel.setBiometricEnabled(true) },
                         onFinished = {
                             // Онбординг мог быть запущен после debug-сброса (см.
                             // DebugOnboardingReset), который заодно выключает обработку

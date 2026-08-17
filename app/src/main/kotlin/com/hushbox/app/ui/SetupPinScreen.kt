@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import kotlinx.coroutines.delay
 
 /**
  * Экран установки/смены PIN-кода: сначала ввод нового PIN, затем повторный ввод для
@@ -38,16 +40,22 @@ fun SetupPinScreen(
 
     fun onDigit(digit: Int) {
         if (currentInput.length >= PIN_LENGTH) return
-        val next = currentInput + digit
-        currentInput = next
-        if (next.length != PIN_LENGTH) return
+        currentInput += digit.toString()
+    }
+
+    // Обработка отложена на кадр после того, как введена последняя цифра — иначе currentInput
+    // тут же перезаписывается (сброс/переход к следующему шагу) в той же синхронной функции,
+    // и Compose ни разу не успевает отрисовать кадр с четвёртой точкой PinDotsIndicator.
+    LaunchedEffect(currentInput) {
+        if (currentInput.length != PIN_LENGTH) return@LaunchedEffect
+        delay(150)
 
         val pendingFirstPin = firstPin
         if (pendingFirstPin == null) {
-            firstPin = next
+            firstPin = currentInput
             currentInput = ""
             showMismatchError = false
-        } else if (next == pendingFirstPin) {
+        } else if (currentInput == pendingFirstPin) {
             onPinConfirmed(pendingFirstPin)
         } else {
             firstPin = null
