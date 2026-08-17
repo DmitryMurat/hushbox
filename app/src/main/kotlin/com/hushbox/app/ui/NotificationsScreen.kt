@@ -26,9 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -245,8 +247,19 @@ fun NotificationsScreen(
                     },
                 )
             }
-            Box(modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
-                SnackbarHost(snackbarHostState)
+            // Тот же системный снэкбар, что и на экране "Отладка" (DebugScreen) — без fillMaxWidth и
+            // без ручной Row/Surface, только стандартный Snackbar с action-слотом для кнопки.
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            ) { data ->
+                Snackbar(
+                    action = data.visuals.actionLabel?.let { actionLabel ->
+                        { TextButton(onClick = { data.performAction() }) { Text(actionLabel) } }
+                    },
+                ) {
+                    Text(data.visuals.message)
+                }
             }
         }
     }
