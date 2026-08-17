@@ -136,6 +136,7 @@ fun NotificationsScreen(
     var snoozeDialogItem by remember { mutableStateOf<NotificationListItem?>(null) }
     var showExactAlarmPermissionDialog by remember { mutableStateOf(false) }
     val snoozeRemovedMessage = stringResource(R.string.msg_snooze_removed)
+    val snoozeSetMessage = stringResource(R.string.msg_snooze_set)
     val undoLabel = stringResource(R.string.action_undo)
     val notificationsByPriority by remember {
         derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
@@ -207,40 +208,46 @@ fun NotificationsScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // snackbarHost НЕ передаётся в штатный слот Scaffold — тот кладёт его в отдельную зону над
+        // контентом и над bottomBar (NavigationBar), из-за чего снэкбар зависает заметно выше, чем
+        // на экране "Обратная связь". Рисуем его сами поверх контента, прижатым к низу content-зоны
+        // (сразу над NavigationBar) с тем же отступом 16dp, что и в FeedbackScreen.
     ) { paddingValues ->
-        HorizontalPager(
-            state = pagerState,
-            // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
-            // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
-            beyondViewportPageCount = 1,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-        ) { page ->
-            TabNotificationScreen(
-                items = notificationsByPriority[TABS[page].priority] ?: emptyList(),
-                showAll = showAll,
-                emptyStateIcon = TABS[page].icon,
-                isLoading = isLoading,
-                snackbarHostState = snackbarHostState,
-                onCardClick = { item -> viewModel.markRead(item) },
-                onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
-                onRevert = { item -> viewModel.revertCorrection(item) },
-                onDelete = { item -> viewModel.delete(item) },
-                onRestore = { notification -> viewModel.restore(notification) },
-                onAddToFavorites = { item -> viewModel.addToFavorites(item) },
-                onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
-                onSnooze = { item ->
-                    // Уже отложенное уведомление открываем без проверки — там только просмотр
-                    // даты/времени и отмена, новый точный будильник при этом не создаётся.
-                    if (item.notification.snoozedUntil != null || ExactAlarmPermission.isGranted(context)) {
-                        snoozeDialogItem = item
-                    } else {
-                        showExactAlarmPermissionDialog = true
-                    }
-                },
-            )
+        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+            HorizontalPager(
+                state = pagerState,
+                // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
+                // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                TabNotificationScreen(
+                    items = notificationsByPriority[TABS[page].priority] ?: emptyList(),
+                    showAll = showAll,
+                    emptyStateIcon = TABS[page].icon,
+                    isLoading = isLoading,
+                    snackbarHostState = snackbarHostState,
+                    onCardClick = { item -> viewModel.markRead(item) },
+                    onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
+                    onRevert = { item -> viewModel.revertCorrection(item) },
+                    onDelete = { item -> viewModel.delete(item) },
+                    onRestore = { notification -> viewModel.restore(notification) },
+                    onAddToFavorites = { item -> viewModel.addToFavorites(item) },
+                    onRemoveFromFavorites = { item -> viewModel.removeFromFavorites(item) },
+                    onSnooze = { item ->
+                        // Уже отложенное уведомление открываем без проверки — там только просмотр
+                        // даты/времени и отмена, новый точный будильник при этом не создаётся.
+                        if (item.notification.snoozedUntil != null || ExactAlarmPermission.isGranted(context)) {
+                            snoozeDialogItem = item
+                        } else {
+                            showExactAlarmPermissionDialog = true
+                        }
+                    },
+                )
+            }
+            Box(modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
+                SnackbarHost(snackbarHostState)
+            }
         }
     }
 
@@ -251,6 +258,7 @@ fun NotificationsScreen(
             onConfirm = { until ->
                 viewModel.snooze(item, until)
                 snoozeDialogItem = null
+                coroutineScope.launch { snackbarHostState.showSnackbar(snoozeSetMessage) }
             },
             onCancelSnooze = {
                 val until = item.notification.snoozedUntil
