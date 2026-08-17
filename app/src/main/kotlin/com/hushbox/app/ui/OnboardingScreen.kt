@@ -75,9 +75,12 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     var showBiometricOfferDialog by remember { mutableStateOf(false) }
     // Диалог должен всплыть один раз — сразу после того, как PIN действительно был установлен в
-    // рамках текущего прохождения онбординга, а не при каждом возврате на эту страницу (Back),
-    // пока isPinAlreadySet остаётся true.
-    var biometricOfferShown by remember { mutableStateOf(false) }
+    // рамках текущего прохождения онбординга (переход false → true), а не при каждом возврате на
+    // эту страницу (Back), пока isPinAlreadySet остаётся true, и не сразу на первом кадре, если
+    // PIN был установлен ещё до захода в онбординг (например, в предыдущей сессии) — начальное
+    // значение биометрического «уже показан» синхронизировано со стартовым isPinAlreadySet,
+    // иначе эффект видел бы уже true с самого начала и показывал диалог поверх экрана приветствия.
+    var biometricOfferShown by remember { mutableStateOf(isPinAlreadySet) }
 
     fun goTo(page: Int) {
         scope.launch { pagerState.animateScrollToPage(page) }

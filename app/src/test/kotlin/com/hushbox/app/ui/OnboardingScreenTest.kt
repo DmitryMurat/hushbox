@@ -55,14 +55,17 @@ class OnboardingScreenTest {
         onSetPin: (String) -> Unit = {},
         isBiometricAvailable: Boolean = false,
         onEnableBiometric: () -> Unit = {},
+        initialIsPinAlreadySet: Boolean = false,
         onFinished: () -> Unit = {},
     ) {
         composeRule.setContent {
             HushboxTheme {
                 // В реальном приложении isPinAlreadySet приходит из AppLockViewModel.lockEnabled
                 // (см. MainActivity) и становится true сразу после AppLockStore.setPin — здесь
-                // воспроизводим ту же реактивность локальным состоянием.
-                var isPinAlreadySet by remember { mutableStateOf(false) }
+                // воспроизводим ту же реактивность локальным состоянием. initialIsPinAlreadySet
+                // моделирует случай, когда PIN был установлен ещё до захода в онбординг (например,
+                // в предыдущей сессии) — см. тест про регрессию с преждевременным диалогом биометрии.
+                var isPinAlreadySet by remember { mutableStateOf(initialIsPinAlreadySet) }
                 OnboardingScreen(
                     isNotificationAccessGranted = isNotificationAccessGranted,
                     onRequestNotificationAccess = {},
@@ -82,6 +85,20 @@ class OnboardingScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `does not offer biometric setup on the welcome page when a PIN was already set before onboarding started`() {
+        var biometricEnabled = false
+        setContent(
+            initialIsPinAlreadySet = true,
+            isBiometricAvailable = true,
+            onEnableBiometric = { biometricEnabled = true },
+        )
+
+        composeRule.onNodeWithText(string(R.string.onboarding_welcome_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.onboarding_biometric_offer_title)).assertIsNotDisplayed()
+        assert(!biometricEnabled) { "onEnableBiometric should not be invoked just from starting onboarding with a PIN already set" }
     }
 
     @Test
