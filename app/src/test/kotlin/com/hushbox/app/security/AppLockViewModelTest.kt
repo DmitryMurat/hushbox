@@ -128,6 +128,44 @@ class AppLockViewModelTest {
     }
 
     @Test
+    fun `recreating the ViewModel within the timeout keeps the session unlocked`() = runTest {
+        // Эмулирует смерть процесса между уходом в фон и возвратом: новый ViewModel создаётся
+        // поверх того же (персистентного) store, а не переиспользует старый инстанс.
+        store.setPin("1234")
+        store.setLockTimeoutMinutes(30)
+        viewModel.verifyPin("1234")
+        viewModel.onAppBackgrounded(nowMillis = 0L)
+
+        val recreatedViewModel = AppLockViewModel(store, ApplicationProvider.getApplicationContext())
+
+        assertTrue(recreatedViewModel.isUnlocked.first())
+    }
+
+    @Test
+    fun `recreating the ViewModel past the timeout relocks the session`() = runTest {
+        store.setPin("1234")
+        store.setLockTimeoutMinutes(30)
+        viewModel.verifyPin("1234")
+        viewModel.onAppBackgrounded(nowMillis = System.currentTimeMillis() - 31 * 60_000)
+
+        val recreatedViewModel = AppLockViewModel(store, ApplicationProvider.getApplicationContext())
+
+        assertFalse(recreatedViewModel.isUnlocked.first())
+    }
+
+    @Test
+    fun `recreating the ViewModel with timeout 0 always relocks the session`() = runTest {
+        store.setPin("1234")
+        store.setLockTimeoutMinutes(0)
+        viewModel.verifyPin("1234")
+        viewModel.onAppBackgrounded(nowMillis = System.currentTimeMillis())
+
+        val recreatedViewModel = AppLockViewModel(store, ApplicationProvider.getApplicationContext())
+
+        assertFalse(recreatedViewModel.isUnlocked.first())
+    }
+
+    @Test
     fun `setPin persists the PIN and unlocks the session`() = runTest {
         viewModel.setPin("1234")
 

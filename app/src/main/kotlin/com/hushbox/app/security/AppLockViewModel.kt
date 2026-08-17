@@ -11,10 +11,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Состояние сессии блокировки приложения (см. гейт в MainActivity). В отличие от [AppLockStore]
- * (персистентные настройки) [isUnlocked] живёт только в памяти этого ViewModel — переживает
- * поворот экрана (обычный ViewModelStore MainActivity), но не переживает уход процесса из
- * памяти, поэтому холодный старт с включённым локом всегда начинается с экрана разблокировки.
+ * Состояние сессии блокировки приложения (см. гейт в MainActivity). [isUnlocked] живёт в памяти
+ * этого ViewModel и переживает поворот экрана (обычный ViewModelStore MainActivity), но не
+ * пережил бы уход процесса из памяти сам по себе — на Android процесс регулярно убивается в
+ * фоне уже после onStop. Чтобы настроенный таймаут «Повторная блокировка» при этом не
+ * игнорировался, момент ухода в фон дублируется в [AppLockStore.lastBackgroundedAtMillis]
+ * (на диске), и стартовое значение [isUnlocked] считается по нему же, как будто процесс не
+ * умирал.
  */
 @HiltViewModel
 class AppLockViewModel @Inject constructor(
@@ -26,12 +29,25 @@ class AppLockViewModel @Inject constructor(
     val biometricEnabled: StateFlow<Boolean> = appLockStore.biometricEnabled
     val lockTimeoutMinutes: StateFlow<Int> = appLockStore.lockTimeoutMinutes
 
-    private val _isUnlocked = MutableStateFlow(false)
+    private val _isUnlocked = MutableStateFlow(computeInitialUnlocked())
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
     // Момент ухода в фон (onAppBackgrounded) — используется onAppForegrounded, чтобы решить,
-    // истёк ли настроенный таймаут повторной блокировки.
-    private var backgroundedAtMillis: Long? = null
+    // истёк ли настроенный таймаут повторной блокировки. Дублируется в AppLockStore на случай
+    // смерти процесса между уходом в фон и возвратом (см. computeInitialUnlocked).
+    private var backgroundedAtMillis: Long? = appLockStore.lastBackgroundedAtMillis
+
+    /** Если блокировка выключена/PIN не задан — экран блокировки и так не покажется, состояние
+     * не важно. Иначе — как будто процесс не умирал: не истёк ли таймаут с последнего ухода
+     * в фон, сохранённого на диске. */
+    private fun computeInitialUnlocked(): Boolean {
+        if (!appLockStore.lockEnabled.value || !appLockStore.isPinSet()) return false
+        val backgroundedAt = appLockStore.lastBackgroundedAtMillis ?: return false
+        val timeoutMinutes = appLockStore.lockTimeoutMinutes.value
+        if (timeoutMinutes == 0) return false
+        val elapsedMinutes = (System.currentTimeMillis() - backgroundedAt) / 60_000
+        return elapsedMinutes < timeoutMinutes
+    }
 
     /** Сверяет PIN и при совпадении переводит сессию в разблокированное состояние. */
     fun verifyPin(pin: String): Boolean {
@@ -54,13 +70,17 @@ class AppLockViewModel @Inject constructor(
 
     fun onAppBackgrounded(nowMillis: Long) {
         backgroundedAtMillis = nowMillis
+        appLockStore.lastBackgroundedAtMillis = nowMillis
     }
 
     /** Вызывается при возврате в приложение — если с момента [onAppBackgrounded] прошло больше
-     * настроенного таймаута (или таймаут "при каждом открытии"), сбрасывает разблокировку. */
+     * настроенного таймаута (или таймаут "при каждом открытии"), сбрасывает разблокировку.
+     * Источником момента ухода в фон может быть и AppLockStore — если этот ViewModel был
+     * создан заново после смерти процесса, backgroundedAtMillis в памяти уже пуст. */
     fun onAppForegrounded(nowMillis: Long) {
-        val backgroundedAt = backgroundedAtMillis ?: return
+        val backgroundedAt = backgroundedAtMillis ?: appLockStore.lastBackgroundedAtMillis ?: return
         backgroundedAtMillis = null
+        appLockStore.lastBackgroundedAtMillis = null
         if (!_isUnlocked.value) return
 
         val timeoutMinutes = appLockStore.lockTimeoutMinutes.value

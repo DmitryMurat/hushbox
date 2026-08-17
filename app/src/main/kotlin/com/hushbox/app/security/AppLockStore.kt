@@ -19,6 +19,7 @@ private const val KEY_PIN_HASH = "pin_hash"
 private const val KEY_PIN_SALT = "pin_salt"
 private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
 private const val KEY_LOCK_TIMEOUT_MINUTES = "lock_timeout_minutes"
+private const val KEY_LAST_BACKGROUNDED_AT_MILLIS = "last_backgrounded_at_millis"
 
 private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
 private const val PBKDF2_ITERATIONS = 210_000
@@ -80,6 +81,7 @@ class AppLockStore @Inject constructor(@ApplicationContext private val context: 
         prefs.edit {
             remove(KEY_PIN_SALT)
             remove(KEY_PIN_HASH)
+            remove(KEY_LAST_BACKGROUNDED_AT_MILLIS)
             putBoolean(KEY_LOCK_ENABLED, false)
             putBoolean(KEY_BIOMETRIC_ENABLED, false)
         }
@@ -98,6 +100,15 @@ class AppLockStore @Inject constructor(@ApplicationContext private val context: 
         prefs.edit { putInt(KEY_LOCK_TIMEOUT_MINUTES, minutes) }
         _lockTimeoutMinutes.value = minutes
     }
+
+    /** Момент последнего ухода в фон (onStop) — хранится на диске, а не только в памяти
+     * [AppLockViewModel], чтобы таймаут «Повторная блокировка» соблюдался и после того, как
+     * система убила процесс в фоне (обычное дело на Android), а не только при живом процессе. */
+    var lastBackgroundedAtMillis: Long?
+        get() = prefs.getLong(KEY_LAST_BACKGROUNDED_AT_MILLIS, -1L).takeIf { it >= 0 }
+        set(value) = prefs.edit {
+            if (value == null) remove(KEY_LAST_BACKGROUNDED_AT_MILLIS) else putLong(KEY_LAST_BACKGROUNDED_AT_MILLIS, value)
+        }
 
     private fun hashPin(pin: String, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(pin.toCharArray(), salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LENGTH_BITS)
