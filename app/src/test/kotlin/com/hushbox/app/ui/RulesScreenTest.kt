@@ -17,6 +17,7 @@ import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -29,6 +30,7 @@ import org.junit.Test
  * [BlacklistRulesViewModel] (hiltViewModel() внутри RulesScreen, поэтому нужен настоящий
  * Hilt-граф — как в [MainScreenNavigationTest]).
  */
+@HiltAndroidTest
 class RulesScreenTest : HiltComposeScreenTest() {
 
     @Inject

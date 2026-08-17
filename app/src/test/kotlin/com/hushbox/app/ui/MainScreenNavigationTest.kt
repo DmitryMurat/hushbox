@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
 import org.junit.Before
 import org.junit.Test
@@ -21,6 +22,7 @@ import org.junit.Test
  * БД вместо продовой) — иначе RulesScreen/HistoryScreen/Debug-экран, сами берущие
  * hiltViewModel(), не соберутся.
  */
+@HiltAndroidTest
 class MainScreenNavigationTest : HiltComposeScreenTest() {
 
     @Inject

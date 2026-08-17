@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
 import com.hushbox.app.data.repository.FeedbackRepository
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Test
@@ -30,6 +31,7 @@ private class GatedFakeFeedbackRepository : FeedbackRepository {
  * зависит от Material3-компонентов (OutlinedTextField/Switch/Snackbar), которые чаще всего меняют
  * поведение/вид между релизами библиотеки.
  */
+@HiltAndroidTest
 class FeedbackScreenTest : HiltComposeScreenTest() {
 
     private lateinit var repository: GatedFakeFeedbackRepository

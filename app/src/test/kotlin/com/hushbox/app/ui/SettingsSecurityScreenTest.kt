@@ -10,6 +10,7 @@ import com.hushbox.app.R
 import com.hushbox.app.security.AppLockStore
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -20,6 +21,7 @@ import org.robolectric.RuntimeEnvironment
  * [SettingsSecurityScreen] — PIN-код, вход по отпечатку и время повторной блокировки
  * (перенесено из бывшего монолитного [SettingsScreenTest]).
  */
+@HiltAndroidTest
 class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     private lateinit var lockStore: AppLockStore

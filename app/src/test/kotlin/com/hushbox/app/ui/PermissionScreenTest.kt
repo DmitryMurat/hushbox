@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /**
@@ -13,6 +14,7 @@ import org.junit.Test
  * не попадает в MainScreen (см. MainActivity), поэтому регрессия здесь тоже блокирует
  * приложение целиком.
  */
+@HiltAndroidTest
 class PermissionScreenTest : HiltComposeScreenTest() {
 
     @Test

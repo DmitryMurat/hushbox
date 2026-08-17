@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -17,6 +18,7 @@ import org.robolectric.RuntimeEnvironment
  * [AppLockScreen] — экран разблокировки приложения (гейт при холодном старте с включённым
  * PIN-локом, см. MainActivity). Регрессия здесь блокирует вход в приложение целиком.
  */
+@HiltAndroidTest
 class AppLockScreenTest : HiltComposeScreenTest() {
 
     @Before

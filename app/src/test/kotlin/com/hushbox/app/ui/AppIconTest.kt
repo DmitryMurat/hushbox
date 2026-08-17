@@ -9,10 +9,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /** [rememberAppIcon]/[AppIconImage] — общий хук асинхронной подгрузки иконки/лейбла приложения,
  * вынесенный из RuleRow/SelectedRow/SelectableAppRow/AppFilterRow/NotificationCard. */
+@HiltAndroidTest
 class AppIconTest : HiltComposeScreenTest() {
 
     @Test

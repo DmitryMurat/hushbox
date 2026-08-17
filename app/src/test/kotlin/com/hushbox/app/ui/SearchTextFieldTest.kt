@@ -12,9 +12,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /** [SearchTextField] — общее поле поиска, переиспользуемое [AppPicker] и [NotificationFilterBar]. */
+@HiltAndroidTest
 class SearchTextFieldTest : HiltComposeScreenTest() {
 
     private var lastQuery: String = ""

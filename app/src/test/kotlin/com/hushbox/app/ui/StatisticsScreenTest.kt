@@ -11,6 +11,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -22,6 +23,7 @@ import org.junit.Test
  * наличии данных. Использует настоящий Hilt-граф (in-memory БД, см. [MainScreenNavigationTest]),
  * т.к. экран сам берёт [StatisticsViewModel] через `hiltViewModel()`.
  */
+@HiltAndroidTest
 class StatisticsScreenTest : HiltComposeScreenTest() {
 
     @Inject

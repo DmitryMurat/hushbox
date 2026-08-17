@@ -20,6 +20,7 @@ import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -31,6 +32,7 @@ import org.junit.Test
  * выбирается (см. [AppRuleEntity] с `kind == RuleKind.WHITELIST` — правило всегда поднимает уведомление до IMPORTANT), поэтому
  * приоритетный селектор здесь не проверяется. Использует настоящий Hilt-граф (in-memory БД).
  */
+@HiltAndroidTest
 class RuleFormSheetTest : HiltComposeScreenTest() {
 
     @Inject

@@ -9,6 +9,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -18,6 +19,7 @@ import org.junit.Test
  * непрочитанные уведомления, и пропадает после того, как они прочитаны (по карточке или кнопкой
  * "пометить все прочитанными"). Использует настоящий Hilt-граф, как [MainScreenNavigationTest].
  */
+@HiltAndroidTest
 class NotificationsBadgeTest : HiltComposeScreenTest() {
 
     @Inject

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /**
@@ -12,6 +13,7 @@ import org.junit.Test
  * каждая строка — push на свой подэкран. Содержимое подэкранов проверяется в
  * [SettingsGeneralScreenTest], [SettingsNotificationsScreenTest], [SettingsSecurityScreenTest].
  */
+@HiltAndroidTest
 class SettingsScreenTest : HiltComposeScreenTest() {
 
     private var openGeneralCount = 0

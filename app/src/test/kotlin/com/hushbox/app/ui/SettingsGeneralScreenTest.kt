@@ -11,6 +11,7 @@ import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -22,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
  * [SettingsGeneralScreen] — язык, автозапуск и очистка данных (перенесено из бывшего
  * монолитного [SettingsScreenTest]).
  */
+@HiltAndroidTest
 class SettingsGeneralScreenTest : HiltComposeScreenTest() {
 
     @Inject

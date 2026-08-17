@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.hushbox.app.R
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /**
@@ -18,6 +19,7 @@ import org.junit.Test
  * [HistoryScreen]/[DebugScreen]. `internal` — доступна из тестового
  * сорс-сета так же, как [groupNotificationsByPriority][NotificationsScreenGroupingTest].
  */
+@HiltAndroidTest
 class NotificationFilterBarTest : HiltComposeScreenTest() {
 
     private var lastQuery: String = ""

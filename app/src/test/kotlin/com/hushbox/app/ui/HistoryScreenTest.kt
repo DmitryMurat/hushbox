@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import com.hushbox.app.R
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /**
@@ -38,6 +39,7 @@ import org.junit.Test
  * repository`), где `Pager` собирается напрямую через `Flow`, без Compose/`AndroidUiDispatcher` в
  * цепочке. Здесь остаётся только Compose-smoke-тест начального (пустого) состояния экрана.
  */
+@HiltAndroidTest
 class HistoryScreenTest : HiltComposeScreenTest() {
 
     private fun setContent() {

@@ -15,6 +15,7 @@ import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.ui.theme.HushboxTheme
+import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +28,7 @@ import org.robolectric.RuntimeEnvironment
  * истории, интервал резервного копирования и экспорт/импорт снапшота (перенесено из бывшего
  * монолитного [SettingsScreenTest]).
  */
+@HiltAndroidTest
 class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
 
     @Inject
