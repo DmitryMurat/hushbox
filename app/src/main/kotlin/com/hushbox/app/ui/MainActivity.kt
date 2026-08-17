@@ -144,6 +144,7 @@ class MainActivity : FragmentActivity() {
                         },
                         manufacturerAutostartTarget = ManufacturerAutostart.resolve(this@MainActivity),
                         onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
+                        onSetPin = { pin -> lockViewModel.setPin(pin) },
                         onFinished = {
                             // Онбординг мог быть запущен после debug-сброса (см.
                             // DebugOnboardingReset), который заодно выключает обработку

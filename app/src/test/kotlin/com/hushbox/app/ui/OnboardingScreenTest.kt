@@ -47,6 +47,7 @@ class OnboardingScreenTest {
         isPostNotificationsGranted: Boolean = false,
         manufacturerAutostartTarget: ManufacturerAutostartTarget? = null,
         onOpenManufacturerAutostart: (android.content.Intent) -> Unit = {},
+        onSetPin: (String) -> Unit = {},
         onFinished: () -> Unit = {},
     ) {
         composeRule.setContent {
@@ -59,6 +60,7 @@ class OnboardingScreenTest {
                     onOpenBatteryOptimizationSettings = {},
                     manufacturerAutostartTarget = manufacturerAutostartTarget,
                     onOpenManufacturerAutostart = onOpenManufacturerAutostart,
+                    onSetPin = onSetPin,
                     onFinished = onFinished,
                 )
             }
@@ -148,7 +150,7 @@ class OnboardingScreenTest {
         var finished = false
         setContent(onFinished = { finished = true })
 
-        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        repeat(5) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
 
         composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_next)).assertIsNotDisplayed()
@@ -156,5 +158,35 @@ class OnboardingScreenTest {
         composeRule.onNodeWithText(string(R.string.action_finish_onboarding)).performClick()
 
         assert(finished) { "onFinished was not invoked" }
+    }
+
+    @Test
+    fun `lock setup page can be skipped with next without setting a PIN`() {
+        var setPinCalled = false
+        setContent(onSetPin = { setPinCalled = true })
+
+        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        composeRule.onNodeWithText(string(R.string.security_setup_pin_title_enter)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.action_next)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
+        assert(!setPinCalled) { "onSetPin should not be invoked when the step is skipped" }
+    }
+
+    @Test
+    fun `entering a matching PIN twice on the lock setup page confirms it and advances to done`() {
+        var confirmedPin: String? = null
+        setContent(onSetPin = { confirmedPin = it })
+
+        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+        composeRule.onNodeWithText(string(R.string.security_setup_pin_title_confirm)).assertIsDisplayed()
+        repeat(2) { composeRule.onNodeWithText("1").performClick() }
+        repeat(2) { composeRule.onNodeWithText("3").performClick() }
+
+        composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
+        assert(confirmedPin == "1133") { "onSetPin was not invoked with the confirmed PIN, got $confirmedPin" }
     }
 }

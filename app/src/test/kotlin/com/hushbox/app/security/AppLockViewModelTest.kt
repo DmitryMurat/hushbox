@@ -128,6 +128,15 @@ class AppLockViewModelTest {
     }
 
     @Test
+    fun `setPin persists the PIN and unlocks the session`() = runTest {
+        viewModel.setPin("1234")
+
+        assertTrue(store.isPinSet())
+        assertTrue(store.verifyPin("1234"))
+        assertTrue(viewModel.isUnlocked.first())
+    }
+
+    @Test
     fun `isPinSet reflects the underlying store`() {
         assertFalse(viewModel.isPinSet())
 

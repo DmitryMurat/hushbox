@@ -36,12 +36,13 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import kotlinx.coroutines.launch
 
-private const val PAGE_COUNT = 5
+private const val PAGE_COUNT = 6
 private const val PAGE_WELCOME = 0
 private const val PAGE_NOTIFICATION_ACCESS = 1
 private const val PAGE_POST_NOTIFICATIONS = 2
 private const val PAGE_BATTERY = 3
-private const val PAGE_DONE = 4
+private const val PAGE_LOCK_SETUP = 4
+private const val PAGE_DONE = 5
 
 /**
  * Экран первого запуска — пошагово знакомит с приложением и запрашивает нужные доступы.
@@ -57,6 +58,7 @@ fun OnboardingScreen(
     onOpenBatteryOptimizationSettings: () -> Unit,
     manufacturerAutostartTarget: ManufacturerAutostartTarget?,
     onOpenManufacturerAutostart: (Intent) -> Unit,
+    onSetPin: (String) -> Unit,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,6 +93,15 @@ fun OnboardingScreen(
                         onOpenSettings = onOpenBatteryOptimizationSettings,
                         manufacturerAutostartTarget = manufacturerAutostartTarget,
                         onOpenManufacturerAutostart = onOpenManufacturerAutostart,
+                    )
+                    // Необязательный шаг — SetupPinScreen без onCancel, пропустить можно обычной
+                    // кнопкой «Далее» в нижней навигации, как и остальные необязательные шаги
+                    // (доступы/автозапуск) выше. Настроить PIN можно и позже, из «Настроек».
+                    PAGE_LOCK_SETUP -> SetupPinScreen(
+                        onPinConfirmed = { pin ->
+                            onSetPin(pin)
+                            goTo(PAGE_DONE)
+                        },
                     )
                     PAGE_DONE -> DonePage()
                 }

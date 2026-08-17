@@ -40,6 +40,13 @@ class AppLockViewModel @Inject constructor(
         _isUnlocked.value = true
     }
 
+    /** Устанавливает новый PIN (онбординг или смена в «Настройках») и сразу считает сессию
+     * разблокированной — пользователь только что сам его ввёл, повторный ввод не нужен. */
+    fun setPin(pin: String) {
+        appLockStore.setPin(pin)
+        _isUnlocked.value = true
+    }
+
     fun onAppBackgrounded(nowMillis: Long) {
         backgroundedAtMillis = nowMillis
     }
