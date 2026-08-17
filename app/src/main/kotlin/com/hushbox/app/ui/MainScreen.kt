@@ -336,6 +336,7 @@ fun MainScreen(
                 }
                 entry<HushboxDestination.SettingsGeneral> {
                     SettingsGeneralScreen(
+                        viewModel = settingsViewModel,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }
