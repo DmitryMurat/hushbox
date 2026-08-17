@@ -1,9 +1,12 @@
 package com.hushbox.app.data.repository
 
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.security.AppLockStore
+import com.hushbox.app.security.DEFAULT_LOCK_TIMEOUT_MINUTES
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -15,12 +18,16 @@ class FeedbackRepositoryTest {
 
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
+    private lateinit var appLockStore: AppLockStore
+    private lateinit var backupSettingsStore: BackupSettingsStore
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         processingStateStore = ProcessingStateStore(context)
         retentionStore = RetentionStore(context)
+        appLockStore = AppLockStore(context)
+        backupSettingsStore = BackupSettingsStore(context)
     }
 
     @Test
@@ -31,11 +38,17 @@ class FeedbackRepositoryTest {
         processingStateStore.setShowReadNotifications(true)
         processingStateStore.setAppLanguage(LANGUAGE_EN)
         retentionStore.setRetentionDays(90)
+        appLockStore.setPin("1234")
+        appLockStore.setBiometricEnabled(true)
+        appLockStore.setLockTimeoutMinutes(180)
+        backupSettingsStore.setIntervalHours(24)
 
         val stats = collectDeviceStats(
             ApplicationProvider.getApplicationContext(),
             processingStateStore,
             retentionStore,
+            appLockStore,
+            backupSettingsStore,
         )
 
         assertEquals(false, stats["processingEnabled"])
@@ -44,6 +57,10 @@ class FeedbackRepositoryTest {
         assertEquals(true, stats["showReadNotifications"])
         assertEquals(LANGUAGE_EN, stats["appLanguage"])
         assertEquals(90, stats["retentionDays"])
+        assertEquals(true, stats["lockEnabled"])
+        assertEquals(true, stats["biometricEnabled"])
+        assertEquals(180, stats["lockTimeoutMinutes"])
+        assertEquals(24, stats["backupIntervalHours"])
     }
 
     @Test
@@ -52,6 +69,8 @@ class FeedbackRepositoryTest {
             ApplicationProvider.getApplicationContext(),
             processingStateStore,
             retentionStore,
+            appLockStore,
+            backupSettingsStore,
         )
 
         assertEquals(true, stats["processingEnabled"])
@@ -59,6 +78,10 @@ class FeedbackRepositoryTest {
         assertEquals(false, stats["autostartEnabled"])
         assertEquals(false, stats["showReadNotifications"])
         assertEquals(30, stats["retentionDays"])
+        assertEquals(false, stats["lockEnabled"])
+        assertEquals(false, stats["biometricEnabled"])
+        assertEquals(DEFAULT_LOCK_TIMEOUT_MINUTES, stats["lockTimeoutMinutes"])
+        assertEquals(12, stats["backupIntervalHours"])
     }
 
     @Test
@@ -67,6 +90,8 @@ class FeedbackRepositoryTest {
             ApplicationProvider.getApplicationContext(),
             processingStateStore,
             retentionStore,
+            appLockStore,
+            backupSettingsStore,
         )
 
         val forbiddenKeys = setOf("androidId", "deviceId", "advertisingId", "imei", "userId")

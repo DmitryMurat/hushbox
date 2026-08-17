@@ -5,8 +5,10 @@ import android.os.Build
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.hushbox.app.BuildConfig
+import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.security.AppLockStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -18,6 +20,8 @@ internal fun collectDeviceStats(
     context: Context,
     processingStateStore: ProcessingStateStore,
     retentionStore: RetentionStore,
+    appLockStore: AppLockStore,
+    backupSettingsStore: BackupSettingsStore,
 ): Map<String, Any> {
     val displayMetrics = context.resources.displayMetrics
     return mapOf(
@@ -36,6 +40,10 @@ internal fun collectDeviceStats(
         "autostartEnabled" to processingStateStore.autostartEnabled.value,
         "showReadNotifications" to processingStateStore.showReadNotifications.value,
         "retentionDays" to retentionStore.retentionDays.value,
+        "lockEnabled" to appLockStore.lockEnabled.value,
+        "biometricEnabled" to appLockStore.biometricEnabled.value,
+        "lockTimeoutMinutes" to appLockStore.lockTimeoutMinutes.value,
+        "backupIntervalHours" to backupSettingsStore.intervalHours.value,
     )
 }
 
@@ -49,6 +57,8 @@ class FeedbackRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val processingStateStore: ProcessingStateStore,
     private val retentionStore: RetentionStore,
+    private val appLockStore: AppLockStore,
+    private val backupSettingsStore: BackupSettingsStore,
 ) : FeedbackRepository {
 
     override suspend fun submitFeedback(text: String, includeDeviceStats: Boolean) {
@@ -56,7 +66,15 @@ class FeedbackRepositoryImpl @Inject constructor(
             put("text", text)
             put("timestamp", Timestamp.now())
             if (includeDeviceStats) {
-                putAll(collectDeviceStats(context, processingStateStore, retentionStore))
+                putAll(
+                    collectDeviceStats(
+                        context,
+                        processingStateStore,
+                        retentionStore,
+                        appLockStore,
+                        backupSettingsStore,
+                    ),
+                )
             }
         }
         firestore.collection("feedback").add(document).await()
