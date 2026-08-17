@@ -13,6 +13,8 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +47,9 @@ const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
 
 /** Куда переключиться при открытии из шторки: экран (в частности MAIN) и, для MAIN — вкладка. */
 data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?)
+
+/** Верхнеуровневое состояние контента MainActivity — ключ для Crossfade между экранами. */
+private enum class TopLevelScreen { Loading, Lock, Onboarding, Main, Permission }
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -122,63 +127,77 @@ class MainActivity : FragmentActivity() {
                 val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
                 val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
 
-                if (isResolvingLaunchTarget) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
-                } else if (isOnboardingCompleted && lockEnabled && !isUnlocked) {
-                    AppLockScreen(
-                        onUnlocked = {},
-                        verifyPin = { pin -> lockViewModel.verifyPin(pin) },
-                        biometricEnabled = biometricEnabled && biometricAvailable,
-                        onBiometricRequested = {
-                            showBiometricPrompt(getString(R.string.security_unlock_title)) {
-                                lockViewModel.markUnlockedByBiometric()
-                            }
-                        },
-                    )
-                } else if (!isOnboardingCompleted) {
-                    OnboardingScreen(
-                        isNotificationAccessGranted = isAccessGranted,
-                        onRequestNotificationAccess = {
-                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        },
-                        isPostNotificationsGranted = isPostNotificationsGranted,
-                        onRequestPostNotifications = { requestPostNotificationsIfNeeded() },
-                        onOpenBatteryOptimizationSettings = {
-                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                        },
-                        manufacturerAutostartTarget = ManufacturerAutostart.resolve(this@MainActivity),
-                        onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
-                        onSetPin = { pin -> lockViewModel.setPin(pin) },
-                        isPinAlreadySet = lockEnabled,
-                        isBiometricAvailable = biometricAvailable,
-                        onEnableBiometric = {
-                            showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title)) {
-                                lockViewModel.setBiometricEnabled(true)
-                            }
-                        },
-                        onFinished = {
-                            // Онбординг мог быть запущен после debug-сброса (см.
-                            // DebugOnboardingReset), который заодно выключает обработку
-                            // уведомлений, как перед самым первым запуском — включаем её обратно,
-                            // раз пользователь только что осознанно прошёл весь флоу настройки.
-                            processingStateStore.setEnabled(true)
-                            processingStateStore.setOnboardingCompleted(true)
-                            isOnboardingCompleted = true
-                        },
-                    )
-                } else if (isAccessGranted) {
-                    MainScreen(
-                        launchTarget = launchTarget,
-                        onLaunchTargetConsumed = { launchTarget = null },
-                        onRequestBiometricConfirmation = { onSuccess ->
-                            showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title), onSuccess)
-                        },
-                    )
-                } else {
-                    PermissionScreen(
-                        isAccessGranted = isAccessGranted,
-                        onRequestAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                    )
+                val topLevelScreen = when {
+                    isResolvingLaunchTarget -> TopLevelScreen.Loading
+                    isOnboardingCompleted && lockEnabled && !isUnlocked -> TopLevelScreen.Lock
+                    !isOnboardingCompleted -> TopLevelScreen.Onboarding
+                    isAccessGranted -> TopLevelScreen.Main
+                    else -> TopLevelScreen.Permission
+                }
+                Crossfade(
+                    targetState = topLevelScreen,
+                    label = "main_activity_top_level",
+                    animationSpec = tween(durationMillis = 220),
+                ) { screen ->
+                    when (screen) {
+                        TopLevelScreen.Loading ->
+                            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+                        TopLevelScreen.Lock ->
+                            AppLockScreen(
+                                onUnlocked = {},
+                                verifyPin = { pin -> lockViewModel.verifyPin(pin) },
+                                biometricEnabled = biometricEnabled && biometricAvailable,
+                                onBiometricRequested = {
+                                    showBiometricPrompt(getString(R.string.security_unlock_title)) {
+                                        lockViewModel.markUnlockedByBiometric()
+                                    }
+                                },
+                            )
+                        TopLevelScreen.Onboarding ->
+                            OnboardingScreen(
+                                isNotificationAccessGranted = isAccessGranted,
+                                onRequestNotificationAccess = {
+                                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                },
+                                isPostNotificationsGranted = isPostNotificationsGranted,
+                                onRequestPostNotifications = { requestPostNotificationsIfNeeded() },
+                                onOpenBatteryOptimizationSettings = {
+                                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                },
+                                manufacturerAutostartTarget = ManufacturerAutostart.resolve(this@MainActivity),
+                                onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
+                                onSetPin = { pin -> lockViewModel.setPin(pin) },
+                                isPinAlreadySet = lockEnabled,
+                                isBiometricAvailable = biometricAvailable,
+                                onEnableBiometric = {
+                                    showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title)) {
+                                        lockViewModel.setBiometricEnabled(true)
+                                    }
+                                },
+                                onFinished = {
+                                    // Онбординг мог быть запущен после debug-сброса (см.
+                                    // DebugOnboardingReset), который заодно выключает обработку
+                                    // уведомлений, как перед самым первым запуском — включаем её обратно,
+                                    // раз пользователь только что осознанно прошёл весь флоу настройки.
+                                    processingStateStore.setEnabled(true)
+                                    processingStateStore.setOnboardingCompleted(true)
+                                    isOnboardingCompleted = true
+                                },
+                            )
+                        TopLevelScreen.Main ->
+                            MainScreen(
+                                launchTarget = launchTarget,
+                                onLaunchTargetConsumed = { launchTarget = null },
+                                onRequestBiometricConfirmation = { onSuccess ->
+                                    showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title), onSuccess)
+                                },
+                            )
+                        TopLevelScreen.Permission ->
+                            PermissionScreen(
+                                isAccessGranted = isAccessGranted,
+                                onRequestAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                            )
+                    }
                 }
             }
         }
