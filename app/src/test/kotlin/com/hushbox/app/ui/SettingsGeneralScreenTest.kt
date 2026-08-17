@@ -135,4 +135,26 @@ class SettingsGeneralScreenTest {
             runBlocking { repository.observeAll().first().isEmpty() }
         }
     }
+
+    // Регрессия: на API 33+ смена LocaleManager.applicationLocales (см.
+    // ProcessingStateStore.setAppLanguage) сама асинхронно пересоздаёт Activity. Дублирующий
+    // ручной activity.recreate() здесь создавал гонку двух пересозданий подряд, из-за которой
+    // навигационный back stack не успевал восстановиться и пользователя выбрасывало на стартовый
+    // экран (Notifications) вместо экрана настроек, с которого он менял язык.
+    @Test
+    fun `manual recreate is skipped on API 33+ since the system already recreates the activity`() {
+        assert(!shouldManuallyRecreateForLanguageChange(sdkInt = 33)) {
+            "API 33 (TIRAMISU) already recreates the activity via LocaleManager — manual recreate() would race with it"
+        }
+        assert(!shouldManuallyRecreateForLanguageChange(sdkInt = 34)) {
+            "newer API levels must not manually recreate either"
+        }
+    }
+
+    @Test
+    fun `manual recreate is still needed below API 33 since there is no system-triggered recreate`() {
+        assert(shouldManuallyRecreateForLanguageChange(sdkInt = 32)) {
+            "below API 33 there is no LocaleManager-driven recreate, so the manual call must remain"
+        }
+    }
 }

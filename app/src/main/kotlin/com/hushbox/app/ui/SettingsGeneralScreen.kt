@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -130,7 +131,9 @@ fun SettingsGeneralScreen(
                                     showLanguageDialog = false
                                     if (language != appLanguage) {
                                         viewModel.setAppLanguage(language)
-                                        activity?.recreate()
+                                        if (shouldManuallyRecreateForLanguageChange(Build.VERSION.SDK_INT)) {
+                                            activity?.recreate()
+                                        }
                                     }
                                 },
                         ) {
@@ -140,7 +143,9 @@ fun SettingsGeneralScreen(
                                     showLanguageDialog = false
                                     if (language != appLanguage) {
                                         viewModel.setAppLanguage(language)
-                                        activity?.recreate()
+                                        if (shouldManuallyRecreateForLanguageChange(Build.VERSION.SDK_INT)) {
+                                            activity?.recreate()
+                                        }
                                     }
                                 },
                             )
@@ -157,3 +162,12 @@ fun SettingsGeneralScreen(
         )
     }
 }
+
+/** На API 33+ система сама асинхронно пересоздаёт Activity при смене
+ * LocaleManager.applicationLocales (см. [com.hushbox.app.notification.ProcessingStateStore.setAppLanguage]).
+ * Дублирующий ручной recreate() на этих версиях создавал гонку двух пересозданий подряд, из-за
+ * которой навигационный back stack не успевал восстановиться и пользователя выбрасывало на
+ * стартовый экран вместо экрана настроек. На более старых версиях системного recreate нет, и
+ * ручной вызов по-прежнему нужен. */
+internal fun shouldManuallyRecreateForLanguageChange(sdkInt: Int): Boolean =
+    sdkInt < Build.VERSION_CODES.TIRAMISU
