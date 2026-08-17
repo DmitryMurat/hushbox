@@ -411,29 +411,38 @@ class SettingsScreenTest {
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsNotDisplayed()
     }
 
+    private fun lockTimeoutRowText(labelResId: Int): String =
+        string(R.string.settings_security_timeout_row, string(labelResId).replaceFirstChar { it.lowercase() })
+
+    @Test
+    fun `lock timeout row shows 1 hour by default`() {
+        lockStore.setPin("1234")
+        setContent()
+
+        composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_1h)).assertIsDisplayed()
+    }
+
     @Test
     fun `opening the lock timeout dialog shows all available options`() {
         lockStore.setPin("1234")
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_security_timeout_title)).performClick()
+        composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_1h)).performClick()
 
-        // "Every time" не проверяем отдельным assertIsDisplayed — это ещё и текущее значение
-        // подзаголовка строки настройки под диалогом, узел с этим текстом там не единственный.
-        composeRule.onAllNodesWithText(string(R.string.settings_security_timeout_immediately)).assertCountEquals(2)
+        composeRule.onNodeWithText(string(R.string.settings_security_timeout_immediately)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_security_timeout_30m)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_security_timeout_24h)).assertIsDisplayed()
     }
 
     @Test
-    fun `selecting a lock timeout option updates the subtitle and the store`() {
+    fun `selecting a lock timeout option updates the row text and the store`() {
         lockStore.setPin("1234")
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_security_timeout_title)).performClick()
+        composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_1h)).performClick()
         composeRule.onNodeWithText(string(R.string.settings_security_timeout_30m)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_security_timeout_30m)).assertIsDisplayed()
+        composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_30m)).assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) { lockStore.lockTimeoutMinutes.value == 30 }
     }
 }

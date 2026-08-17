@@ -57,8 +57,6 @@ private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
 
 private fun lockTimeoutLabelRes(minutes: Int): Int = when (minutes) {
     0 -> R.string.settings_security_timeout_immediately
-    5 -> R.string.settings_security_timeout_5m
-    15 -> R.string.settings_security_timeout_15m
     30 -> R.string.settings_security_timeout_30m
     60 -> R.string.settings_security_timeout_1h
     180 -> R.string.settings_security_timeout_3h
@@ -451,13 +449,11 @@ fun SettingsScreen(
                         .padding(16.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_security_timeout_title),
+                        text = stringResource(
+                            R.string.settings_security_timeout_row,
+                            stringResource(lockTimeoutLabelRes(lockTimeoutMinutes)).replaceFirstChar { it.lowercase() },
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(lockTimeoutLabelRes(lockTimeoutMinutes)),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }

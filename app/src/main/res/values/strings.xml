@@ -286,9 +286,8 @@
     <string name="settings_security_biometric_description">Use your fingerprint instead of the PIN</string>
     <string name="settings_security_change_pin_title">Change PIN</string>
     <string name="settings_security_timeout_title">Re-lock after</string>
+    <string name="settings_security_timeout_row">Lock the device: %1$s</string>
     <string name="settings_security_timeout_immediately">Every time</string>
-    <string name="settings_security_timeout_5m">After 5 minutes</string>
-    <string name="settings_security_timeout_15m">After 15 minutes</string>
     <string name="settings_security_timeout_30m">After 30 minutes</string>
     <string name="settings_security_timeout_1h">After 1 hour</string>
     <string name="settings_security_timeout_3h">After 3 hours</string>

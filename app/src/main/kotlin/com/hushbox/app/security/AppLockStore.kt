@@ -27,9 +27,9 @@ private const val SALT_BYTE_LENGTH = 16
 
 /** Пресеты таймаута повторной блокировки после ухода в фон (в минутах) — 0 значит "при каждом
  * открытии". Используются и в UI выбора (Настройки), и как допустимые значения [AppLockStore]. */
-val LOCK_TIMEOUT_OPTIONS_MINUTES = listOf(0, 5, 15, 30, 60, 180, 360, 720, 1440)
+val LOCK_TIMEOUT_OPTIONS_MINUTES = listOf(0, 30, 60, 180, 360, 720, 1440)
 
-const val DEFAULT_LOCK_TIMEOUT_MINUTES = 0
+const val DEFAULT_LOCK_TIMEOUT_MINUTES = 60
 
 /**
  * Хранилище настроек блокировки приложения PIN-кодом/биометрией. Сам PIN нигде не хранится —
