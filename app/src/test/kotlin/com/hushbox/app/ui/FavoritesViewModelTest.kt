@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.paging.testing.asSnapshot
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -33,9 +34,11 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Экран «Избранное» — выделен из [NotificationFeedViewModelTest] вместе с [FavoritesViewModel].
- * Действия над карточкой покрыты отдельно в [com.hushbox.app.notification.NotificationCardActionsUseCaseTest];
- * сам постраничный список (`favoriteItems`) — сквозным UI-тестом [FavoritesScreenTest]
- * через `collectAsLazyPagingItems()`. Здесь — только флаги/списки, которые ViewModel считает сама.
+ * Действия над карточкой покрыты отдельно в [com.hushbox.app.notification.NotificationCardActionsUseCaseTest].
+ * Сходимость постраничного списка (`favoriteItems`) проверяется здесь через
+ * `androidx.paging.testing.asSnapshot()` — раньше это делал сквозной UI-тест в [FavoritesScreenTest]
+ * через `collectAsLazyPagingItems()`, но он был недетерминированно флейковым (см. комментарий к
+ * [HistoryScreenTest] про `AndroidUiDispatcher` — та же причина).
  */
 @RunWith(RobolectricTestRunner::class)
 class FavoritesViewModelTest {
@@ -113,6 +116,16 @@ class FavoritesViewModelTest {
         val result = viewModel.hasFavorites.first { it == true }
 
         assertEquals(true, result)
+    }
+
+    @Test
+    fun `favoriteItems contains the notification once it is marked as favorite`() = runTest(mainDispatcher) {
+        val id = repository.upsert(sampleNotification(key = "key-1"))
+        repository.setFavorite(id, true)
+
+        val items = viewModel.favoriteItems.asSnapshot()
+
+        assertTrue(items.any { it.notification.notificationKey == "key-1" })
     }
 
     @Test
