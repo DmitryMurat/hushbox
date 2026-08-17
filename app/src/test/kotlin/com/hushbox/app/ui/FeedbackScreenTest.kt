@@ -65,7 +65,7 @@ class FeedbackScreenTest {
     private fun setContent(onFeedbackSent: () -> Unit = {}) {
         composeRule.setContent {
             HushboxTheme {
-                FeedbackScreen(onMenuClick = {}, onFeedbackSent = onFeedbackSent, viewModel = viewModel)
+                FeedbackScreen(onBackClick = {}, onFeedbackSent = onFeedbackSent, viewModel = viewModel)
             }
         }
     }
