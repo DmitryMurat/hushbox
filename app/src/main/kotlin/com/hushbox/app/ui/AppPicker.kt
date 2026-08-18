@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 
@@ -35,6 +36,21 @@ fun AppPicker(
     onQueryChange: (String) -> Unit,
     onSelect: (String) -> Unit,
 ) {
+    val filteredApps = rememberFilteredSortedApps(apps, query)
+    SearchTextField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = stringResource(R.string.search_app_placeholder),
+        modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 4.dp),
+    )
+    AppRowsList(filteredApps, maxHeight = 320.dp) { packageName, itemModifier ->
+        SelectableAppRow(packageName = packageName, onClick = { onSelect(packageName) }, modifier = itemModifier)
+    }
+}
+
+/** Подгружает лейблы приложений через [AppIconCache], фильтрует по [query] и сортирует по лейблу. */
+@Composable
+internal fun rememberFilteredSortedApps(apps: List<String>, query: String): List<String> {
     val context = LocalContext.current
     val resolvedLabels = remember { mutableStateMapOf<String, String>() }
     LaunchedEffect(apps) {
@@ -44,7 +60,7 @@ fun AppPicker(
             }
         }
     }
-    val filteredApps = remember(apps, query, resolvedLabels.toMap()) {
+    return remember(apps, query, resolvedLabels.toMap()) {
         fun label(packageName: String) = resolvedLabels[packageName] ?: AppIconCache.peekLabel(packageName) ?: packageName
         val filtered = if (query.isBlank()) {
             apps
@@ -53,21 +69,21 @@ fun AppPicker(
         }
         filtered.sortedBy { label(it) }
     }
-    SearchTextField(
-        query = query,
-        onQueryChange = onQueryChange,
-        placeholder = stringResource(R.string.search_app_placeholder),
-        modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 4.dp),
-    )
-    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(vertical = 8.dp)) {
-        items(filteredApps, key = { it }) { packageName ->
-            SelectableAppRow(
-                packageName = packageName,
-                onClick = { onSelect(packageName) },
-                modifier = Modifier.animateItem(),
-            )
+}
+
+/** LazyColumn со строками приложений и пустым состоянием; рендер строки задаёт вызывающий код. */
+@Composable
+internal fun AppRowsList(
+    apps: List<String>,
+    maxHeight: Dp,
+    modifier: Modifier = Modifier,
+    rowContent: @Composable (packageName: String, itemModifier: Modifier) -> Unit,
+) {
+    LazyColumn(modifier = modifier.fillMaxWidth().heightIn(max = maxHeight).padding(vertical = 8.dp)) {
+        items(apps, key = { it }) { packageName ->
+            rowContent(packageName, Modifier.animateItem())
         }
-        if (filteredApps.isEmpty()) {
+        if (apps.isEmpty()) {
             item(key = "empty") {
                 Text(
                     stringResource(R.string.nothing_found),
