@@ -34,7 +34,7 @@
     <string name="about_body_1">The app helps you stay focused when it\'s easy to lose concentration under a flood of notifications.</string>
     <string name="about_body_2">Notifications are automatically sorted by importance, hiding ads and low-value noise while keeping messages, calls, and other truly important events in view.</string>
     <string name="about_body_3">You decide which app categories matter and which can wait, so your phone stops pulling your attention away from what you\'re doing.</string>
-    <string name="action_feedback">Feedback</string>
+    <string name="action_feedback">Leave feedback</string>
     <string name="screen_feedback">Feedback</string>
     <string name="feedback_hint">Tell us what could be better</string>
     <string name="feedback_include_device_stats">Collect anonymous statistics</string>
