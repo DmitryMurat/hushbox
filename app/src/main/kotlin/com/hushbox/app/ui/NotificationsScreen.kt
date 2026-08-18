@@ -216,8 +216,11 @@ fun NotificationsScreen(
         Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
             HorizontalPager(
                 state = pagerState,
-                // Соседние вкладки остаются скомпонованными, чтобы свайп не пересобирал страницу
-                // (и не запускал заново загрузку иконок/лейблов) прямо во время анимации.
+                // Свайп между вкладками отключён — он конфликтовал со свайпом бокового меню
+                // (ModalNavigationDrawer.gesturesEnabled). Переключение — через NavigationBar снизу.
+                userScrollEnabled = false,
+                // Соседние вкладки остаются скомпонованными, чтобы переключение по NavigationBar не
+                // пересобирало страницу (и не запускало заново загрузку иконок/лейблов) во время анимации.
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->

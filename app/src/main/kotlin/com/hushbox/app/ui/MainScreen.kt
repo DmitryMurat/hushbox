@@ -8,15 +8,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
@@ -195,13 +190,9 @@ fun MainScreen(
         backStack.add(HushboxDestination.Feedback)
     }
 
-    // BoxWithConstraints — чтобы знать ширину экрана и положить оверлей закрытия по тапу
-    // (см. ниже) точно в область справа от бокового меню, а не поверх него самого.
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     ModalNavigationDrawer(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         drawerState = drawerState,
-        gesturesEnabled = false,
         drawerContent = {
             ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f)) {
                 Row(
@@ -409,31 +400,6 @@ fun MainScreen(
                 }
             },
         )
-    }
-    // gesturesEnabled = false у ModalNavigationDrawer отключает не только жест свайпа
-    // (конфликтующий со свайпом HorizontalPager), но заодно и штатное закрытие по тапу
-    // на затемнённую область — эти два поведения у Material3 завязаны на один флаг.
-    // Свой оверлей внутри content() не сработал: встроенный Scrim рисуется поверх content
-    // и перехватывает тап раньше, чем он доходит до нашего Box. Поэтому оверлей размещён
-    // сиблингом ПОСЛЕ ModalNavigationDrawer (выше Scrim по z), но ограничен областью справа
-    // от меню (0.75 ширины экрана — ширина ModalDrawerSheet), чтобы не блокировать сами
-    // пункты меню.
-    // Условие завязано на targetValue (командное состояние, меняется мгновенно при вызове
-    // open()/close()), а не на isOpen/currentValue (осевшее состояние, отстаёт до конца
-    // анимации) — иначе тап по оверлею во время анимации открытия не находил в композиции
-    // ещё не появившийся Box.
-    if (drawerState.targetValue == DrawerValue.Open) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(maxWidth * 0.25f)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { coroutineScope.launch { drawerState.close() } },
-        )
-    }
     }
 
     // NavDisplay при каждом изменении back stack переустанавливает свой back-callback и тем
