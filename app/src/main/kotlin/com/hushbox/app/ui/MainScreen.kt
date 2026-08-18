@@ -2,16 +2,23 @@ package com.hushbox.app.ui
 
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
@@ -46,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -171,6 +180,16 @@ fun MainScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Штатная анимация открытия/закрытия drawerState.open()/close() показалась слишком быстрой —
+    // замедляем её явным tween (стандартная material-анимация занимает порядка 250-300мс).
+    suspend fun openDrawerSlowly() {
+        drawerState.animateTo(DrawerValue.Open, tween(durationMillis = 450))
+    }
+
+    suspend fun closeDrawerSlowly() {
+        drawerState.animateTo(DrawerValue.Closed, tween(durationMillis = 450))
+    }
+
     // clear()+add() перед каждым переходом полностью очищает back stack — в нём всегда ровно
     // один экран. Иначе «Назад» с любого вторичного экрана либо возвращал бы на MAIN
     // («Уведомления») вместо выхода из приложения, либо переходы между самими вторичными
@@ -183,18 +202,51 @@ fun MainScreen(
         }
         backStack.clear()
         backStack.add(destination)
-        coroutineScope.launch { drawerState.close() }
+        coroutineScope.launch { closeDrawerSlowly() }
     }
 
     fun openFeedback() {
         backStack.add(HushboxDestination.Feedback)
     }
 
+    // Порог свайпа влево для закрытия меню — свой pointerInput-детектор вместо штатного
+    // gesturesEnabled (см. комментарий ниже), поэтому порог задаём сами.
+    val density = LocalDensity.current
+    val swipeCloseThresholdPx = with(density) { 56.dp.toPx() }
+
+    // BoxWithConstraints — чтобы знать ширину экрана и положить оверлей закрытия по тапу
+    // (см. ниже) точно в область справа от бокового меню, а не поверх него самого.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     ModalNavigationDrawer(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         drawerState = drawerState,
+        // gesturesEnabled = true оборачивает всю область ModalNavigationDrawer (включая
+        // drawerContent) в anchoredDraggable-детектор жеста. Пока анимация открытия не
+        // осела (currentValue ещё не догнал targetValue = Open), детектор перехватывает
+        // касания как потенциальный драг — из-за этого первый тап по пункту меню сразу
+        // после открытия не срабатывает (нужно подождать конец анимации). Это системное
+        // поведение Material3, обхода через публичный API нет — поэтому используем
+        // gesturesEnabled = false и свой pointerInput ниже: он не анимирует и не "оседает"
+        // (в отличие от anchoredDraggable), а просто копит смещение и закрывает меню по
+        // onDragEnd — не перехватывает down-событие, поэтому тапы по пунктам меню не страдают.
+        gesturesEnabled = false,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f)) {
+            ModalDrawerSheet(
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .pointerInput(Unit) {
+                        var dragAmount = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragAmount = 0f },
+                            onHorizontalDrag = { _, delta -> dragAmount += delta },
+                            onDragEnd = {
+                                if (dragAmount < -swipeCloseThresholdPx) {
+                                    coroutineScope.launch { closeDrawerSlowly() }
+                                }
+                            },
+                        )
+                    },
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(16.dp),
@@ -296,13 +348,13 @@ fun MainScreen(
                         viewModel = feedViewModel,
                         initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
                         onTabSelected = { priority -> mainViewModel.recordTab(priority) },
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                     )
                 }
                 entry<HushboxDestination.Statistics> {
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Statistics),
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                     ) { paddingValues ->
                         StatisticsScreen(modifier = Modifier.padding(paddingValues))
                     }
@@ -311,7 +363,7 @@ fun MainScreen(
                     val snackbarHostState = remember { SnackbarHostState() }
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Rules),
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                         snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         RulesScreen(
@@ -324,7 +376,7 @@ fun MainScreen(
                     val snackbarHostState = remember { SnackbarHostState() }
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.History),
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                         snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         HistoryScreen(
@@ -337,7 +389,7 @@ fun MainScreen(
                     val snackbarHostState = remember { SnackbarHostState() }
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Favorites),
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                         snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         FavoritesScreen(
@@ -351,7 +403,7 @@ fun MainScreen(
                         onOpenGeneral = { backStack.add(HushboxDestination.SettingsGeneral) },
                         onOpenNotifications = { backStack.add(HushboxDestination.SettingsNotifications) },
                         onOpenSecurity = { backStack.add(HushboxDestination.SettingsSecurity) },
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                     )
                 }
                 entry<HushboxDestination.SettingsGeneral> {
@@ -378,7 +430,7 @@ fun MainScreen(
                     val snackbarHostState = remember { SnackbarHostState() }
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.Debug),
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                         snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
                     ) { paddingValues ->
                         DebugScreen(modifier = Modifier.padding(paddingValues), snackbarHostState = snackbarHostState)
@@ -387,7 +439,7 @@ fun MainScreen(
                 entry<HushboxDestination.About> {
                     ScreenScaffold(
                         title = screenLabel(HushboxDestination.About),
-                        onMenuClick = { coroutineScope.launch { drawerState.open() } },
+                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                     ) { paddingValues ->
                         AboutScreen(paddingValues = paddingValues, onFeedbackClick = { openFeedback() })
                     }
@@ -400,6 +452,28 @@ fun MainScreen(
                 }
             },
         )
+    }
+    // Свой оверлей внутри content() не сработал бы: встроенный Scrim рисуется поверх content
+    // и перехватывает тап раньше, чем он доходит до нашего Box. Поэтому оверлей размещён
+    // сиблингом ПОСЛЕ ModalNavigationDrawer (выше Scrim по z), но ограничен областью справа
+    // от меню (0.75 ширины экрана — ширина ModalDrawerSheet), чтобы не блокировать сами
+    // пункты меню.
+    // Условие завязано на targetValue (командное состояние, меняется мгновенно при вызове
+    // open()/close()), а не на isOpen/currentValue (осевшее состояние, отстаёт до конца
+    // анимации) — иначе тап по оверлею во время анимации открытия не находил в композиции
+    // ещё не появившийся Box.
+    if (drawerState.targetValue == DrawerValue.Open) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(maxWidth * 0.25f)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { coroutineScope.launch { closeDrawerSlowly() } },
+        )
+    }
     }
 
     // NavDisplay при каждом изменении back stack переустанавливает свой back-callback и тем
@@ -416,7 +490,7 @@ fun MainScreen(
         if (drawerState.targetValue == DrawerValue.Open && backDispatcher != null) {
             val callback = object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    coroutineScope.launch { drawerState.close() }
+                    coroutineScope.launch { closeDrawerSlowly() }
                 }
             }
             backDispatcher.addCallback(lifecycleOwner, callback)
