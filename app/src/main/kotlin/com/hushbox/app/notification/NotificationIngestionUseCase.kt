@@ -9,6 +9,9 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,6 +34,19 @@ class NotificationIngestionUseCase @Inject constructor(
     private val classifierDataRepository: ClassifierDataRepository,
     @ApplicationContext private val context: Context,
 ) {
+    /** Мьютекс на пакет — сериализует [ingest] для уведомлений одного приложения. Без этого два
+     *  почти одновременных `onNotificationPosted` для семантически одного и того же уведомления
+     *  (Android иногда перевыпускает его с новым notificationKey за миллисекунды) могут выполнить
+     *  свои SELECT в [com.hushbox.app.data.local.NotificationDao.upsert] раньше, чем закоммитится
+     *  INSERT другого — оба не найдут существующую строку и создадут два дубля, которые затем
+     *  независимо классифицируются по общему изменяемому состоянию (веса/affinity) и расходятся
+     *  по разным вкладкам. Ключ — только `packageName`, т.к. [findRecentDuplicateByContent][com.hushbox.app.data.local.NotificationDao.findRecentDuplicateByContent]
+     *  ищет дубль по содержимому в рамках всего пакета, без учёта канала. */
+    private val ingestMutexes = ConcurrentHashMap<String, Mutex>()
+
+    private fun mutexFor(packageName: String): Mutex =
+        ingestMutexes.computeIfAbsent(packageName) { Mutex() }
+
     /** Возвращает `true`, если уведомление нужно скрыть из системной шторки (см.
      *  [NotificationClassifier.decidePostedNotification]) — вызывающая сторона сама решает, звать
      *  ли `cancelNotification`, этот класс с Android-шторкой напрямую не работает. */
@@ -49,7 +65,7 @@ class NotificationIngestionUseCase @Inject constructor(
         notificationCategory: String? = null,
         isEmergencyPackage: Boolean = false,
         isBlacklisted: Boolean = false,
-    ): Boolean {
+    ): Boolean = mutexFor(packageName).withLock {
         val isWhitelisted = rawRulePriority == Priority.IMPORTANT
         val id = repository.upsert(
             NotificationEntity(

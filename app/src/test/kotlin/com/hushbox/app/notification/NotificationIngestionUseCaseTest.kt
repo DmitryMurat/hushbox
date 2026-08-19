@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
@@ -13,7 +14,9 @@ import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Пайплайн сохранения+классификации входящего уведомления, вынесенный из
@@ -354,5 +358,139 @@ class NotificationIngestionUseCaseTest {
         val stored = repository.observeAll().first().single()
         assertFalse(stored.isBlacklisted)
         assertFalse(stored.isRead)
+    }
+
+    /** Регресс на гонку в [NotificationIngestionUseCase.ingest]: до появления мьютекса на пакет два
+     *  почти одновременных `onNotificationPosted` для одного и того же уведомления (Android иногда
+     *  перевыпускает его с новым notificationKey за миллисекунды — см. пример с Gmail в истории
+     *  чата) оба успевали пройти SELECT в [com.hushbox.app.data.local.NotificationDao.upsert]
+     *  раньше, чем закоммитится INSERT другого, и создавали два дубля с разными notificationKey,
+     *  которые затем расходились по разным вкладкам из-за независимой классификации.
+     *
+     *  Проверяем именно факт сериализации (`maxConcurrentUpserts <= 1`), а не только итоговое число
+     *  строк: в однопоточном кооперативном [runTest] второй `launch` в любом случае не получает
+     *  управление, пока первый не проработает до следующей точки приостановки, поэтому даже без
+     *  мьютекса `first` обычно успевает полностью завершить `upsert()` (SELECT+INSERT) раньше, чем
+     *  `second` дойдёт до своего SELECT — итоговое число строк совпадает что с мьютексом, что без
+     *  него, и не отличило бы починенное поведение от сломанного. */
+    @Test
+    fun `two near-simultaneous postings of the same reposted notification collapse into one row`() = runTest {
+        val racyRepository = ConcurrencyTrackingNotificationRepository(repository)
+        val racyUseCase = NotificationIngestionUseCase(
+            racyRepository,
+            eventRepository,
+            classifierDataRepository,
+            ApplicationProvider.getApplicationContext(),
+        )
+
+        val first = launch {
+            racyUseCase.ingest(
+                notificationKey = "key-1",
+                packageName = "com.google.android.gm",
+                channelId = "mail",
+                postedAt = 1_000,
+                title = "Ермишкин Вячеслав",
+                text = "SOS",
+                isSystemNotification = false,
+                channelImportance = NotificationManager.IMPORTANCE_HIGH,
+                rawRulePriority = null,
+                isCriticalPackage = false,
+            )
+        }
+        val second = launch {
+            racyUseCase.ingest(
+                // Другой notificationKey — как при перевыпуске одного и того же системного
+                // уведомления под новым tag/id, findIdByKey его не находит, и в дело должен
+                // вступить контентный дедуп (findRecentDuplicateByContent).
+                notificationKey = "key-2",
+                packageName = "com.google.android.gm",
+                channelId = "mail",
+                postedAt = 1_169,
+                title = "Ермишкин Вячеслав",
+                text = "SOS",
+                isSystemNotification = false,
+                channelImportance = NotificationManager.IMPORTANCE_HIGH,
+                rawRulePriority = null,
+                isCriticalPackage = false,
+            )
+        }
+        first.join()
+        second.join()
+
+        assertEquals(1, racyRepository.maxConcurrentUpserts.get())
+        val stored = repository.observeAll().first()
+        assertEquals(1, stored.size)
+        assertEquals(1_169L, stored.single().postedAt)
+    }
+
+    /** Мьютекс сериализует ingest() по пакету, но не должен схлопывать содержательно разные
+     *  уведомления одного приложения, пришедшие одновременно — контентный дедуп внутри upsert()
+     *  сам решает, что не совпадает. */
+    @Test
+    fun `two near-simultaneous postings of genuinely different notifications from the same app stay separate`() = runTest {
+        val racyRepository = ConcurrencyTrackingNotificationRepository(repository)
+        val racyUseCase = NotificationIngestionUseCase(
+            racyRepository,
+            eventRepository,
+            classifierDataRepository,
+            ApplicationProvider.getApplicationContext(),
+        )
+
+        val first = launch {
+            racyUseCase.ingest(
+                notificationKey = "key-1",
+                packageName = "com.google.android.gm",
+                channelId = "mail",
+                postedAt = 1_000,
+                title = "Ермишкин Вячеслав",
+                text = "SOS",
+                isSystemNotification = false,
+                channelImportance = NotificationManager.IMPORTANCE_HIGH,
+                rawRulePriority = null,
+                isCriticalPackage = false,
+            )
+        }
+        val second = launch {
+            racyUseCase.ingest(
+                notificationKey = "key-2",
+                packageName = "com.google.android.gm",
+                channelId = "mail",
+                postedAt = 1_169,
+                title = "Другой отправитель",
+                text = "Другое сообщение",
+                isSystemNotification = false,
+                channelImportance = NotificationManager.IMPORTANCE_HIGH,
+                rawRulePriority = null,
+                isCriticalPackage = false,
+            )
+        }
+        first.join()
+        second.join()
+
+        val stored = repository.observeAll().first()
+        assertEquals(2, stored.size)
+    }
+
+    /** Заворачивает [upsert] искусственной задержкой (чтобы развести конкурентные вызовы
+     *  [NotificationIngestionUseCase.ingest] по разным точкам приостановки в виртуальном времени
+     *  теста) и считает [maxConcurrentUpserts] — наибольшее число одновременно "внутри" [upsert]
+     *  вызовов. Без мьютекса на пакет оба конкурентных `ingest()` успевают одновременно попасть в
+     *  [delay] здесь, и счётчик поднимется до 2 — что и означает утраченную сериализацию. */
+    private class ConcurrencyTrackingNotificationRepository(
+        private val delegate: NotificationRepository,
+    ) : NotificationRepository by delegate {
+        val maxConcurrentUpserts = AtomicInteger(0)
+        private val activeUpserts = AtomicInteger(0)
+
+        override suspend fun upsert(entity: NotificationEntity): Long {
+            val current = activeUpserts.incrementAndGet()
+            maxConcurrentUpserts.updateAndGet { maxOf(it, current) }
+            delay(10)
+            try {
+                return delegate.upsert(entity)
+            } finally {
+                activeUpserts.decrementAndGet()
+            }
+        }
     }
 }
