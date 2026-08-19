@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -140,6 +141,21 @@ fun NotificationsScreen(
     val notificationsByPriority by remember {
         derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
     }
+    // Отдельный LazyListState на каждую вкладку (а не общий rememberLazyListState() по умолчанию
+    // внутри NotificationCardList) — нужен, чтобы вкладка «Скрытые» могла быть проскроллена к
+    // началу списка снаружи (см. ScrollToTopOnOpenEffect ниже), не завися от того, скомпонована
+    // ли она сейчас.
+    val listStates = remember { TABS.associate { it.priority to LazyListState() } }
+    // Открытие приложения именно на вкладке «Скрытые» означает, что там есть новые непрочитанные
+    // уведомления (см. MainActivity.hasUnreadHidden) — список может быть проскроллен вниз с
+    // прошлой сессии (LazyColumn с key-based items не сбрасывает позицию сам, а HorizontalPager
+    // с beyondViewportPageCount = 1 держит страницу скомпонованной между переключениями вкладок).
+    ScrollToTopOnOpenEffect(
+        listState = listStates.getValue(Priority.LOW),
+        openedPriority = initialPriority,
+        targetPriority = Priority.LOW,
+        items = { notificationsByPriority[Priority.LOW] },
+    )
     // Счётчик непрочитанных для точки на вкладке — считаем от полного списка, а не от
     // notificationsByPriority, чтобы точка не зависела от переключателя showAll в TopAppBar.
     val unreadCounts by remember {
@@ -229,6 +245,7 @@ fun NotificationsScreen(
                     showAll = showAll,
                     emptyStateIcon = TABS[page].icon,
                     isLoading = isLoading,
+                    listState = listStates.getValue(TABS[page].priority),
                     snackbarHostState = snackbarHostState,
                     onCardClick = { item -> viewModel.markRead(item) },
                     onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
