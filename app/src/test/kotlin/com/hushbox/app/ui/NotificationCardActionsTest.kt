@@ -28,7 +28,7 @@ class NotificationCardActionsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun sampleItem(priority: Priority = Priority.IMPORTANT) = NotificationListItem(
+    private fun sampleItem(priority: Priority = Priority.IMPORTANT, matchesRule: Boolean = false) = NotificationListItem(
         notification = NotificationEntity(
             id = 1,
             notificationKey = "key-1",
@@ -45,17 +45,25 @@ class NotificationCardActionsTest {
         channelImportance = null,
         removalReasonLabel = null,
         channelId = null,
+        matchesRule = matchesRule,
     )
 
-    private fun setCard(favoritesScreen: Boolean = false, priority: Priority = Priority.IMPORTANT, onSnoozeClick: () -> Unit = {}) {
+    private fun setCard(
+        favoritesScreen: Boolean = false,
+        priority: Priority = Priority.IMPORTANT,
+        matchesRule: Boolean = false,
+        showReclassifyAction: Boolean = true,
+        onSnoozeClick: () -> Unit = {},
+        onReclassifyClick: (Priority) -> Unit = {},
+    ) {
         composeRule.setContent {
             NotificationCard(
-                item = sampleItem(priority),
+                item = sampleItem(priority, matchesRule),
                 onClick = {},
-                onReclassifyClick = {},
-                onRevertClick = {},
+                onReclassifyClick = onReclassifyClick,
                 onDeleteClick = {},
                 favoritesScreen = favoritesScreen,
+                showReclassifyAction = showReclassifyAction,
                 onSnoozeClick = onSnoozeClick,
             )
         }
@@ -117,5 +125,62 @@ class NotificationCardActionsTest {
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
         composeRule.onNodeWithText("Set reminder").assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark important menu item invokes onReclassifyClick with IMPORTANT`() {
+        var target: Priority? = null
+        setCard(priority = Priority.LOW, onReclassifyClick = { target = it })
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Move to important").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(Priority.IMPORTANT, target)
+    }
+
+    @Test
+    fun `mark important menu item is hidden when already important`() {
+        setCard(priority = Priority.IMPORTANT)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark important menu item is hidden for critical notifications`() {
+        setCard(priority = Priority.CRITICAL)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark important menu item is hidden on the favorites screen`() {
+        setCard(priority = Priority.LOW, favoritesScreen = true)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark important menu item is hidden when showReclassifyAction is false`() {
+        setCard(priority = Priority.LOW, showReclassifyAction = false)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark important menu item is hidden when the notification matches an allowlist rule`() {
+        setCard(priority = Priority.LOW, matchesRule = true)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to important").assertDoesNotExist()
     }
 }

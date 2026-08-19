@@ -47,7 +47,6 @@ class NotificationCardListStatusIconTest {
                 item = sampleItem(isWhitelisted = isWhitelisted, isBlacklisted = isBlacklisted),
                 onClick = {},
                 onReclassifyClick = {},
-                onRevertClick = {},
                 onDeleteClick = {},
                 showListStatusIcon = showListStatusIcon,
             )

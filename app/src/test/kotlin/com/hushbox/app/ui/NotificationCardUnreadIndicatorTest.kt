@@ -46,7 +46,6 @@ class NotificationCardUnreadIndicatorTest {
                 item = sampleItem(isRead = isRead),
                 onClick = {},
                 onReclassifyClick = {},
-                onRevertClick = {},
                 onDeleteClick = {},
                 showUnreadIndicator = showUnreadIndicator,
             )

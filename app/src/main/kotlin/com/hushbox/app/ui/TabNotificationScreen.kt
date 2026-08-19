@@ -149,7 +149,7 @@ internal fun NotificationCardList(
         onRevert = onRevert,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-    ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
+    ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(items = cards, key = { item -> item.notification.id }) { item ->
                 NotificationCard(
@@ -157,7 +157,6 @@ internal fun NotificationCardList(
                     modifier = Modifier.animateItem(),
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> requestReclassify(item, target) },
-                    onRevertClick = { requestRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { requestAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
@@ -211,7 +210,7 @@ internal fun NotificationCardPagingList(
         onRevert = onRevert,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
-    ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify, requestRevert ->
+    ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify ->
         LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
             items(count = items.itemCount, key = items.itemKey { it.notification.id }) { index ->
                 val item = items[index] ?: return@items
@@ -224,7 +223,6 @@ internal fun NotificationCardPagingList(
                     showUnreadIndicator = showUnreadIndicator,
                     onClick = { onCardClick(item) },
                     onReclassifyClick = { target -> requestReclassify(item, target) },
-                    onRevertClick = { requestRevert(item) },
                     onDeleteClick = { requestDelete(item) },
                     onAddToFavoritesClick = { requestAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
@@ -263,7 +261,6 @@ private fun NotificationCardListScaffold(
         requestDelete: (NotificationListItem) -> Unit,
         requestRemoveFromFavorites: (NotificationListItem) -> Unit,
         requestReclassify: (item: NotificationListItem, priority: Priority) -> Unit,
-        requestRevert: (NotificationListItem) -> Unit,
     ) -> Unit,
 ) {
     val context = LocalContext.current
@@ -271,9 +268,7 @@ private fun NotificationCardListScaffold(
     val deletedMessage = stringResource(R.string.msg_notification_deleted)
     val addedToFavoriteMessage = stringResource(R.string.msg_added_to_favorite)
     val removedFromFavoriteMessage = stringResource(R.string.msg_removed_from_favorite)
-    val movedToHiddenMessage = stringResource(R.string.msg_moved_to_hidden)
     val movedToImportantMessage = stringResource(R.string.msg_moved_to_important)
-    val priorityRevertedMessage = stringResource(R.string.msg_priority_reverted)
 
     Surface(modifier = modifier.fillMaxSize()) {
         val phase = when { isLoading -> "loading"; isEmpty -> "empty"; else -> "data" }
@@ -303,16 +298,8 @@ private fun NotificationCardListScaffold(
                     { item, priority ->
                         val previousCorrected = item.notification.correctedPriority
                         onReclassify(item, priority)
-                        val message = if (priority == Priority.LOW) movedToHiddenMessage else movedToImportantMessage
-                        scope.showUndoSnackbar(snackbarHostState, context, message, undoLabel) {
+                        scope.showUndoSnackbar(snackbarHostState, context, movedToImportantMessage, undoLabel) {
                             if (previousCorrected == null) onRevert(item) else onReclassify(item, previousCorrected)
-                        }
-                    },
-                    { item ->
-                        val previousCorrected = item.notification.correctedPriority
-                        onRevert(item)
-                        scope.showUndoSnackbar(snackbarHostState, context, priorityRevertedMessage, undoLabel) {
-                            previousCorrected?.let { onReclassify(item, it) }
                         }
                     },
                 )
@@ -326,7 +313,6 @@ internal fun NotificationCard(
     item: NotificationListItem,
     onClick: () -> Unit,
     onReclassifyClick: (target: Priority) -> Unit,
-    onRevertClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
     favoritesScreen: Boolean = false,
@@ -485,32 +471,21 @@ internal fun NotificationCard(
                         // (см. вопрос про область ограничения в описании фичи "Избранное").
                         // Экран "История" тоже не показывает реклассификацию — там нет вкладок
                         // приоритета, к которым она привязана (showReclassifyAction = false).
-                        // На вкладке "Критичные" пункты "Пометить как важное"/"Пометить как
-                        // скрытое" не показываем — критичный приоритет задаётся жёстким
-                        // оверрайдом пакета и не подлежит ручной реклассификации.
-                        if (!favoritesScreen && showReclassifyAction && item.priority != Priority.CRITICAL) {
-                            val isCurrentlyImportant = item.priority == Priority.IMPORTANT
-                            val wasManuallyMoved = notification.correctedPriority != null
-                            val reclassifyText = when {
-                                wasManuallyMoved && isCurrentlyImportant -> stringResource(R.string.action_revert_to_low)
-                                wasManuallyMoved -> stringResource(R.string.action_revert_to_important)
-                                isCurrentlyImportant -> stringResource(R.string.action_mark_low)
-                                else -> stringResource(R.string.action_mark_important)
-                            }
-                            if (!(item.matchesRule && !wasManuallyMoved)) {
-                                DropdownMenuItem(
-                                    text = { Text(reclassifyText) },
-                                    leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                                    onClick = {
-                                        showMenu = false
-                                        if (wasManuallyMoved) {
-                                            onRevertClick()
-                                        } else {
-                                            onReclassifyClick(if (isCurrentlyImportant) Priority.LOW else Priority.IMPORTANT)
-                                        }
-                                    },
-                                )
-                            }
+                        // На вкладке "Критичные" пункт "Пометить как важное" не показываем —
+                        // критичный приоритет задаётся жёстким оверрайдом пакета и не подлежит
+                        // ручной реклассификации. Уже важные уведомления тоже не предлагаем
+                        // пометить повторно.
+                        if (!favoritesScreen && showReclassifyAction &&
+                            item.priority != Priority.CRITICAL && item.priority != Priority.IMPORTANT && !item.matchesRule
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_mark_important)) },
+                                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onReclassifyClick(Priority.IMPORTANT)
+                                },
+                            )
                         }
                     }
                     if (favoritesScreen || notification.isFavorite) {
