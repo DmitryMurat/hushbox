@@ -77,8 +77,8 @@
     </plurals>
 
     <string name="settings_backup_subtitle_frequency">Копировать %1$s</string>
-    <string name="settings_backup_subtitle_never">Последний снапшот: никогда</string>
-    <string name="settings_backup_subtitle_at">Последний снапшот: %1$s</string>
+    <string name="settings_backup_subtitle_never">Последняя копия: никогда</string>
+    <string name="settings_backup_subtitle_at">Последняя копия: %1$s</string>
     <string name="settings_backup_interval_title">Резервная копия</string>
     <string name="settings_backup_interval_manual">Вручную</string>
     <string name="settings_backup_interval_3h">Каждые 3 часа</string>
@@ -89,10 +89,10 @@
     <string name="settings_backup_interval_7d">Каждые 7 суток</string>
     <string name="settings_backup_export_action">Сохранить…</string>
     <string name="settings_backup_import_action">Загрузить…</string>
-    <string name="settings_backup_export_success">Снапшот успешно сохранён</string>
-    <string name="settings_backup_export_error">Не удалось сохранить снапшот</string>
-    <string name="settings_backup_import_success">Снапшот успешно загружен</string>
-    <string name="settings_backup_import_error">Не удалось загрузить снапшот</string>
+    <string name="settings_backup_export_success">Копия успешно сохранена</string>
+    <string name="settings_backup_export_error">Не удалось сохранить копию</string>
+    <string name="settings_backup_import_success">Копия успешно загружена</string>
+    <string name="settings_backup_import_error">Не удалось загрузить копию</string>
 
     <string name="settings_battery_optimization_title">Настройки батареи</string>
     <string name="settings_battery_optimization_description">Открыть настройки батареи приложения, чтобы отключить регулярную оптимизацию системой</string>
@@ -114,7 +114,7 @@
     <string name="action_clear">Очистить</string>
 
     <string name="dialog_import_backup_title">Заменить текущие правила и веса?</string>
-    <string name="dialog_import_backup_text">Загрузка снапшота перезапишет текущие правила, веса классификатора и связанные настройки данными из файла. Это действие необратимо.</string>
+    <string name="dialog_import_backup_text">Загрузка резервной копии перезапишет текущие правила, веса классификатора и связанные настройки данными из файла. Это действие необратимо.</string>
     <string name="action_load">Загрузить</string>
 
     <!-- История оповещений -->
