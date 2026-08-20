@@ -45,8 +45,13 @@ import javax.inject.Inject
  * решает [MainActivity.resolveLaunchTarget] (см. HushboxStatusNotifier). */
 const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
 
-/** Куда переключиться при открытии из шторки: экран (в частности MAIN) и, для MAIN — вкладка. */
-data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?)
+/** Куда переключиться при открытии из шторки: экран (в частности MAIN) и, для MAIN — вкладка.
+ * [id] уникален для каждого построенного экземпляра (см. [MainActivity.nextLaunchTargetId]) —
+ * без него два подряд идущих открытия из шторки с одинаковым priority (например, пользователь
+ * уже был на вкладке «Скрытые», свернул приложение и открыл его снова по новому уведомлению)
+ * были бы структурно равны (data class), и Compose не заметил бы "изменения" launchTarget —
+ * см. MainScreen/NotificationsScreen, где id прокидывается дальше как openToken. */
+data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?, val id: Int)
 
 /** Верхнеуровневое состояние контента MainActivity — ключ для Crossfade между экранами. */
 private enum class TopLevelScreen { Loading, Lock, Onboarding, Main, Permission }
@@ -73,6 +78,10 @@ class MainActivity : FragmentActivity() {
     private var isPostNotificationsGranted by mutableStateOf(false)
     private var isOnboardingCompleted by mutableStateOf(false)
     private var launchTarget by mutableStateOf<LaunchTarget?>(null)
+    // Счётчик для LaunchTarget.id — каждое построение LaunchTarget (и синхронное, и последующее
+    // асинхронное переопределение внутри одного и того же события) получает свой уникальный id.
+    private var launchTargetSeq = 0
+    private fun nextLaunchTargetId() = ++launchTargetSeq
     // Пока true — вместо контента показываем пустую подложку (см. setContent в onCreate). Не нужно
     // затягивать сам вызов setContent: NavHost/LaunchedEffect внутри MainScreen полагаются на то,
     // что Compose-дерево первично строится синхронно из onCreate — если отложить setContent до
@@ -110,10 +119,11 @@ class MainActivity : FragmentActivity() {
             launchTarget = LaunchTarget(
                 destination = HushboxDestination.fromRouteId(lastScreenStore.get().getLastRoute()) ?: HushboxDestination.Main,
                 priority = lastScreenStore.get().getLastTabPriority(),
+                id = nextLaunchTargetId(),
             )
             lifecycleScope.launch {
                 if (statusNotifier.get().hasUnreadHidden()) {
-                    launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW)
+                    launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW, id = nextLaunchTargetId())
                 }
                 isResolvingLaunchTarget = false
             }
@@ -226,12 +236,13 @@ class MainActivity : FragmentActivity() {
         launchTarget = LaunchTarget(
             destination = HushboxDestination.fromRouteId(lastScreenStore.get().getLastRoute()) ?: HushboxDestination.Main,
             priority = lastScreenStore.get().getLastTabPriority(),
+            id = nextLaunchTargetId(),
         )
         // Проверка непрочитанных «Скрытых» требует похода в БД — оставляем асинхронной и,
         // если они есть, переопределяем цель на вкладку «Скрытые» уже поверх того, что решили выше.
         lifecycleScope.launch {
             if (statusNotifier.get().hasUnreadHidden()) {
-                launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW)
+                launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW, id = nextLaunchTargetId())
             }
         }
     }

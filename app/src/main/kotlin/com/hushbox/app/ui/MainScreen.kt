@@ -347,6 +347,11 @@ fun MainScreen(
                     NotificationsScreen(
                         viewModel = feedViewModel,
                         initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
+                        // launchTarget.id уникален для каждого события открытия из шторки — в
+                        // отличие от initialPriority, который при двух подряд идущих открытиях на
+                        // одну и ту же вкладку («Скрытые») не меняется и не заставит эффекты в
+                        // NotificationsScreen (переключение страницы, скролл к началу) перезапуститься.
+                        openToken = launchTarget?.id,
                         onTabSelected = { priority -> mainViewModel.recordTab(priority) },
                         onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
                     )

@@ -18,6 +18,12 @@ import kotlinx.coroutines.flow.first
  *
  * [items] дожидается первых непустых данных вкладки, прежде чем скроллить — иначе (пока список
  * ещё Loading/пуст) scrollToItem(0) будет вызван над пустым списком и ничего не даст.
+ *
+ * [openToken] уникален для каждого события открытия (см. MainActivity.LaunchTarget.id) и участвует
+ * в ключе эффекта наравне с [openedPriority]: два открытия подряд на одну и ту же вкладку (например,
+ * приложение свернули, пришло новое уведомление, снова открыли из шторки на «Скрытые») дают
+ * одинаковый [openedPriority], и без openToken эффект не перезапустился бы, а список остался бы
+ * проскроленным с прошлого раза.
  */
 @Composable
 internal fun ScrollToTopOnOpenEffect(
@@ -25,8 +31,9 @@ internal fun ScrollToTopOnOpenEffect(
     openedPriority: Priority?,
     targetPriority: Priority,
     items: () -> List<*>?,
+    openToken: Any? = null,
 ) {
-    LaunchedEffect(openedPriority) {
+    LaunchedEffect(openedPriority, openToken) {
         if (openedPriority == targetPriority) {
             snapshotFlow(items).filterNotNull().first { it.isNotEmpty() }
             listState.scrollToItem(0)

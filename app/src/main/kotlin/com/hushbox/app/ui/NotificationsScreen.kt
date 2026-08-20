@@ -88,6 +88,10 @@ internal fun groupNotificationsByPriority(
 fun NotificationsScreen(
     viewModel: NotificationFeedViewModel,
     initialPriority: Priority?,
+    // Уникален для каждого события открытия из шторки (см. MainActivity.LaunchTarget.id) — в
+    // отличие от initialPriority, не совпадает у двух подряд идущих открытий на одну и ту же
+    // вкладку, поэтому именно по нему (а не по initialPriority) ключуются эффекты ниже.
+    openToken: Any? = null,
     onTabSelected: (Priority) -> Unit = {},
     onMenuClick: () -> Unit,
 ) {
@@ -99,8 +103,10 @@ fun NotificationsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     // Повторный тап по статус-уведомлению (onNewIntent, экран уже открыт) меняет initialPriority
     // на уже существующем composable — rememberPagerState берёт initialPage только при первом
-    // создании, поэтому переключаем страницу явно.
-    LaunchedEffect(initialPriority) {
+    // создании, поэтому переключаем страницу явно. Ключ включает openToken: если два открытия
+    // подряд ведут на одну и ту же вкладку (initialPriority не меняется), эффект всё равно должен
+    // перезапуститься.
+    LaunchedEffect(initialPriority, openToken) {
         val targetPage = initialPriority
             ?.let { priority -> TABS.indexOfFirst { it.priority == priority } }
             ?.takeIf { it >= 0 }
@@ -153,6 +159,7 @@ fun NotificationsScreen(
     ScrollToTopOnOpenEffect(
         listState = listStates.getValue(Priority.LOW),
         openedPriority = initialPriority,
+        openToken = openToken,
         targetPriority = Priority.LOW,
         items = { notificationsByPriority[Priority.LOW] },
     )

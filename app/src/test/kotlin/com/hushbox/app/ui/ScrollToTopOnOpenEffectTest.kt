@@ -30,6 +30,7 @@ class ScrollToTopOnOpenEffectTest {
     val composeRule = createComposeRule()
 
     private val openedPriority = mutableStateOf<Priority?>(null)
+    private val openToken = mutableStateOf<Any?>(null)
     private val itemCount = mutableStateOf(50)
     private lateinit var listState: LazyListState
 
@@ -39,6 +40,7 @@ class ScrollToTopOnOpenEffectTest {
             ScrollToTopOnOpenEffect(
                 listState = listState,
                 openedPriority = openedPriority.value,
+                openToken = openToken.value,
                 targetPriority = Priority.LOW,
                 items = { List(itemCount.value) { it } },
             )
@@ -65,6 +67,26 @@ class ScrollToTopOnOpenEffectTest {
         openedPriority.value = null
         composeRule.waitForIdle()
         openedPriority.value = Priority.LOW
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `scrolls to top again when reopened on the same tab via a new openToken`() {
+        setContent()
+        openedPriority.value = Priority.LOW
+        openToken.value = 1
+        composeRule.waitForIdle()
+        assertEquals(0, listState.firstVisibleItemIndex)
+
+        scrollDown()
+
+        // Приложение свернули (не закрыли), пришло новое уведомление, снова открыли из шторки на ту
+        // же вкладку «Скрытые» — openedPriority не меняется (LOW уже было и остаётся LOW), но
+        // MainActivity строит новый LaunchTarget с уникальным id (см. MainActivity.LaunchTarget) —
+        // именно на нём эффект обязан перезапуститься.
+        openToken.value = 2
         composeRule.waitForIdle()
 
         assertEquals(0, listState.firstVisibleItemIndex)
