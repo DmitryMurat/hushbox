@@ -426,6 +426,8 @@ internal fun NotificationCard(
                     IconButton(onClick = { showAttachment = true }, modifier = Modifier.size(40.dp)) {
                         Icon(
                             Icons.Filled.AttachFile,
+                            // Уменьшена с дефолтных 24.dp — скрепка визуально выглядит крупнее MoreVert при одинаковом размере
+                            modifier = Modifier.size(20.dp),
                             contentDescription = stringResource(R.string.cd_notification_attachment),
                         )
                     }
