@@ -79,7 +79,7 @@
     <string name="settings_backup_subtitle_frequency">Копировать %1$s</string>
     <string name="settings_backup_subtitle_never">Последний снапшот: никогда</string>
     <string name="settings_backup_subtitle_at">Последний снапшот: %1$s</string>
-    <string name="settings_backup_interval_title">Резервное копирование</string>
+    <string name="settings_backup_interval_title">Резервная копия</string>
     <string name="settings_backup_interval_manual">Вручную</string>
     <string name="settings_backup_interval_3h">Каждые 3 часа</string>
     <string name="settings_backup_interval_6h">Каждые 6 часов</string>
