@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -346,32 +348,32 @@ internal fun NotificationCard(
                     // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
                     // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
                     AppIconImage(icon = iconBitmap, size = 40.dp)
-                    if (showListStatusIcon && notification.isWhitelisted) {
-                        Icon(
-                            Icons.Filled.CheckCircle,
-                            contentDescription = stringResource(R.string.cd_whitelisted_notification),
-                            modifier = Modifier
-                                .padding(top = 12.dp)
-                                .size(16.dp),
-                        )
-                    } else if (showListStatusIcon && notification.isBlacklisted) {
-                        Icon(
-                            Icons.Filled.Cancel,
-                            contentDescription = stringResource(R.string.cd_blacklisted_notification),
-                            modifier = Modifier
-                                .padding(top = 12.dp)
-                                .size(16.dp),
-                        )
-                    }
                 }
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(
-                        text = appLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 32.dp),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = appLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).padding(end = 32.dp),
+                        )
+                        if (showListStatusIcon && notification.isWhitelisted) {
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Icon(
+                                Icons.Filled.CheckCircle,
+                                contentDescription = stringResource(R.string.cd_whitelisted_notification),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        } else if (showListStatusIcon && notification.isBlacklisted) {
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Icon(
+                                Icons.Filled.Cancel,
+                                contentDescription = stringResource(R.string.cd_blacklisted_notification),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (showUnreadIndicator && !notification.isRead) {
                             Icon(
