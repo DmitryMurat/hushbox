@@ -63,6 +63,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -75,6 +77,14 @@ import com.hushbox.app.ui.theme.Motion
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+
+/** Убирает верхний экран, только если под ним есть ещё хотя бы один — NavDisplay падает с
+ * IllegalArgumentException на пустом backStack, а onBack может сработать повторно на стеке из
+ * одного элемента (двойной вызов жеста "назад", predictive back, гонка с navigateFromDrawer,
+ * где clear()+add() не атомарны). Вынесена из onBack отдельной функцией ради unit-теста. */
+internal fun NavBackStack<NavKey>.popUnlessLast() {
+    if (size > 1) removeLastOrNull()
+}
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 @Composable
@@ -324,7 +334,7 @@ fun MainScreen(
     ) {
         NavDisplay(
             backStack = backStack,
-            onBack = { backStack.removeLastOrNull() },
+            onBack = { backStack.popUnlessLast() },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
