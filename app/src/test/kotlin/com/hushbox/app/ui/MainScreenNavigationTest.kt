@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hushbox.app.R
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
@@ -127,6 +129,26 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
         assert(lastScreenStore.getLastRoute() == "history") {
             "fresh MainScreen composition overwrote last route with ${lastScreenStore.getLastRoute()}"
         }
+    }
+
+    // Регрессия: холодный старт из шторки (EXTRA_FROM_SHADE) или после ввода PIN может открыть
+    // приложение сразу на последнем посещённом экране (LastScreenStore), включая подэкраны
+    // настроек — тогда backStack содержит единственный элемент без Main "под ним" (см.
+    // MainScreen.startDestination). Раньше onBackClick у SettingsGeneral/Notifications/Security/
+    // Feedback вызывал голый backStack.removeLastOrNull() в обход защиты popUnlessLast(),
+    // и NavDisplay падал с IllegalArgumentException("backstack cannot be empty") — тот же класс
+    // краша, что чинили в MainScreenBackStackTest, но в других местах кода.
+    @Test
+    fun `pressing back on a cold start that opens directly on Settings General does not crash`() {
+        composeRule.setContent {
+            HushboxTheme {
+                MainScreen(launchTarget = LaunchTarget(HushboxDestination.SettingsGeneral, priority = null, id = 1))
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_back)).performClick()
+
+        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed()
     }
 
     @Test

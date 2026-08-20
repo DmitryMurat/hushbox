@@ -425,20 +425,20 @@ fun MainScreen(
                     SettingsGeneralScreen(
                         viewModel = settingsViewModel,
                         backupViewModel = backupViewModel,
-                        onBackClick = { backStack.removeLastOrNull() },
+                        onBackClick = { backStack.popUnlessLast() },
                     )
                 }
                 entry<HushboxDestination.SettingsNotifications> {
                     SettingsNotificationsScreen(
                         viewModel = settingsViewModel,
-                        onBackClick = { backStack.removeLastOrNull() },
+                        onBackClick = { backStack.popUnlessLast() },
                     )
                 }
                 entry<HushboxDestination.SettingsSecurity> {
                     SettingsSecurityScreen(
                         lockViewModel = lockViewModel,
                         onRequestBiometricConfirmation = onRequestBiometricConfirmation,
-                        onBackClick = { backStack.removeLastOrNull() },
+                        onBackClick = { backStack.popUnlessLast() },
                     )
                 }
                 entry<HushboxDestination.Debug> {
@@ -461,8 +461,8 @@ fun MainScreen(
                 }
                 entry<HushboxDestination.Feedback> {
                     FeedbackScreen(
-                        onBackClick = { backStack.removeLastOrNull() },
-                        onFeedbackSent = { backStack.removeLastOrNull() },
+                        onBackClick = { backStack.popUnlessLast() },
+                        onFeedbackSent = { backStack.popUnlessLast() },
                     )
                 }
             },
