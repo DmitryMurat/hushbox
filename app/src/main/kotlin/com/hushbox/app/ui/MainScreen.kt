@@ -86,6 +86,21 @@ internal fun NavBackStack<NavKey>.popUnlessLast() {
     if (size > 1) removeLastOrNull()
 }
 
+/** Элементы backStack, с которых должна стартовать композиция, чтобы кнопка "Назад" на [this]
+ * (если это подэкран, а не один из верхнеуровневых пунктов бокового меню) вела на его логического
+ * родителя, а не оказывалась мёртвой ([popUnlessLast] намеренно не трогает стек из одного элемента
+ * — иначе тот же класс краша, что чинили в [MainScreenBackStackTest]). Актуально при холодном
+ * старте не с MAIN — например, после ввода PIN, когда [LaunchTarget.destination] восстановлен из
+ * [LastScreenStore] и может указывать на любой когда-либо посещённый экран, включая подэкраны. */
+internal fun HushboxDestination.withParentChain(): List<HushboxDestination> = when (this) {
+    HushboxDestination.SettingsGeneral,
+    HushboxDestination.SettingsNotifications,
+    HushboxDestination.SettingsSecurity,
+    -> listOf(HushboxDestination.Settings, this)
+    HushboxDestination.Feedback -> listOf(HushboxDestination.About, this)
+    else -> listOf(this)
+}
+
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 @Composable
 private fun screenLabel(destination: HushboxDestination): String = when (destination) {
@@ -119,9 +134,10 @@ fun MainScreen(
 ) {
     // Захватываем экран только на момент первой композиции: launchTarget может измениться
     // позже (см. LaunchedEffect ниже) — в back stack это должен передаваться как стартовый экран,
-    // а не как повод пересоздавать backStack повторно.
-    val startDestination = remember { launchTarget?.destination ?: HushboxDestination.Main }
-    val backStack = rememberNavBackStack(startDestination)
+    // а не как повод пересоздавать backStack повторно. Родительская цепочка (withParentChain) —
+    // чтобы "Назад" с подэкрана вроде SettingsGeneral вёл на Settings, а не оказывался мёртвым.
+    val initialBackStack = remember { (launchTarget?.destination ?: HushboxDestination.Main).withParentChain() }
+    val backStack = rememberNavBackStack(*initialBackStack.toTypedArray())
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val processingEnabled by settingsViewModel.processingEnabled.collectAsState()

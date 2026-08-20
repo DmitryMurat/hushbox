@@ -41,4 +41,32 @@ class MainScreenBackStackTest {
 
         assertEquals(listOf(HushboxDestination.Main), backStack)
     }
+
+    @Test
+    fun `withParentChain seeds settings sub-screens with the Settings menu as their parent`() {
+        assertEquals(
+            listOf(HushboxDestination.Settings, HushboxDestination.SettingsGeneral),
+            HushboxDestination.SettingsGeneral.withParentChain(),
+        )
+        assertEquals(
+            listOf(HushboxDestination.Settings, HushboxDestination.SettingsNotifications),
+            HushboxDestination.SettingsNotifications.withParentChain(),
+        )
+        assertEquals(
+            listOf(HushboxDestination.Settings, HushboxDestination.SettingsSecurity),
+            HushboxDestination.SettingsSecurity.withParentChain(),
+        )
+    }
+
+    @Test
+    fun `withParentChain seeds Feedback with About as its parent`() {
+        assertEquals(listOf(HushboxDestination.About, HushboxDestination.Feedback), HushboxDestination.Feedback.withParentChain())
+    }
+
+    @Test
+    fun `withParentChain leaves top-level destinations as a single element`() {
+        assertEquals(listOf(HushboxDestination.Main), HushboxDestination.Main.withParentChain())
+        assertEquals(listOf(HushboxDestination.Settings), HushboxDestination.Settings.withParentChain())
+        assertEquals(listOf(HushboxDestination.About), HushboxDestination.About.withParentChain())
+    }
 }

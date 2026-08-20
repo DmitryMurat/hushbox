@@ -133,13 +133,15 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
 
     // Регрессия: холодный старт из шторки (EXTRA_FROM_SHADE) или после ввода PIN может открыть
     // приложение сразу на последнем посещённом экране (LastScreenStore), включая подэкраны
-    // настроек — тогда backStack содержит единственный элемент без Main "под ним" (см.
-    // MainScreen.startDestination). Раньше onBackClick у SettingsGeneral/Notifications/Security/
-    // Feedback вызывал голый backStack.removeLastOrNull() в обход защиты popUnlessLast(),
-    // и NavDisplay падал с IllegalArgumentException("backstack cannot be empty") — тот же класс
-    // краша, что чинили в MainScreenBackStackTest, но в других местах кода.
+    // настроек. Раньше onBackClick у SettingsGeneral/Notifications/Security/Feedback вызывал
+    // голый backStack.removeLastOrNull() в обход защиты popUnlessLast(), и при backStack из
+    // одного элемента NavDisplay падал с IllegalArgumentException("backstack cannot be empty") —
+    // тот же класс краша, что чинили в MainScreenBackStackTest, но в других местах кода. Простое
+    // "ничего не делать" на стеке из одного элемента (как в popUnlessLast) не крашит, но и не
+    // возвращает пользователя никуда — withParentChain() решает это, изначально засеивая backStack
+    // логическим родителем экрана (Settings для подэкранов настроек).
     @Test
-    fun `pressing back on a cold start that opens directly on Settings General does not crash`() {
+    fun `pressing back on a cold start that opens directly on Settings General returns to the Settings menu`() {
         composeRule.setContent {
             HushboxTheme {
                 MainScreen(launchTarget = LaunchTarget(HushboxDestination.SettingsGeneral, priority = null, id = 1))
@@ -148,7 +150,7 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithContentDescription(string(R.string.cd_back)).performClick()
 
-        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Settings"))
     }
 
     @Test
