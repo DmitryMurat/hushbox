@@ -80,7 +80,7 @@
     <string name="settings_backup_subtitle_never">Последняя копия: никогда</string>
     <string name="settings_backup_subtitle_at">Последняя копия: %1$s</string>
     <string name="settings_backup_interval_title">Резервная копия</string>
-    <string name="settings_backup_toggle_description">Периодически сохранять настройки локально, зашифрованными кодом резервного копирования</string>
+    <string name="settings_backup_toggle_description">Включить регулярное сохранение</string>
     <string name="settings_backup_frequency_title">Частота копирования</string>
     <string name="settings_backup_interval_3h">Каждые 3 часа</string>
     <string name="settings_backup_interval_6h">Каждые 6 часов</string>
@@ -91,13 +91,13 @@
     <string name="settings_backup_file_section_title">Сохранение настроек в файл</string>
     <string name="settings_backup_export_action">Сохранить…</string>
     <string name="settings_backup_import_action">Загрузить…</string>
-    <string name="settings_backup_export_success">Копия успешно сохранена</string>
+    <string name="settings_backup_export_success">Резервная копия успешно сохранена</string>
     <string name="settings_backup_export_error">Не удалось сохранить копию</string>
-    <string name="settings_backup_import_success">Копия успешно загружена</string>
+    <string name="settings_backup_import_success">Резервная копия успешно загружена</string>
     <string name="settings_backup_import_error">Не удалось загрузить копию</string>
 
     <string name="settings_backup_code_setup_title_enter">Придумайте код резервного копирования</string>
-    <string name="settings_backup_code_setup_title_confirm">Повторите код резервного копирования</string>
+    <string name="settings_backup_code_setup_title_confirm">Повторите код\nрезервного копирования</string>
     <string name="settings_backup_code_setup_mismatch">Коды не совпадают, попробуйте снова</string>
     <string name="settings_backup_code_verify_title">Введите код резервного копирования</string>
     <string name="settings_backup_code_wrong">Неверный код, попробуйте снова</string>

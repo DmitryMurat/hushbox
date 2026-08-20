@@ -76,7 +76,7 @@
     <string name="settings_backup_subtitle_never">Last snapshot: never</string>
     <string name="settings_backup_subtitle_at">Last snapshot: %1$s</string>
     <string name="settings_backup_interval_title">Backup</string>
-    <string name="settings_backup_toggle_description">Periodically save settings locally, encrypted with a backup code</string>
+    <string name="settings_backup_toggle_description">Enable regular settings backup</string>
     <string name="settings_backup_frequency_title">Backup frequency</string>
     <string name="settings_backup_interval_3h">Every 3 hours</string>
     <string name="settings_backup_interval_6h">Every 6 hours</string>

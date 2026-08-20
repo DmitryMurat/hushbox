@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -15,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
@@ -31,6 +33,7 @@ fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    subtitle2: String? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -55,6 +58,13 @@ fun SettingsSwitchRow(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            if (subtitle2 != null) {
+                Text(
+                    text = subtitle2,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
         Switch(
             checked = checked,
@@ -73,22 +83,28 @@ fun SettingsClickableRow(
     title: String,
     subtitle: String? = null,
     subtitle2: String? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    // Unspecified — то же самое, что дефолт Text() без явного color (наследует LocalContentColor),
+    // чтобы для enabled=true (подавляющее большинство вызовов) визуально ничего не менялось.
+    val disabledColor = if (enabled) Color.Unspecified else LocalContentColor.current.copy(alpha = 0.38f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(16.dp),
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
+            color = disabledColor,
         )
         if (subtitle != null) {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
+                color = disabledColor,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -96,6 +112,7 @@ fun SettingsClickableRow(
             Text(
                 text = subtitle2,
                 style = MaterialTheme.typography.bodySmall,
+                color = disabledColor,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }

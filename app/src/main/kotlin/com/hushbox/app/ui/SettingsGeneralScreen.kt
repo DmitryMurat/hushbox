@@ -102,14 +102,27 @@ fun SettingsGeneralScreen(
     }
 
     LaunchedEffect(exportState) {
+        // reset*State() — в finally, а не сразу перед/после runTimedSnackbar: LaunchedEffect
+        // привязан к тому же exportState, который сбрасывает reset*State(), так что вызов ДО
+        // runTimedSnackbar обрывает эту же корутину сменой ключа раньше, чем снэкбар успевает
+        // показаться. finally гарантирует сброс и при обычном завершении, и если пользователь
+        // уйдёт с вкладки раньше, чем снэкбар закроется (тогда корутина отменяется, но finally
+        // всё равно выполняется, т.к. resetExportState() не suspend-вызов) — без этого при
+        // следующем открытии вкладки снэкбар показался бы снова.
         when (exportState) {
             AsyncOpState.SUCCESS -> {
-                runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
-                backupViewModel.resetExportState()
+                try {
+                    runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
+                } finally {
+                    backupViewModel.resetExportState()
+                }
             }
             AsyncOpState.ERROR -> {
-                runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
-                backupViewModel.resetExportState()
+                try {
+                    runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
+                } finally {
+                    backupViewModel.resetExportState()
+                }
             }
             AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
         }
@@ -117,12 +130,18 @@ fun SettingsGeneralScreen(
     LaunchedEffect(importState) {
         when (importState) {
             AsyncOpState.SUCCESS -> {
-                runTimedSnackbar(snackbarHostState, context, importSuccessMessage)
-                backupViewModel.resetImportState()
+                try {
+                    runTimedSnackbar(snackbarHostState, context, importSuccessMessage)
+                } finally {
+                    backupViewModel.resetImportState()
+                }
             }
             AsyncOpState.ERROR -> {
-                runTimedSnackbar(snackbarHostState, context, importErrorMessage)
-                backupViewModel.resetImportState()
+                try {
+                    runTimedSnackbar(snackbarHostState, context, importErrorMessage)
+                } finally {
+                    backupViewModel.resetImportState()
+                }
             }
             AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
         }
@@ -197,6 +216,14 @@ fun SettingsGeneralScreen(
                     onClick = { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) },
                 )
             }
+            val lastSnapshotSubtitle = if (lastSnapshotAt == 0L) {
+                stringResource(R.string.settings_backup_subtitle_never)
+            } else {
+                stringResource(
+                    R.string.settings_backup_subtitle_at,
+                    DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
+                )
+            }
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_backup_interval_title),
                 description = stringResource(R.string.settings_backup_toggle_description),
@@ -209,29 +236,21 @@ fun SettingsGeneralScreen(
                     }
                 },
                 modifier = Modifier.testTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG),
+                subtitle2 = lastSnapshotSubtitle,
             )
-            if (backupEnabled) {
-                SettingsClickableRow(
-                    title = stringResource(R.string.settings_backup_frequency_title),
-                    subtitle = stringResource(
-                        R.string.settings_backup_subtitle_frequency,
-                        stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
-                    ),
-                    subtitle2 = if (lastSnapshotAt == 0L) {
-                        stringResource(R.string.settings_backup_subtitle_never)
-                    } else {
-                        stringResource(
-                            R.string.settings_backup_subtitle_at,
-                            DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
-                        )
-                    },
-                    onClick = { showBackupFrequencyDialog = true },
-                )
-            }
+            SettingsClickableRow(
+                title = stringResource(R.string.settings_backup_frequency_title),
+                subtitle = stringResource(
+                    R.string.settings_backup_subtitle_frequency,
+                    stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
+                ),
+                enabled = backupEnabled,
+                onClick = { showBackupFrequencyDialog = true },
+            )
             Text(
                 text = stringResource(R.string.settings_backup_file_section_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

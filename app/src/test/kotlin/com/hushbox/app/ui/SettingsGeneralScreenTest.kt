@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.net.Uri
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
@@ -119,11 +120,27 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `backup toggle is off and frequency row is hidden by default`() {
+    fun `backup toggle is off and frequency row is disabled by default`() {
         setContent()
 
         composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).performClick()
+
+        composeRule.onAllNodesWithText(string(R.string.settings_backup_interval_3h)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `last snapshot subtitle is shown under the toggle, not under the frequency row`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
+
+        setUpBackupCode()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
+        composeRule.onAllNodesWithText(string(R.string.settings_backup_subtitle_never)).assertCountEquals(0)
     }
 
     @Test
@@ -142,7 +159,7 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).performClick()
         composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsDisplayed()
         assertEquals(false, backupSettingsStore.backupEnabled.value)
     }
 
@@ -170,7 +187,10 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithText(string(R.string.settings_backup_code_setup_title_enter)).assertIsNotDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) { !backupSettingsStore.backupEnabled.value }
-        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).performClick()
+        composeRule.onAllNodesWithText(string(R.string.settings_backup_interval_3h)).assertCountEquals(0)
     }
 
     @Test
