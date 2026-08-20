@@ -191,6 +191,16 @@ interface NotificationDao {
     @Query("DELETE FROM notifications WHERE postedAt < :threshold AND isFavorite = 0")
     suspend fun deleteOlderThan(threshold: Long): Int
 
+    /** Пути вложений строк, которые вот-вот удалит [deleteOlderThan] (тот же WHERE) — собираются
+     *  заранее, т.к. `DELETE` не возвращает удалённые строки (см. [NotificationRepositoryImpl.pruneOlderThan][com.hushbox.app.data.repository.NotificationRepositoryImpl]). */
+    @Query("SELECT attachmentPath FROM notifications WHERE postedAt < :threshold AND isFavorite = 0 AND attachmentPath IS NOT NULL")
+    suspend fun findAttachmentPathsOlderThan(threshold: Long): List<String>
+
+    /** Все сохранённые пути вложений — собираются перед [deleteAll] (см.
+     *  [NotificationRepositoryImpl.clearAllData][com.hushbox.app.data.repository.NotificationRepositoryImpl]), т.к. после удаления строк узнать их уже нельзя. */
+    @Query("SELECT attachmentPath FROM notifications WHERE attachmentPath IS NOT NULL")
+    suspend fun getAllAttachmentPaths(): List<String>
+
     @Query("UPDATE notifications SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 

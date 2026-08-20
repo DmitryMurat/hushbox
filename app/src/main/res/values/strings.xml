@@ -190,6 +190,9 @@
     <string name="cd_whitelisted_notification">Whitelisted</string>
     <string name="cd_blacklisted_notification">Blacklisted</string>
     <string name="cd_notification_actions">Notification actions</string>
+    <string name="cd_notification_attachment">Open attachment</string>
+    <string name="msg_attachment_unavailable">Attachment unavailable</string>
+    <string name="action_close">Close</string>
     <string name="action_mark_important">Move to important</string>
     <string name="action_mute_sound">Mute sound</string>
     <string name="action_delete_from_list">Delete notification</string>

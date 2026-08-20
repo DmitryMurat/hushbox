@@ -360,6 +360,45 @@ class NotificationIngestionUseCaseTest {
         assertFalse(stored.isRead)
     }
 
+    @Test
+    fun `ingest persists the extracted attachment path onto the stored notification`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            attachmentPath = "/data/data/com.hushbox.app/files/attachments/abc.jpg",
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertEquals("/data/data/com.hushbox.app/files/attachments/abc.jpg", stored.attachmentPath)
+    }
+
+    @Test
+    fun `ingest leaves attachmentPath null when no attachment was extracted`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertEquals(null, stored.attachmentPath)
+    }
+
     /** Регресс на гонку в [NotificationIngestionUseCase.ingest]: до появления мьютекса на пакет два
      *  почти одновременных `onNotificationPosted` для одного и того же уведомления (Android иногда
      *  перевыпускает его с новым notificationKey за миллисекунды — см. пример с Gmail в истории

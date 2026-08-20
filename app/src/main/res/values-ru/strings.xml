@@ -194,6 +194,9 @@
     <string name="cd_whitelisted_notification">В белом списке</string>
     <string name="cd_blacklisted_notification">В чёрном списке</string>
     <string name="cd_notification_actions">Действия с оповещением</string>
+    <string name="cd_notification_attachment">Открыть вложение</string>
+    <string name="msg_attachment_unavailable">Вложение недоступно</string>
+    <string name="action_close">Закрыть</string>
     <string name="action_mark_important">Перенести в важные</string>
     <string name="action_mute_sound">Отключить звук</string>
     <string name="action_delete_from_list">Удалить уведомление</string>

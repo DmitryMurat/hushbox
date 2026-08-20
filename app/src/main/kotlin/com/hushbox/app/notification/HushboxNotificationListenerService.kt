@@ -93,6 +93,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             }
 
             val notificationCategory = sbn.notification.category
+            val attachmentPath = NotificationAttachmentExtractor.extract(applicationContext, sbn.notification, sbn.key)
 
             val gateResult = gate.resolve(
                 packageName = sbn.packageName,
@@ -119,6 +120,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 notificationCategory = notificationCategory,
                 isEmergencyPackage = gateResult.isEmergencyPackage,
                 isBlacklisted = gateResult.isBlacklisted,
+                attachmentPath = attachmentPath,
             )
 
             // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом

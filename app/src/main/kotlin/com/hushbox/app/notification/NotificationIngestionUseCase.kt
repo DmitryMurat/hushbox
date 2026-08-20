@@ -65,6 +65,7 @@ class NotificationIngestionUseCase @Inject constructor(
         notificationCategory: String? = null,
         isEmergencyPackage: Boolean = false,
         isBlacklisted: Boolean = false,
+        attachmentPath: String? = null,
     ): Boolean = mutexFor(packageName).withLock {
         val isWhitelisted = rawRulePriority == Priority.IMPORTANT
         val id = repository.upsert(
@@ -77,6 +78,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 isSystem = isSystemNotification,
                 isWhitelisted = isWhitelisted,
                 isBlacklisted = isBlacklisted,
+                attachmentPath = attachmentPath,
                 // Уведомления из белого и чёрного списков скрыты на главном экране всегда (см.
                 // NotificationFeedViewModel.notifications) — пользователь их там не видит и не может
                 // тапнуть, поэтому помечаем прочитанными сразу, иначе они бесконечно висят

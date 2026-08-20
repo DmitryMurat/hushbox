@@ -13,6 +13,7 @@ import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.NotificationAttachmentStore
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -145,22 +146,36 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)
 
-    override suspend fun delete(notificationId: Long) = notificationDao.delete(notificationId)
+    override suspend fun delete(notificationId: Long) {
+        // Файл вложения живёт синхронно со строкой — удаляется вместе с ней. "Отменить" (см.
+        // NotificationCardActionsUseCase.restore) восстанавливает строку в БД, но не файл: если
+        // пользователь отменит удаление, значок вложения у восстановленной карточки просто исчезнет.
+        val attachmentPath = notificationDao.findById(notificationId)?.attachmentPath
+        notificationDao.delete(notificationId)
+        attachmentPath?.let { NotificationAttachmentStore.delete(it) }
+    }
 
     override suspend fun restore(entity: NotificationEntity) {
         notificationDao.insert(entity)
     }
 
     override suspend fun clearAllData() {
+        val attachmentPaths = notificationDao.getAllAttachmentPaths()
         notificationDao.deleteAll()
         notificationFeatureDao.deleteAll()
         notificationEventDao.deleteAll()
         appAffinityDao.deleteAll()
         classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
         classifierWeightsPairDao.deleteAll()
+        attachmentPaths.forEach { NotificationAttachmentStore.delete(it) }
     }
 
-    override suspend fun pruneOlderThan(thresholdMillis: Long): Int = notificationDao.deleteOlderThan(thresholdMillis)
+    override suspend fun pruneOlderThan(thresholdMillis: Long): Int {
+        val attachmentPaths = notificationDao.findAttachmentPathsOlderThan(thresholdMillis)
+        val count = notificationDao.deleteOlderThan(thresholdMillis)
+        attachmentPaths.forEach { NotificationAttachmentStore.delete(it) }
+        return count
+    }
 
     override suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?) = notificationDao.setSnoozedUntil(id, snoozedUntil)
 

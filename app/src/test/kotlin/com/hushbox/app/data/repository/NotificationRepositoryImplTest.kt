@@ -9,17 +9,20 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class NotificationRepositoryImplTest {
@@ -233,6 +236,73 @@ class NotificationRepositoryImplTest {
 
         assertEquals(null, classifierDataRepository.getPairWeights("com.example.app", "channel-1"))
         assertEquals(ClassifierWeightsEntity.DEFAULT, classifierDataRepository.getWeights())
+    }
+
+    @Test
+    fun `delete removes the notification's attachment file from disk`() = runTest {
+        val path = writeAttachmentFile("key-1.jpg")
+        val id = repository.upsert(sampleNotification(key = "key-1").copy(attachmentPath = path))
+
+        repository.delete(id)
+
+        assertFalse("attachment file should be deleted along with the row", File(path).exists())
+    }
+
+    @Test
+    fun `delete is a no-op on disk when the row has no attachment`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1"))
+
+        // Не должно бросать исключение, даже если attachmentPath == null.
+        repository.delete(id)
+
+        assertEquals(0, repository.observeAll().first().size)
+    }
+
+    @Test
+    fun `pruneOlderThan removes attachment files only for the rows it actually prunes`() = runTest {
+        val oldPath = writeAttachmentFile("old.jpg")
+        val recentPath = writeAttachmentFile("recent.jpg")
+        repository.upsert(sampleNotification(key = "key-old").copy(postedAt = 1_000, attachmentPath = oldPath))
+        repository.upsert(sampleNotification(key = "key-recent").copy(postedAt = 10_000, attachmentPath = recentPath))
+
+        repository.pruneOlderThan(thresholdMillis = 5_000)
+
+        assertFalse("attachment of the pruned (old) row should be deleted", File(oldPath).exists())
+        assertTrue("attachment of the surviving (recent) row should be kept", File(recentPath).exists())
+    }
+
+    @Test
+    fun `pruneOlderThan keeps the attachment file of a favorited row even though it's old`() = runTest {
+        val path = writeAttachmentFile("favorite.jpg")
+        val id = repository.upsert(sampleNotification(key = "key-1").copy(postedAt = 1_000, attachmentPath = path))
+        repository.setFavorite(id, true)
+
+        repository.pruneOlderThan(thresholdMillis = 5_000)
+
+        assertTrue("favorited rows are excluded from pruning, so their attachment must survive", File(path).exists())
+    }
+
+    @Test
+    fun `clearAllData removes every attachment file on disk`() = runTest {
+        val pathA = writeAttachmentFile("a.jpg")
+        val pathB = writeAttachmentFile("b.jpg")
+        repository.upsert(sampleNotification(key = "key-a").copy(attachmentPath = pathA))
+        repository.upsert(sampleNotification(key = "key-b").copy(attachmentPath = pathB))
+
+        repository.clearAllData()
+
+        assertFalse(File(pathA).exists())
+        assertFalse(File(pathB).exists())
+    }
+
+    /** Записывает файл-заглушку в каталог вложений приложения (см. [NotificationAttachmentStore])
+     *  и возвращает его абсолютный путь — для этих тестов важно только само существование файла на
+     *  диске, не его реальное содержимое. */
+    private fun writeAttachmentFile(name: String): String {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = File(NotificationAttachmentStore.dir(context), name)
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        return file.absolutePath
     }
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления

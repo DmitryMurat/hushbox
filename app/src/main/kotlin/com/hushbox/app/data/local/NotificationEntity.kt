@@ -58,4 +58,9 @@ data class NotificationEntity(
      * наступает, и сбрасывает поле обратно в `null`. Повторно отложить уже отложенное уведомление
      * нельзя — пункт меню в этом случае только показывает уже выбранные дату/время. */
     val snoozedUntil: Long? = null,
+    /** Путь к сохранённому превью изображения-вложения (фото/стикер), извлечённому из extras
+     * уведомления (см. [com.hushbox.app.notification.NotificationAttachmentExtractor]) — `null`,
+     * если приложение не вложило изображение в уведомление. Файл живёт синхронно с этой строкой:
+     * удаляется вместе с ней (см. [com.hushbox.app.data.repository.NotificationRepositoryImpl]). */
+    val attachmentPath: String? = null,
 )

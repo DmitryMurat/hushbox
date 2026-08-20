@@ -157,6 +157,31 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 33 to 34 adds nullable attachmentPath column preserving existing rows`() {
+        val dbV33 = helper.createDatabase(TEST_DB, 33)
+        dbV33.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil)
+            VALUES
+                ('key-1', 'com.example.app', 'Заголовок', 'Текст', 1000, 0, 0.42, 0.5, 0, 0, 0, 0, NULL)
+            """.trimIndent(),
+        )
+        dbV33.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 34, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT snoozedUntil, attachmentPath FROM notifications WHERE notificationKey = 'key-1'")
+        try {
+            cursor.moveToFirst()
+            org.junit.Assert.assertTrue("snoozedUntil should stay NULL for pre-existing rows", cursor.isNull(0))
+            org.junit.Assert.assertTrue("attachmentPath should be NULL for pre-existing rows", cursor.isNull(1))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
