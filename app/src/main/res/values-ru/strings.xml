@@ -128,7 +128,7 @@
     <string name="favorites_empty">Избранные уведомления отсутствуют</string>
 
     <!-- Экран отладки -->
-    <string name="debug_export_history_action">Экспортировать историю БД в XML</string>
+    <string name="debug_export_history_action">Экспортировать в XML</string>
     <string name="debug_export_history_success">История уведомлений экспортирована</string>
     <string name="debug_export_history_error">Не удалось экспортировать историю</string>
     <string name="debug_package">приложение: %1$s</string>
