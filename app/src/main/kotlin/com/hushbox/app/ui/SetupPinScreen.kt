@@ -24,15 +24,22 @@ import com.hushbox.app.R
 import kotlinx.coroutines.delay
 
 /**
- * Экран установки/смены PIN-кода: сначала ввод нового PIN, затем повторный ввод для
+ * Экран установки/смены цифрового кода: сначала ввод нового кода, затем повторный ввод для
  * подтверждения. При несовпадении — сообщение об ошибке и возврат к первому шагу. Используется
- * и как шаг онбординга ([OnboardingScreen]), и при смене PIN из «Настроек».
+ * как шаг онбординга ([OnboardingScreen]) и при смене PIN из «Настроек» (длина [pinLength] по
+ * умолчанию, тексты [titleEnter]/[titleConfirm]/[mismatchText] по умолчанию), а также при задании
+ * кода резервного копирования ([SettingsGeneralScreen], `pinLength = 8`, свои тексты) —
+ * [com.hushbox.app.backup.crypto.BackupCrypto.BACKUP_CODE_LENGTH].
  */
 @Composable
 fun SetupPinScreen(
     onPinConfirmed: (String) -> Unit,
     modifier: Modifier = Modifier,
     onCancel: (() -> Unit)? = null,
+    pinLength: Int = PIN_LENGTH,
+    titleEnter: String = stringResource(R.string.security_setup_pin_title_enter),
+    titleConfirm: String = stringResource(R.string.security_setup_pin_title_confirm),
+    mismatchText: String = stringResource(R.string.security_setup_pin_mismatch),
 ) {
     var firstPin by remember { mutableStateOf<String?>(null) }
     var currentInput by remember { mutableStateOf("") }
@@ -40,15 +47,15 @@ fun SetupPinScreen(
     var shakeTrigger by remember { mutableStateOf(0) }
 
     fun onDigit(digit: Int) {
-        if (currentInput.length >= PIN_LENGTH) return
+        if (currentInput.length >= pinLength) return
         currentInput += digit.toString()
     }
 
     // Обработка отложена на кадр после того, как введена последняя цифра — иначе currentInput
     // тут же перезаписывается (сброс/переход к следующему шагу) в той же синхронной функции,
-    // и Compose ни разу не успевает отрисовать кадр с четвёртой точкой PinDotsIndicator.
+    // и Compose ни разу не успевает отрисовать кадр с последней точкой PinDotsIndicator.
     LaunchedEffect(currentInput) {
-        if (currentInput.length != PIN_LENGTH) return@LaunchedEffect
+        if (currentInput.length != pinLength) return@LaunchedEffect
         delay(150)
 
         val pendingFirstPin = firstPin
@@ -74,19 +81,17 @@ fun SetupPinScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = stringResource(
-                if (firstPin == null) R.string.security_setup_pin_title_enter else R.string.security_setup_pin_title_confirm,
-            ),
+            text = if (firstPin == null) titleEnter else titleConfirm,
             style = MaterialTheme.typography.headlineSmall,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (showMismatchError) stringResource(R.string.security_setup_pin_mismatch) else "",
+            text = if (showMismatchError) mismatchText else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
         )
         Spacer(modifier = Modifier.height(24.dp))
-        PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger)
+        PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
         Spacer(modifier = Modifier.height(32.dp))
         PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
         if (onCancel != null) {

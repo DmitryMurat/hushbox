@@ -1,14 +1,18 @@
 package com.hushbox.app.ui
 
 import android.net.Uri
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
+import com.hushbox.app.backup.BackupCodeStore
 import com.hushbox.app.backup.BackupSettingsStore
+import com.hushbox.app.backup.FakeBackupCodeStore
 import com.hushbox.app.backup.BackupSnapshotRunner
+import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
@@ -17,6 +21,9 @@ import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -24,8 +31,8 @@ import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
 /**
- * [SettingsGeneralScreen] — язык, автозапуск, интервал резервного копирования и экспорт/импорт
- * снапшота (перенесено из бывшего монолитного [SettingsScreenTest]).
+ * [SettingsGeneralScreen] — язык, автозапуск, резервное копирование (тумблер + частота + код) и
+ * экспорт/импорт снапшота (перенесено из бывшего монолитного [SettingsScreenTest]).
  */
 @HiltAndroidTest
 class SettingsGeneralScreenTest : HiltComposeScreenTest() {
@@ -46,11 +53,9 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
     lateinit var backupSettingsStore: BackupSettingsStore
 
     @Inject
-    lateinit var backupSnapshotRunner: BackupSnapshotRunner
-
-    @Inject
     lateinit var backupRepository: BackupRepository
 
+    private lateinit var backupCodeStore: BackupCodeStore
     private lateinit var viewModel: SettingsViewModel
     private lateinit var backupViewModel: BackupViewModel
 
@@ -61,14 +66,20 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_backup_code_store", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         viewModel = SettingsViewModel(
             processingStateStore,
             retentionStore,
             repository,
             statusNotifier,
         )
+        backupCodeStore = FakeBackupCodeStore(context)
+        // Не через Hilt: реальный DI-граф собрал бы настоящий BackupCodeStore (Keystore), а
+        // Robolectric не умеет шаддить провайдер AndroidKeyStore — см. докстринг BackupCodeStore.
+        val backupSnapshotRunner = BackupSnapshotRunner(backupRepository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))
         backupViewModel = BackupViewModel(
             backupSettingsStore,
+            backupCodeStore,
             backupSnapshotRunner,
             backupRepository,
             statusNotifier,
@@ -93,80 +104,122 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
         }
     }
 
+    private fun enterCode(code: String) {
+        code.forEach { digit -> composeRule.onNodeWithText(digit.toString()).performClick() }
+    }
+
+    private fun setUpBackupCode(code: String = "12345678") {
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).performClick()
+        enterCode(code)
+        composeRule.waitUntil(timeoutMillis = 2_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_backup_code_setup_title_confirm)).fetchSemanticsNodes().isNotEmpty()
+        }
+        enterCode(code)
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupCodeStore.isCodeSet() }
+    }
+
     @Test
-    fun `backup row shows the default frequency and never before any snapshot was taken`() {
+    fun `backup toggle is off and frequency row is hidden by default`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `enabling the backup toggle opens the backup code setup screen`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_code_setup_title_enter)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `cancelling backup code setup leaves the toggle disabled`() {
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsNotDisplayed()
+        assertEquals(false, backupSettingsStore.backupEnabled.value)
+    }
+
+    @Test
+    fun `completing backup code setup enables the toggle, shows the default frequency and writes a snapshot`() {
+        setContent()
+
+        setUpBackupCode()
+
         composeRule.onNodeWithText(
             string(
                 R.string.settings_backup_subtitle_frequency,
                 string(R.string.settings_backup_interval_12h).replaceFirstChar { it.lowercase() },
             ),
         ).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
     }
 
     @Test
-    fun `opening the backup interval dialog shows manual and all frequency options`() {
+    fun `disabling the backup toggle does not ask for the code`() {
         setContent()
+        setUpBackupCode()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_backup_code_setup_title_enter)).assertIsNotDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) { !backupSettingsStore.backupEnabled.value }
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `opening the backup frequency dialog shows all frequency options without manual`() {
+        setContent()
+        setUpBackupCode()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).performClick()
+
         composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_interval_7d)).assertIsDisplayed()
     }
 
     @Test
-    fun `selecting a backup interval option updates the subtitle and the store`() {
+    fun `selecting a backup frequency option updates the subtitle and the store`() {
         setContent()
+        setUpBackupCode()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_backup_frequency_title)).performClick()
         composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 3 }
     }
 
     @Test
-    fun `selecting a non-manual interval forces an immediate snapshot`() {
+    fun `save settings to file section header and export-import rows are shown`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 0 }
-
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_6h)).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
-    }
-
-    @Test
-    fun `selecting manual does not write a snapshot`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 0 }
-        assertEquals(0L, backupSettingsStore.lastSnapshotAt.value)
-    }
-
-    @Test
-    fun `export and import snapshot rows show the current strings from resources`() {
-        setContent()
-
+        composeRule.onNodeWithText(string(R.string.settings_backup_file_section_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_export_action)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_backup_import_action)).assertIsDisplayed()
     }
 
     @Test
+    fun `tapping Save without a backup code opens the code setup screen instead of exporting`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_export_action)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_backup_code_setup_title_enter)).assertIsDisplayed()
+    }
+
+    @Test
     fun `a successful export shows a success snackbar`() {
         setContent()
+        backupCodeStore.setCode("12345678")
+
         val file = java.io.File.createTempFile("export-snackbar-test", ".json")
         file.deleteOnExit()
-
         backupViewModel.exportSnapshotTo(Uri.fromFile(file))
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -175,29 +228,39 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `a successful export updates the last snapshot subtitle under the frequency row`() {
-        setContent()
-        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
-        val file = java.io.File.createTempFile("export-subtitle-test", ".json")
-        file.deleteOnExit()
-
-        backupViewModel.exportSnapshotTo(Uri.fromFile(file))
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
-        composeRule.onAllNodesWithText(string(R.string.settings_backup_subtitle_never)).assertCountEquals(0)
-    }
-
-    @Test
-    fun `a failed import shows an error snackbar`() {
+    fun `a failed import of invalid JSON shows an error snackbar`() {
         setContent()
         val file = java.io.File.createTempFile("import-snackbar-test", ".json")
         file.deleteOnExit()
         file.writeText("not valid json")
 
-        backupViewModel.importSnapshotFrom(Uri.fromFile(file))
+        backupViewModel.beginImport(Uri.fromFile(file))
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(string(R.string.settings_backup_import_error)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `importing an encrypted file asks for the code and applies it once entered correctly`() {
+        setContent()
+        val code = "87654321"
+        val salt = BackupCrypto.generateSalt()
+        val snapshot = runBlocking { backupRepository.buildSnapshot(1L) }
+        val plaintext = com.hushbox.app.backup.BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)
+        val file = java.io.File.createTempFile("import-encrypted-test", ".json")
+        file.deleteOnExit()
+        file.writeBytes(BackupCrypto.encrypt(plaintext, BackupCrypto.deriveKey(code, salt), salt))
+
+        backupViewModel.beginImport(Uri.fromFile(file))
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_backup_code_verify_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        enterCode(code)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(string(R.string.settings_backup_code_verify_title)).fetchSemanticsNodes().isEmpty()
         }
     }
 

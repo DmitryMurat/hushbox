@@ -2,14 +2,19 @@ package com.hushbox.app.backup
 
 import android.content.Context
 import android.util.Log
+import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,6 +53,7 @@ internal fun backupSnapshotFile(context: Context): File = File(context.filesDir,
 class BackupSnapshotRunner @Inject constructor(
     private val backupRepository: BackupRepository,
     private val backupSettingsStore: BackupSettingsStore,
+    private val backupCodeStore: BackupCodeStore,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
@@ -60,6 +66,15 @@ class BackupSnapshotRunner @Inject constructor(
      *  временем, на которое сдвигается [delay] ниже. */
     internal var nowProvider: () -> Long = { System.currentTimeMillis() }
 
+    private val _needsRestoreCode = MutableStateFlow<ByteArray?>(null)
+
+    /** Не-null, если [restoreIfNeeded] нашёл зашифрованный снапшот, но расшифровать его локальным
+     *  кэшем ключа не удалось (типичный случай — переустановка, см. класс) — значение содержит
+     *  сырые байты конверта [BackupCrypto], которые нужно передать в [verifyRestoreCode]. UI
+     *  ([com.hushbox.app.ui.MainActivity]) показывает поверх обычной навигации экран ввода кода,
+     *  пока это состояние не null. */
+    val needsRestoreCode: StateFlow<ByteArray?> = _needsRestoreCode.asStateFlow()
+
     fun start() {
         applicationScope.launch {
             restoreIfNeeded()
@@ -70,22 +85,69 @@ class BackupSnapshotRunner @Inject constructor(
         }
     }
 
+    /** Читает и по возможности расшифровывает найденный на диске снапшот — конверт [BackupCrypto]
+     *  расшифровывается кэшированным локальным ключом [BackupCodeStore.cachedKeyOrNull], который
+     *  install-bound (см. класс) и почти никогда не переживает сценарий, ради которого эта функция
+     *  вообще вызывается (переустановка). Если ключа в кэше нет, восстановление не пропускается
+     *  молча — байты конверта откладываются в [needsRestoreCode], и UI просит пользователя ввести
+     *  код (см. [verifyRestoreCode]/[skipRestoreCode]). Старый нешифрованный JSON (до этой версии)
+     *  читается как есть, без запроса кода. */
     internal suspend fun restoreIfNeeded() {
         if (backupRepository.hasAnyUserData()) return
         val file = backupSnapshotFile(context)
         if (!file.exists()) return
-        val snapshot = runCatching { BackupSnapshotSerializer.fromJson(file.readText()) }.getOrNull() ?: return
+        val bytes = file.readBytes()
+        if (BackupCrypto.isEnvelope(bytes)) {
+            val key = backupCodeStore.cachedKeyOrNull()
+            if (key == null) {
+                _needsRestoreCode.value = bytes
+                return
+            }
+            val json = runCatching { BackupCrypto.decrypt(bytes, key) }.getOrNull() ?: return
+            applyPlaintextSnapshot(json)
+        } else {
+            applyPlaintextSnapshot(bytes)
+        }
+    }
+
+    /** Пытается расшифровать байты из [needsRestoreCode] введённым [code] — при успехе применяет
+     *  снапшот асинхронно в [applicationScope] и сразу сбрасывает [needsRestoreCode] в null (UI не
+     *  ждёт завершения применения, как и [com.hushbox.app.ui.BackupViewModel.verifyAndImport]).
+     *  false при неверном коде или повреждённых данных — [needsRestoreCode] в этом случае не
+     *  меняется, экран остаётся открытым для повторной попытки. */
+    fun verifyRestoreCode(code: String): Boolean {
+        val bytes = _needsRestoreCode.value ?: return false
+        val plaintext = try {
+            BackupCrypto.decrypt(bytes, code)
+        } catch (e: GeneralSecurityException) {
+            return false
+        } catch (e: IllegalArgumentException) {
+            return false
+        }
+        _needsRestoreCode.value = null
+        applicationScope.launch { applyPlaintextSnapshot(plaintext) }
+        return true
+    }
+
+    /** Кнопка «Пропустить» на экране запроса кода — сохранённые настройки не восстанавливаются,
+     *  приложение стартует «с чистого листа», как если бы снапшота не было вовсе. */
+    fun skipRestoreCode() {
+        _needsRestoreCode.value = null
+    }
+
+    private suspend fun applyPlaintextSnapshot(json: ByteArray) {
+        val snapshot = runCatching { BackupSnapshotSerializer.fromJson(String(json, Charsets.UTF_8)) }.getOrNull() ?: return
         backupRepository.applySnapshot(snapshot)
         backupSettingsStore.setLastRestoredSnapshotAt(snapshot.createdAt)
     }
 
     /** internal, а не private — юнит-тест прогоняет её напрямую с фиксированным [now], без гонки со start(). */
     internal suspend fun writeSnapshotIfDue(now: Long = System.currentTimeMillis()) {
-        val intervalHours = backupSettingsStore.intervalHours.value
-        if (intervalHours == BACKUP_INTERVAL_MANUAL) {
-            Log.d(LOG_TAG, "writeSnapshotIfDue: skipped, interval is manual")
+        if (!backupSettingsStore.backupEnabled.value) {
+            Log.d(LOG_TAG, "writeSnapshotIfDue: skipped, backup is disabled")
             return
         }
+        val intervalHours = backupSettingsStore.intervalHours.value.takeIf { it > BACKUP_INTERVAL_MANUAL } ?: DEFAULT_BACKUP_INTERVAL_HOURS
         val intervalMs = intervalHours * HOUR_MS
         val elapsed = now - backupSettingsStore.lastSnapshotAt.value
         if (elapsed < intervalMs) {
@@ -95,13 +157,18 @@ class BackupSnapshotRunner @Inject constructor(
         writeSnapshotNow(now)
     }
 
-    /** Публичная — вызывается и из [writeSnapshotIfDue], и напрямую при выборе периодичности на
-     *  экране «Настройки» (игнорирует throttle по интервалу, см. [SettingsViewModel.setBackupIntervalHours]). */
+    /** Публичная — вызывается и из [writeSnapshotIfDue], и напрямую при включении тумблера/выборе
+     *  периодичности на экране «Настройки» (игнорирует throttle по интервалу, см.
+     *  [com.hushbox.app.ui.BackupViewModel]). Молча ничего не пишет, если код резервного
+     *  копирования не задан ([BackupCodeStore.isCodeSet] false) — нечем шифровать. */
     suspend fun writeSnapshotNow(now: Long = System.currentTimeMillis()) {
+        val key = backupCodeStore.cachedKeyOrNull() ?: return
+        val salt = backupCodeStore.saltOrNull() ?: return
         val snapshot = backupRepository.buildSnapshot(now)
+        val plaintext = BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)
         val file = backupSnapshotFile(context)
         file.parentFile?.mkdirs()
-        file.writeText(BackupSnapshotSerializer.toJson(snapshot))
+        file.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
         backupSettingsStore.setLastSnapshotAt(now)
         Log.d(LOG_TAG, "writeSnapshotNow: snapshot written, now=$now")
     }

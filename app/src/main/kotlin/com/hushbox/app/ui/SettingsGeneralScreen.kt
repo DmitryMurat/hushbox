@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -28,11 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
-import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
+import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 
@@ -42,7 +44,6 @@ private fun languageLabelRes(language: String): Int = when (language) {
 }
 
 private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
-    BACKUP_INTERVAL_MANUAL -> R.string.settings_backup_interval_manual
     3 -> R.string.settings_backup_interval_3h
     6 -> R.string.settings_backup_interval_6h
     12 -> R.string.settings_backup_interval_12h
@@ -51,9 +52,16 @@ private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
     else -> R.string.settings_backup_interval_7d
 }
 
+/** Действие, ради которого показывается [SetupPinScreen] с кодом резервного копирования —
+ *  включение тумблера «Резервная копия» или ручное сохранение, когда код ещё не задан. */
+private enum class PendingBackupCodeSetup { ENABLE_TOGGLE, EXPORT }
+
+/** Тег переключателя «Резервная копия» — используется в UI-тестах. */
+const val SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG = "settings_backup_enabled_switch"
+
 /** Экран «Настройки → Общие» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsGeneral]):
- * язык приложения, автозапуск, диплинк на автозапуск производителя, интервал резервного
- * копирования и экспорт/импорт снапшота. */
+ * язык приложения, автозапуск, диплинк на автозапуск производителя, резервное копирование
+ * (тумблер + частота, зашифрованные кодом) и экспорт/импорт снапшота в файл. */
 @Composable
 fun SettingsGeneralScreen(
     viewModel: SettingsViewModel,
@@ -62,16 +70,19 @@ fun SettingsGeneralScreen(
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val backupEnabled by backupViewModel.backupEnabled.collectAsState()
     val backupIntervalHours by backupViewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by backupViewModel.lastSnapshotAt.collectAsState()
     val exportState by backupViewModel.exportState.collectAsState()
     val importState by backupViewModel.importState.collectAsState()
+    val importStep by backupViewModel.importStep.collectAsState()
     val context = LocalContext.current
     val activity = context as? Activity
     val manufacturerAutostartTarget = remember { ManufacturerAutostart.resolve(context) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showBackupIntervalDialog by remember { mutableStateOf(false) }
+    var showBackupFrequencyDialog by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingBackupCodeSetup by remember { mutableStateOf<PendingBackupCodeSetup?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val exportSuccessMessage = stringResource(R.string.settings_backup_export_success)
     val exportErrorMessage = stringResource(R.string.settings_backup_export_error)
@@ -83,6 +94,11 @@ fun SettingsGeneralScreen(
     }
     val importSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingImportUri = uri
+    }
+
+    fun launchExport() {
+        val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
+        exportSnapshotLauncher.launch(fileName)
     }
 
     LaunchedEffect(exportState) {
@@ -110,6 +126,37 @@ fun SettingsGeneralScreen(
             }
             AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
         }
+    }
+
+    pendingBackupCodeSetup?.let { purpose ->
+        SetupPinScreen(
+            onPinConfirmed = { code ->
+                backupViewModel.setBackupCode(code)
+                when (purpose) {
+                    PendingBackupCodeSetup.ENABLE_TOGGLE -> backupViewModel.setBackupEnabled(true)
+                    PendingBackupCodeSetup.EXPORT -> launchExport()
+                }
+                pendingBackupCodeSetup = null
+            },
+            onCancel = { pendingBackupCodeSetup = null },
+            pinLength = BackupCrypto.BACKUP_CODE_LENGTH,
+            titleEnter = stringResource(R.string.settings_backup_code_setup_title_enter),
+            titleConfirm = stringResource(R.string.settings_backup_code_setup_title_confirm),
+            mismatchText = stringResource(R.string.settings_backup_code_setup_mismatch),
+        )
+        return
+    }
+
+    (importStep as? BackupImportStep.NeedsCode)?.let { step ->
+        VerifyPinScreen(
+            title = stringResource(R.string.settings_backup_code_verify_title),
+            verifyPin = { code -> backupViewModel.verifyAndImport(step.bytes, code) },
+            onVerified = {},
+            onCancel = { backupViewModel.cancelImport() },
+            pinLength = BackupCrypto.BACKUP_CODE_LENGTH,
+            wrongCodeText = stringResource(R.string.settings_backup_code_wrong),
+        )
+        return
     }
 
     ScreenScaffold(
@@ -150,21 +197,41 @@ fun SettingsGeneralScreen(
                     onClick = { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) },
                 )
             }
-            SettingsClickableRow(
+            SettingsSwitchRow(
                 title = stringResource(R.string.settings_backup_interval_title),
-                subtitle = stringResource(
-                    R.string.settings_backup_subtitle_frequency,
-                    stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
-                ),
-                subtitle2 = if (lastSnapshotAt == 0L) {
-                    stringResource(R.string.settings_backup_subtitle_never)
-                } else {
-                    stringResource(
-                        R.string.settings_backup_subtitle_at,
-                        DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
-                    )
+                description = stringResource(R.string.settings_backup_toggle_description),
+                checked = backupEnabled,
+                onCheckedChange = { enable ->
+                    if (enable) {
+                        pendingBackupCodeSetup = PendingBackupCodeSetup.ENABLE_TOGGLE
+                    } else {
+                        backupViewModel.setBackupEnabled(false)
+                    }
                 },
-                onClick = { showBackupIntervalDialog = true },
+                modifier = Modifier.testTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG),
+            )
+            if (backupEnabled) {
+                SettingsClickableRow(
+                    title = stringResource(R.string.settings_backup_frequency_title),
+                    subtitle = stringResource(
+                        R.string.settings_backup_subtitle_frequency,
+                        stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
+                    ),
+                    subtitle2 = if (lastSnapshotAt == 0L) {
+                        stringResource(R.string.settings_backup_subtitle_never)
+                    } else {
+                        stringResource(
+                            R.string.settings_backup_subtitle_at,
+                            DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
+                        )
+                    },
+                    onClick = { showBackupFrequencyDialog = true },
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_backup_file_section_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -174,8 +241,11 @@ fun SettingsGeneralScreen(
             ) {
                 OutlinedButton(
                     onClick = {
-                        val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
-                        exportSnapshotLauncher.launch(fileName)
+                        if (backupViewModel.isBackupCodeSet()) {
+                            launchExport()
+                        } else {
+                            pendingBackupCodeSetup = PendingBackupCodeSetup.EXPORT
+                        }
                     },
                     modifier = Modifier.weight(1f),
                 ) {
@@ -210,15 +280,15 @@ fun SettingsGeneralScreen(
         )
     }
 
-    if (showBackupIntervalDialog) {
+    if (showBackupFrequencyDialog) {
         SingleChoiceDialog(
-            title = stringResource(R.string.settings_backup_interval_title),
+            title = stringResource(R.string.settings_backup_frequency_title),
             options = BACKUP_INTERVAL_HOURS_OPTIONS,
             selectedOption = backupIntervalHours,
             label = { stringResource(backupIntervalLabelRes(it)) },
-            onDismiss = { showBackupIntervalDialog = false },
+            onDismiss = { showBackupFrequencyDialog = false },
             onSelect = { hours ->
-                showBackupIntervalDialog = false
+                showBackupFrequencyDialog = false
                 if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
             },
         )
@@ -234,7 +304,7 @@ fun SettingsGeneralScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        backupViewModel.importSnapshotFrom(uri)
+                        backupViewModel.beginImport(uri)
                         pendingImportUri = null
                     },
                 ) {

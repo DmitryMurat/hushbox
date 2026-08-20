@@ -2,6 +2,7 @@ package com.hushbox.app.backup
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.RuleKind
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 private const val HOUR_MS = 60 * 60 * 1000L
+private const val TEST_CODE = "12345678"
 
 @RunWith(RobolectricTestRunner::class)
 class BackupSnapshotRunnerTest {
@@ -34,6 +37,7 @@ class BackupSnapshotRunnerTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: BackupRepository
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var backupCodeStore: BackupCodeStore
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var runner: BackupSnapshotRunner
     private lateinit var context: android.content.Context
@@ -51,7 +55,9 @@ class BackupSnapshotRunnerTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_backup_code_store", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         backupSettingsStore = BackupSettingsStore(context)
+        backupCodeStore = FakeBackupCodeStore(context)
         processingStateStore = ProcessingStateStore(context)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
@@ -61,7 +67,7 @@ class BackupSnapshotRunnerTest {
             processingStateStore,
             backupSettingsStore,
         )
-        runner = BackupSnapshotRunner(repository, backupSettingsStore, context, CoroutineScope(SupervisorJob()))
+        runner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))
         backupSnapshotFile(context).delete()
     }
 
@@ -73,6 +79,8 @@ class BackupSnapshotRunnerTest {
 
     @Test
     fun `writeSnapshotIfDue writes a file and records lastSnapshotAt when never run before`() = runTest {
+        backupSettingsStore.setBackupEnabled(true)
+        backupCodeStore.setCode(TEST_CODE)
         val now = 100 * HOUR_MS
 
         runner.writeSnapshotIfDue(now)
@@ -83,6 +91,8 @@ class BackupSnapshotRunnerTest {
 
     @Test
     fun `writeSnapshotIfDue is a no-op when the interval has not elapsed yet`() = runTest {
+        backupSettingsStore.setBackupEnabled(true)
+        backupCodeStore.setCode(TEST_CODE)
         val now = 100 * HOUR_MS
         backupSettingsStore.setIntervalHours(24)
         backupSettingsStore.setLastSnapshotAt(now - 1 * HOUR_MS)
@@ -93,9 +103,9 @@ class BackupSnapshotRunnerTest {
     }
 
     @Test
-    fun `writeSnapshotIfDue is a no-op when interval is set to manual`() = runTest {
+    fun `writeSnapshotIfDue is a no-op when backup is disabled`() = runTest {
+        backupCodeStore.setCode(TEST_CODE)
         val now = 100 * HOUR_MS
-        backupSettingsStore.setIntervalHours(BACKUP_INTERVAL_MANUAL)
 
         runner.writeSnapshotIfDue(now)
 
@@ -103,23 +113,37 @@ class BackupSnapshotRunnerTest {
     }
 
     @Test
-    fun `writeSnapshotNow writes the current whitelist rules to disk`() = runTest {
+    fun `writeSnapshotNow is a no-op when no backup code was ever set`() = runTest {
+        backupSettingsStore.setBackupEnabled(true)
+
+        runner.writeSnapshotNow(now = 500L)
+
+        assertFalse(backupSnapshotFile(context).exists())
+    }
+
+    @Test
+    fun `writeSnapshotNow writes an encrypted snapshot of the current whitelist rules to disk`() = runTest {
+        backupCodeStore.setCode(TEST_CODE)
         database.appRuleDao().upsert(
             AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
         )
 
         runner.writeSnapshotNow(now = 500L)
 
-        val snapshot = BackupSnapshotSerializer.fromJson(backupSnapshotFile(context).readText())
+        val bytes = backupSnapshotFile(context).readBytes()
+        assertTrue(BackupCrypto.isEnvelope(bytes))
+        val snapshot = BackupSnapshotSerializer.fromJson(String(BackupCrypto.decrypt(bytes, TEST_CODE), Charsets.UTF_8))
         assertEquals(1, snapshot.whitelistRules.size)
         assertEquals("com.example.app", snapshot.whitelistRules.first().packageName)
     }
 
     @Test
     fun `start re-checks the interval on every loop tick while the process stays alive`() = runTest {
+        backupSettingsStore.setBackupEnabled(true)
+        backupCodeStore.setCode(TEST_CODE)
         backupSettingsStore.setIntervalHours(1)
         val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
-        val loopRunner = BackupSnapshotRunner(repository, backupSettingsStore, context, scope)
+        val loopRunner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, scope)
         loopRunner.nowProvider = { testScheduler.currentTime }
 
         loopRunner.start()
@@ -147,7 +171,7 @@ class BackupSnapshotRunnerTest {
         database.appRuleDao().upsert(
             AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
         )
-        writeSnapshotFileDirectly(otherPackage = "com.example.other")
+        writeEncryptedSnapshotFileDirectly(otherPackage = "com.example.other")
 
         runner.restoreIfNeeded()
 
@@ -163,13 +187,93 @@ class BackupSnapshotRunnerTest {
     }
 
     @Test
-    fun `restoreIfNeeded imports a snapshot found on disk into an empty database`() = runTest {
-        // Значения, обратные тем, что запишет writeSnapshotFileDirectly ниже — так assert после
-        // restoreIfNeeded подтверждает, что настройки реально перенеслись, а не совпали случайно.
+    fun `restoreIfNeeded sets needsRestoreCode for an encrypted snapshot when there is no cached local key`() = runTest {
+        // Типичный случай — переустановка: Keystore-кэш BackupCodeStore install-bound и не
+        // переживает её, поэтому дальше расшифровать снапшот кэшем нечем (см. BackupSnapshotRunner).
+        // Файл шифруется ключом в обход backupCodeStore.setCode, чтобы его кэш остался пустым —
+        // именно так это и выглядит после переустановки.
+        val salt = BackupCrypto.generateSalt()
+        val key = BackupCrypto.deriveKey(TEST_CODE, salt)
+        val plaintext = BackupSnapshotSerializer.toJson(testSnapshot("com.example.restored")).toByteArray(Charsets.UTF_8)
+        val envelope = BackupCrypto.encrypt(plaintext, key, salt)
+        val file = backupSnapshotFile(context)
+        file.parentFile?.mkdirs()
+        file.writeBytes(envelope)
+
+        runner.restoreIfNeeded()
+
+        assertFalse(repository.hasAnyUserData())
+        assertArrayEquals(envelope, runner.needsRestoreCode.value)
+    }
+
+    @Test
+    fun `verifyRestoreCode with the right code applies the snapshot and clears needsRestoreCode`() = runTest {
+        // Собственный runner на тестовом диспетчере — verifyRestoreCode применяет снапшот
+        // асинхронно в applicationScope (см. BackupSnapshotRunner), нужен виртуальный
+        // testScheduler, чтобы дождаться этого запуском advanceUntilIdle().
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val testRunner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, scope)
+        val salt = BackupCrypto.generateSalt()
+        val key = BackupCrypto.deriveKey(TEST_CODE, salt)
+        val plaintext = BackupSnapshotSerializer.toJson(testSnapshot("com.example.restored")).toByteArray(Charsets.UTF_8)
+        val file = backupSnapshotFile(context)
+        file.parentFile?.mkdirs()
+        file.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
+        testRunner.restoreIfNeeded()
+
+        val verified = testRunner.verifyRestoreCode(TEST_CODE)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(verified)
+        assertEquals(null, testRunner.needsRestoreCode.value)
+        val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
+        assertEquals(listOf("com.example.restored"), rules.map { it.packageName })
+        assertEquals(777L, backupSettingsStore.lastRestoredSnapshotAt.value)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `verifyRestoreCode with the wrong code returns false and keeps needsRestoreCode`() = runTest {
+        val salt = BackupCrypto.generateSalt()
+        val key = BackupCrypto.deriveKey(TEST_CODE, salt)
+        val plaintext = BackupSnapshotSerializer.toJson(testSnapshot("com.example.restored")).toByteArray(Charsets.UTF_8)
+        val file = backupSnapshotFile(context)
+        file.parentFile?.mkdirs()
+        file.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
+        runner.restoreIfNeeded()
+
+        val verified = runner.verifyRestoreCode("wrong-code")
+
+        assertFalse(verified)
+        assertTrue(runner.needsRestoreCode.value != null)
+        assertFalse(repository.hasAnyUserData())
+    }
+
+    @Test
+    fun `skipRestoreCode clears needsRestoreCode without applying the snapshot`() = runTest {
+        val salt = BackupCrypto.generateSalt()
+        val key = BackupCrypto.deriveKey(TEST_CODE, salt)
+        val plaintext = BackupSnapshotSerializer.toJson(testSnapshot("com.example.restored")).toByteArray(Charsets.UTF_8)
+        val file = backupSnapshotFile(context)
+        file.parentFile?.mkdirs()
+        file.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
+        runner.restoreIfNeeded()
+
+        runner.skipRestoreCode()
+
+        assertEquals(null, runner.needsRestoreCode.value)
+        assertFalse(repository.hasAnyUserData())
+    }
+
+    @Test
+    fun `restoreIfNeeded imports an encrypted snapshot found on disk when the local key cache is still present`() = runTest {
+        // Значения, обратные тем, что запишет writeEncryptedSnapshotFileDirectly ниже — так assert
+        // после restoreIfNeeded подтверждает, что настройки реально перенеслись, а не совпали случайно.
         processingStateStore.setEnabled(false)
         processingStateStore.setAutostartEnabled(true)
         backupSettingsStore.setIntervalHours(3)
-        writeSnapshotFileDirectly(otherPackage = "com.example.restored")
+        writeEncryptedSnapshotFileDirectly(otherPackage = "com.example.restored")
 
         runner.restoreIfNeeded()
 
@@ -182,35 +286,53 @@ class BackupSnapshotRunnerTest {
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, backupSettingsStore.intervalHours.value)
     }
 
-    private fun writeSnapshotFileDirectly(otherPackage: String) {
-        val snapshot = BackupSnapshot(
-            schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
-            createdAt = 777L,
-            whitelistRules = listOf(
-                WhitelistRuleSnapshot(
-                    packageName = otherPackage,
-                    channelId = "",
-                    priority = "IMPORTANT",
-                    enabled = true,
-                    createdAt = 1L,
-                    textPattern = null,
-                ),
-            ),
-            blacklistRules = emptyList(),
-            classifierWeights = null,
-            classifierWeightsPairs = emptyList(),
-            settings = SettingsSnapshot(
-                retentionDays = 30,
-                processRuleNotifications = true,
-                showReadNotifications = false,
-                appLanguage = "ru",
-                processingEnabled = true,
-                autostartEnabled = false,
-                backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
-            ),
-        )
+    @Test
+    fun `restoreIfNeeded imports a legacy plaintext snapshot found on disk`() = runTest {
+        val snapshot = testSnapshot(otherPackage = "com.example.legacy")
         val file = backupSnapshotFile(context)
         file.parentFile?.mkdirs()
         file.writeText(BackupSnapshotSerializer.toJson(snapshot))
+
+        runner.restoreIfNeeded()
+
+        val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
+        assertEquals(listOf("com.example.legacy"), rules.map { it.packageName })
+    }
+
+    private fun testSnapshot(otherPackage: String) = BackupSnapshot(
+        schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
+        createdAt = 777L,
+        whitelistRules = listOf(
+            WhitelistRuleSnapshot(
+                packageName = otherPackage,
+                channelId = "",
+                priority = "IMPORTANT",
+                enabled = true,
+                createdAt = 1L,
+                textPattern = null,
+            ),
+        ),
+        blacklistRules = emptyList(),
+        classifierWeights = null,
+        classifierWeightsPairs = emptyList(),
+        settings = SettingsSnapshot(
+            retentionDays = 30,
+            processRuleNotifications = true,
+            showReadNotifications = false,
+            appLanguage = "ru",
+            processingEnabled = true,
+            autostartEnabled = false,
+            backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
+        ),
+    )
+
+    private fun writeEncryptedSnapshotFileDirectly(otherPackage: String) {
+        backupCodeStore.setCode(TEST_CODE)
+        val key = backupCodeStore.cachedKeyOrNull()!!
+        val salt = backupCodeStore.saltOrNull()!!
+        val plaintext = BackupSnapshotSerializer.toJson(testSnapshot(otherPackage)).toByteArray(Charsets.UTF_8)
+        val file = backupSnapshotFile(context)
+        file.parentFile?.mkdirs()
+        file.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
     }
 }

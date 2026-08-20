@@ -19,13 +19,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import kotlinx.coroutines.delay
 
 /**
- * Экран подтверждения уже установленного PIN-кода — используется перед сменой PIN и перед
- * отключением блокировки, чтобы эти действия не выполнялись без знания текущего PIN.
+ * Экран подтверждения уже установленного цифрового кода — используется перед сменой PIN и перед
+ * отключением блокировки (длина [pinLength] по умолчанию), а также перед восстановлением
+ * зашифрованного снапшота настроек на новой установке (`pinLength = 8`, свой [wrongCodeText],
+ * [subtitle] с пояснением и [cancelText] = «Пропустить») — см.
+ * [com.hushbox.app.backup.crypto.BackupCrypto.BACKUP_CODE_LENGTH].
  */
 @Composable
 fun VerifyPinScreen(
@@ -34,21 +38,25 @@ fun VerifyPinScreen(
     onVerified: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    pinLength: Int = PIN_LENGTH,
+    wrongCodeText: String = stringResource(R.string.security_unlock_wrong_pin),
+    subtitle: String? = null,
+    cancelText: String = stringResource(R.string.action_cancel),
 ) {
     var currentInput by remember { mutableStateOf("") }
     var showWrongPinError by remember { mutableStateOf(false) }
     var shakeTrigger by remember { mutableStateOf(0) }
 
     fun onDigit(digit: Int) {
-        if (currentInput.length >= PIN_LENGTH) return
+        if (currentInput.length >= pinLength) return
         showWrongPinError = false
         currentInput += digit.toString()
     }
 
     // Отложено на кадр после ввода последней цифры — та же причина, что и в AppLockScreen/
-    // SetupPinScreen: иначе Compose не успевает отрисовать кадр с четвёртой точкой.
+    // SetupPinScreen: иначе Compose не успевает отрисовать кадр с последней точкой.
     LaunchedEffect(currentInput) {
-        if (currentInput.length != PIN_LENGTH) return@LaunchedEffect
+        if (currentInput.length != pinLength) return@LaunchedEffect
         delay(150)
 
         if (verifyPin(currentInput)) {
@@ -68,19 +76,27 @@ fun VerifyPinScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(text = title, style = MaterialTheme.typography.headlineSmall)
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (showWrongPinError) stringResource(R.string.security_unlock_wrong_pin) else "",
+            text = if (showWrongPinError) wrongCodeText else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
         )
         Spacer(modifier = Modifier.height(24.dp))
-        PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger)
+        PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
         Spacer(modifier = Modifier.height(32.dp))
         PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
         Spacer(modifier = Modifier.height(16.dp))
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.action_cancel))
+            Text(cancelText)
         }
     }
 }

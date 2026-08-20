@@ -3,6 +3,8 @@ package com.hushbox.app.backup
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,17 +28,26 @@ class BackupSettingsStoreTest {
     }
 
     @Test
-    fun `setIntervalHours to BACKUP_INTERVAL_MANUAL switches off automatic backup`() = runTest {
-        store.setIntervalHours(BACKUP_INTERVAL_MANUAL)
-
-        assertEquals(BACKUP_INTERVAL_MANUAL, store.intervalHours.value)
-    }
-
-    @Test
     fun `setIntervalHours updates intervalHours`() = runTest {
         store.setIntervalHours(72)
 
         assertEquals(72, store.intervalHours.value)
+    }
+
+    @Test
+    fun `backupEnabled defaults to false before any value was ever saved`() = runTest {
+        assertFalse(store.backupEnabled.value)
+    }
+
+    @Test
+    fun `setBackupEnabled updates backupEnabled`() = runTest {
+        store.setBackupEnabled(true)
+
+        assertTrue(store.backupEnabled.value)
+
+        store.setBackupEnabled(false)
+
+        assertFalse(store.backupEnabled.value)
     }
 
     @Test

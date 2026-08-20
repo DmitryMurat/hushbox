@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.hushbox.app.R
+import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
@@ -54,7 +55,7 @@ const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
 data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?, val id: Int)
 
 /** Верхнеуровневое состояние контента MainActivity — ключ для Crossfade между экранами. */
-private enum class TopLevelScreen { Loading, Lock, Onboarding, Main, Permission }
+private enum class TopLevelScreen { Loading, Lock, RestoreBackup, Onboarding, Main, Permission }
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -63,6 +64,7 @@ class MainActivity : FragmentActivity() {
     // BiometricPrompt (см. showBiometricPrompt): конструктор принимает только
     // FragmentActivity/Fragment, обычный ComponentActivity не поддерживается.
     private val lockViewModel: AppLockViewModel by viewModels()
+    private val backupRestoreViewModel: BackupRestoreViewModel by viewModels()
 
     // Lazy, а не прямой @Inject: statusNotifier тянет за собой конструирование AppDatabase
     // (Keystore-шифрование, возможная миграция БД) — на обычном холодном старте (без
@@ -136,10 +138,12 @@ class MainActivity : FragmentActivity() {
                 val isUnlocked by lockViewModel.isUnlocked.collectAsState()
                 val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
                 val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
+                val backupRestoreCodeNeeded by backupRestoreViewModel.needsRestoreCode.collectAsState()
 
                 val topLevelScreen = when {
                     isResolvingLaunchTarget -> TopLevelScreen.Loading
                     isOnboardingCompleted && lockEnabled && !isUnlocked -> TopLevelScreen.Lock
+                    backupRestoreCodeNeeded != null -> TopLevelScreen.RestoreBackup
                     !isOnboardingCompleted -> TopLevelScreen.Onboarding
                     isAccessGranted -> TopLevelScreen.Main
                     else -> TopLevelScreen.Permission
@@ -162,6 +166,17 @@ class MainActivity : FragmentActivity() {
                                         lockViewModel.markUnlockedByBiometric()
                                     }
                                 },
+                            )
+                        TopLevelScreen.RestoreBackup ->
+                            VerifyPinScreen(
+                                title = getString(R.string.settings_backup_code_verify_title),
+                                subtitle = getString(R.string.backup_restore_subtitle),
+                                verifyPin = { code -> backupRestoreViewModel.verifyCode(code) },
+                                onVerified = {},
+                                onCancel = { backupRestoreViewModel.skip() },
+                                pinLength = BackupCrypto.BACKUP_CODE_LENGTH,
+                                wrongCodeText = getString(R.string.settings_backup_code_wrong),
+                                cancelText = getString(R.string.action_skip),
                             )
                         TopLevelScreen.Onboarding ->
                             OnboardingScreen(

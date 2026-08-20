@@ -76,19 +76,29 @@
     <string name="settings_backup_subtitle_never">Last snapshot: never</string>
     <string name="settings_backup_subtitle_at">Last snapshot: %1$s</string>
     <string name="settings_backup_interval_title">Backup</string>
-    <string name="settings_backup_interval_manual">Manual</string>
+    <string name="settings_backup_toggle_description">Periodically save settings locally, encrypted with a backup code</string>
+    <string name="settings_backup_frequency_title">Backup frequency</string>
     <string name="settings_backup_interval_3h">Every 3 hours</string>
     <string name="settings_backup_interval_6h">Every 6 hours</string>
     <string name="settings_backup_interval_12h">Every 12 hours</string>
     <string name="settings_backup_interval_1d">Every day</string>
     <string name="settings_backup_interval_3d">Every 3 days</string>
     <string name="settings_backup_interval_7d">Every 7 days</string>
+    <string name="settings_backup_file_section_title">Save settings to file</string>
     <string name="settings_backup_export_action">Save…</string>
     <string name="settings_backup_import_action">Load…</string>
     <string name="settings_backup_export_success">Snapshot saved successfully</string>
     <string name="settings_backup_export_error">Failed to save snapshot</string>
     <string name="settings_backup_import_success">Snapshot loaded successfully</string>
     <string name="settings_backup_import_error">Failed to load snapshot</string>
+
+    <string name="settings_backup_code_setup_title_enter">Create a backup code</string>
+    <string name="settings_backup_code_setup_title_confirm">Confirm the backup code</string>
+    <string name="settings_backup_code_setup_mismatch">Codes didn\'t match, try again</string>
+    <string name="settings_backup_code_verify_title">Enter the backup code</string>
+    <string name="settings_backup_code_wrong">Wrong code, try again</string>
+    <string name="backup_restore_subtitle">An encrypted local backup was found. Enter the backup code to restore your settings, or skip to start fresh.</string>
+    <string name="action_skip">Skip</string>
 
     <string name="settings_battery_optimization_title">Battery settings</string>
     <string name="settings_battery_optimization_description">Open the app\'s battery settings to disable system optimization</string>

@@ -3,6 +3,7 @@
      для причины и деталей исключения. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
+    <exclude domain="sharedpref" path="hushbox_backup_code_store.xml" />
     <exclude domain="database" path="hushbox.db" />
     <exclude domain="database" path="hushbox.db-wal" />
     <exclude domain="database" path="hushbox.db-shm" />

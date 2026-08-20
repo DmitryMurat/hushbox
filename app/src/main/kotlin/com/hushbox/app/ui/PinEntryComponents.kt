@@ -45,12 +45,13 @@ import kotlin.math.roundToInt
  * автоматически, как только введено столько цифр. */
 const val PIN_LENGTH = 4
 
-/** Ряд из [PIN_LENGTH] точек — закрашена столько, сколько цифр уже введено. Используется и на
- * экране установки PIN, и на экране разблокировки. Цвет и размер точки при заполнении меняются
- * плавно; каждое увеличение [shakeTrigger] (счётчик ошибок ввода на вызывающей стороне)
- * проигрывает горизонтальный shake, сигнализируя о неверном PIN. */
+/** Ряд из [length] точек — закрашена столько, сколько цифр уже введено. Используется и на
+ * экране установки PIN, и на экране разблокировки, и (с [length] = 8) на экранах кода
+ * резервного копирования ([com.hushbox.app.backup.crypto.BackupCrypto.BACKUP_CODE_LENGTH]).
+ * Цвет и размер точки при заполнении меняются плавно; каждое увеличение [shakeTrigger] (счётчик
+ * ошибок ввода на вызывающей стороне) проигрывает горизонтальный shake, сигнализируя об ошибке. */
 @Composable
-fun PinDotsIndicator(enteredLength: Int, modifier: Modifier = Modifier, shakeTrigger: Int = 0) {
+fun PinDotsIndicator(enteredLength: Int, modifier: Modifier = Modifier, shakeTrigger: Int = 0, length: Int = PIN_LENGTH) {
     val offsetX = remember { Animatable(0f) }
     LaunchedEffect(shakeTrigger) {
         if (shakeTrigger == 0) return@LaunchedEffect
@@ -72,7 +73,7 @@ fun PinDotsIndicator(enteredLength: Int, modifier: Modifier = Modifier, shakeTri
         modifier = modifier.offset { IntOffset(offsetX.value.roundToInt(), 0) },
         horizontalArrangement = Arrangement.Center,
     ) {
-        repeat(PIN_LENGTH) { index ->
+        repeat(length) { index ->
             val filled = index < enteredLength
             val color by animateColorAsState(
                 targetValue = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,

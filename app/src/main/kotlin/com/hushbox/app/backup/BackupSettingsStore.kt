@@ -11,6 +11,7 @@ import javax.inject.Singleton
 
 private const val PREFS_NAME = "hushbox_backup"
 private const val KEY_INTERVAL_HOURS = "interval_hours"
+private const val KEY_BACKUP_ENABLED = "backup_enabled"
 private const val KEY_LAST_SNAPSHOT_AT = "last_snapshot_at"
 private const val KEY_LAST_RESTORED_SNAPSHOT_AT = "last_restored_snapshot_at"
 
@@ -18,13 +19,16 @@ private const val KEY_LAST_RESTORED_SNAPSHOT_AT = "last_restored_snapshot_at"
  *  на экране «Настройки». */
 const val DEFAULT_BACKUP_INTERVAL_HOURS = 12
 
-/** Сентинел [BackupSettingsStore.intervalHours] — автоматическое обновление снапшота выключено,
- *  снапшот создаётся только вручную (кнопки экспорта/импорта, см. [SettingsViewModel]). Первый
- *  пункт в селекторе на экране «Настройки». */
+/** Легаси-сентинел [BackupSettingsStore.intervalHours] — раньше означал «автообновление выключено,
+ *  снапшот только вручную» и был отдельным пунктом «Вручную» в селекторе. Теперь за включение/
+ *  выключение автообновления отвечает [BackupSettingsStore.backupEnabled] (тумблер «Резервная
+ *  копия» на экране «Настройки»), а «Вручную» из селектора частоты убран — константа осталась
+ *  только для чтения старых сохранённых значений (см. [BackupSnapshotRunner.writeSnapshotIfDue]). */
 const val BACKUP_INTERVAL_MANUAL = 0
 
-/** Доступные варианты в селекторе на экране «Настройки»: вручную/3ч/6ч/12ч/сутки/3 суток/7 суток. */
-val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(BACKUP_INTERVAL_MANUAL, 3, 6, 12, 24, 72, 168)
+/** Доступные варианты в селекторе «Частота копирования» на экране «Настройки»: 3ч/6ч/12ч/сутки/3
+ *  суток/7 суток. Пункт доступен только при включённом [BackupSettingsStore.backupEnabled]. */
+val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(3, 6, 12, 24, 72, 168)
 
 /**
  * Настройки автоматического бэкапа — отдельный файл SharedPreferences, а не запись в
@@ -44,6 +48,17 @@ class BackupSettingsStore @Inject constructor(@ApplicationContext context: Conte
     fun setIntervalHours(hours: Int) {
         prefs.edit { putInt(KEY_INTERVAL_HOURS, hours) }
         _intervalHours.value = hours
+    }
+
+    /** Тумблер «Резервная копия» на экране «Настройки» — выключен по умолчанию. Пока выключен,
+     *  [BackupSnapshotRunner] не пишет периодический снапшот и пункт «Частота копирования»
+     *  недоступен, даже если [intervalHours] хранит осмысленное значение. */
+    private val _backupEnabled = MutableStateFlow(prefs.getBoolean(KEY_BACKUP_ENABLED, false))
+    val backupEnabled: StateFlow<Boolean> = _backupEnabled.asStateFlow()
+
+    fun setBackupEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_BACKUP_ENABLED, enabled) }
+        _backupEnabled.value = enabled
     }
 
     /** Момент последней успешной записи локального снапшота [BackupSnapshotRunner] — 0, если ещё

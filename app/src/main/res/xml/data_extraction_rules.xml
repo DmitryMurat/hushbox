@@ -6,16 +6,23 @@
   расшифровываются новым ключом (AEADBadTagException при первом запуске). Исключаем оба из
   бэкапа/переноса, чтобы приложение на новой установке всегда стартовало с чистого состояния,
   а не падало.
+
+  По той же причине исключён hushbox_backup_code_store.xml (обёрнутый Keystore-ключ шифрования
+  снапшота настроек, см. BackupCodeStore) — он install-bound и бесполезен на другом устройстве;
+  сам зашифрованный снапшот (backup/snapshot.json) при этом бэкапится как обычно и расшифровывается
+  на новом устройстве повторным вводом кода резервного копирования, см. BackupCrypto.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
+        <exclude domain="sharedpref" path="hushbox_backup_code_store.xml" />
         <exclude domain="database" path="hushbox.db" />
         <exclude domain="database" path="hushbox.db-wal" />
         <exclude domain="database" path="hushbox.db-shm" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
+        <exclude domain="sharedpref" path="hushbox_backup_code_store.xml" />
         <exclude domain="database" path="hushbox.db" />
         <exclude domain="database" path="hushbox.db-wal" />
         <exclude domain="database" path="hushbox.db-shm" />
