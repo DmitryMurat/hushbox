@@ -24,9 +24,9 @@ import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -351,26 +352,32 @@ internal fun NotificationCard(
                 }
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val whitelisted = showListStatusIcon && notification.isWhitelisted
+                        val blacklisted = showListStatusIcon && notification.isBlacklisted
                         Text(
                             text = appLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).padding(end = 32.dp),
+                            // Отступ 32.dp освобождает место под кнопки скрепки/меню сверху справа —
+                            // если рядом уже идёт статусная иконка, она сама этот отступ добавляет.
+                            modifier = Modifier.weight(1f, fill = false).padding(end = if (whitelisted || blacklisted) 0.dp else 32.dp),
                         )
-                        if (showListStatusIcon && notification.isWhitelisted) {
-                            Spacer(modifier = Modifier.width(16.dp))
+                        if (whitelisted) {
+                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(
-                                Icons.Filled.CheckCircle,
+                                Icons.Filled.Adjust,
                                 contentDescription = stringResource(R.string.cd_whitelisted_notification),
-                                modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
+                                tint = Color(0xFF2E7D32),
+                                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 32.dp).size(16.dp / 1.5f),
                             )
-                        } else if (showListStatusIcon && notification.isBlacklisted) {
-                            Spacer(modifier = Modifier.width(16.dp))
+                        } else if (blacklisted) {
+                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(
-                                Icons.Filled.Cancel,
+                                Icons.Filled.Block,
                                 contentDescription = stringResource(R.string.cd_blacklisted_notification),
-                                modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
+                                tint = Color(0xFFD32F2F),
+                                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 32.dp).size(16.dp / 1.5f),
                             )
                         }
                     }
