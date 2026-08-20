@@ -350,7 +350,7 @@ internal fun NotificationCard(
                     AppIconImage(icon = iconBitmap, size = 40.dp)
                 }
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = appLabel,
                             style = MaterialTheme.typography.bodyMedium,
@@ -363,14 +363,14 @@ internal fun NotificationCard(
                             Icon(
                                 Icons.Filled.CheckCircle,
                                 contentDescription = stringResource(R.string.cd_whitelisted_notification),
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
                             )
                         } else if (showListStatusIcon && notification.isBlacklisted) {
                             Spacer(modifier = Modifier.width(16.dp))
                             Icon(
                                 Icons.Filled.Cancel,
                                 contentDescription = stringResource(R.string.cd_blacklisted_notification),
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
                             )
                         }
                     }
