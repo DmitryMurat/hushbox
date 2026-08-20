@@ -1,32 +1,28 @@
 package com.hushbox.app.ui
 
-import android.net.Uri
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
-import com.hushbox.app.backup.BackupSettingsStore
-import com.hushbox.app.backup.BackupSnapshotRunner
-import com.hushbox.app.data.repository.BackupRepository
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
-import org.junit.After
-import org.junit.Assert.assertEquals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
 /**
  * [SettingsNotificationsScreen] — видимость прочитанных, обработка правил, горизонт хранения
- * истории, интервал резервного копирования и экспорт/импорт снапшота (перенесено из бывшего
- * монолитного [SettingsScreenTest]).
+ * истории и очистка данных (перенесено из бывшего монолитного [SettingsScreenTest]).
  */
 @HiltAndroidTest
 class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
@@ -38,22 +34,12 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
     lateinit var retentionStore: RetentionStore
 
     @Inject
-    lateinit var repository: com.hushbox.app.data.repository.NotificationRepository
+    lateinit var repository: NotificationRepository
 
     @Inject
     lateinit var statusNotifier: HushboxStatusNotifier
 
-    @Inject
-    lateinit var backupSettingsStore: BackupSettingsStore
-
-    @Inject
-    lateinit var backupSnapshotRunner: BackupSnapshotRunner
-
-    @Inject
-    lateinit var backupRepository: BackupRepository
-
     private lateinit var viewModel: SettingsViewModel
-    private lateinit var backupViewModel: BackupViewModel
 
     @Before
     fun setUpSettings() {
@@ -61,25 +47,12 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
         val context = composeRule.activity.applicationContext
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         viewModel = SettingsViewModel(
             processingStateStore,
             retentionStore,
             repository,
             statusNotifier,
         )
-        backupViewModel = BackupViewModel(
-            backupSettingsStore,
-            backupSnapshotRunner,
-            backupRepository,
-            statusNotifier,
-            context,
-        )
-    }
-
-    @After
-    fun tearDown() {
-        com.hushbox.app.backup.backupSnapshotFile(composeRule.activity.applicationContext).delete()
     }
 
     private fun setContent() {
@@ -87,7 +60,6 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
             HushboxTheme {
                 SettingsNotificationsScreen(
                     viewModel = viewModel,
-                    backupViewModel = backupViewModel,
                     onBackClick = {},
                 )
             }
@@ -162,110 +134,54 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `backup row shows the default frequency and never before any snapshot was taken`() {
+    fun `clear data row shows the current strings from resources`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(
-            string(
-                R.string.settings_backup_subtitle_frequency,
-                string(R.string.settings_backup_interval_12h).replaceFirstChar { it.lowercase() },
-            ),
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_clear_data_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_clear_data_description)).assertIsDisplayed()
     }
 
     @Test
-    fun `opening the backup interval dialog shows manual and all frequency options`() {
+    fun `clicking the clear data row shows a confirmation dialog before clearing anything`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_clear_data_title)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_7d)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.dialog_clear_data_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.dialog_clear_data_text)).assertIsDisplayed()
     }
 
     @Test
-    fun `selecting a backup interval option updates the subtitle and the store`() {
+    fun `cancelling the clear data dialog leaves it dismissed without triggering the callback`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_3h)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_clear_data_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 3 }
+        composeRule.onNodeWithText(string(R.string.dialog_clear_data_title)).assertIsNotDisplayed()
     }
 
     @Test
-    fun `selecting a non-manual interval forces an immediate snapshot`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 0 }
-
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_6h)).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
-    }
-
-    @Test
-    fun `selecting manual does not write a snapshot`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_backup_interval_manual)).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.intervalHours.value == 0 }
-        assertEquals(0L, backupSettingsStore.lastSnapshotAt.value)
-    }
-
-    @Test
-    fun `export and import snapshot rows show the current strings from resources`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_backup_export_action)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_backup_import_action)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `a successful export shows a success snackbar`() {
-        setContent()
-        val file = java.io.File.createTempFile("export-snackbar-test", ".json")
-        file.deleteOnExit()
-
-        backupViewModel.exportSnapshotTo(Uri.fromFile(file))
-
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(string(R.string.settings_backup_export_success)).fetchSemanticsNodes().isNotEmpty()
+    fun `confirming the clear data dialog invokes clearAllData and wipes stored notifications`() {
+        runBlocking {
+            repository.upsert(
+                NotificationEntity(
+                    notificationKey = "key-1",
+                    packageName = "com.example.app",
+                    title = "Title",
+                    text = "Text",
+                    postedAt = System.currentTimeMillis(),
+                ),
+            )
         }
-    }
-
-    @Test
-    fun `a successful export updates the last snapshot subtitle under the frequency row`() {
         setContent()
-        composeRule.onNodeWithText(string(R.string.settings_backup_subtitle_never)).assertIsDisplayed()
-        val file = java.io.File.createTempFile("export-subtitle-test", ".json")
-        file.deleteOnExit()
 
-        backupViewModel.exportSnapshotTo(Uri.fromFile(file))
+        composeRule.onNodeWithText(string(R.string.settings_clear_data_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_clear)).performClick()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { backupSettingsStore.lastSnapshotAt.value > 0L }
-        composeRule.onAllNodesWithText(string(R.string.settings_backup_subtitle_never)).assertCountEquals(0)
-    }
-
-    @Test
-    fun `a failed import shows an error snackbar`() {
-        setContent()
-        val file = java.io.File.createTempFile("import-snackbar-test", ".json")
-        file.deleteOnExit()
-        file.writeText("not valid json")
-
-        backupViewModel.importSnapshotFrom(Uri.fromFile(file))
-
+        composeRule.onNodeWithText(string(R.string.dialog_clear_data_title)).assertIsNotDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(string(R.string.settings_backup_import_error)).fetchSemanticsNodes().isNotEmpty()
+            runBlocking { repository.observeAll().first().isEmpty() }
         }
     }
 }

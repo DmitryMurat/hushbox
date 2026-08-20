@@ -414,13 +414,13 @@ fun MainScreen(
                 entry<HushboxDestination.SettingsGeneral> {
                     SettingsGeneralScreen(
                         viewModel = settingsViewModel,
+                        backupViewModel = backupViewModel,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<HushboxDestination.SettingsNotifications> {
                     SettingsNotificationsScreen(
                         viewModel = settingsViewModel,
-                        backupViewModel = backupViewModel,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }

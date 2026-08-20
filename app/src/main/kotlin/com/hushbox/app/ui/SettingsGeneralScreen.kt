@@ -1,16 +1,26 @@
 package com.hushbox.app.ui
 
 import android.app.Activity
+import android.net.Uri
 import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
+import com.hushbox.app.backup.BACKUP_INTERVAL_MANUAL
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 
@@ -28,25 +41,82 @@ private fun languageLabelRes(language: String): Int = when (language) {
     else -> R.string.language_english
 }
 
+private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
+    BACKUP_INTERVAL_MANUAL -> R.string.settings_backup_interval_manual
+    3 -> R.string.settings_backup_interval_3h
+    6 -> R.string.settings_backup_interval_6h
+    12 -> R.string.settings_backup_interval_12h
+    24 -> R.string.settings_backup_interval_1d
+    72 -> R.string.settings_backup_interval_3d
+    else -> R.string.settings_backup_interval_7d
+}
+
 /** Экран «Настройки → Общие» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsGeneral]):
- * язык приложения, автозапуск, диплинк на автозапуск производителя и очистка данных. */
+ * язык приложения, автозапуск, диплинк на автозапуск производителя, интервал резервного
+ * копирования и экспорт/импорт снапшота. */
 @Composable
 fun SettingsGeneralScreen(
     viewModel: SettingsViewModel,
+    backupViewModel: BackupViewModel,
     onBackClick: () -> Unit,
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val backupIntervalHours by backupViewModel.backupIntervalHours.collectAsState()
+    val lastSnapshotAt by backupViewModel.lastSnapshotAt.collectAsState()
+    val exportState by backupViewModel.exportState.collectAsState()
+    val importState by backupViewModel.importState.collectAsState()
     val context = LocalContext.current
     val activity = context as? Activity
     val manufacturerAutostartTarget = remember { ManufacturerAutostart.resolve(context) }
-    var showClearDataConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showBackupIntervalDialog by remember { mutableStateOf(false) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val exportSuccessMessage = stringResource(R.string.settings_backup_export_success)
+    val exportErrorMessage = stringResource(R.string.settings_backup_export_error)
+    val importSuccessMessage = stringResource(R.string.settings_backup_import_success)
+    val importErrorMessage = stringResource(R.string.settings_backup_import_error)
+
+    val exportSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { backupViewModel.exportSnapshotTo(it) }
+    }
+    val importSnapshotLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) pendingImportUri = uri
+    }
+
+    LaunchedEffect(exportState) {
+        when (exportState) {
+            AsyncOpState.SUCCESS -> {
+                runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
+                backupViewModel.resetExportState()
+            }
+            AsyncOpState.ERROR -> {
+                runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
+                backupViewModel.resetExportState()
+            }
+            AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
+        }
+    }
+    LaunchedEffect(importState) {
+        when (importState) {
+            AsyncOpState.SUCCESS -> {
+                runTimedSnackbar(snackbarHostState, context, importSuccessMessage)
+                backupViewModel.resetImportState()
+            }
+            AsyncOpState.ERROR -> {
+                runTimedSnackbar(snackbarHostState, context, importErrorMessage)
+                backupViewModel.resetImportState()
+            }
+            AsyncOpState.IDLE, AsyncOpState.IN_PROGRESS -> Unit
+        }
+    }
 
     ScreenScaffold(
         title = stringResource(R.string.settings_general_title),
         onMenuClick = onBackClick,
         showBackArrow = true,
+        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -81,36 +151,44 @@ fun SettingsGeneralScreen(
                 )
             }
             SettingsClickableRow(
-                title = stringResource(R.string.settings_clear_data_title),
-                subtitle = stringResource(R.string.settings_clear_data_description),
-                onClick = { showClearDataConfirm = true },
+                title = stringResource(R.string.settings_backup_interval_title),
+                subtitle = stringResource(
+                    R.string.settings_backup_subtitle_frequency,
+                    stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
+                ),
+                subtitle2 = if (lastSnapshotAt == 0L) {
+                    stringResource(R.string.settings_backup_subtitle_never)
+                } else {
+                    stringResource(
+                        R.string.settings_backup_subtitle_at,
+                        DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
+                    )
+                },
+                onClick = { showBackupIntervalDialog = true },
             )
-        }
-    }
-
-    if (showClearDataConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearDataConfirm = false },
-            title = { Text(stringResource(R.string.dialog_clear_data_title)) },
-            text = {
-                Text(stringResource(R.string.dialog_clear_data_text))
-            },
-            confirmButton = {
-                TextButton(
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                OutlinedButton(
                     onClick = {
-                        viewModel.clearAllData()
-                        showClearDataConfirm = false
+                        val fileName = "hushbox-backup-${DateFormat.format("yyyyMMdd-HHmmss", System.currentTimeMillis())}.json"
+                        exportSnapshotLauncher.launch(fileName)
                     },
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Text(stringResource(R.string.action_clear))
+                    Text(stringResource(R.string.settings_backup_export_action))
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDataConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
+                OutlinedButton(
+                    onClick = { importSnapshotLauncher.launch(arrayOf("application/json")) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.settings_backup_import_action))
                 }
-            },
-        )
+            }
+        }
     }
 
     if (showLanguageDialog) {
@@ -127,6 +205,45 @@ fun SettingsGeneralScreen(
                     if (shouldManuallyRecreateForLanguageChange(Build.VERSION.SDK_INT)) {
                         activity?.recreate()
                     }
+                }
+            },
+        )
+    }
+
+    if (showBackupIntervalDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_backup_interval_title),
+            options = BACKUP_INTERVAL_HOURS_OPTIONS,
+            selectedOption = backupIntervalHours,
+            label = { stringResource(backupIntervalLabelRes(it)) },
+            onDismiss = { showBackupIntervalDialog = false },
+            onSelect = { hours ->
+                showBackupIntervalDialog = false
+                if (hours != backupIntervalHours) backupViewModel.setBackupIntervalHours(hours)
+            },
+        )
+    }
+
+    pendingImportUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingImportUri = null },
+            title = { Text(stringResource(R.string.dialog_import_backup_title)) },
+            text = {
+                Text(stringResource(R.string.dialog_import_backup_text))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        backupViewModel.importSnapshotFrom(uri)
+                        pendingImportUri = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_load))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImportUri = null }) {
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
