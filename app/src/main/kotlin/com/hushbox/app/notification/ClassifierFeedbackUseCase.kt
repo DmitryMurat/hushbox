@@ -18,17 +18,18 @@ import javax.inject.Singleton
 /**
  * Все сценарии обратной связи классификатора: implicit-сигналы (open/dismiss в шторке, прочтение
  * внутри приложения) и explicit-коррекция приоритета пользователем — вместе с низкоуровневым
- * [apply], объединяющим affinity-инкремент/декремент и шаг SGD ([OnlineLogisticRegression]) сразу
+ * [apply], объединяющим affinity-инкремент и шаг SGD ([OnlineLogisticRegression]) сразу
  * на двух моделях — общей singleton-модели ([ClassifierWeightsDao]) и персонализированной под
  * конкретную пару пакет+канал ([ClassifierWeightsPairDao]). Раньше сценарии верхнего уровня
  * ([markReadWithFeedback], [correctPriority], [revertCorrection]) жили в
  * [com.hushbox.app.data.repository.NotificationRepositoryImpl] — обучение классификатора на
  * пользовательской реакции смешивало доступ к данным уведомлений с ML-логикой персонализации.
  *
- * `affinityLabel` определяет, какое действие фиксируется в affinity (1 — "открыто", 0 —
- * "скрыто/дизмисс"), `sgdLabel` — целевую метку для шага SGD. Для реальных open/dismiss и для
- * ручной коррекции они совпадают; для отмены коррекции ([revert] = true) — противоположны, так
- * как отмена компенсирует именно то действие, что применила коррекция, обратным шагом SGD.
+ * `affinityLabel` и `sgdLabel` определяют, какое действие фиксируется в affinity/на каком шаге SGD
+ * обучается модель (1 — "открыто", 0 — "скрыто/дизмисс"); для всех сценариев ниже они совпадают.
+ * Откат коррекции ([revertCorrection]) не использует `apply` вовсе — он восстанавливает точный
+ * снимок состояния до коррекции ([ClassifierAdjustmentSnapshot]), а не компенсирующий шаг SGD в
+ * обратную сторону (тот необратим точно).
  *
  * `magnitude` — величина инкремента affinity (по умолчанию `1.0`, полноценное событие); меньшие
  * значения — для слабых implicit-сигналов (например, прочтение уже отфильтрованного уведомления
@@ -49,6 +50,20 @@ import javax.inject.Singleton
  * а наследует уже накопленное общее знание; `updateCount` растёт с каждым обучением пары и
  * используется как мера доверия к ней при блендинге в [NotificationClassifier].
  */
+
+/** Снимок состояния классификатора для пары пакет+канал непосредственно ДО [ClassifierFeedbackUseCase.correctPriority] —
+ *  позволяет [ClassifierFeedbackUseCase.revertCorrection] восстановить ровно то же состояние, а не
+ *  подбирать компенсирующий шаг SGD в обратную сторону. `null` в `priorGlobalWeights`/`priorPairWeights`/
+ *  `priorAffinity` означает, что соответствующей строки не было вовсе — тогда откат её удаляет,
+ *  а не оставляет "нулевую" или только что засеянную. */
+data class ClassifierAdjustmentSnapshot(
+    val packageName: String,
+    val channelId: String,
+    val priorGlobalWeights: ClassifierWeightsEntity?,
+    val priorPairWeights: ClassifierWeightsPairEntity?,
+    val priorAffinity: AppAffinityEntity?,
+)
+
 @Singleton
 class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationDao: NotificationDao,
@@ -72,17 +87,15 @@ class ClassifierFeedbackUseCase @Inject constructor(
         affinityLabel: Int,
         sgdLabel: Int,
         timestamp: Long,
-        revert: Boolean = false,
         magnitude: Double = 1.0,
         updateWeights: Boolean = true,
         weightMultiplier: Double = 1.0,
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        when {
-            !revert && affinityLabel == 1 -> appAffinityDao.incrementOpen(packageName, channelId, timestamp, magnitude)
-            !revert -> appAffinityDao.incrementDismiss(packageName, channelId, timestamp, magnitude)
-            affinityLabel == 1 -> appAffinityDao.decrementOpen(packageName, channelId, timestamp, magnitude)
-            else -> appAffinityDao.decrementDismiss(packageName, channelId, timestamp, magnitude)
+        if (affinityLabel == 1) {
+            appAffinityDao.incrementOpen(packageName, channelId, timestamp, magnitude)
+        } else {
+            appAffinityDao.incrementDismiss(packageName, channelId, timestamp, magnitude)
         }
 
         if (features == null) return
@@ -114,8 +127,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 timestamp,
                 learningRateMultiplier = weightMultiplier,
             )
-            val updatedCount = if (revert) (pairWeights.updateCount - 1).coerceAtLeast(0) else pairWeights.updateCount + 1
-            val updatedPairEntity = pairWeights.withUpdatedWeights(updatedPairModel, updatedCount)
+            val updatedPairEntity = pairWeights.withUpdatedWeights(updatedPairModel, pairWeights.updateCount + 1)
             classifierWeightsPairDao.upsert(updatedPairEntity)
 
             finalGlobalWeights = updatedGlobal
@@ -183,8 +195,13 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * оповещения классифицируются иначе. Заодно обновляет affinity связки приложение+канал
      * ([AppAffinityDao.incrementOpen]/[incrementDismiss]) — тем же путём, что и реальные open/dismiss
      * (см. [applyForEvent]), так что ручной перенос учится наравне с ними.
+     *
+     * Перед изменением снимает состояние весов и affinity этой пары ([ClassifierAdjustmentSnapshot]) —
+     * без него [revertCorrection] не смог бы восстановить их точно, а не компенсирующим шагом SGD в
+     * обратную сторону. `null` в возврате — коррекция не тронула классификатор вовсе (не было
+     * сохранённых признаков уведомления), откатывать нечего.
      */
-    suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
+    suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long): ClassifierAdjustmentSnapshot? {
         notificationDao.updateCorrectedPriority(notificationId, priority)
         val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
         notificationEventDao.insert(
@@ -194,7 +211,15 @@ class ClassifierFeedbackUseCase @Inject constructor(
         // Та же affinity, что и для реальных open/dismiss (см. applyForEvent), но SGD-шаг
         // втрое сильнее — явная коррекция однозначнее implicit-сигнала, см. CORRECTION_WEIGHT_MULTIPLIER.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
-        val features = notificationFeatureDao.findFor(notificationId) ?: return
+        val features = notificationFeatureDao.findFor(notificationId) ?: return null
+        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        val snapshot = ClassifierAdjustmentSnapshot(
+            packageName = packageName,
+            channelId = channelId,
+            priorGlobalWeights = classifierWeightsDao.get(),
+            priorPairWeights = classifierWeightsPairDao.get(packageName, channelId),
+            priorAffinity = appAffinityDao.find(packageName, channelId),
+        )
         apply(
             notificationId,
             packageName,
@@ -204,38 +229,48 @@ class ClassifierFeedbackUseCase @Inject constructor(
             timestamp = timestamp,
             weightMultiplier = CORRECTION_WEIGHT_MULTIPLIER,
         )
+        return snapshot
     }
 
     /**
-     * Отменяет ручную коррекцию, сделанную [correctPriority]: снимает флаг [com.hushbox.app.data.local.NotificationEntity.correctedPriority]
-     * (оповещение возвращается в панель, куда его определил бы классификатор без коррекции) и делает обратный
-     * шаг SGD — с той же величиной, но противоположным знаком ошибки, — на текущих весах, чтобы компенсировать
-     * влияние коррекции на будущую классификацию. Так как SGD не обратим точно, это приближённая компенсация,
-     * а не восстановление весов "как будто коррекции не было". Аналогично откатывает и affinity связки
-     * приложение+канал через [AppAffinityDao.decrementOpen]/[decrementDismiss].
+     * Отменяет ручную коррекцию, сделанную [correctPriority]: возвращает [com.hushbox.app.data.local.NotificationEntity.correctedPriority]
+     * и `scoreAfter` к значению до коррекции, а веса и affinity связки пакет+канал — точно к
+     * [snapshot], снятому непосредственно перед коррекцией. Строка, которой до коррекции не было
+     * ([ClassifierAdjustmentSnapshot.priorPairWeights]/`priorAffinity` — `null`), удаляется, а не
+     * оставляется "нулевой" или только что засеянной. `snapshot == null` — коррекция не трогала
+     * классификатор (см. [correctPriority]), тогда восстанавливается только приоритет.
      */
-    suspend fun revertCorrection(notificationId: Long, packageName: String, correctedPriority: Priority, timestamp: Long) {
-        notificationDao.clearCorrectedPriority(notificationId)
+    suspend fun revertCorrection(
+        notificationId: Long,
+        priorCorrectedPriority: Priority?,
+        priorScoreAfter: Double?,
+        snapshot: ClassifierAdjustmentSnapshot?,
+        timestamp: Long,
+    ) {
+        if (priorCorrectedPriority != null) {
+            notificationDao.updateCorrectedPriority(notificationId, priorCorrectedPriority)
+        } else {
+            notificationDao.clearCorrectedPriority(notificationId)
+        }
         notificationEventDao.insert(
             NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
         )
+        notificationDao.updateScoreAfter(notificationId, priorScoreAfter)
 
-        // Обратный шаг SGD с противоположным label на текущих весах — см. комментарий к correctPriority.
-        val originalLabel = if (correctedPriority == Priority.IMPORTANT) 1 else 0
-        val sgdLabel = 1 - originalLabel
-        val features = notificationFeatureDao.findFor(notificationId) ?: return
-        // Компенсируем increment, сделанный в correctPriority, — той же связкой, но в обратную сторону,
-        // с тем же усиленным weightMultiplier, чтобы обратный шаг оставался симметричным по силе прямому.
-        apply(
-            notificationId,
-            packageName,
-            features,
-            affinityLabel = originalLabel,
-            sgdLabel = sgdLabel,
-            timestamp = timestamp,
-            revert = true,
-            weightMultiplier = CORRECTION_WEIGHT_MULTIPLIER,
-        )
+        if (snapshot == null) return
+        if (snapshot.priorGlobalWeights != null) {
+            classifierWeightsDao.upsert(snapshot.priorGlobalWeights)
+        }
+        if (snapshot.priorPairWeights != null) {
+            classifierWeightsPairDao.upsert(snapshot.priorPairWeights)
+        } else {
+            classifierWeightsPairDao.deleteFor(snapshot.packageName, snapshot.channelId)
+        }
+        if (snapshot.priorAffinity != null) {
+            appAffinityDao.upsert(snapshot.priorAffinity)
+        } else {
+            appAffinityDao.deleteFor(snapshot.packageName, snapshot.channelId)
+        }
     }
 
     private companion object {
@@ -246,7 +281,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         const val READ_WHILE_FILTERED_MAGNITUDE = 0.3
 
         /** Втрое сильнее полноценного шага SGD ([apply] по умолчанию `1.0`) — явная ручная коррекция
-         *  категории пользователем однозначнее implicit open/dismiss, см. [correctPriority] и [revertCorrection]. */
+         *  категории пользователем однозначнее implicit open/dismiss, см. [correctPriority]. */
         const val CORRECTION_WEIGHT_MULTIPLIER = 3.0
     }
 }

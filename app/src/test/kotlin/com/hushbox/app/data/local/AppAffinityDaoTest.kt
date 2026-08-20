@@ -107,64 +107,19 @@ class AppAffinityDaoTest {
     }
 
     @Test
-    fun `decrementOpen undoes a matching incrementOpen`() = runTest {
+    fun `deleteFor removes only the matching package+channel row`() = runTest {
         dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
+        dao.incrementOpen("com.example.app", "promotions", timestamp = 1_000)
 
-        dao.decrementOpen("com.example.app", "messages", timestamp = 2_000)
-
-        val stored = dao.find("com.example.app", "messages")
-        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
-        assertEquals(0.5, stored?.score ?: -1.0, 0.0001)
-        assertEquals(2_000L, stored?.updatedAt)
-    }
-
-    @Test
-    fun `decrementDismiss undoes a matching incrementDismiss`() = runTest {
-        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
-
-        dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000)
-
-        val stored = dao.find("com.example.app", "messages")
-        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
-        assertEquals(0.5, stored?.score ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `decrementOpen does not go below zero or touch dismissals`() = runTest {
-        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
-
-        dao.decrementOpen("com.example.app", "messages", timestamp = 2_000)
-
-        val stored = dao.find("com.example.app", "messages")
-        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
-        assertEquals(1.0, stored?.dismissals ?: -1.0, 0.0001)
-        assertEquals(0.0, stored?.score ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `decrementDismiss does not go below zero or touch opens`() = runTest {
-        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
-
-        dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000)
-
-        val stored = dao.find("com.example.app", "messages")
-        assertEquals(1.0, stored?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, stored?.dismissals ?: -1.0, 0.0001)
-        assertEquals(1.0, stored?.score ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `decrementOpen is a no-op when there is no recorded affinity`() = runTest {
-        dao.decrementOpen("com.example.app", "messages", timestamp = 1_000)
+        dao.deleteFor("com.example.app", "messages")
 
         assertNull(dao.find("com.example.app", "messages"))
+        assertEquals(1.0, dao.find("com.example.app", "promotions")?.opens ?: -1.0, 0.0001)
     }
 
     @Test
-    fun `decrementDismiss is a no-op when there is no recorded affinity`() = runTest {
-        dao.decrementDismiss("com.example.app", "messages", timestamp = 1_000)
+    fun `deleteFor is a no-op when there is no recorded affinity`() = runTest {
+        dao.deleteFor("com.example.app", "messages")
 
         assertNull(dao.find("com.example.app", "messages"))
     }
@@ -185,26 +140,6 @@ class AppAffinityDaoTest {
         val stored = dao.find("com.example.app", "messages")
         assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
         assertEquals(0.3, stored?.dismissals ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `decrementOpen with a custom magnitude subtracts a fractional amount instead of a full event`() = runTest {
-        dao.incrementOpen("com.example.app", "messages", timestamp = 1_000)
-
-        dao.decrementOpen("com.example.app", "messages", timestamp = 2_000, magnitude = 0.3)
-
-        val stored = dao.find("com.example.app", "messages")
-        assertEquals(0.7, stored?.opens ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `decrementDismiss with a custom magnitude subtracts a fractional amount instead of a full event`() = runTest {
-        dao.incrementDismiss("com.example.app", "messages", timestamp = 1_000)
-
-        dao.decrementDismiss("com.example.app", "messages", timestamp = 2_000, magnitude = 0.3)
-
-        val stored = dao.find("com.example.app", "messages")
-        assertEquals(0.7, stored?.dismissals ?: -1.0, 0.0001)
     }
 
     @Test

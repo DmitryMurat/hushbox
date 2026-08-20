@@ -18,6 +18,16 @@ data class DeletedNotificationSnapshot(
     val features: NotificationFeatureEntity?,
 )
 
+/** Снимок ручной коррекции приоритета ([NotificationCardActionsUseCase.correctPriority]) —
+ *  [notification] хранит состояние карточки (в первую очередь `correctedPriority`/`scoreAfter`)
+ *  непосредственно до коррекции, [classifierSnapshot] — состояние весов/affinity связки
+ *  пакет+канал до неё (см. [ClassifierAdjustmentSnapshot]). Вместе достаточно, чтобы
+ *  [NotificationCardActionsUseCase.revertCorrection] восстановил ровно исходное состояние. */
+data class PriorityCorrectionSnapshot(
+    val notification: NotificationEntity,
+    val classifierSnapshot: ClassifierAdjustmentSnapshot?,
+)
+
 /**
  * Действия над карточкой уведомления (прочитать, удалить, ручная коррекция приоритета,
  * избранное) — общие для всех списков (главный экран, история, избранное), которые их
@@ -78,17 +88,28 @@ class NotificationCardActionsUseCase @Inject constructor(
     }
 
     /** Уведомление уже показано и может всё ещё висеть в шторке — коррекция в LOW должна снять его
-     *  оттуда сразу же (через [NotificationCancellationBus]), а не только повлиять на будущие оповещения. */
-    suspend fun correctPriority(item: NotificationListItem, priority: Priority) {
-        classifierFeedback.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
+     *  оттуда сразу же (через [NotificationCancellationBus]), а не только повлиять на будущие оповещения.
+     *  Возвращает снимок состояния до коррекции ([PriorityCorrectionSnapshot]) — без него
+     *  [revertCorrection] не смог бы восстановить его точно (см. [ClassifierFeedbackUseCase.correctPriority]). */
+    suspend fun correctPriority(item: NotificationListItem, priority: Priority): PriorityCorrectionSnapshot {
+        val classifierSnapshot = classifierFeedback.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
         if (priority == Priority.LOW) {
             cancellationBus.requestCancel(item.notification.notificationKey)
         }
+        return PriorityCorrectionSnapshot(item.notification, classifierSnapshot)
     }
 
-    suspend fun revertCorrection(item: NotificationListItem) {
-        val correctedPriority = item.notification.correctedPriority ?: return
-        classifierFeedback.revertCorrection(item.notification.id, item.notification.packageName, correctedPriority, System.currentTimeMillis())
+    /** Отмена ("Undo") ручной коррекции — восстанавливает и приоритет уведомления, и веса/affinity
+     *  связки пакет+канал точно к состоянию из [snapshot], а не компенсирующим шагом SGD в обратную
+     *  сторону (см. [ClassifierFeedbackUseCase.revertCorrection]). */
+    suspend fun revertCorrection(snapshot: PriorityCorrectionSnapshot) {
+        classifierFeedback.revertCorrection(
+            snapshot.notification.id,
+            snapshot.notification.correctedPriority,
+            snapshot.notification.scoreAfter,
+            snapshot.classifierSnapshot,
+            System.currentTimeMillis(),
+        )
     }
 
     suspend fun addToFavorites(item: NotificationListItem) {

@@ -20,4 +20,10 @@ interface ClassifierWeightsPairDao {
 
     @Query("DELETE FROM classifier_weights_pair")
     suspend fun deleteAll()
+
+    /** Используется при откате коррекции приоритета ([com.hushbox.app.notification.ClassifierFeedbackUseCase.revertCorrection])
+     *  для пары, у которой до коррекции строки весов вообще не было — восстанавливает именно
+     *  отсутствие строки (пара ещё не обучена), а не только что засеянную от общей модели. */
+    @Query("DELETE FROM classifier_weights_pair WHERE packageName = :packageName AND channelId = :channelId")
+    suspend fun deleteFor(packageName: String, channelId: String)
 }

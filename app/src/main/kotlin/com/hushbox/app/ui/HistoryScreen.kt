@@ -72,7 +72,7 @@ fun HistoryScreen(
             snackbarHostState = snackbarHostState,
             onCardClick = { viewModel.markRead(it) },
             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
-            onRevert = { viewModel.revertCorrection(it) },
+            onRevertCorrection = { viewModel.revertCorrection(it) },
             onDelete = { viewModel.delete(it) },
             onRestore = { viewModel.restore(it) },
             onAddToFavorites = { viewModel.addToFavorites(it) },

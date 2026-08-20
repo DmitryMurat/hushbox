@@ -22,6 +22,12 @@ interface AppAffinityDao {
     @Query("DELETE FROM app_affinity")
     suspend fun deleteAll()
 
+    /** Используется при откате коррекции приоритета ([com.hushbox.app.notification.ClassifierFeedbackUseCase.revertCorrection])
+     *  для пары, у которой до коррекции строки affinity вообще не было — восстанавливает именно
+     *  отсутствие строки, а не строку с нулевыми значениями. */
+    @Query("DELETE FROM app_affinity WHERE packageName = :packageName AND channelId = :channelId")
+    suspend fun deleteFor(packageName: String, channelId: String)
+
     /** [magnitude] — величина инкремента, по умолчанию полноценное событие (`1.0`). Используется
      *  меньшим значением для слабых implicit-сигналов (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]). */
     @Transaction
@@ -55,41 +61,6 @@ interface AppAffinityDao {
                 opens = opens,
                 dismissals = dismissals,
                 score = opens / (opens + dismissals),
-                updatedAt = timestamp,
-            ),
-        )
-    }
-
-    /** Компенсирует [incrementOpen], сделанный при ручном переносе в "важное" (см. [correctPriority]),
-     *  когда пользователь отменяет эту коррекцию ([revertCorrection]). Не уходит в минус, если записи
-     *  уже нет или она обнулена другим путём. */
-    @Transaction
-    suspend fun decrementOpen(packageName: String, channelId: String, timestamp: Long, magnitude: Double = 1.0) {
-        val current = find(packageName, channelId) ?: return
-        val opens = (current.opens - magnitude).coerceAtLeast(0.0)
-        val dismissals = current.dismissals
-        val total = opens + dismissals
-        upsert(
-            current.copy(
-                opens = opens,
-                score = if (total == 0.0) 0.5 else opens / total,
-                updatedAt = timestamp,
-            ),
-        )
-    }
-
-    /** Компенсирует [incrementDismiss], сделанный при ручном переносе в "обычное" (см. [correctPriority]),
-     *  когда пользователь отменяет эту коррекцию ([revertCorrection]). */
-    @Transaction
-    suspend fun decrementDismiss(packageName: String, channelId: String, timestamp: Long, magnitude: Double = 1.0) {
-        val current = find(packageName, channelId) ?: return
-        val dismissals = (current.dismissals - magnitude).coerceAtLeast(0.0)
-        val opens = current.opens
-        val total = opens + dismissals
-        upsert(
-            current.copy(
-                dismissals = dismissals,
-                score = if (total == 0.0) 0.5 else opens / total,
                 updatedAt = timestamp,
             ),
         )

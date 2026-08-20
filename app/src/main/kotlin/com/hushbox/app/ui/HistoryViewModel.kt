@@ -13,6 +13,7 @@ import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.PriorityCorrectionSnapshot
 import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,9 +114,13 @@ class HistoryViewModel @Inject constructor(
     /** Отмена удаления (снэкбар "Отменить") — см. NotificationCardActionsUseCase.restore. */
     suspend fun restore(snapshot: DeletedNotificationSnapshot) = cardActionsDelegate.restore(snapshot)
 
-    fun correctPriority(item: NotificationListItem, priority: Priority) = cardActionsDelegate.correctPriority(item, priority)
+    /** Не в viewModelScope: снимок веса связки пакет+канал нужен вызывающей стороне сразу,
+     *  чтобы вооружить снэкбар "Отменить" — см. NotificationCardListScaffold. */
+    suspend fun correctPriority(item: NotificationListItem, priority: Priority): PriorityCorrectionSnapshot =
+        cardActionsDelegate.correctPriority(item, priority)
 
-    fun revertCorrection(item: NotificationListItem) = cardActionsDelegate.revertCorrection(item)
+    /** Отмена коррекции (снэкбар "Отменить") — см. NotificationCardActionsUseCase.revertCorrection. */
+    suspend fun revertCorrection(snapshot: PriorityCorrectionSnapshot) = cardActionsDelegate.revertCorrection(snapshot)
 
     fun addToFavorites(item: NotificationListItem) = cardActionsDelegate.addToFavorites(item)
 

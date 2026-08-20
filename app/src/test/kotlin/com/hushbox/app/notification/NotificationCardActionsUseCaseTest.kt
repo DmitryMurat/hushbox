@@ -178,19 +178,9 @@ class NotificationCardActionsUseCaseTest {
     @Test
     fun `revertCorrection clears correctedPriority`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
-        useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), Priority.LOW)
+        val snapshot = useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), Priority.LOW)
 
-        useCase.revertCorrection(sampleItem(id, isRead = false, priority = Priority.LOW, correctedPriority = Priority.LOW))
-
-        val notification = database.notificationDao().observeAll().first().single()
-        assertEquals(null, notification.correctedPriority)
-    }
-
-    @Test
-    fun `revertCorrection is a no-op when the item was never corrected`() = runTest {
-        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
-
-        useCase.revertCorrection(sampleItem(id, isRead = false, priority = Priority.IMPORTANT, correctedPriority = null))
+        useCase.revertCorrection(snapshot)
 
         val notification = database.notificationDao().observeAll().first().single()
         assertEquals(null, notification.correctedPriority)

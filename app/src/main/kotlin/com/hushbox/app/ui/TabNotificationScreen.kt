@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.PriorityCorrectionSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -86,8 +87,8 @@ fun TabNotificationScreen(
     listState: LazyListState = rememberLazyListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
-    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
-    onRevert: (item: NotificationListItem) -> Unit = {},
+    onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot,
+    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit = {},
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -104,7 +105,7 @@ fun TabNotificationScreen(
         snackbarHostState = snackbarHostState,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
-        onRevert = onRevert,
+        onRevertCorrection = onRevertCorrection,
         onDelete = onDelete,
         onRestore = onRestore,
         onAddToFavorites = onAddToFavorites,
@@ -128,8 +129,8 @@ internal fun NotificationCardList(
     listState: LazyListState = rememberLazyListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
-    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
-    onRevert: (item: NotificationListItem) -> Unit = {},
+    onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot,
+    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit = {},
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -146,7 +147,7 @@ internal fun NotificationCardList(
         onDelete = onDelete,
         onRestore = onRestore,
         onReclassify = onReclassify,
-        onRevert = onRevert,
+        onRevertCorrection = onRevertCorrection,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
     ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify ->
@@ -186,8 +187,9 @@ internal fun NotificationCardPagingList(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     scope: CoroutineScope = rememberCoroutineScope(),
     onCardClick: (NotificationListItem) -> Unit = {},
-    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit = { _, _ -> },
-    onRevert: (item: NotificationListItem) -> Unit = {},
+    // Недостижимо, когда favoritesScreen = true — реклассификация там не показана (см. NotificationCard).
+    onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot = { _, _ -> error("onReclassify is not wired for this list") },
+    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit = {},
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -207,7 +209,7 @@ internal fun NotificationCardPagingList(
         onDelete = onDelete,
         onRestore = onRestore,
         onReclassify = onReclassify,
-        onRevert = onRevert,
+        onRevertCorrection = onRevertCorrection,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
     ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify ->
@@ -250,8 +252,8 @@ private fun NotificationCardListScaffold(
     snackbarHostState: SnackbarHostState,
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit,
-    onReclassify: (item: NotificationListItem, priority: Priority) -> Unit,
-    onRevert: (item: NotificationListItem) -> Unit,
+    onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot,
+    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit,
     isLoading: Boolean = false,
     scope: CoroutineScope = rememberCoroutineScope(),
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -296,10 +298,9 @@ private fun NotificationCardListScaffold(
                         }
                     },
                     { item, priority ->
-                        val previousCorrected = item.notification.correctedPriority
-                        onReclassify(item, priority)
-                        scope.showUndoSnackbar(snackbarHostState, context, movedToImportantMessage, undoLabel) {
-                            if (previousCorrected == null) onRevert(item) else onReclassify(item, previousCorrected)
+                        scope.launch {
+                            val snapshot = onReclassify(item, priority)
+                            runUndoSnackbar(snackbarHostState, context, movedToImportantMessage, undoLabel) { onRevertCorrection(snapshot) }
                         }
                     },
                 )

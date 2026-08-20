@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
@@ -67,28 +68,6 @@ class ClassifierFeedbackUseCaseTest {
     }
 
     @Test
-    fun `revert with affinityLabel 1 decrements opens back down`() = runTest {
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
-
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
-
-        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `revert with affinityLabel 0 decrements dismissals back down`() = runTest {
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
-
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features = null, affinityLabel = 0, sgdLabel = 1, timestamp = 2_000, revert = true)
-
-        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
-    }
-
-    @Test
     fun `weights are left untouched when features are null`() = runTest {
         val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
@@ -109,8 +88,8 @@ class ClassifierFeedbackUseCaseTest {
         )
         val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
-        // revert из IMPORTANT: affinityLabel=1 (декремент opens), но sgdLabel=0 (шаг SGD в сторону "не важно").
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000, revert = true)
+        // affinityLabel=1 (инкремент opens), но sgdLabel=0 (шаг SGD в сторону "не важно").
+        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 2_000)
 
         val after = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
         assertNotEquals(before.wBias, after.wBias, 0.0)
@@ -184,7 +163,7 @@ class ClassifierFeedbackUseCaseTest {
     }
 
     @Test
-    fun `updateCount increments on apply and does not go below zero on revert`() = runTest {
+    fun `updateCount increments on every apply`() = runTest {
         val features = NotificationFeatureEntity(
             notificationId = 1,
             appCategory = null,
@@ -199,13 +178,6 @@ class ClassifierFeedbackUseCaseTest {
 
         useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 2_000)
         assertEquals(2, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
-
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 3_000, revert = true)
-        assertEquals(1, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
-
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 4_000, revert = true)
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 5_000, revert = true)
-        assertEquals(0, database.classifierWeightsPairDao().get("com.example.app", "channel-1")!!.updateCount)
     }
 
     @Test
@@ -247,26 +219,6 @@ class ClassifierFeedbackUseCaseTest {
         useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, updateWeights = false)
 
         assertEquals(null, database.classifierWeightsPairDao().get("com.example.app", "channel-1"))
-    }
-
-    @Test
-    fun `revert on a pair that was never trained seeds it from global and clamps updateCount at zero`() = runTest {
-        // В обычном пайплайне revert всегда следует за предшествующей коррекцией той же пары
-        // (см. NotificationRepositoryImpl.revertCorrection), но метод сам по себе не должен падать
-        // или уходить в отрицательный updateCount, если его вызвать в изоляции на "чистой" паре.
-        val features = NotificationFeatureEntity(
-            notificationId = 1,
-            appCategory = null,
-            channelId = "channel-1",
-            channelImportance = null,
-            hasSensitiveKeyword = false,
-            hourOfDay = 10,
-        )
-
-        useCase.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 0, timestamp = 1_000, revert = true)
-
-        val pair = database.classifierWeightsPairDao().get("com.example.app", "channel-1")
-        assertEquals(0, pair?.updateCount)
     }
 
     @Test
@@ -390,74 +342,164 @@ class ClassifierFeedbackUseCaseTest {
     @Test
     fun `revertCorrection clears correctedPriority`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
-        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
 
-        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
 
         val notification = database.notificationDao().observeAll().first().single()
         assertEquals(null, notification.correctedPriority)
     }
 
     @Test
-    fun `revertCorrection logs a CORRECTION_REVERTED event`() = runTest {
+    fun `revertCorrection restores a previous correctedPriority instead of always clearing it`() = runTest {
+        // Пользователь скорректировал в LOW, затем в IMPORTANT, и отменяет вторую коррекцию —
+        // должно вернуться LOW (предыдущее состояние), а не null.
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
         useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
 
-        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = Priority.LOW, priorScoreAfter = null, snapshot = snapshot, timestamp = 3_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(Priority.LOW, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revertCorrection logs a CORRECTION_REVERTED event`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
 
         val events = database.notificationEventDao().observeFor(id).first()
         assertTrue(events.any { it.eventType == NotificationEventType.CORRECTION_REVERTED && it.timestamp == 2_000L })
     }
 
     @Test
-    fun `revertCorrection nudges classifier weights back with the opposite label`() = runTest {
+    fun `revertCorrection restores classifier weights to their exact pre-correction snapshot, not a compensating step`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
-        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = null))
-        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        val seededGlobal = ClassifierWeightsEntity.DEFAULT.copy(wBias = -2.0, updatedAt = 500)
+        database.classifierWeightsDao().upsert(seededGlobal)
+
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
         val afterCorrection = database.classifierWeightsDao().get()!!
+        assertNotEquals(seededGlobal.wBias, afterCorrection.wBias, 0.0)
 
-        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
 
-        val afterRevert = database.classifierWeightsDao().get()!!
-        assertNotEquals(afterCorrection.wBias, afterRevert.wBias, 0.0)
-        assertEquals(2_000L, afterRevert.updatedAt)
+        // Пара до коррекции не существовала — откат должен её удалить, а не оставить обученную/засеянную строку.
+        assertEquals(seededGlobal, database.classifierWeightsDao().get())
+        assertEquals(null, database.classifierWeightsPairDao().get("com.example.app", "messages"))
     }
 
     @Test
     fun `revertCorrection leaves weights untouched when no features were saved`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
-        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
         val before = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
 
-        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
 
         assertEquals(before, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
     }
 
     @Test
-    fun `revertCorrection after correcting to IMPORTANT decrements app_affinity opens back`() = runTest {
+    fun `revertCorrection after correcting to IMPORTANT removes the app_affinity row correctPriority created`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
         database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
-        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        assertEquals(1.0, database.appAffinityDao().find("com.example.app", "messages")?.opens ?: -1.0, 0.0001)
 
-        useCase.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
 
-        val affinity = database.appAffinityDao().find("com.example.app", "messages")
-        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
     }
 
     @Test
-    fun `revertCorrection after correcting to a non-important priority decrements app_affinity dismissals back`() = runTest {
+    fun `revertCorrection after correcting to a non-important priority removes the app_affinity row correctPriority created`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
         database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
-        useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        assertEquals(1.0, database.appAffinityDao().find("com.example.app", "messages")?.dismissals ?: -1.0, 0.0001)
 
-        useCase.revertCorrection(id, "com.example.app", Priority.LOW, timestamp = 2_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `revertCorrection restores a pre-existing app_affinity row to its exact prior values, not a decremented one`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        database.appAffinityDao().upsert(
+            AppAffinityEntity(
+                packageName = "com.example.app",
+                channelId = "messages",
+                opens = 4.0,
+                dismissals = 1.0,
+                score = 0.8,
+                updatedAt = 500,
+            ),
+        )
+
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
 
         val affinity = database.appAffinityDao().find("com.example.app", "messages")
-        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
+        assertEquals(4.0, affinity?.opens ?: -1.0, 0.0001)
+        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `revertCorrection restores a pre-existing pair weights row to its exact prior values, not the just-trained one`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        val seededPair = ClassifierWeightsPairEntity(
+            packageName = "com.example.app",
+            channelId = "messages",
+            wBias = -3.0,
+            wChannelImportance = 1.5,
+            wCategoryPrior = 0.5,
+            wAffinity = 0.2,
+            updateCount = 7,
+            updatedAt = 500,
+        )
+        database.classifierWeightsPairDao().upsert(seededPair)
+
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        val afterCorrection = database.classifierWeightsPairDao().get("com.example.app", "messages")!!
+        assertNotEquals(seededPair.wBias, afterCorrection.wBias, 0.0)
+        // Убеждаемся, что updateCount после отката вернётся именно к 7, а не просто "не уйдёт в минус" —
+        // старая логика откатывала updateCount отдельным decrement, не привязанным к реальному снимку.
+        assertEquals(8, afterCorrection.updateCount)
+
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+
+        assertEquals(seededPair, database.classifierWeightsPairDao().get("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `revertCorrection overwrites an intervening event on the same pair with the pre-correction snapshot`() = runTest {
+        // Известный компромисс подхода "снимок-до / восстановление": если между correctPriority и
+        // revertCorrection происходит другое событие по той же паре пакет+канал, откат восстанавливает
+        // ровно снимок ДО коррекции — и вместе с ней стирает и это промежуточное событие тоже. Это
+        // осознанный компромисс, а не баг — фиксируем его тестом, чтобы не считать регрессией в будущем.
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        val otherId = database.notificationDao().upsert(sampleNotification(key = "key-2"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = otherId, channelId = "messages"))
+
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        // Промежуточное событие по той же связке пакет+канал — открытие другого уведомления.
+        useCase.applyForEvent(otherId, "com.example.app", sampleFeatures(otherId, "messages"), NotificationEventType.OPENED, timestamp = 1_500)
+        val beforeRevert = database.appAffinityDao().find("com.example.app", "messages")
+        assertEquals(2.0, beforeRevert?.opens ?: -1.0, 0.0001) // коррекция (1.0) + промежуточный open (1.0)
+
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+
+        // Промежуточный open стёрт вместе с откатом коррекции.
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
     }
 
     @Test
@@ -619,17 +661,20 @@ class ClassifierFeedbackUseCaseTest {
     }
 
     @Test
-    fun `revertCorrection recomputes scoreAfter after compensating the correction`() = runTest {
+    fun `revertCorrection restores scoreAfter to its value before the correction`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
         database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
-        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
-        val afterCorrection = database.notificationDao().observeAll().first().single().scoreAfter
+        useCase.applyForEvent(id, "com.example.app", sampleFeatures(id, "messages"), NotificationEventType.OPENED, timestamp = 500)
+        val beforeCorrection = database.notificationDao().observeAll().first().single().scoreAfter
 
-        useCase.revertCorrection(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        val afterCorrection = database.notificationDao().observeAll().first().single().scoreAfter
+        assertNotEquals(beforeCorrection, afterCorrection)
+
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = beforeCorrection, snapshot = snapshot, timestamp = 2_000)
 
         val afterRevert = database.notificationDao().observeAll().first().single().scoreAfter
-        assertNotEquals(null, afterRevert)
-        assertNotEquals(afterCorrection, afterRevert)
+        assertEquals(beforeCorrection, afterRevert)
     }
 
     @Test
