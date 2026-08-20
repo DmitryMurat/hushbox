@@ -34,6 +34,7 @@ class BackupSnapshotRunnerTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: BackupRepository
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var runner: BackupSnapshotRunner
     private lateinit var context: android.content.Context
 
@@ -50,14 +51,16 @@ class BackupSnapshotRunnerTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        backupSettingsStore = BackupSettingsStore(context)
+        processingStateStore = ProcessingStateStore(context)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             RetentionStore(context),
-            ProcessingStateStore(context),
+            processingStateStore,
+            backupSettingsStore,
         )
-        backupSettingsStore = BackupSettingsStore(context)
         runner = BackupSnapshotRunner(repository, backupSettingsStore, context, CoroutineScope(SupervisorJob()))
         backupSnapshotFile(context).delete()
     }
@@ -161,6 +164,11 @@ class BackupSnapshotRunnerTest {
 
     @Test
     fun `restoreIfNeeded imports a snapshot found on disk into an empty database`() = runTest {
+        // Значения, обратные тем, что запишет writeSnapshotFileDirectly ниже — так assert после
+        // restoreIfNeeded подтверждает, что настройки реально перенеслись, а не совпали случайно.
+        processingStateStore.setEnabled(false)
+        processingStateStore.setAutostartEnabled(true)
+        backupSettingsStore.setIntervalHours(3)
         writeSnapshotFileDirectly(otherPackage = "com.example.restored")
 
         runner.restoreIfNeeded()
@@ -168,6 +176,10 @@ class BackupSnapshotRunnerTest {
         val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
         assertEquals(listOf("com.example.restored"), rules.map { it.packageName })
         assertEquals(777L, backupSettingsStore.lastRestoredSnapshotAt.value)
+        assertEquals("ru", processingStateStore.appLanguage.value)
+        assertEquals(true, processingStateStore.enabled.value)
+        assertEquals(false, processingStateStore.autostartEnabled.value)
+        assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, backupSettingsStore.intervalHours.value)
     }
 
     private fun writeSnapshotFileDirectly(otherPackage: String) {
@@ -187,7 +199,15 @@ class BackupSnapshotRunnerTest {
             blacklistRules = emptyList(),
             classifierWeights = null,
             classifierWeightsPairs = emptyList(),
-            settings = SettingsSnapshot(retentionDays = 30, processRuleNotifications = true, showReadNotifications = false),
+            settings = SettingsSnapshot(
+                retentionDays = 30,
+                processRuleNotifications = true,
+                showReadNotifications = false,
+                appLanguage = "ru",
+                processingEnabled = true,
+                autostartEnabled = false,
+                backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
+            ),
         )
         val file = backupSnapshotFile(context)
         file.parentFile?.mkdirs()

@@ -64,6 +64,10 @@ class BackupSnapshotSerializerTest {
                 retentionDays = 30,
                 processRuleNotifications = true,
                 showReadNotifications = false,
+                appLanguage = "ru",
+                processingEnabled = true,
+                autostartEnabled = true,
+                backupIntervalHours = 24,
             ),
         )
 
@@ -85,6 +89,10 @@ class BackupSnapshotSerializerTest {
                 retentionDays = 7,
                 processRuleNotifications = false,
                 showReadNotifications = true,
+                appLanguage = null,
+                processingEnabled = false,
+                autostartEnabled = false,
+                backupIntervalHours = BACKUP_INTERVAL_MANUAL,
             ),
         )
 
@@ -92,5 +100,33 @@ class BackupSnapshotSerializerTest {
 
         assertEquals(snapshot, restored)
         assertNull(restored.classifierWeights)
+        assertNull(restored.settings.appLanguage)
+    }
+
+    @Test
+    fun `fromJson fills in defaults for settings fields missing from an older backup file`() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {
+                "retentionDays": 30,
+                "processRuleNotifications": true,
+                "showReadNotifications": false
+              }
+            }
+        """.trimIndent()
+
+        val restored = BackupSnapshotSerializer.fromJson(legacyJson)
+
+        assertEquals(30, restored.settings.retentionDays)
+        assertNull(restored.settings.appLanguage)
+        assertEquals(true, restored.settings.processingEnabled)
+        assertEquals(false, restored.settings.autostartEnabled)
+        assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
     }
 }

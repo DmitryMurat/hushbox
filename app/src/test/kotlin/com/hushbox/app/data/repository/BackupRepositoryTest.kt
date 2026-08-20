@@ -1,7 +1,12 @@
 package com.hushbox.app.data.repository
 
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.backup.BackupSettingsStore
+import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
+import com.hushbox.app.boot.BootCompletedReceiver
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.RuleKind
@@ -26,6 +31,7 @@ class BackupRepositoryTest {
     private lateinit var database: AppDatabase
     private lateinit var retentionStore: RetentionStore
     private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var backupSettingsStore: BackupSettingsStore
     private lateinit var repository: BackupRepository
 
     @Before
@@ -40,14 +46,17 @@ class BackupRepositoryTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         retentionStore = RetentionStore(context)
         processingStateStore = ProcessingStateStore(context)
+        backupSettingsStore = BackupSettingsStore(context)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             retentionStore,
             processingStateStore,
+            backupSettingsStore,
         )
     }
 
@@ -77,6 +86,10 @@ class BackupRepositoryTest {
         retentionStore.setRetentionDays(7)
         processingStateStore.setProcessRuleNotifications(false)
         processingStateStore.setShowReadNotifications(true)
+        processingStateStore.setAppLanguage("en")
+        processingStateStore.setEnabled(false)
+        processingStateStore.setAutostartEnabled(true)
+        backupSettingsStore.setIntervalHours(72)
 
         val snapshot = repository.buildSnapshot(now = 999L)
 
@@ -87,6 +100,10 @@ class BackupRepositoryTest {
         retentionStore.setRetentionDays(30)
         processingStateStore.setProcessRuleNotifications(true)
         processingStateStore.setShowReadNotifications(false)
+        processingStateStore.setAppLanguage("ru")
+        processingStateStore.setEnabled(true)
+        processingStateStore.setAutostartEnabled(false)
+        backupSettingsStore.setIntervalHours(12)
 
         repository.applySnapshot(snapshot)
 
@@ -98,6 +115,50 @@ class BackupRepositoryTest {
         assertEquals(7, retentionStore.retentionDays.value)
         assertEquals(false, processingStateStore.processRuleNotifications.value)
         assertEquals(true, processingStateStore.showReadNotifications.value)
+        assertEquals("en", processingStateStore.appLanguage.value)
+        assertEquals(false, processingStateStore.enabled.value)
+        assertEquals(true, processingStateStore.autostartEnabled.value)
+        assertEquals(72, backupSettingsStore.intervalHours.value)
+    }
+
+    @Test
+    fun `buildSnapshot omits appLanguage when the user never chose one explicitly`() = runTest {
+        val snapshot = repository.buildSnapshot(now = 999L)
+
+        assertEquals(null, snapshot.settings.appLanguage)
+    }
+
+    @Test
+    fun `applySnapshot with a null appLanguage leaves the currently selected language untouched`() = runTest {
+        processingStateStore.setAppLanguage("en")
+        val snapshot = repository.buildSnapshot(now = 999L)
+        val snapshotWithNoLanguage = snapshot.copy(settings = snapshot.settings.copy(appLanguage = null))
+        processingStateStore.setAppLanguage("ru")
+
+        repository.applySnapshot(snapshotWithNoLanguage)
+
+        assertEquals("ru", processingStateStore.appLanguage.value)
+    }
+
+    @Test
+    fun `applySnapshot syncs the BootCompletedReceiver component state to match autostartEnabled`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val receiver = ComponentName(context, BootCompletedReceiver::class.java)
+        val snapshot = repository.buildSnapshot(now = 999L)
+        val enabledSnapshot = snapshot.copy(settings = snapshot.settings.copy(autostartEnabled = true))
+        val disabledSnapshot = snapshot.copy(settings = snapshot.settings.copy(autostartEnabled = false))
+
+        repository.applySnapshot(enabledSnapshot)
+        assertEquals(
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            context.packageManager.getComponentEnabledSetting(receiver),
+        )
+
+        repository.applySnapshot(disabledSnapshot)
+        assertEquals(
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            context.packageManager.getComponentEnabledSetting(receiver),
+        )
     }
 
     @Test

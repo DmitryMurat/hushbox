@@ -108,15 +108,29 @@ object BackupSnapshotSerializer {
         put("retentionDays", retentionDays)
         put("processRuleNotifications", processRuleNotifications)
         put("showReadNotifications", showReadNotifications)
+        put("appLanguage", appLanguage ?: JSONObject.NULL)
+        put("processingEnabled", processingEnabled)
+        put("autostartEnabled", autostartEnabled)
+        put("backupIntervalHours", backupIntervalHours)
     }
 
+    // Поля appLanguage/processingEnabled/autostartEnabled/backupIntervalHours появились после
+    // schemaVersion=1 — читаются через opt-варианты с дефолтами, чтобы старые файлы бэкапа без
+    // этих ключей продолжали восстанавливаться.
     private fun JSONObject.toSettingsSnapshot() = SettingsSnapshot(
         retentionDays = getInt("retentionDays"),
         processRuleNotifications = getBoolean("processRuleNotifications"),
         showReadNotifications = getBoolean("showReadNotifications"),
+        appLanguage = optNullableStringOrMissing("appLanguage"),
+        processingEnabled = optBoolean("processingEnabled", true),
+        autostartEnabled = optBoolean("autostartEnabled", false),
+        backupIntervalHours = optInt("backupIntervalHours", DEFAULT_BACKUP_INTERVAL_HOURS),
     )
 
     private fun JSONObject.optNullableString(key: String): String? = if (isNull(key)) null else getString(key)
+
+    private fun JSONObject.optNullableStringOrMissing(key: String): String? =
+        if (!has(key) || isNull(key)) null else getString(key)
 
     private inline fun <T> JSONArray.map(transform: (JSONObject) -> T): List<T> =
         (0 until length()).map { transform(getJSONObject(it)) }

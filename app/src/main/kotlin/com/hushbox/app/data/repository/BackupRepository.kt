@@ -1,5 +1,6 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshot
 import com.hushbox.app.backup.BlacklistRuleSnapshot
 import com.hushbox.app.backup.SettingsSnapshot
@@ -44,6 +45,7 @@ class BackupRepositoryImpl @Inject constructor(
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val retentionStore: RetentionStore,
     private val processingStateStore: ProcessingStateStore,
+    private val backupSettingsStore: BackupSettingsStore,
 ) : BackupRepository {
 
     override suspend fun buildSnapshot(now: Long): BackupSnapshot {
@@ -59,6 +61,12 @@ class BackupRepositoryImpl @Inject constructor(
                 retentionDays = retentionStore.retentionDays.value,
                 processRuleNotifications = processingStateStore.processRuleNotifications.value,
                 showReadNotifications = processingStateStore.showReadNotifications.value,
+                appLanguage = processingStateStore.appLanguage.value.takeIf {
+                    processingStateStore.hasExplicitAppLanguage()
+                },
+                processingEnabled = processingStateStore.enabled.value,
+                autostartEnabled = processingStateStore.autostartEnabled.value,
+                backupIntervalHours = backupSettingsStore.intervalHours.value,
             ),
         )
     }
@@ -74,6 +82,10 @@ class BackupRepositoryImpl @Inject constructor(
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)
         processingStateStore.setProcessRuleNotifications(snapshot.settings.processRuleNotifications)
         processingStateStore.setShowReadNotifications(snapshot.settings.showReadNotifications)
+        snapshot.settings.appLanguage?.let { processingStateStore.setAppLanguage(it) }
+        processingStateStore.setEnabled(snapshot.settings.processingEnabled)
+        processingStateStore.setAutostartEnabled(snapshot.settings.autostartEnabled)
+        backupSettingsStore.setIntervalHours(snapshot.settings.backupIntervalHours)
     }
 
     override suspend fun hasAnyUserData(): Boolean =

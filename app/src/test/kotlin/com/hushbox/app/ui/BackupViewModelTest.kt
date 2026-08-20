@@ -48,6 +48,7 @@ class BackupViewModelTest {
 
     private lateinit var database: AppDatabase
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var backupRepository: com.hushbox.app.data.repository.BackupRepository
     private lateinit var viewModel: BackupViewModel
     private lateinit var statusNotifierScope: CoroutineScope
@@ -81,7 +82,7 @@ class BackupViewModelTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        val processingStateStore = ProcessingStateStore(context)
+        processingStateStore = ProcessingStateStore(context)
         val retentionStore = RetentionStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
         val classifierDataRepository = ClassifierDataRepositoryImpl(
@@ -106,6 +107,7 @@ class BackupViewModelTest {
             database.classifierWeightsPairDao(),
             retentionStore,
             processingStateStore,
+            backupSettingsStore,
         )
         val backupSnapshotRunner = BackupSnapshotRunner(backupRepository, backupSettingsStore, context, CoroutineScope(SupervisorJob()))
         viewModel = BackupViewModel(
@@ -211,6 +213,10 @@ class BackupViewModelTest {
 
     @Test
     fun `importSnapshotFrom applies a snapshot read from the given uri`() = runTest(mainDispatcher) {
+        // Значения, обратные тем, что несёт снапшот ниже — так assert после импорта подтверждает,
+        // что настройки реально применились через ViewModel, а не совпали случайно с дефолтом.
+        processingStateStore.setEnabled(false)
+        processingStateStore.setAutostartEnabled(true)
         val snapshot = BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             createdAt = 1L,
@@ -227,7 +233,15 @@ class BackupViewModelTest {
             blacklistRules = emptyList(),
             classifierWeights = null,
             classifierWeightsPairs = emptyList(),
-            settings = SettingsSnapshot(retentionDays = 30, processRuleNotifications = true, showReadNotifications = false),
+            settings = SettingsSnapshot(
+                retentionDays = 30,
+                processRuleNotifications = true,
+                showReadNotifications = false,
+                appLanguage = "ru",
+                processingEnabled = true,
+                autostartEnabled = false,
+                backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
+            ),
         )
         val file = java.io.File.createTempFile("import-test", ".json")
         file.deleteOnExit()
@@ -239,6 +253,9 @@ class BackupViewModelTest {
         val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
         assertEquals(listOf("com.example.imported"), rules.map { it.packageName })
         assertEquals(AsyncOpState.SUCCESS, viewModel.importState.first())
+        assertEquals("ru", processingStateStore.appLanguage.value)
+        assertEquals(true, processingStateStore.enabled.value)
+        assertEquals(false, processingStateStore.autostartEnabled.value)
     }
 
     @Test

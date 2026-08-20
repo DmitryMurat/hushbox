@@ -152,6 +152,12 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
     private val _appLanguage = MutableStateFlow(resolveEffectiveLanguage(prefs.getString(KEY_APP_LANGUAGE, null)))
     val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
 
+    /** true, если пользователь хотя бы раз явно выбирал язык в Настройках — в отличие от
+     *  [appLanguage], которое всегда возвращает эффективное (в т.ч. выведенное из системной
+     *  локали) значение. Нужен [com.hushbox.app.data.repository.BackupRepository], чтобы не
+     *  переносить в бэкап язык, который пользователь никогда не выбирал явно. */
+    fun hasExplicitAppLanguage(): Boolean = prefs.contains(KEY_APP_LANGUAGE)
+
     /** Явный выбор языка на экране Настроек — запоминается (с этого момента всегда побеждает
      * системную локаль) и синхронизируется с системным per-app language (API 33+), чтобы он
      * совпадал с тем, что показывает «Настройки → Приложения → Язык». Визуально интерфейс

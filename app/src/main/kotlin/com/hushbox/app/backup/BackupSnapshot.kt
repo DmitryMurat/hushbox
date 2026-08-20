@@ -61,10 +61,18 @@ data class WeightsPairSnapshot(
     val updatedAt: Long,
 )
 
-/** Подмножество [com.hushbox.app.notification.RetentionStore]/[com.hushbox.app.notification.ProcessingStateStore],
- *  которое имеет смысл переносить между установками — без языка и разовых UI-флагов (онбординг и т.п.). */
+/** Подмножество [com.hushbox.app.notification.RetentionStore]/[com.hushbox.app.notification.ProcessingStateStore]/
+ *  [com.hushbox.app.backup.BackupSettingsStore], которое имеет смысл переносить между установками —
+ *  без PIN/биометрии ([com.hushbox.app.security.AppLockStore]) и разовых UI-флагов (онбординг,
+ *  последний открытый экран). [appLanguage] — null, если пользователь ни разу не выбирал язык явно
+ *  (см. [com.hushbox.app.notification.resolveEffectiveLanguage]); в этом случае язык при
+ *  восстановлении не переносится и остаётся выведенным из системной локали на целевом устройстве. */
 data class SettingsSnapshot(
     val retentionDays: Int,
     val processRuleNotifications: Boolean,
     val showReadNotifications: Boolean,
+    val appLanguage: String?,
+    val processingEnabled: Boolean,
+    val autostartEnabled: Boolean,
+    val backupIntervalHours: Int,
 )
