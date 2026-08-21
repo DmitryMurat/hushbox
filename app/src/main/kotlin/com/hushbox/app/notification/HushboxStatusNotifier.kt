@@ -92,10 +92,13 @@ class HushboxStatusNotifier @Inject constructor(
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
-        // Виджет читает count заново через AppEntryPoint при каждом updateAll — здесь достаточно
-        // просто попросить перерисоваться, без передачи посчитанных чисел явно. No-op, если на
-        // главном экране нет ни одного экземпляра виджета.
-        HiddenCountWidget().updateAll(context)
+        // Best-effort и не suspend-await здесь: GlanceAppWidgetManager внутри уходит на реальный
+        // Dispatchers.IO (не виртуальный тестовый), поэтому await'ing прямо тут ломал бы
+        // advanceUntilIdle() в тестах и — что важнее в проде — мог бы задержать/сорвать публикацию
+        // самого статус-уведомления, если с виджетом что-то пойдёт не так. Виджет читает count
+        // заново через AppEntryPoint при каждом updateAll — здесь достаточно попросить
+        // перерисоваться. No-op, если на главном экране нет ни одного экземпляра виджета.
+        applicationScope.launch { HiddenCountWidget().updateAll(context) }
 
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
