@@ -346,6 +346,37 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `countHiddenToday is zero when there are no low notifications today`() = runTest {
+        assertEquals(0, notifier.countHiddenToday())
+    }
+
+    @Test
+    fun `countHiddenToday counts today's low notifications regardless of read state`() = runTest {
+        val unreadLow = insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_MIN)
+        repository.markRead(readLow.id)
+
+        assertEquals(2, notifier.countHiddenToday())
+    }
+
+    @Test
+    fun `countHiddenToday excludes low notifications from before today`() = runTest {
+        insertNotification(key = "yesterday-low", channelImportance = NotificationManager.IMPORTANCE_LOW, postedAt = yesterdayMillis)
+        insertNotification(key = "today-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        assertEquals(1, notifier.countHiddenToday())
+    }
+
+    @Test
+    fun `countHiddenToday excludes whitelisted and blacklisted notifications, matching the tabs`() = runTest {
+        insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW, isWhitelisted = true)
+        insertNotification(key = "blacklisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW, isBlacklisted = true)
+        insertNotification(key = "plain-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        assertEquals(1, notifier.countHiddenToday())
+    }
+
+    @Test
     fun `title gets a bold-dot prefix while unread low notifications exist, and loses it once all are read`() = runTest {
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
 
@@ -433,8 +464,11 @@ class HushboxStatusNotifierTest {
         channelImportance: Int?,
         hasSensitiveKeyword: Boolean = false,
         postedAt: Long = todayMillis,
+        isWhitelisted: Boolean = false,
+        isBlacklisted: Boolean = false,
     ): NotificationEntity {
         val entity = sampleNotification(key = key, postedAt = postedAt)
+            .copy(isWhitelisted = isWhitelisted, isBlacklisted = isBlacklisted)
         val id = repository.upsert(entity)
         val features = sampleFeatures(
             notificationId = id,
