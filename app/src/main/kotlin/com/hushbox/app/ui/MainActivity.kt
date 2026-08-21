@@ -29,7 +29,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.hushbox.app.R
 import com.hushbox.app.backup.crypto.BackupCrypto
-import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -55,9 +54,6 @@ const val EXTRA_FROM_SHADE = "com.hushbox.app.EXTRA_FROM_SHADE"
  * см. MainScreen/NotificationsScreen, где id прокидывается дальше как openToken. */
 data class LaunchTarget(val destination: HushboxDestination, val priority: Priority?, val id: Int)
 
-/** Верхнеуровневое состояние контента MainActivity — ключ для Crossfade между экранами. */
-private enum class TopLevelScreen { Loading, Lock, RestoreBackup, Onboarding, Main, Permission }
-
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
@@ -67,14 +63,12 @@ class MainActivity : FragmentActivity() {
     private val lockViewModel: AppLockViewModel by viewModels()
     private val backupRestoreViewModel: BackupRestoreViewModel by viewModels()
 
-    // Lazy, а не прямой @Inject: statusNotifier тянет за собой конструирование AppDatabase
-    // (Keystore-шифрование, возможная миграция БД) — на обычном холодном старте (без
-    // EXTRA_FROM_SHADE) он вообще не нужен, и его синхронная сборка здесь гонялась бы с фоновой
-    // сборкой того же синглтона в HushboxApp.onCreate() (см. AppEntryPoint.startBackgroundWork),
-    // блокируя главный поток, если Hilt успевал первым. lastScreenStore используется в тех же
-    // shade-ветках — оставлен Lazy для единообразия, хоть и дешевле.
-    @Inject lateinit var statusNotifier: Lazy<HushboxStatusNotifier>
-    @Inject lateinit var lastScreenStore: Lazy<LastScreenStore>
+    // Lazy, а не прямой @Inject: LaunchTargetResolver тянет за собой HushboxStatusNotifier, а тот —
+    // конструирование AppDatabase (Keystore-шифрование, возможная миграция БД) — на обычном
+    // холодном старте (без EXTRA_FROM_SHADE) он вообще не нужен, и его синхронная сборка здесь
+    // гонялась бы с фоновой сборкой того же синглтона в HushboxApp.onCreate() (см.
+    // AppEntryPoint.startBackgroundWork), блокируя главный поток, если Hilt успевал первым.
+    @Inject lateinit var launchTargetResolver: Lazy<LaunchTargetResolver>
     @Inject lateinit var processingStateStore: ProcessingStateStore
 
     private var isAccessGranted by mutableStateOf(false)
@@ -122,15 +116,9 @@ class MainActivity : FragmentActivity() {
         // у isResolvingLaunchTarget) — асинхронно резолвится только то, что показывается внутри.
         if (intent.getBooleanExtra(EXTRA_FROM_SHADE, false)) {
             isResolvingLaunchTarget = true
-            launchTarget = LaunchTarget(
-                destination = HushboxDestination.fromRouteId(lastScreenStore.get().getLastRoute()) ?: HushboxDestination.Main,
-                priority = lastScreenStore.get().getLastTabPriority(),
-                id = nextLaunchTargetId(),
-            )
+            launchTarget = launchTargetResolver.get().resolveInitial(::nextLaunchTargetId)
             lifecycleScope.launch {
-                if (statusNotifier.get().hasUnreadHidden()) {
-                    launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW, id = nextLaunchTargetId())
-                }
+                launchTargetResolver.get().resolveUnreadOverride(::nextLaunchTargetId)?.let { launchTarget = it }
                 isResolvingLaunchTarget = false
             }
         } else {
@@ -144,14 +132,14 @@ class MainActivity : FragmentActivity() {
                 val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
                 val backupRestoreCodeNeeded by backupRestoreViewModel.needsRestoreCode.collectAsState()
 
-                val topLevelScreen = when {
-                    isResolvingLaunchTarget -> TopLevelScreen.Loading
-                    isOnboardingCompleted && lockEnabled && !isUnlocked -> TopLevelScreen.Lock
-                    backupRestoreCodeNeeded != null -> TopLevelScreen.RestoreBackup
-                    !isOnboardingCompleted -> TopLevelScreen.Onboarding
-                    isAccessGranted -> TopLevelScreen.Main
-                    else -> TopLevelScreen.Permission
-                }
+                val topLevelScreen = AppStartupCoordinator.resolveTopLevelScreen(
+                    isResolvingLaunchTarget = isResolvingLaunchTarget,
+                    isOnboardingCompleted = isOnboardingCompleted,
+                    lockEnabled = lockEnabled,
+                    isUnlocked = isUnlocked,
+                    isBackupRestoreCodeNeeded = backupRestoreCodeNeeded != null,
+                    isAccessGranted = isAccessGranted,
+                )
                 Crossfade(
                     targetState = topLevelScreen,
                     label = "main_activity_top_level",
@@ -253,17 +241,11 @@ class MainActivity : FragmentActivity() {
             launchTarget = null
             return
         }
-        launchTarget = LaunchTarget(
-            destination = HushboxDestination.fromRouteId(lastScreenStore.get().getLastRoute()) ?: HushboxDestination.Main,
-            priority = lastScreenStore.get().getLastTabPriority(),
-            id = nextLaunchTargetId(),
-        )
+        launchTarget = launchTargetResolver.get().resolveInitial(::nextLaunchTargetId)
         // Проверка непрочитанных «Скрытых» требует похода в БД — оставляем асинхронной и,
         // если они есть, переопределяем цель на вкладку «Скрытые» уже поверх того, что решили выше.
         lifecycleScope.launch {
-            if (statusNotifier.get().hasUnreadHidden()) {
-                launchTarget = LaunchTarget(destination = HushboxDestination.Main, priority = Priority.LOW, id = nextLaunchTargetId())
-            }
+            launchTargetResolver.get().resolveUnreadOverride(::nextLaunchTargetId)?.let { launchTarget = it }
         }
     }
 
