@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.glance.appwidget.updateAll
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
@@ -19,6 +20,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
+import com.hushbox.app.widget.HiddenCountWidget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
@@ -90,6 +92,11 @@ class HushboxStatusNotifier @Inject constructor(
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
+        // Виджет читает count заново через AppEntryPoint при каждом updateAll — здесь достаточно
+        // просто попросить перерисоваться, без передачи посчитанных чисел явно. No-op, если на
+        // главном экране нет ни одного экземпляра виджета.
+        HiddenCountWidget().updateAll(context)
+
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
             manager.cancel(STATUS_NOTIFICATION_ID)
