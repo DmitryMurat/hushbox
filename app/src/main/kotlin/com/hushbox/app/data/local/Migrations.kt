@@ -94,11 +94,27 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет составной индекс `(isFavorite, postedAt)` — без него `pagingSourceFavorites`
+     * (см. [NotificationDao]) делал полный скан таблицы по `isFavorite = 1` перед сортировкой по
+     * `postedAt`, единственная из частых фильтр-комбинаций без индекса (`packageName, postedAt`
+     * уже был).
+     */
+    val MIGRATION_34_35: Migration = object : Migration(34, 35) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_notifications_isFavorite_postedAt " +
+                    "ON notifications(isFavorite, postedAt)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
         MIGRATION_32_33,
         MIGRATION_33_34,
+        MIGRATION_34_35,
     )
 
     /**

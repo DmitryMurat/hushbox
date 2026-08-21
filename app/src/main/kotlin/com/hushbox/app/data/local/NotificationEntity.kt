@@ -11,6 +11,7 @@ import com.hushbox.app.notification.Priority
         Index(value = ["notificationKey"]),
         Index(value = ["postedAt"]),
         Index(value = ["packageName", "postedAt"]),
+        Index(value = ["isFavorite", "postedAt"]),
     ],
 )
 data class NotificationEntity(

@@ -182,6 +182,39 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 34 to 35 adds an isFavorite,postedAt index preserving existing rows`() {
+        val dbV34 = helper.createDatabase(TEST_DB, 34)
+        dbV34.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath)
+            VALUES
+                ('key-1', 'com.example.app', 'Заголовок', 'Текст', 1000, 0, 0.42, 0.5, 0, 1, 0, 0, NULL, NULL)
+            """.trimIndent(),
+        )
+        dbV34.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 35, true, *Migrations.ALL)
+
+        val indexCursor = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'index_notifications_isFavorite_postedAt'",
+        )
+        try {
+            org.junit.Assert.assertEquals(1, indexCursor.count)
+        } finally {
+            indexCursor.close()
+        }
+
+        val cursor = db.query("SELECT isFavorite FROM notifications WHERE notificationKey = 'key-1'")
+        try {
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals(1, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
