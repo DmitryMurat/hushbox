@@ -231,11 +231,12 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
                     updatedAt = System.currentTimeMillis(),
                 ),
             )
-            // 8 приложений с промежуточным скором (ctr=0.5 -> score=30) — без них при всего 2
-            // приложениях оба топ-5 списка (взятые с разных концов одного отсортированного списка)
-            // перекрывались бы и содержали бы оба приложения сразу (см. комментарий в
-            // AppUsefulnessChart), что не даёт проверить попадание именно в нужный список.
-            repeat(8) { index ->
+            // 18 приложений с промежуточным скором (ctr=0.5 -> score=30) — топ-10 списки (взятые
+            // с разных концов одного отсортированного списка из 20 приложений) не пересекаются
+            // только когда общее число приложений не меньше 2*USEFULNESS_LEADERBOARD_SIZE (см.
+            // комментарий в AppUsefulnessChart); без них при всего 2 приложениях оба списка
+            // содержали бы оба сразу, и нельзя было бы проверить попадание именно в нужный список.
+            repeat(18) { index ->
                 appAffinityDao.upsert(
                     AppAffinityEntity(
                         packageName = "com.example.filler$index",
@@ -257,7 +258,8 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText("com.example.useful").assertIsDisplayed()
         composeRule.onNodeWithText("54").assertIsDisplayed()
         composeRule.onNodeWithText("com.example.noisy").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("6").performScrollTo().assertIsDisplayed()
+        // Инвертированная оценка шумности: 100 - 6 = 94 (см. AppUsefulnessChart).
+        composeRule.onNodeWithText("94").performScrollTo().assertIsDisplayed()
     }
 
     @Test

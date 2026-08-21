@@ -62,7 +62,7 @@ private val STATS_TABS = listOf(
 )
 
 /** Сколько приложений показывать в каждом из двух списков лидеров вкладки «Рейтинг». */
-private const val USEFULNESS_LEADERBOARD_SIZE = 5
+private const val USEFULNESS_LEADERBOARD_SIZE = 10
 
 /**
  * Экран «Статистика по событиям» (Screen.STATISTICS): частота уведомлений по приложениям за
@@ -248,15 +248,18 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
     }
 }
 
-/** Цвет полоски скора — от красного (шумное приложение) к зелёному (полезное), как и просили в
- *  задаче дашборда: не строгий бинарный порог, а плавный градиент, чтобы 55 и 65 не выглядели
- *  так же контрастно, как 10 и 90. */
-@Composable
-private fun usefulnessScoreColor(score: Int): Color {
-    val fraction = (score / 100f).coerceIn(0f, 1f)
-    val low = MaterialTheme.colorScheme.error
-    val high = Color(0xFF2E7D32)
-    return androidx.compose.ui.graphics.lerp(low, high, fraction)
+// Светлый/тёмный оттенок на каждый список — не единая красно-зелёная шкала на весь диапазон
+// 0..100, а два самостоятельных градиента: чем длиннее полоска (то есть чем "полезнее"/"шумнее"
+// именно в своём списке), тем темнее оттенок. Так каждый список визуально консистентен сам по
+// себе, а не подмешивает чужой цвет на своей половине шкалы.
+private val USEFUL_LIGHT = Color(0xFFA5D6A7)
+private val USEFUL_DARK = Color(0xFF1B5E20)
+private val NOISY_LIGHT = Color(0xFFEF9A9A)
+private val NOISY_DARK = Color(0xFFB71C1C)
+
+private fun leaderboardBarColor(displayScore: Int, light: Color, dark: Color): Color {
+    val fraction = (displayScore / 100f).coerceIn(0f, 1f)
+    return androidx.compose.ui.graphics.lerp(light, dark, fraction)
 }
 
 @Composable
@@ -273,12 +276,15 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
     }
 
     val topUseful = appUsefulness.take(USEFULNESS_LEADERBOARD_SIZE)
+    // Список шумных сортирован по возрастанию исходного score (самые шумные — в начале), но
+    // показывается инвертированной оценкой (100 - score): сейчас у самого шумного приложения
+    // score близок к 0, а на этом экране пользователь должен видеть высокую "оценку шумности".
     val topNoisy = appUsefulness.takeLast(USEFULNESS_LEADERBOARD_SIZE).reversed()
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                topUseful.forEach { AppUsefulnessRow(it) }
+                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = USEFUL_LIGHT, dark = USEFUL_DARK) }
             }
         }
         // Одно и то же приложение не может попасть в оба списка сразу — обе выборки берутся из
@@ -286,14 +292,14 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
         // всём рейтинге меньше 2*USEFULNESS_LEADERBOARD_SIZE приложений (тогда списки просто короче).
         ChartCard(title = stringResource(R.string.stats_usefulness_noisy_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                topNoisy.forEach { AppUsefulnessRow(it) }
+                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = NOISY_LIGHT, dark = NOISY_DARK) }
             }
         }
     }
 }
 
 @Composable
-private fun AppUsefulnessRow(usefulness: AppUsefulness) {
+private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, light: Color, dark: Color) {
     val label = rememberAppIcon(usefulness.packageName).label
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -306,14 +312,14 @@ private fun AppUsefulnessRow(usefulness: AppUsefulness) {
         Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth((usefulness.score / 100f).coerceIn(0f, 1f))
+                    .fillMaxWidth((displayScore / 100f).coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(4.dp))
-                    .background(usefulnessScoreColor(usefulness.score)),
+                    .background(leaderboardBarColor(displayScore, light, dark)),
             )
         }
         Text(
-            text = usefulness.score.toString(),
+            text = displayScore.toString(),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = 12.dp).width(28.dp),
         )
