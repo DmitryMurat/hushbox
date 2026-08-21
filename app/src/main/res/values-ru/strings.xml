@@ -294,6 +294,12 @@
     <string name="security_unlock_use_biometric">Войти по отпечатку</string>
     <string name="security_verify_pin_title">Введите текущий PIN-код</string>
     <string name="action_pin_backspace">Удалить цифру</string>
+    <plurals name="security_unlock_cooldown">
+        <item quantity="one">Слишком много попыток, повторите через %1$d секунду</item>
+        <item quantity="few">Слишком много попыток, повторите через %1$d секунды</item>
+        <item quantity="many">Слишком много попыток, повторите через %1$d секунд</item>
+        <item quantity="other">Слишком много попыток, повторите через %1$d секунд</item>
+    </plurals>
 
     <!-- Настройки: раздел «Безопасность» -->
     <string name="settings_security_title">Безопасность</string>

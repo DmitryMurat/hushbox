@@ -49,12 +49,18 @@ class AppLockViewModel @Inject constructor(
         return elapsedMinutes < timeoutMinutes
     }
 
-    /** Сверяет PIN и при совпадении переводит сессию в разблокированное состояние. */
+    /** Сверяет PIN и при совпадении переводит сессию в разблокированное состояние. false без
+     *  расходования попытки, пока действует пауза после серии неудачных попыток — см.
+     *  [cooldownRemainingMillis]. */
     fun verifyPin(pin: String): Boolean {
         val isCorrect = appLockStore.verifyPin(pin)
         if (isCorrect) _isUnlocked.value = true
         return isCorrect
     }
+
+    /** Сколько миллисекунд ещё нужно подождать перед следующей попыткой ввода PIN — 0, если можно
+     *  пробовать сейчас (см. [AppLockStore.cooldownRemainingMillis]). */
+    fun cooldownRemainingMillis(): Long = appLockStore.cooldownRemainingMillis()
 
     /** Успешная биометрическая проверка (см. BiometricPrompt в MainActivity) — PIN не нужен. */
     fun markUnlockedByBiometric() {

@@ -35,6 +35,7 @@ class AppLockScreenTest : HiltComposeScreenTest() {
         verifyPin: (String) -> Boolean = { it == "1234" },
         biometricEnabled: Boolean = false,
         onBiometricRequested: () -> Unit = {},
+        cooldownRemainingMillis: () -> Long = { 0L },
     ) {
         composeRule.setContent {
             HushboxTheme {
@@ -43,6 +44,7 @@ class AppLockScreenTest : HiltComposeScreenTest() {
                     verifyPin = verifyPin,
                     biometricEnabled = biometricEnabled,
                     onBiometricRequested = onBiometricRequested,
+                    cooldownRemainingMillis = cooldownRemainingMillis,
                 )
             }
         }
@@ -83,6 +85,34 @@ class AppLockScreenTest : HiltComposeScreenTest() {
         enterPin("123")
         composeRule.onNodeWithContentDescription(string(R.string.action_pin_backspace)).performClick()
         enterPin("34")
+
+        composeRule.waitUntil(timeoutMillis = 2_000) { unlocked }
+    }
+
+    @Test
+    fun `digits are ignored while a cooldown is active`() {
+        var verifyPinCalls = 0
+        setContent(verifyPin = { verifyPinCalls++; it == "1234" }, cooldownRemainingMillis = { 3_000L })
+
+        enterPin("1234")
+
+        assertEquals(0, verifyPinCalls)
+    }
+
+    @Test
+    fun `the cooldown message is shown instead of the usual title while a cooldown is active`() {
+        setContent(cooldownRemainingMillis = { 3_000L })
+
+        val expected = composeRule.activity.resources.getQuantityString(R.plurals.security_unlock_cooldown, 3, 3)
+        composeRule.onNodeWithText(expected).assertIsDisplayed()
+    }
+
+    @Test
+    fun `input works normally once the cooldown provider reports no remaining time`() {
+        var unlocked = false
+        setContent(onUnlocked = { unlocked = true }, cooldownRemainingMillis = { 0L })
+
+        enterPin("1234")
 
         composeRule.waitUntil(timeoutMillis = 2_000) { unlocked }
     }

@@ -170,6 +170,7 @@ class MainActivity : FragmentActivity() {
                                         lockViewModel.markUnlockedByBiometric()
                                     }
                                 },
+                                cooldownRemainingMillis = { lockViewModel.cooldownRemainingMillis() },
                             )
                         TopLevelScreen.RestoreBackup ->
                             VerifyPinScreen(

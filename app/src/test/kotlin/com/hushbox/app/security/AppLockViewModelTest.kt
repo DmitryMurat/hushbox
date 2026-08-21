@@ -51,6 +51,23 @@ class AppLockViewModelTest {
     }
 
     @Test
+    fun `verifyPin stops unlocking with the correct PIN once the store's cooldown kicks in`() = runTest {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { viewModel.verifyPin("0000") }
+
+        assertFalse(viewModel.verifyPin("1234"))
+        assertFalse(viewModel.isUnlocked.first())
+        assertTrue(viewModel.cooldownRemainingMillis() > 0)
+    }
+
+    @Test
+    fun `cooldownRemainingMillis reflects the underlying store`() = runTest {
+        store.setPin("1234")
+
+        assertEquals(store.cooldownRemainingMillis(), viewModel.cooldownRemainingMillis())
+    }
+
+    @Test
     fun `markUnlockedByBiometric unlocks the session`() = runTest {
         store.setPin("1234")
 

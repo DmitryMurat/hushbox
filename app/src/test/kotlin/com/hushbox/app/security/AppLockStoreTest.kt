@@ -58,12 +58,102 @@ class AppLockStoreTest {
     }
 
     @Test
+    fun `cooldownRemainingMillis is 0 before any failed attempt`() {
+        store.setPin("1234")
+
+        assertEquals(0L, store.cooldownRemainingMillis())
+    }
+
+    @Test
+    fun `the first PIN_COOLDOWN_ATTEMPT_THRESHOLD failed attempts do not trigger a cooldown`() {
+        store.setPin("1234")
+
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD) {
+            assertFalse(store.verifyPin("0000", now = 1_000L))
+        }
+
+        assertEquals(0L, store.cooldownRemainingMillis(now = 1_000L))
+    }
+
+    @Test
+    fun `the failed attempt right after the threshold still goes through immediately but starts a cooldown for the next one`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD) { store.verifyPin("0000", now = 1_000L) }
+
+        // Ещё одна (6-я) неудачная попытка — не заблокирована сама, паузы для неё ещё не было.
+        assertFalse(store.verifyPin("0000", now = 1_000L))
+        assertEquals(PIN_COOLDOWN_MILLIS, store.cooldownRemainingMillis(now = 1_000L))
+    }
+
+    @Test
+    fun `an attempt made while the cooldown is active is rejected even with the correct PIN, without a real check`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
+
+        assertFalse(store.verifyPin("1234", now = 1_000L))
+    }
+
+    @Test
+    fun `verifyPin succeeds again once the cooldown has elapsed`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
+
+        assertTrue(store.verifyPin("1234", now = 1_000L + PIN_COOLDOWN_MILLIS))
+    }
+
+    @Test
+    fun `a successful verifyPin resets the failed-attempt counter and any pending cooldown`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
+
+        assertTrue(store.verifyPin("1234", now = 1_000L + PIN_COOLDOWN_MILLIS))
+        assertEquals(0L, store.cooldownRemainingMillis(now = 1_000L + PIN_COOLDOWN_MILLIS))
+
+        // После сброса снова доступны PIN_COOLDOWN_ATTEMPT_THRESHOLD попыток без паузы.
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD) {
+            assertFalse(store.verifyPin("0000", now = 2_000L))
+        }
+        assertEquals(0L, store.cooldownRemainingMillis(now = 2_000L))
+    }
+
+    @Test
+    fun `each subsequent failed attempt past the threshold reapplies the same fixed pause, not an exponential one`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
+        // Пауза истекла — следующая (тоже неудачная) попытка снова доходит до реальной проверки
+        // и заново включает ту же самую паузу в PIN_COOLDOWN_MILLIS, а не бОльшую.
+        store.verifyPin("0000", now = 1_000L + PIN_COOLDOWN_MILLIS)
+
+        assertEquals(PIN_COOLDOWN_MILLIS, store.cooldownRemainingMillis(now = 1_000L + PIN_COOLDOWN_MILLIS))
+    }
+
+    @Test
+    fun `disableLock clears any pending cooldown`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
+
+        store.disableLock()
+
+        assertEquals(0L, store.cooldownRemainingMillis(now = 1_000L))
+    }
+
+    @Test
     fun `setPin twice invalidates the previous PIN`() {
         store.setPin("1234")
         store.setPin("5678")
 
         assertFalse(store.verifyPin("1234"))
         assertTrue(store.verifyPin("5678"))
+    }
+
+    @Test
+    fun `setPin clears any pending cooldown from the previous PIN`() {
+        store.setPin("1234")
+        repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
+
+        store.setPin("5678")
+
+        assertEquals(0L, store.cooldownRemainingMillis(now = 1_000L))
     }
 
     @Test
