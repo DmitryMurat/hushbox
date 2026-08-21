@@ -56,35 +56,6 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `shows chart title once data is loaded`() {
-        runBlocking {
-            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
-        }
-
-        setContent()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_apps_title)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `shows an app row with its label and count for each app in top apps`() {
-        runBlocking {
-            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
-            repository.upsert(sampleNotification(key = "app-2", packageName = "com.example.app"))
-            repository.upsert(sampleNotification(key = "other-1", packageName = "com.example.other"))
-        }
-
-        setContent()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("com.example.app").assertIsDisplayed()
-        composeRule.onNodeWithText("com.example.other").assertIsDisplayed()
-        composeRule.onNodeWithText("2").assertIsDisplayed()
-        composeRule.onNodeWithText("1").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
     fun `shows hidden per day chart title when there is a hidden notification`() {
         runBlocking {
             repository.upsert(sampleNotification(key = "hidden-1", packageName = "com.example.app", correctedPriority = Priority.LOW))
@@ -131,36 +102,6 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty))
             .performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun `shows dismissed channels empty state when no channel has enough dismissals`() {
-        runBlocking {
-            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
-        }
-
-        setContent()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty))
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun `switching to the channels tab shows the dismissed channels chart`() {
-        runBlocking {
-            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
-        }
-
-        setContent()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_dismissed_channels_title))
             .assertIsDisplayed()
     }
 
@@ -263,20 +204,11 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `tab navigation stays available when top apps chart is empty but other tabs have data`() {
+    fun `tab navigation stays available when usefulness chart is empty but the hidden tab has data`() {
         runBlocking {
-            // topApps считается по notifications, а dismissed channels — по отдельной таблице
-            // app_affinity: можно получить пустой первый график при непустых остальных.
-            appAffinityDao.upsert(
-                AppAffinityEntity(
-                    packageName = "com.example.app",
-                    channelId = "promo",
-                    opens = 1.0,
-                    dismissals = 9.0,
-                    score = 0.1,
-                    updatedAt = System.currentTimeMillis(),
-                ),
-            )
+            // usefulness требует минимум событий в app_affinity, а скрытые уведомления считаются по
+            // notifications: можно получить пустой первый график при непустом втором.
+            repository.upsert(sampleNotification(key = "hidden-1", packageName = "com.example.app", correctedPriority = Priority.LOW))
         }
 
         setContent()
@@ -284,10 +216,11 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty)).assertIsDisplayed()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_dismissed)).performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_hidden)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_top_dismissed_channels_title))
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_hidden_per_day_title))
+            .performScrollTo()
             .assertIsDisplayed()
     }
 }

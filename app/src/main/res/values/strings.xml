@@ -20,17 +20,12 @@
     <string name="screen_about">About</string>
 
     <!-- Event stats screen -->
-    <string name="stats_top_apps_title">Top 10 noisiest apps</string>
     <string name="stats_chart_empty">Gather more data for the chart</string>
-    <string name="stats_top_dismissed_channels_title">Top 10 dismissed channels</string>
-    <string name="stats_unknown_channel">No channel</string>
     <string name="stats_hidden_per_day_title">Hidden notifications in the last 30 days</string>
-    <string name="stats_tab_apps">Apps</string>
-    <string name="stats_tab_dismissed">Channels</string>
     <string name="stats_tab_hidden">30 days</string>
     <string name="stats_tab_usefulness">Rating</string>
-    <string name="stats_usefulness_useful_title">Top 10 most useful</string>
-    <string name="stats_usefulness_noisy_title">Top 10 noisiest</string>
+    <string name="stats_usefulness_useful_title">Most useful apps</string>
+    <string name="stats_usefulness_noisy_title">Noisiest apps</string>
 
     <!-- About screen -->
     <string name="about_title">Hushbox</string>

@@ -20,17 +20,12 @@
     <string name="screen_about">О приложении</string>
 
     <!-- Экран статистики по событиям -->
-    <string name="stats_top_apps_title">Топ-10 «шумных» приложений</string>
     <string name="stats_chart_empty">Накопите больше данных для диаграммы</string>
-    <string name="stats_top_dismissed_channels_title">Топ-10 смахиваемых каналов</string>
-    <string name="stats_unknown_channel">Без канала</string>
     <string name="stats_hidden_per_day_title">Скрытые уведомления за 30 дней</string>
-    <string name="stats_tab_apps">Приложения</string>
-    <string name="stats_tab_dismissed">Каналы</string>
     <string name="stats_tab_hidden">30 дней</string>
     <string name="stats_tab_usefulness">Рейтинг</string>
-    <string name="stats_usefulness_useful_title">Топ-10 самых полезных</string>
-    <string name="stats_usefulness_noisy_title">Топ-10 самых шумных</string>
+    <string name="stats_usefulness_useful_title">Самые полезные приложения</string>
+    <string name="stats_usefulness_noisy_title">Самые шумные приложения</string>
 
     <!-- Экран "О приложении" -->
     <string name="about_title">Глушилка</string>

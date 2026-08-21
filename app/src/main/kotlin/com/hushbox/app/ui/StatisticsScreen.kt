@@ -19,10 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -43,33 +41,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
-import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.notification.AppCount
 import com.hushbox.app.notification.AppUsefulness
 import com.hushbox.app.notification.DailyHiddenCount
-import com.hushbox.app.notification.DismissedChannel
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private data class StatsTab(val labelRes: Int, val icon: ImageVector)
 
 private val STATS_TABS = listOf(
-    StatsTab(R.string.stats_tab_apps, Icons.Filled.Apps),
-    StatsTab(R.string.stats_tab_dismissed, Icons.Filled.Waves),
-    StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
     StatsTab(R.string.stats_tab_usefulness, Icons.Filled.Star),
+    StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
 )
 
 /** Сколько приложений показывать в каждом из двух списков лидеров вкладки «Рейтинг». */
 private const val USEFULNESS_LEADERBOARD_SIZE = 10
 
 /**
- * Экран «Статистика по событиям» (Screen.STATISTICS): частота уведомлений по приложениям за
- * последние 30 дней (или меньше, если короче горизонт хранения — см. [StatisticsViewModel]) — на
- * основе уже накопленных `notifications`, без сбора новой телеметрии. Три графика разнесены по
- * вкладкам, а не идут одной длинной колонкой — иначе топ-10 приложений и топ-10 каналов вместе
- * не помещаются на экран без скролла.
+ * Экран «Статистика по событиям» (Screen.STATISTICS) — на основе уже накопленных `notifications`
+ * и `app_affinity`, без сбора новой телеметрии (см. [StatisticsViewModel]). Разнесено по вкладкам,
+ * а не идёт одной длинной колонкой — иначе рейтинг приложений и график по дням вместе не
+ * помещаются на экран без скролла.
  */
 @Composable
 fun StatisticsScreen(
@@ -94,10 +85,8 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     ) {
                         when (page) {
-                            0 -> TopAppsChart(currentStats.topApps)
-                            1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
-                            2 -> HiddenPerDayChart(currentStats.hiddenPerDay)
-                            else -> AppUsefulnessChart(currentStats.appUsefulness)
+                            0 -> AppUsefulnessChart(currentStats.appUsefulness)
+                            else -> HiddenPerDayChart(currentStats.hiddenPerDay)
                         }
                     }
                 }
@@ -116,90 +105,6 @@ fun StatisticsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TopAppsChart(topApps: List<AppCount>) {
-    ChartCard(title = stringResource(R.string.stats_top_apps_title)) {
-        if (topApps.isEmpty()) {
-            Text(
-                text = stringResource(R.string.stats_chart_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            val maxCount = topApps.maxOf { it.count }.coerceAtLeast(1)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                topApps.forEach { appCount ->
-                    val label = rememberAppIcon(appCount.packageName).label
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.width(125.dp),
-                        )
-                        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(appCount.count.toFloat() / maxCount)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
-                        }
-                        Text(
-                            text = appCount.count.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 12.dp).width(28.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopDismissedChannelsChart(channels: List<DismissedChannel>) {
-    ChartCard(title = stringResource(R.string.stats_top_dismissed_channels_title)) {
-        if (channels.isEmpty()) {
-            Text(
-                text = stringResource(R.string.stats_chart_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                channels.forEach { channel -> DismissedChannelRow(channel) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DismissedChannelRow(channel: DismissedChannel) {
-    val appLabel = rememberAppIcon(channel.packageName).label
-    val channelLabel = if (channel.channelId == AppAffinityEntity.UNKNOWN_CHANNEL_ID) {
-        stringResource(R.string.stats_unknown_channel)
-    } else {
-        channel.channelId
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "$appLabel · $channelLabel",
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = "${(channel.dismissRate * 100).roundToInt()}%",
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(start = 12.dp).width(40.dp),
-        )
     }
 }
 
