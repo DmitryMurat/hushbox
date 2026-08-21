@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 /** Строка результата [NotificationEventDao.observeLastReasonByNotificationId]. */
 data class LastReasonRow(val notificationId: Long, val reasonCode: Int?)
 
+/** Строка результата [NotificationEventDao.observeAvgTimeToClickByPackage]. */
+data class AvgTimeToClickRow(val packageName: String, val avgTimeToClickMs: Double)
+
 @Dao
 interface NotificationEventDao {
 
@@ -35,6 +38,24 @@ interface NotificationEventDao {
         """,
     )
     fun observeLastReasonByNotificationId(): Flow<List<LastReasonRow>>
+
+    /**
+     * Среднее время от показа до открытия уведомления, в миллисекундах, по каждому пакету —
+     * компонент "среднее время до клика" в рейтинге полезности приложений на экране «Статистика»
+     * (см. [com.hushbox.app.notification.aggregateAppUsefulness]). Считается SQL-агрегацией
+     * (join с `notifications` за `postedAt`), а не в Kotlin по всей истории событий — та же
+     * причина, что и у [observeLastReasonByNotificationId].
+     */
+    @Query(
+        """
+        SELECT n.packageName AS packageName, AVG(e.timestamp - n.postedAt) AS avgTimeToClickMs
+        FROM notification_events e
+        JOIN notifications n ON n.id = e.notificationId
+        WHERE e.eventType = 'OPENED'
+        GROUP BY n.packageName
+        """,
+    )
+    fun observeAvgTimeToClickByPackage(): Flow<List<AvgTimeToClickRow>>
 
     @Query("DELETE FROM notification_events")
     suspend fun deleteAll()

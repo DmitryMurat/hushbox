@@ -1,5 +1,6 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.data.local.AvgTimeToClickRow
 import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
@@ -18,6 +19,9 @@ interface NotificationEventRepository {
     /** Последний removal-reason на уведомление — источник для отображения системной причины
      * удаления на экране отладки (см. [com.hushbox.app.data.local.NotificationEventDao.observeLastReasonByNotificationId]). */
     fun observeLastReasons(): Flow<List<LastReasonRow>>
+
+    /** Среднее время до клика по пакету — см. [com.hushbox.app.data.local.NotificationEventDao.observeAvgTimeToClickByPackage]. */
+    fun observeAvgTimeToClickByPackage(): Flow<List<AvgTimeToClickRow>>
 }
 
 @Singleton
@@ -28,4 +32,7 @@ class NotificationEventRepositoryImpl @Inject constructor(
     override suspend fun recordEvent(event: NotificationEventEntity) = notificationEventDao.insert(event)
 
     override fun observeLastReasons(): Flow<List<LastReasonRow>> = notificationEventDao.observeLastReasonByNotificationId()
+
+    override fun observeAvgTimeToClickByPackage(): Flow<List<AvgTimeToClickRow>> =
+        notificationEventDao.observeAvgTimeToClickByPackage()
 }
