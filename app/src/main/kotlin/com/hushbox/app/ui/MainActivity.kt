@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -108,6 +109,9 @@ class MainActivity : FragmentActivity() {
         // раньше после системного сплэша пользователь на кадр видел ещё и наш ручной пустой Surface.
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Приложение показывает содержимое приватных уведомлений — запрещаем скриншоты, screen
+        // recording и превью в карточке Recents на всё время жизни активности.
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         splashScreen.setKeepOnScreenCondition { isResolvingLaunchTarget }
         isOnboardingCompleted = processingStateStore.onboardingCompleted.value
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
