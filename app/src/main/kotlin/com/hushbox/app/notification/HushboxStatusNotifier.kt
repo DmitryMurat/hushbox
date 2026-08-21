@@ -83,6 +83,10 @@ class HushboxStatusNotifier @Inject constructor(
      * ли сразу вкладку «Скрытые» (см. MainActivity.resolveLaunchTarget). */
     suspend fun hasUnreadHidden(): Boolean = countLow(repository.observeRecent(STATUS_WINDOW_MS).first()).unread > 0
 
+    /** Общее число сегодняшних уведомлений с приоритетом «Скрытые» (LOW), независимо от того,
+     * прочитаны они или нет — используется виджетом главного экрана. */
+    suspend fun countHiddenToday(): Int = countLow(repository.observeRecent(STATUS_WINDOW_MS).first()).today
+
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
