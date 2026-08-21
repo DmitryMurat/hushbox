@@ -285,6 +285,10 @@
     <string name="status_notification_title">Глушилка</string>
     <string name="status_notification_action_disable">Отключить</string>
 
+    <!-- Виджет на главном экране -->
+    <string name="widget_hidden_count_label">Скрыто сегодня</string>
+    <string name="widget_hidden_count_description">Показывает, сколько уведомлений скрыто сегодня</string>
+
     <!-- Блокировка приложения: установка/ввод PIN-кода -->
     <string name="security_setup_pin_title_enter">Придумайте PIN-код</string>
     <string name="security_setup_pin_title_confirm">Повторите PIN-код</string>

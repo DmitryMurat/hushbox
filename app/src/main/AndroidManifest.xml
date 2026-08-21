@@ -86,6 +86,20 @@
             android:name=".notification.SnoozeAlarmReceiver"
             android:exported="false" />
 
+        <!-- Виджет главного экрана 1x1 — число сегодняшних "Скрытых" уведомлений
+             (HiddenCountWidget/HushboxStatusNotifier.countHiddenToday). -->
+        <receiver
+            android:name=".widget.HiddenCountWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_hidden_count_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hidden_count_widget_info" />
+        </receiver>
+
         <!-- Firebase иначе инициализируется синхронно ещё до Application.onCreate() через
              собственный ContentProvider — убираем его и вызываем FirebaseApp.initializeApp()
              сами, в фоне вместе с остальной отложенной тяжёлой работой (см.

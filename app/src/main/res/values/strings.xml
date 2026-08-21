@@ -277,6 +277,10 @@
     <string name="status_notification_title">Hushbox</string>
     <string name="status_notification_action_disable">Disable</string>
 
+    <!-- Home screen widget -->
+    <string name="widget_hidden_count_label">Hidden today</string>
+    <string name="widget_hidden_count_description">Shows how many notifications were hidden today</string>
+
     <!-- App lock: PIN setup/entry -->
     <string name="security_setup_pin_title_enter">Create a PIN</string>
     <string name="security_setup_pin_title_confirm">Confirm the PIN</string>
