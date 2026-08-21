@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import android.content.ClipData
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
@@ -22,26 +21,13 @@ import androidx.paging.LoadState as PagingLoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.Adjust
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Snooze
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -56,8 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -329,9 +313,6 @@ internal fun NotificationCard(
     onSnoozeClick: () -> Unit = {},
 ) {
     val notification = item.notification
-    val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val coroutineScope = rememberCoroutineScope()
     val (iconBitmap, appLabel) = rememberAppIcon(notification.packageName)
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
@@ -412,145 +393,17 @@ internal fun NotificationCard(
                     )
                 }
             }
-            var showMenu by remember { mutableStateOf(false) }
-            var showAttachment by remember { mutableStateOf(false) }
-            val attachmentPath = notification.attachmentPath
-            if (showAttachment && attachmentPath != null) {
-                AttachmentViewerDialog(path = attachmentPath, onDismiss = { showAttachment = false })
-            }
-            Row(modifier = Modifier.align(Alignment.TopEnd)) {
-                if (attachmentPath != null) {
-                    // 40.dp вместо стандартных 48.dp у IconButton — вместе со вторым таким же
-                    // button'ом ниже даёт ровно 8+8=16.dp между значками (см. обсуждение с
-                    // пользователем), Row между ними без своего spacing.
-                    IconButton(onClick = { showAttachment = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.Filled.AttachFile,
-                            // Уменьшена с дефолтных 24.dp — скрепка визуально выглядит крупнее MoreVert при одинаковом размере
-                            modifier = Modifier.size(20.dp),
-                            contentDescription = stringResource(R.string.cd_notification_attachment),
-                        )
-                    }
-                }
-                Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.cd_notification_actions),
-                        )
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        if (item.priority != Priority.SYSTEM) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_open_app)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    // Точный contentIntent исходного уведомления убран (см. PLAN.md):
-                                    // на Android 14+ Background Activity Launch policy молча блокирует
-                                    // send() для чужого PendingIntent, без CanceledException — фоллбэк
-                                    // не срабатывал, и пункт меню иногда ничего не делал. Всегда просто
-                                    // открываем приложение.
-                                    context.packageManager.getLaunchIntentForPackage(notification.packageName)?.let {
-                                        context.startActivity(it)
-                                    }
-                                },
-                            )
-                        }
-                        // Экран "Избранное" убирает пункт целиком — там снятие пометки идёт через
-                        // отдельный пункт "Убрать из избранного" ниже, а не через повторное добавление.
-                        if (!favoritesScreen && !notification.isFavorite) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_add_to_favorite)) },
-                                leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    onAddToFavoritesClick()
-                                },
-                            )
-                        }
-                        // Системные (Priority.SYSTEM) нельзя отложить — как и с остальными пунктами
-                        // меню, недоступными для них, ими нельзя управлять из hushbox: снуз всё равно
-                        // не смог бы снять уведомление из шторки на это время (см. correctPriority).
-                        if (!favoritesScreen && item.priority != Priority.SYSTEM) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_snooze)) },
-                                leadingIcon = { Icon(Icons.Filled.Snooze, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    onSnoozeClick()
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_copy_text)) },
-                            leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                val title = notification.title.orEmpty()
-                                val text = notification.text.orEmpty()
-                                coroutineScope.launch {
-                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, "$title\n$text")))
-                                }
-                            },
-                        )
-                        // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из
-                        // шторки — с ними ничего нельзя сделать, кроме как убрать из списка Hushbox.
-                        if (item.priority != Priority.SYSTEM) {
-                            // Экран "Избранное" показывает урезанное меню без реклассификации приоритета
-                            // (см. вопрос про область ограничения в описании фичи "Избранное").
-                            // Экран "История" тоже не показывает реклассификацию — там нет вкладок
-                            // приоритета, к которым она привязана (showReclassifyAction = false).
-                            // На вкладке "Критичные" пункт "Пометить как важное" не показываем —
-                            // критичный приоритет задаётся жёстким оверрайдом пакета и не подлежит
-                            // ручной реклассификации. Уже важные уведомления тоже не предлагаем
-                            // пометить повторно.
-                            if (!favoritesScreen && showReclassifyAction &&
-                                item.priority != Priority.CRITICAL && item.priority != Priority.IMPORTANT && !item.matchesRule
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_mark_important)) },
-                                    leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                                    onClick = {
-                                        showMenu = false
-                                        onReclassifyClick(Priority.IMPORTANT)
-                                    },
-                                )
-                            }
-                        }
-                        if (favoritesScreen || notification.isFavorite) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_remove_from_favorite)) },
-                                leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    onRemoveFromFavoritesClick()
-                                },
-                            )
-                        }
-                        // Не показываем на "Избранном" — там подразумевается работа с уже отобранными
-                        // важными уведомлениями, глушить их звук не имеет смысла.
-                        if (!favoritesScreen) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_mute_sound)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = null) },
-                                onClick = {
-                                    showMenu = false
-                                    ChannelSoundSettings.launch(context, notification.packageName, item.channelId)
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_delete_from_list)) },
-                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                onDeleteClick()
-                            },
-                        )
-                    }
-                }
-            }
+            NotificationCardActionsMenu(
+                item = item,
+                favoritesScreen = favoritesScreen,
+                showReclassifyAction = showReclassifyAction,
+                onReclassifyClick = onReclassifyClick,
+                onDeleteClick = onDeleteClick,
+                onAddToFavoritesClick = onAddToFavoritesClick,
+                onRemoveFromFavoritesClick = onRemoveFromFavoritesClick,
+                onSnoozeClick = onSnoozeClick,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
     }
 }
