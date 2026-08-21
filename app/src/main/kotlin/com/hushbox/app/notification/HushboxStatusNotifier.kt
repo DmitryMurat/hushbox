@@ -13,6 +13,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.findEnabledRulePriorityInMemory
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
@@ -22,6 +23,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -38,6 +40,11 @@ private const val STATUS_WINDOW_MS = 2 * 24 * 60 * 60 * 1000L
 
 /** Жирная точка по центру строки — префикс к заголовку статус-уведомления, пока есть непрочитанные "Скрытые". */
 private const val UNREAD_TITLE_MARKER = "●"
+
+/** Сглаживает серию быстрых вставок/изменений в течение долей секунды (например, несколько
+ * уведомлений от разных приложений почти одновременно) в один пересчёт [HushboxStatusNotifier.countLow]
+ * вместо одного пересчёта на каждую промежуточную эмиссию [NotificationRepository.observeRecent]. */
+private const val STATUS_DEBOUNCE_MS = 300L
 
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
@@ -61,6 +68,7 @@ class HushboxStatusNotifier @Inject constructor(
                 processingStateStore.enabled,
                 processingStateStore.appLanguage,
             ) { notifications, enabled, _ -> notifications to enabled }
+                .debounce(STATUS_DEBOUNCE_MS)
                 .collect { (notifications, enabled) -> updateNotification(notifications, enabled) }
         }
     }
@@ -162,6 +170,15 @@ class HushboxStatusNotifier @Inject constructor(
             .toEpochMilli()
         val processRuleNotifications = processingStateStore.processRuleNotifications.value
 
+        // Батч вместо запроса на каждое уведомление в цикле ниже: раньше на каждую строку уходило
+        // до 4 отдельных suspend DAO-вызовов (2 на critical/emergency, 1 на features, 1 на правило) —
+        // здесь то же самое одним запросом на весь список.
+        val criticalPackages = criticalPackageRepository.observeCriticalPackages().first()
+        val criticalPackageNames = criticalPackages.map { it.packageName }.toSet()
+        val emergencyPackageNames = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet()
+        val enabledWhitelistRules = appWhitelistRuleRepository.observeRules().first().filter { it.enabled }
+        val featuresById = classifierDataRepository.getFeatures(notifications.map { it.id })
+
         var lowToday = 0
         var lowTodayUnread = 0
         for (notification in notifications) {
@@ -174,10 +191,11 @@ class HushboxStatusNotifier @Inject constructor(
             // NotificationFeedViewModel.notifications) — счётчик сводки не должен считать их
             // "Скрытыми", иначе шторка сообщает о непрочитанном, которого нет ни на одной вкладке.
             if (notification.isWhitelisted || notification.isBlacklisted) continue
-            val isCriticalPackage = criticalPackageRepository.isCriticalPackage(notification.packageName)
-            val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(notification.packageName)
-            val features = classifierDataRepository.getFeatures(notification.id)
-            val rawRulePriority = appWhitelistRuleRepository.findEnabledRulePriority(
+            val isCriticalPackage = notification.packageName in criticalPackageNames
+            val isEmergencyPackage = notification.packageName in emergencyPackageNames
+            val features = featuresById[notification.id]
+            val rawRulePriority = findEnabledRulePriorityInMemory(
+                enabledWhitelistRules,
                 notification.packageName,
                 features?.channelId,
                 notification.title,

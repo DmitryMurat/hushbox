@@ -35,6 +35,34 @@ interface AppWhitelistRuleRepository : AppRuleRepository {
     suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Priority?
 }
 
+/**
+ * Тот же алгоритм выбора правила, что и [AppRuleDao.findEnabledCandidates] + `firstOrNull` по
+ * [matchesTextPattern] в [AppWhitelistRuleRepositoryImpl.findEnabledRulePriority], но по уже
+ * загруженному в память списку [enabledWhitelistRules] вместо отдельного запроса к БД на каждый
+ * вызов — для мест, которые считают приоритет пакетно по многим уведомлениям сразу (см.
+ * [com.hushbox.app.notification.HushboxStatusNotifier.countLow]). [enabledWhitelistRules] должен
+ * быть уже отфильтрован до `kind == WHITELIST && enabled == true` (как
+ * [AppWhitelistRuleRepository.observeRules] + `.filter { it.enabled }`).
+ */
+internal fun findEnabledRulePriorityInMemory(
+    enabledWhitelistRules: List<AppRuleEntity>,
+    packageName: String?,
+    channelId: String?,
+    title: String?,
+    text: String?,
+): Priority? {
+    if (packageName == null) return null
+    val effectiveChannelId = channelId ?: AppRuleEntity.ALL_CHANNELS_ID
+    val candidates = enabledWhitelistRules
+        .asSequence()
+        .filter { it.packageName == packageName && (it.channelId == effectiveChannelId || it.channelId == AppRuleEntity.ALL_CHANNELS_ID) }
+        .sortedWith(
+            compareByDescending<AppRuleEntity> { it.channelId == effectiveChannelId }
+                .thenByDescending { it.textPattern != null },
+        )
+    return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }?.priority
+}
+
 @Singleton
 class AppWhitelistRuleRepositoryImpl @Inject constructor(
     appRuleDao: AppRuleDao,
