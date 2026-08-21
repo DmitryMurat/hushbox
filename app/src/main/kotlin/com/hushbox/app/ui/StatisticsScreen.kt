@@ -283,7 +283,7 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = USEFUL_LIGHT, dark = USEFUL_DARK) }
             }
         }
@@ -291,7 +291,7 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
         // одного отсортированного списка с разных концов, пересечение возможно только если во
         // всём рейтинге меньше 2*USEFULNESS_LEADERBOARD_SIZE приложений (тогда списки просто короче).
         ChartCard(title = stringResource(R.string.stats_usefulness_noisy_title)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = NOISY_LIGHT, dark = NOISY_DARK) }
             }
         }
