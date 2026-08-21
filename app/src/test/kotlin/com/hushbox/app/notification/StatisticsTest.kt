@@ -136,6 +136,57 @@ class StatisticsTest {
     }
 
     @Test
+    fun `app usefulness excludes packages below the minimum event count`() {
+        val affinities = listOf(
+            // 4 события суммарно — не набрал порог
+            affinity("a", "chat", opens = 3.0, dismissals = 1.0),
+            affinity("b", "chat", opens = 3.0, dismissals = 2.0),
+        )
+        val usefulness = aggregateAppUsefulness(emptyList(), affinities, minEvents = 5.0)
+        assertEquals(listOf("b"), usefulness.map { it.packageName })
+    }
+
+    @Test
+    fun `app usefulness sums engagement across channels of the same package`() {
+        val affinities = listOf(
+            affinity("a", "chat", opens = 4.0, dismissals = 0.0),
+            affinity("a", "promo", opens = 0.0, dismissals = 4.0),
+        )
+        val usefulness = aggregateAppUsefulness(emptyList(), affinities, minEvents = 5.0)
+        assertEquals(1, usefulness.size)
+        assertEquals(0.5, usefulness.single().ctr, 0.0001)
+    }
+
+    @Test
+    fun `app usefulness is sorted by score descending`() {
+        val affinities = listOf(
+            affinity("noisy", "chat", opens = 1.0, dismissals = 9.0),
+            affinity("useful", "chat", opens = 9.0, dismissals = 1.0),
+        )
+        val usefulness = aggregateAppUsefulness(emptyList(), affinities, minEvents = 5.0)
+        assertEquals(listOf("useful", "noisy"), usefulness.map { it.packageName })
+    }
+
+    @Test
+    fun `app usefulness with no recorded opens treats time to click as maximally slow`() {
+        val affinities = listOf(affinity("a", "chat", opens = 0.0, dismissals = 5.0))
+        val usefulness = aggregateAppUsefulness(emptyList(), affinities, minEvents = 5.0)
+        assertEquals(null, usefulness.single().avgTimeToClickMs)
+        assertEquals(0, usefulness.single().score)
+    }
+
+    @Test
+    fun `app usefulness critical share counts manually marked important notifications`() {
+        val affinities = listOf(affinity("a", "chat", opens = 3.0, dismissals = 2.0))
+        val items = listOf(
+            item("a", 1, Priority.IMPORTANT).copy(notification = item("a", 1, Priority.IMPORTANT).notification.copy(correctedPriority = Priority.IMPORTANT)),
+            item("a", 2, Priority.LOW),
+        )
+        val usefulness = aggregateAppUsefulness(items, affinities, minEvents = 5.0)
+        assertEquals(0.5, usefulness.single().criticalShare, 0.0001)
+    }
+
+    @Test
     fun `hidden per day starts at the first notification in the DB, not the start of the window`() {
         val items = listOf(
             // приложение стоит только 3 дня — записей за day 1 и 2 в БД нет вовсе

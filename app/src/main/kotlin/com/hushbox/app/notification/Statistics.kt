@@ -5,6 +5,7 @@ import com.hushbox.app.ui.NotificationListItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
 data class AppCount(val packageName: String, val count: Int)
 
@@ -23,6 +24,18 @@ data class DismissedChannel(
     val dismissRate: Double get() = dismissals / (opens + dismissals)
 }
 
+/** Скор полезности приложения (0..100) на вкладке «Рейтинг приложений» экрана «Статистика» —
+ *  см. [aggregateAppUsefulness] для формулы. Компоненты хранятся отдельно от итогового [score],
+ *  чтобы UI мог показать разбивку (например, при drill-down на конкретное приложение). */
+data class AppUsefulness(
+    val packageName: String,
+    val score: Int,
+    val ctr: Double,
+    val avgTimeToClickMs: Long?,
+    val criticalShare: Double,
+    val dismissRate: Double,
+)
+
 /** [windowDays] — реальный горизонт, за который считалась статистика (см. [aggregateStatistics]):
  *  не всегда ровно 30 — если [RetentionStore.retentionDays] меньше, данные за 30 дней всё равно
  *  физически не хранятся (см. [NotificationRetentionRunner]), поэтому окно ужимается до него. */
@@ -31,10 +44,27 @@ data class Statistics(
     val topDismissedChannels: List<DismissedChannel>,
     val windowDays: Int,
     val hiddenPerDay: List<DailyHiddenCount>,
+    val appUsefulness: List<AppUsefulness>,
 )
 
 private const val TOP_APPS_LIMIT = 10
 private const val TOP_DISMISSED_CHANNELS_LIMIT = 10
+
+/** Ниже этого суммарного числа open+dismiss событий приложение не попадает в рейтинг полезности —
+ *  та же логика, что и у [MIN_DISMISSALS]: на 1-2 событиях CTR/dismissRate — это 0% либо 100%,
+ *  что выглядело бы как категоричная оценка на статистически незначимой выборке. */
+private const val MIN_USEFULNESS_EVENTS = 5.0
+
+/** Время до клика дольше этого считается одинаково "медленным" (компонент вклада в скор
+ *  дальше не падает) — без потолка одно уведомление, открытое через сутки, потянуло бы
+ *  нормализованное значение далеко за пределы разумного диапазона остальных приложений. */
+private const val MAX_TIME_TO_CLICK_MS = 24 * 60 * 60 * 1000L
+
+// Веса компонентов скора полезности, сумма = 1.0 — см. doc-комментарий [aggregateAppUsefulness].
+private const val WEIGHT_CTR = 0.4
+private const val WEIGHT_TIME_TO_CLICK = 0.2
+private const val WEIGHT_CRITICAL_SHARE = 0.2
+private const val WEIGHT_NOT_DISMISSED = 0.2
 
 /** Ниже этого числа смахиваний канал не попадает в топ — иначе один случайный свайп единственного
  *  уведомления (100% dismiss rate на выборке из одного) обгонял бы каналы с устойчивым паттерном
@@ -51,6 +81,7 @@ fun aggregateStatistics(
     affinities: List<AppAffinityEntity> = emptyList(),
     topDismissedChannelsLimit: Int = TOP_DISMISSED_CHANNELS_LIMIT,
     minDismissals: Double = MIN_DISMISSALS,
+    avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
     now: Long = System.currentTimeMillis(),
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): Statistics {
@@ -84,5 +115,70 @@ fun aggregateStatistics(
         .map { date -> DailyHiddenCount(date, hiddenByDay[date] ?: 0) }
         .toList()
 
-    return Statistics(topApps, topDismissedChannels, windowDays, hiddenPerDay)
+    val appUsefulness = aggregateAppUsefulness(items, affinities, avgTimeToClickByPackage)
+
+    return Statistics(topApps, topDismissedChannels, windowDays, hiddenPerDay, appUsefulness)
+}
+
+/**
+ * Скор полезности приложения — взвешенная сумма четырёх нормализованных компонент (0..1),
+ * умноженная на 100: доля кликов от показов (CTR), скорость клика (чем быстрее, тем важнее
+ * было уведомление), доля вручную помеченных важными ([Priority.IMPORTANT] через reclassify,
+ * см. [NotificationEntity.correctedPriority]) и штраф за долю смахнутых без открытия. Веса и
+ * формула — объяснимая эвристика, а не ML-модель: пользователь должен понимать, почему у
+ * приложения именно такой скор (см. константы `WEIGHT_*`/[MAX_TIME_TO_CLICK_MS] выше).
+ *
+ * [affinities] — тот же источник (`app_affinity`), что и у [DismissedChannel], но здесь
+ * суммируется по всем каналам приложения (а не по паре пакет+канал) — рейтинг оценивает
+ * приложение целиком. [avgTimeToClickByPackage] — из отдельного источника
+ * (`notification_events`, см. [com.hushbox.app.data.local.NotificationEventDao.observeAvgTimeToClickByPackage]);
+ * `null` для пакета означает отсутствие открытий вовсе.
+ */
+fun aggregateAppUsefulness(
+    items: List<NotificationListItem>,
+    affinities: List<AppAffinityEntity>,
+    avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
+    minEvents: Double = MIN_USEFULNESS_EVENTS,
+): List<AppUsefulness> {
+    val engagementByPackage = affinities
+        .groupBy { it.packageName }
+        .mapValues { (_, channelAffinities) ->
+            channelAffinities.sumOf { it.opens } to channelAffinities.sumOf { it.dismissals }
+        }
+
+    val criticalShareByPackage = items
+        .groupBy { it.notification.packageName }
+        .mapValues { (_, packageItems) ->
+            packageItems.count { it.notification.correctedPriority == Priority.IMPORTANT }.toDouble() / packageItems.size
+        }
+
+    return engagementByPackage
+        .filterValues { (opens, dismissals) -> opens + dismissals >= minEvents }
+        .map { (packageName, engagement) ->
+            val (opens, dismissals) = engagement
+            val ctr = opens / (opens + dismissals)
+            val dismissRate = dismissals / (opens + dismissals)
+            val avgTimeToClickMs = avgTimeToClickByPackage[packageName]
+            // Нет открытий вовсе — нечего усреднять, приравниваем к максимально медленному, чтобы
+            // компонент скора не давал бонус приложению, за которым нет ни одного клика.
+            val normalizedTimeToClick = avgTimeToClickMs
+                ?.let { (it.toDouble() / MAX_TIME_TO_CLICK_MS).coerceIn(0.0, 1.0) }
+                ?: 1.0
+            val criticalShare = criticalShareByPackage[packageName] ?: 0.0
+            val score = (
+                WEIGHT_CTR * ctr +
+                    WEIGHT_TIME_TO_CLICK * (1 - normalizedTimeToClick) +
+                    WEIGHT_CRITICAL_SHARE * criticalShare +
+                    WEIGHT_NOT_DISMISSED * (1 - dismissRate)
+                ) * 100
+            AppUsefulness(
+                packageName = packageName,
+                score = score.roundToInt(),
+                ctr = ctr,
+                avgTimeToClickMs = avgTimeToClickMs,
+                criticalShare = criticalShare,
+                dismissRate = dismissRate,
+            )
+        }
+        .sortedByDescending { it.score }
 }
