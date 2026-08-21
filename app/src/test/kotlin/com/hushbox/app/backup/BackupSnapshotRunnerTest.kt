@@ -140,6 +140,16 @@ class BackupSnapshotRunnerTest {
     }
 
     @Test
+    fun `writeSnapshotNow does not leave a leftover tmp file behind`() = runTest {
+        backupCodeStore.setCode(TEST_CODE)
+
+        runner.writeSnapshotNow(now = 500L)
+
+        val tmpFile = java.io.File(backupSnapshotFile(context).parentFile, "${backupSnapshotFile(context).name}.tmp")
+        assertFalse(tmpFile.exists())
+    }
+
+    @Test
     fun `writeSnapshotNow then restoreIfNeeded round trips a favorite notification with its attachment through encryption`() = runTest {
         backupCodeStore.setCode(TEST_CODE)
         val attachmentPath = com.hushbox.app.notification.NotificationAttachmentStore.write(context, "fav-key", byteArrayOf(9, 8, 7))

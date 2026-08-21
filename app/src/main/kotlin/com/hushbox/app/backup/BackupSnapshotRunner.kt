@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -168,7 +170,12 @@ class BackupSnapshotRunner @Inject constructor(
         val plaintext = BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)
         val file = backupSnapshotFile(context)
         file.parentFile?.mkdirs()
-        file.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
+        // Пишем во временный файл рядом (та же ФС — гарантия для ATOMIC_MOVE) и переименовываем
+        // поверх старого снапшота одной атомарной операцией: если процесс убьют посреди записи,
+        // на диске останется либо старый валидный snapshot.json, либо новый, но не битый огрызок.
+        val tmpFile = File(file.parentFile, "${file.name}.tmp")
+        tmpFile.writeBytes(BackupCrypto.encrypt(plaintext, key, salt))
+        Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         backupSettingsStore.setLastSnapshotAt(now)
         Log.d(LOG_TAG, "writeSnapshotNow: snapshot written, now=$now")
     }
