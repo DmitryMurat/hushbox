@@ -205,4 +205,74 @@ class BackupSnapshotSerializerTest {
 
         assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
     }
+
+    @Test
+    fun `fromJson rejects backupIntervalHours out of range`() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {
+                "retentionDays": 30,
+                "processRuleNotifications": true,
+                "showReadNotifications": false,
+                "backupIntervalHours": 999999
+              }
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
+    }
+
+    @Test
+    fun `fromJson rejects a favorite with an unknown correctedPriority value`() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {"retentionDays": 30, "processRuleNotifications": true, "showReadNotifications": false},
+              "favorites": [
+                {
+                  "notificationKey": "key-1",
+                  "packageName": "com.example.chat",
+                  "title": null,
+                  "text": null,
+                  "postedAt": 1000,
+                  "correctedPriority": "NOT_A_PRIORITY",
+                  "attachmentBase64": null
+                }
+              ]
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
+    }
+
+    @Test
+    fun `fromJson rejects a whitelistRules list longer than MAX_LIST_SIZE`() {
+        val oversizedRules = (0..BackupSnapshot.MAX_LIST_SIZE).joinToString(",") {
+            """{"packageName": "com.example.app", "channelId": "messages", "priority": "IMPORTANT", "enabled": true, "createdAt": 1, "textPattern": null}"""
+        }
+        val json = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [$oversizedRules],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {"retentionDays": 30, "processRuleNotifications": true, "showReadNotifications": false}
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
+    }
 }
