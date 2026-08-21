@@ -3,6 +3,8 @@ package com.hushbox.app.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
@@ -32,8 +34,9 @@ import javax.inject.Inject
 private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 
 /**
- * Главный экран и экран «Отладка» — делят один и тот же расчёт [enrichedRecentNotifications], поэтому
- * держатся в одном ViewModel. Постраничная история и избранное — в [HistoryViewModel] и
+ * Главный экран и экран «Отладка» — делят один и тот же запрос к БД и признакам классификатора
+ * ([recentWithContext]), поэтому держатся в одном ViewModel; сама сборка [NotificationListItem] у
+ * каждого своя (см. [notifications]/[debugNotifications]). Постраничная история и избранное — в [HistoryViewModel] и
  * [FavoritesViewModel], действия над карточкой (прочитать/удалить/коррекция/избранное) — общие для
  * всех трёх, см. [NotificationCardActionsUseCase]. Настройки перехвата — в [SettingsViewModel]. Само
  * обогащение сущности до [NotificationListItem] — в [NotificationEnricher].
@@ -82,35 +85,47 @@ class NotificationFeedViewModel @Inject constructor(
         _historyExportState.value = AsyncOpState.IDLE
     }
 
-    /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]), без фильтра по правилам —
-     * используется экраном отладки ([debugNotifications]) напрямую и главным экраном ([notifications])
-     * как основа, поверх которой дополнительно фильтруются белый и чёрный списки. */
-    private val enrichedRecentNotifications: StateFlow<LoadState<List<NotificationListItem>>> = combine(
+    /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]) вместе с контекстом обогащения
+     * и признаками классификатора — общая для [notifications] и [debugNotifications] часть работы
+     * (запрос к БД и фичи), но сама сборка [NotificationListItem] (в частности дорогие debug-only
+     * поля, см. [NotificationEnricher.toListItem]) считается в каждом из них отдельно. */
+    private val recentWithContext: StateFlow<LoadState<RecentNotificationsContext>> = combine(
         repository.observeRecent(RECENT_WINDOW_MS),
         enrichmentContext,
     ) { list, ctx ->
         val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
         val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
-        // includeDebugFields = true: этот расчёт делят между собой главный экран (notifications) и
-        // экран отладки (debugNotifications, см. ниже) — последнему нужны currentScore/reasons/
-        // affinityConfidence, поэтому выключить их только для главного экрана здесь нельзя.
-        filtered.map { enricher.toListItem(it, ctx, featuresById[it.id], includeDebugFields = true) }
+        RecentNotificationsContext(filtered, ctx, featuresById)
     }
         .stateInLoadable(viewModelScope)
 
-    /** Главный экран — как [enrichedRecentNotifications], но всегда (независимо от тумблера
-     * «Обработка правил») скрывает уведомления от приложений из белого и чёрного списков
-     * (см. [com.hushbox.app.data.local.NotificationEntity.isWhitelisted]/[com.hushbox.app.data.local.NotificationEntity.isBlacklisted]):
-     * они всё равно сохранены в БД и видны в «Истории», просто не показаны здесь. */
-    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = enrichedRecentNotifications
+    /** Главный экран — как [recentWithContext], но всегда (независимо от тумблера «Обработка
+     * правил») скрывает уведомления от приложений из белого и чёрного списков (см.
+     * [com.hushbox.app.data.local.NotificationEntity.isWhitelisted]/[com.hushbox.app.data.local.NotificationEntity.isBlacklisted]):
+     * они всё равно сохранены в БД и видны в «Истории», просто не показаны здесь.
+     * `includeDebugFields = false` — currentScore/affinityConfidence/reasons здесь не показываются
+     * (см. [DebugScreen]), поэтому не считаются на самом частом экране приложения. */
+    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = recentWithContext
         .map { state ->
-            state.map { items -> items.filterNot { it.notification.isWhitelisted || it.notification.isBlacklisted } }
+            state.map { (items, ctx, featuresById) ->
+                items.filterNot { it.isWhitelisted || it.isBlacklisted }
+                    .map { enricher.toListItem(it, ctx, featuresById[it.id], includeDebugFields = false) }
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
-    /** Экран «Отладка» показывает тот же список, что и главный экран, но без фильтра по правилам —
-     * такие уведомления здесь видны всегда, независимо от тумблера «Обработка правил». */
-    val debugNotifications: StateFlow<LoadState<List<NotificationListItem>>> = enrichedRecentNotifications
+    /** Экран «Отладка» показывает тот же список, что и главный экран, но без фильтра по правилам
+     * (такие уведомления здесь видны всегда, независимо от тумблера «Обработка правил») и с
+     * `includeDebugFields = true` — единственное место, где реально нужны currentScore/reasons/
+     * affinityConfidence. Отдельный `StateFlow` с `WhileSubscribed`: пока вкладка «Отладка» не
+     * открыта, эта — самая дорогая — часть обогащения не считается вовсе. */
+    val debugNotifications: StateFlow<LoadState<List<NotificationListItem>>> = recentWithContext
+        .map { state ->
+            state.map { (items, ctx, featuresById) ->
+                items.map { enricher.toListItem(it, ctx, featuresById[it.id], includeDebugFields = true) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     val availableHistoryPackages: StateFlow<List<String>> = repository.observeDistinctPackages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -145,6 +160,15 @@ class NotificationFeedViewModel @Inject constructor(
     fun snooze(item: NotificationListItem, until: Long) = cardActionsDelegate.snooze(item, until)
 
     fun cancelSnooze(item: NotificationListItem) = cardActionsDelegate.cancelSnooze(item)
+
+    /** Промежуточный результат [recentWithContext] — сырые сущности ещё не превращены в
+     *  [NotificationListItem], чтобы [notifications] и [debugNotifications] могли сделать это
+     *  каждый со своим [NotificationEnricher.toListItem]`(includeDebugFields = ...)`. */
+    private data class RecentNotificationsContext(
+        val items: List<NotificationEntity>,
+        val ctx: EnrichmentContext,
+        val featuresById: Map<Long, NotificationFeatureEntity>,
+    )
 
     companion object {
         /**

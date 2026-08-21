@@ -511,6 +511,31 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
+    fun `notifications does not compute debug-only fields, debugNotifications does`() = runTest(mainDispatcher) {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        classifierDataRepository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
+        )
+
+        val mainItem = viewModel.notifications.firstList { it.isNotEmpty() }.single()
+        assertEquals(null, mainItem.currentScore)
+        assertEquals(null, mainItem.affinityConfidence)
+        assertEquals(emptyList<String>(), mainItem.reasons)
+
+        val debugItem = viewModel.debugNotifications.firstList { it.isNotEmpty() }.single()
+        assertTrue(debugItem.currentScore != null)
+        assertTrue(debugItem.affinityConfidence != null)
+        assertTrue(debugItem.reasons.isNotEmpty())
+    }
+
+    @Test
     fun `markRead on a first-read IMPORTANT item applies a weak positive affinity signal`() = runTest(mainDispatcher) {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         classifierDataRepository.saveFeatures(
