@@ -69,6 +69,26 @@ class BackupSnapshotSerializerTest {
                 autostartEnabled = true,
                 backupIntervalHours = 24,
             ),
+            favorites = listOf(
+                FavoriteNotificationSnapshot(
+                    notificationKey = "key-1",
+                    packageName = "com.example.chat",
+                    title = "Alice",
+                    text = "Привет",
+                    postedAt = 1500L,
+                    correctedPriority = "IMPORTANT",
+                    attachmentBase64 = "AQIDBAU=",
+                ),
+                FavoriteNotificationSnapshot(
+                    notificationKey = "key-2",
+                    packageName = "com.example.chat",
+                    title = null,
+                    text = null,
+                    postedAt = 1600L,
+                    correctedPriority = null,
+                    attachmentBase64 = null,
+                ),
+            ),
         )
 
         val restored = BackupSnapshotSerializer.fromJson(BackupSnapshotSerializer.toJson(snapshot))
@@ -94,6 +114,7 @@ class BackupSnapshotSerializerTest {
                 autostartEnabled = false,
                 backupIntervalHours = BACKUP_INTERVAL_MANUAL,
             ),
+            favorites = emptyList(),
         )
 
         val restored = BackupSnapshotSerializer.fromJson(BackupSnapshotSerializer.toJson(snapshot))
@@ -128,5 +149,6 @@ class BackupSnapshotSerializerTest {
         assertEquals(true, restored.settings.processingEnabled)
         assertEquals(false, restored.settings.autostartEnabled)
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
+        assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)
     }
 }

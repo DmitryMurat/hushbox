@@ -75,9 +75,11 @@ class BackupRestoreViewModelTest {
             database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.notificationDao(),
             RetentionStore(context),
             ProcessingStateStore(context),
             backupSettingsStore,
+            context,
         )
         scope = CoroutineScope(SupervisorJob() + testDispatcher)
         runner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, scope)
@@ -120,6 +122,7 @@ class BackupRestoreViewModelTest {
                 autostartEnabled = false,
                 backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
             ),
+            favorites = emptyList(),
         )
         val plaintext = BackupSnapshotSerializer.toJson(snapshot).toByteArray(Charsets.UTF_8)
         val file = backupSnapshotFile(context)

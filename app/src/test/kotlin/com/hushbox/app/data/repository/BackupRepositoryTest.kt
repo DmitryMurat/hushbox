@@ -9,9 +9,12 @@ import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
 import com.hushbox.app.boot.BootCompletedReceiver
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.notification.NotificationAttachmentStore
+import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.flow.first
@@ -19,11 +22,13 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class BackupRepositoryTest {
@@ -32,6 +37,7 @@ class BackupRepositoryTest {
     private lateinit var retentionStore: RetentionStore
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var context: android.content.Context
     private lateinit var repository: BackupRepository
 
     @Before
@@ -43,10 +49,11 @@ class BackupRepositoryTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        NotificationAttachmentStore.dir(context).listFiles()?.forEach { it.delete() }
         retentionStore = RetentionStore(context)
         processingStateStore = ProcessingStateStore(context)
         backupSettingsStore = BackupSettingsStore(context)
@@ -54,9 +61,11 @@ class BackupRepositoryTest {
             database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.notificationDao(),
             retentionStore,
             processingStateStore,
             backupSettingsStore,
+            context,
         )
     }
 
@@ -172,6 +181,89 @@ class BackupRepositoryTest {
         assertEquals(1, database.appRuleDao().observeAll(RuleKind.WHITELIST).first().size)
     }
 
+    @Test
+    fun `buildSnapshot includes favorite notifications but not non-favorite ones`() = runTest {
+        database.notificationDao().insert(sampleFavorite())
+        database.notificationDao().insert(sampleFavorite().copy(notificationKey = "not-favorite", isFavorite = false))
+
+        val snapshot = repository.buildSnapshot(now = 999L)
+
+        val favorite = snapshot.favorites.single()
+        assertEquals("key-1", favorite.notificationKey)
+        assertEquals("com.example.chat", favorite.packageName)
+        assertEquals("Alice", favorite.title)
+        assertEquals("Привет", favorite.text)
+        assertEquals(5000L, favorite.postedAt)
+        assertEquals("IMPORTANT", favorite.correctedPriority)
+    }
+
+    @Test
+    fun `buildSnapshot then applySnapshot on a fresh database restores a favorite as favorite`() = runTest {
+        database.notificationDao().insert(sampleFavorite())
+        val snapshot = repository.buildSnapshot(now = 999L)
+        database.notificationDao().deleteAll()
+
+        repository.applySnapshot(snapshot)
+
+        val restored = database.notificationDao().getAllFavorites().single()
+        assertEquals("key-1", restored.notificationKey)
+        assertEquals("Alice", restored.title)
+        assertEquals("Привет", restored.text)
+        assertTrue(restored.isFavorite)
+        assertEquals(Priority.IMPORTANT, restored.correctedPriority)
+    }
+
+    @Test
+    fun `applySnapshot with a favorite is idempotent — applying twice does not duplicate the row`() = runTest {
+        database.notificationDao().insert(sampleFavorite())
+        val snapshot = repository.buildSnapshot(now = 999L)
+        database.notificationDao().deleteAll()
+
+        repository.applySnapshot(snapshot)
+        repository.applySnapshot(snapshot)
+
+        assertEquals(1, database.notificationDao().getAllFavorites().size)
+    }
+
+    @Test
+    fun `applySnapshot restores a favorite that already exists by marking it favorite instead of inserting a duplicate`() = runTest {
+        val id = database.notificationDao().insert(sampleFavorite().copy(isFavorite = false))
+        database.notificationDao().setFavorite(id, true)
+        val snapshot = repository.buildSnapshot(now = 999L)
+        database.notificationDao().setFavorite(id, false)
+
+        repository.applySnapshot(snapshot)
+
+        assertEquals(1, database.notificationDao().observeAll().first().size)
+        assertTrue(database.notificationDao().findById(id)!!.isFavorite)
+    }
+
+    @Test
+    fun `buildSnapshot then applySnapshot round trips the attachment file bytes`() = runTest {
+        val attachmentBytes = byteArrayOf(1, 2, 3, 4, 5)
+        val path = NotificationAttachmentStore.write(context, "key-1", attachmentBytes)
+        database.notificationDao().insert(sampleFavorite().copy(attachmentPath = path))
+        val snapshot = repository.buildSnapshot(now = 999L)
+        assertEquals("key-1", snapshot.favorites.single().notificationKey)
+
+        database.notificationDao().deleteAll()
+        File(path).delete()
+
+        repository.applySnapshot(snapshot)
+
+        val restoredPath = database.notificationDao().getAllFavorites().single().attachmentPath
+        assertEquals(attachmentBytes.toList(), File(requireNotNull(restoredPath)).readBytes().toList())
+    }
+
+    @Test
+    fun `buildSnapshot omits attachmentBase64 when a favorite has no attachment`() = runTest {
+        database.notificationDao().insert(sampleFavorite())
+
+        val snapshot = repository.buildSnapshot(now = 999L)
+
+        assertNull(snapshot.favorites.single().attachmentBase64)
+    }
+
     private fun sampleWhitelistRule() = AppRuleEntity(
         kind = RuleKind.WHITELIST,
         packageName = "com.example.app",
@@ -188,6 +280,16 @@ class BackupRepositoryTest {
         enabled = true,
         createdAt = 2000L,
         textPattern = "promo",
+    )
+
+    private fun sampleFavorite() = NotificationEntity(
+        notificationKey = "key-1",
+        packageName = "com.example.chat",
+        title = "Alice",
+        text = "Привет",
+        postedAt = 5000L,
+        correctedPriority = Priority.IMPORTANT,
+        isFavorite = true,
     )
 
     private fun sampleWeightsPair() = ClassifierWeightsPairEntity(

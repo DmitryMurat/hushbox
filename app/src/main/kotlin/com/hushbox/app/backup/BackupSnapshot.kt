@@ -15,6 +15,7 @@ data class BackupSnapshot(
     val classifierWeights: WeightsSnapshot?,
     val classifierWeightsPairs: List<WeightsPairSnapshot>,
     val settings: SettingsSnapshot,
+    val favorites: List<FavoriteNotificationSnapshot>,
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -75,4 +76,19 @@ data class SettingsSnapshot(
     val processingEnabled: Boolean,
     val autostartEnabled: Boolean,
     val backupIntervalHours: Int,
+)
+
+/** Зеркало [com.hushbox.app.data.local.NotificationEntity] с `isFavorite == true` — единственная
+ *  часть содержимого уведомлений, которая попадает в бэкап (обычная история и БД целиком
+ *  сознательно исключены, см. комментарий у [BackupSnapshot]). [attachmentBase64] — содержимое
+ *  файла превью-вложения (см. [com.hushbox.app.notification.NotificationAttachmentStore]), если
+ *  оно у уведомления есть; при восстановлении файл пересоздаётся на диске из этих байт. */
+data class FavoriteNotificationSnapshot(
+    val notificationKey: String,
+    val packageName: String,
+    val title: String?,
+    val text: String?,
+    val postedAt: Long,
+    val correctedPriority: String?,
+    val attachmentBase64: String?,
 )

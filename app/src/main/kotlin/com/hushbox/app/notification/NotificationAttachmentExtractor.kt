@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
 
 /** Максимальная сторона сохранённого превью — Telegram/WhatsApp и так кладут в extras уже
  *  уменьшенное превью, ограничение только на случай, если пришло что-то крупнее. */
@@ -77,7 +76,7 @@ object NotificationAttachmentExtractor {
 
     private fun save(context: Context, bitmap: Bitmap, notificationKey: String): String {
         val scaled = downscale(bitmap)
-        val file = File(NotificationAttachmentStore.dir(context), fileNameFor(notificationKey))
+        val file = File(NotificationAttachmentStore.dir(context), NotificationAttachmentStore.fileNameFor(notificationKey))
         FileOutputStream(file).use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out) }
         return file.absolutePath
     }
@@ -89,13 +88,5 @@ object NotificationAttachmentExtractor {
         val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
         val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(bitmap, width, height, true)
-    }
-
-    /** Стабильное имя файла на основе ключа уведомления — при повторной постановке того же
-     *  уведомления (см. [com.hushbox.app.data.local.NotificationDao.upsert]) файл перезаписывается
-     *  на месте, а не плодится заново. */
-    private fun fileNameFor(notificationKey: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(notificationKey.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) } + ".jpg"
     }
 }

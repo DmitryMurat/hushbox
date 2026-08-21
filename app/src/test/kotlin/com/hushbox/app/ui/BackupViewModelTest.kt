@@ -111,9 +111,11 @@ class BackupViewModelTest {
             database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.notificationDao(),
             retentionStore,
             processingStateStore,
             backupSettingsStore,
+            context,
         )
         val backupSnapshotRunner = BackupSnapshotRunner(backupRepository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))
         viewModel = BackupViewModel(
@@ -289,6 +291,7 @@ class BackupViewModelTest {
                 autostartEnabled = false,
                 backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
             ),
+            favorites = emptyList(),
         )
         val code = "87654321"
         val salt = BackupCrypto.generateSalt()
@@ -346,6 +349,7 @@ class BackupViewModelTest {
                 autostartEnabled = false,
                 backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
             ),
+            favorites = emptyList(),
         )
         val file = java.io.File.createTempFile("import-legacy-test", ".json")
         file.deleteOnExit()

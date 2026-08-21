@@ -63,9 +63,11 @@ class BackupSnapshotRunnerTest {
             database.appRuleDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.notificationDao(),
             RetentionStore(context),
             processingStateStore,
             backupSettingsStore,
+            context,
         )
         runner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))
         backupSnapshotFile(context).delete()
@@ -135,6 +137,34 @@ class BackupSnapshotRunnerTest {
         val snapshot = BackupSnapshotSerializer.fromJson(String(BackupCrypto.decrypt(bytes, TEST_CODE), Charsets.UTF_8))
         assertEquals(1, snapshot.whitelistRules.size)
         assertEquals("com.example.app", snapshot.whitelistRules.first().packageName)
+    }
+
+    @Test
+    fun `writeSnapshotNow then restoreIfNeeded round trips a favorite notification with its attachment through encryption`() = runTest {
+        backupCodeStore.setCode(TEST_CODE)
+        val attachmentPath = com.hushbox.app.notification.NotificationAttachmentStore.write(context, "fav-key", byteArrayOf(9, 8, 7))
+        database.notificationDao().insert(
+            com.hushbox.app.data.local.NotificationEntity(
+                notificationKey = "fav-key",
+                packageName = "com.example.chat",
+                title = "Alice",
+                text = "Привет",
+                postedAt = 5000L,
+                isFavorite = true,
+                attachmentPath = attachmentPath,
+            ),
+        )
+
+        runner.writeSnapshotNow(now = 500L)
+        database.notificationDao().deleteAll()
+        java.io.File(attachmentPath).delete()
+
+        runner.restoreIfNeeded()
+
+        val restored = database.notificationDao().getAllFavorites().single()
+        assertEquals("fav-key", restored.notificationKey)
+        assertEquals("Привет", restored.text)
+        assertArrayEquals(byteArrayOf(9, 8, 7), java.io.File(requireNotNull(restored.attachmentPath)).readBytes())
     }
 
     @Test
@@ -324,6 +354,7 @@ class BackupSnapshotRunnerTest {
             autostartEnabled = false,
             backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
         ),
+        favorites = emptyList(),
     )
 
     private fun writeEncryptedSnapshotFileDirectly(otherPackage: String) {

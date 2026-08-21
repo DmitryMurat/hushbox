@@ -318,4 +318,17 @@ interface NotificationDao {
         """,
     )
     fun observeDistinctPackages(): Flow<List<String>>
+
+    /** Все избранные уведомления для сборки резервной копии (см.
+     *  [com.hushbox.app.data.repository.BackupRepositoryImpl]) — в отличие от
+     *  [pagingSourceFavorites], без пейджинга и без JOIN с фичами классификатора, они бэкапу не нужны. */
+    @Query("SELECT * FROM notifications WHERE isFavorite = 1")
+    suspend fun getAllFavorites(): List<NotificationEntity>
+
+    /** Ищет строку с тем же [NotificationEntity.notificationKey] и [NotificationEntity.postedAt] —
+     *  используется восстановлением избранных из резервной копии
+     *  ([com.hushbox.app.data.repository.BackupRepositoryImpl]), чтобы повторное восстановление
+     *  того же бэкапа не плодило дубликаты строк. */
+    @Query("SELECT id FROM notifications WHERE notificationKey = :key AND postedAt = :postedAt LIMIT 1")
+    suspend fun findIdByKeyAndPostedAt(key: String, postedAt: Long): Long?
 }

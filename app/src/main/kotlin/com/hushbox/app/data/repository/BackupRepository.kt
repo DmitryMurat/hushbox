@@ -1,8 +1,11 @@
 package com.hushbox.app.data.repository
 
+import android.content.Context
+import android.util.Base64
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshot
 import com.hushbox.app.backup.BlacklistRuleSnapshot
+import com.hushbox.app.backup.FavoriteNotificationSnapshot
 import com.hushbox.app.backup.SettingsSnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
 import com.hushbox.app.backup.WeightsSnapshot
@@ -13,11 +16,16 @@ import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.NotificationDao
+import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,9 +51,11 @@ class BackupRepositoryImpl @Inject constructor(
     private val appRuleDao: AppRuleDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
+    private val notificationDao: NotificationDao,
     private val retentionStore: RetentionStore,
     private val processingStateStore: ProcessingStateStore,
     private val backupSettingsStore: BackupSettingsStore,
+    @ApplicationContext private val context: Context,
 ) : BackupRepository {
 
     override suspend fun buildSnapshot(now: Long): BackupSnapshot {
@@ -68,6 +78,7 @@ class BackupRepositoryImpl @Inject constructor(
                 autostartEnabled = processingStateStore.autostartEnabled.value,
                 backupIntervalHours = backupSettingsStore.intervalHours.value,
             ),
+            favorites = notificationDao.getAllFavorites().map { it.toFavoriteSnapshot() },
         )
     }
 
@@ -86,6 +97,33 @@ class BackupRepositoryImpl @Inject constructor(
         processingStateStore.setEnabled(snapshot.settings.processingEnabled)
         processingStateStore.setAutostartEnabled(snapshot.settings.autostartEnabled)
         backupSettingsStore.setIntervalHours(snapshot.settings.backupIntervalHours)
+        snapshot.favorites.forEach { applyFavorite(it) }
+    }
+
+    // Точечный upsert по (notificationKey, postedAt), а не общий NotificationDao.upsert: тот
+    // ищет совпадение только по notificationKey и на другом содержимом создал бы новую строку
+    // без isFavorite = true либо слил бы её с чужим не-избранным уведомлением того же чата.
+    private suspend fun applyFavorite(favorite: FavoriteNotificationSnapshot) {
+        val attachmentPath = favorite.attachmentBase64?.let { base64 ->
+            NotificationAttachmentStore.write(context, favorite.notificationKey, Base64.decode(base64, Base64.NO_WRAP))
+        }
+        val existingId = notificationDao.findIdByKeyAndPostedAt(favorite.notificationKey, favorite.postedAt)
+        if (existingId != null) {
+            notificationDao.setFavorite(existingId, true)
+            return
+        }
+        notificationDao.insert(
+            NotificationEntity(
+                notificationKey = favorite.notificationKey,
+                packageName = favorite.packageName,
+                title = favorite.title,
+                text = favorite.text,
+                postedAt = favorite.postedAt,
+                correctedPriority = favorite.correctedPriority?.let { Priority.valueOf(it) },
+                isFavorite = true,
+                attachmentPath = attachmentPath,
+            ),
+        )
     }
 
     override suspend fun hasAnyUserData(): Boolean =
@@ -145,6 +183,18 @@ private fun WeightsSnapshot.toEntity() = ClassifierWeightsEntity(
     wCategoryPrior = wCategoryPrior,
     wAffinity = wAffinity,
     updatedAt = updatedAt,
+)
+
+private fun NotificationEntity.toFavoriteSnapshot() = FavoriteNotificationSnapshot(
+    notificationKey = notificationKey,
+    packageName = packageName,
+    title = title,
+    text = text,
+    postedAt = postedAt,
+    correctedPriority = correctedPriority?.name,
+    attachmentBase64 = attachmentPath
+        ?.let { path -> runCatching { File(path).readBytes() }.getOrNull() }
+        ?.let { bytes -> Base64.encodeToString(bytes, Base64.NO_WRAP) },
 )
 
 private fun ClassifierWeightsPairEntity.toSnapshot() = WeightsPairSnapshot(

@@ -17,6 +17,7 @@ object BackupSnapshotSerializer {
         put("classifierWeights", snapshot.classifierWeights?.toJson() ?: JSONObject.NULL)
         put("classifierWeightsPairs", JSONArray(snapshot.classifierWeightsPairs.map { it.toJson() }))
         put("settings", snapshot.settings.toJson())
+        put("favorites", JSONArray(snapshot.favorites.map { it.toJson() }))
     }.toString()
 
     fun fromJson(json: String): BackupSnapshot {
@@ -29,6 +30,9 @@ object BackupSnapshotSerializer {
             classifierWeights = root.optJSONObject("classifierWeights")?.toWeightsSnapshot(),
             classifierWeightsPairs = root.getJSONArray("classifierWeightsPairs").map { it.toWeightsPairSnapshot() },
             settings = root.getJSONObject("settings").toSettingsSnapshot(),
+            // Поле появилось после schemaVersion=1 — старые бэкапы без него восстанавливаются
+            // без избранных уведомлений, а не падают.
+            favorites = root.optJSONArray("favorites")?.map { it.toFavoriteNotificationSnapshot() } ?: emptyList(),
         )
     }
 
@@ -125,6 +129,26 @@ object BackupSnapshotSerializer {
         processingEnabled = optBoolean("processingEnabled", true),
         autostartEnabled = optBoolean("autostartEnabled", false),
         backupIntervalHours = optInt("backupIntervalHours", DEFAULT_BACKUP_INTERVAL_HOURS),
+    )
+
+    private fun FavoriteNotificationSnapshot.toJson(): JSONObject = JSONObject().apply {
+        put("notificationKey", notificationKey)
+        put("packageName", packageName)
+        put("title", title ?: JSONObject.NULL)
+        put("text", text ?: JSONObject.NULL)
+        put("postedAt", postedAt)
+        put("correctedPriority", correctedPriority ?: JSONObject.NULL)
+        put("attachmentBase64", attachmentBase64 ?: JSONObject.NULL)
+    }
+
+    private fun JSONObject.toFavoriteNotificationSnapshot() = FavoriteNotificationSnapshot(
+        notificationKey = getString("notificationKey"),
+        packageName = getString("packageName"),
+        title = optNullableString("title"),
+        text = optNullableString("text"),
+        postedAt = getLong("postedAt"),
+        correctedPriority = optNullableString("correctedPriority"),
+        attachmentBase64 = optNullableString("attachmentBase64"),
     )
 
     private fun JSONObject.optNullableString(key: String): String? = if (isNull(key)) null else getString(key)
