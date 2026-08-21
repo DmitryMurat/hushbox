@@ -9,35 +9,14 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,10 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -103,7 +80,7 @@ internal fun HushboxDestination.withParentChain(): List<HushboxDestination> = wh
 
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 @Composable
-private fun screenLabel(destination: HushboxDestination): String = when (destination) {
+internal fun screenLabel(destination: HushboxDestination): String = when (destination) {
     HushboxDestination.Main -> stringResource(R.string.screen_main)
     HushboxDestination.Statistics -> stringResource(R.string.screen_statistics)
     HushboxDestination.Rules -> stringResource(R.string.screen_rules)
@@ -257,95 +234,16 @@ fun MainScreen(
         // onDragEnd — не перехватывает down-событие, поэтому тапы по пунктам меню не страдают.
         gesturesEnabled = false,
         drawerContent = {
-            ModalDrawerSheet(
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .pointerInput(Unit) {
-                        var dragAmount = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { dragAmount = 0f },
-                            onHorizontalDrag = { _, delta -> dragAmount += delta },
-                            onDragEnd = {
-                                if (dragAmount < -swipeCloseThresholdPx) {
-                                    coroutineScope.launch { closeDrawerSlowly() }
-                                }
-                            },
-                        )
-                    },
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(16.dp),
-                ) {
-                    // Зелёный/красный шарик — состояние перехвата уведомлений. Тап выключения требует
-                    // подтверждения (необратимо теряет входящие, пока пользователь не включит обратно),
-                    // тап включения применяется сразу.
-                    Text(
-                        text = if (processingEnabled) "🟢" else "🔴",
-                        modifier = Modifier.clickable {
-                            if (processingEnabled) showDisableConfirm = true else settingsViewModel.setProcessingEnabled(true)
-                        },
-                    )
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.Main)) },
-                    icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.Main,
-                    onClick = { navigateFromDrawer(HushboxDestination.Main) },
-                )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.Favorites)) },
-                    icon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.Favorites,
-                    onClick = { navigateFromDrawer(HushboxDestination.Favorites) },
-                )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.Statistics)) },
-                    icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.Statistics,
-                    onClick = { navigateFromDrawer(HushboxDestination.Statistics) },
-                )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.Rules)) },
-                    icon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.Rules,
-                    onClick = { navigateFromDrawer(HushboxDestination.Rules) },
-                )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.History)) },
-                    icon = { Icon(Icons.Filled.History, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.History,
-                    onClick = { navigateFromDrawer(HushboxDestination.History) },
-                )
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.Settings)) },
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.Settings,
-                    onClick = { navigateFromDrawer(HushboxDestination.Settings) },
-                )
-                // Debug-сборка/скрытый пункт меню (docs/PLAN.md, Фаза 4 P2) — доступ к debug-экрану
-                // с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного пользователя.
-                if (BuildConfig.DEBUG) {
-                    NavigationDrawerItem(
-                        label = { Text(screenLabel(HushboxDestination.Debug)) },
-                        icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
-                        selected = currentDestination == HushboxDestination.Debug,
-                        onClick = { navigateFromDrawer(HushboxDestination.Debug) },
-                    )
-                }
-                NavigationDrawerItem(
-                    label = { Text(screenLabel(HushboxDestination.About)) },
-                    icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                    selected = currentDestination == HushboxDestination.About,
-                    onClick = { navigateFromDrawer(HushboxDestination.About) },
-                )
-            }
+            MainDrawerContent(
+                currentDestination = currentDestination,
+                processingEnabled = processingEnabled,
+                onProcessingIndicatorClick = {
+                    if (processingEnabled) showDisableConfirm = true else settingsViewModel.setProcessingEnabled(true)
+                },
+                onNavigate = ::navigateFromDrawer,
+                swipeCloseThresholdPx = swipeCloseThresholdPx,
+                onSwipeClose = { coroutineScope.launch { closeDrawerSlowly() } },
+            )
         },
     ) {
         NavDisplay(
@@ -369,118 +267,18 @@ fun MainScreen(
                     )
             },
             entryProvider = entryProvider {
-                entry<HushboxDestination.Main> {
-                    NotificationsScreen(
-                        viewModel = feedViewModel,
-                        initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
-                        // launchTarget.id уникален для каждого события открытия из шторки — в
-                        // отличие от initialPriority, который при двух подряд идущих открытиях на
-                        // одну и ту же вкладку («Скрытые») не меняется и не заставит эффекты в
-                        // NotificationsScreen (переключение страницы, скролл к началу) перезапуститься.
-                        openToken = launchTarget?.id,
-                        onTabSelected = { priority -> mainViewModel.recordTab(priority) },
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                    )
-                }
-                entry<HushboxDestination.Statistics> {
-                    ScreenScaffold(
-                        title = screenLabel(HushboxDestination.Statistics),
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                    ) { paddingValues ->
-                        StatisticsScreen(modifier = Modifier.padding(paddingValues))
-                    }
-                }
-                entry<HushboxDestination.Rules> {
-                    val snackbarHostState = remember { SnackbarHostState() }
-                    ScreenScaffold(
-                        title = screenLabel(HushboxDestination.Rules),
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
-                    ) { paddingValues ->
-                        RulesScreen(
-                            modifier = Modifier.padding(paddingValues),
-                            snackbarHostState = snackbarHostState,
-                        )
-                    }
-                }
-                entry<HushboxDestination.History> {
-                    val snackbarHostState = remember { SnackbarHostState() }
-                    ScreenScaffold(
-                        title = screenLabel(HushboxDestination.History),
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
-                    ) { paddingValues ->
-                        HistoryScreen(
-                            modifier = Modifier.padding(paddingValues),
-                            snackbarHostState = snackbarHostState,
-                        )
-                    }
-                }
-                entry<HushboxDestination.Favorites> {
-                    val snackbarHostState = remember { SnackbarHostState() }
-                    ScreenScaffold(
-                        title = screenLabel(HushboxDestination.Favorites),
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
-                    ) { paddingValues ->
-                        FavoritesScreen(
-                            modifier = Modifier.padding(paddingValues),
-                            snackbarHostState = snackbarHostState,
-                        )
-                    }
-                }
-                entry<HushboxDestination.Settings> {
-                    SettingsScreen(
-                        onOpenGeneral = { backStack.add(HushboxDestination.SettingsGeneral) },
-                        onOpenNotifications = { backStack.add(HushboxDestination.SettingsNotifications) },
-                        onOpenSecurity = { backStack.add(HushboxDestination.SettingsSecurity) },
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                    )
-                }
-                entry<HushboxDestination.SettingsGeneral> {
-                    SettingsGeneralScreen(
-                        viewModel = settingsViewModel,
-                        backupViewModel = backupViewModel,
-                        onBackClick = { backStack.popUnlessLast() },
-                    )
-                }
-                entry<HushboxDestination.SettingsNotifications> {
-                    SettingsNotificationsScreen(
-                        viewModel = settingsViewModel,
-                        onBackClick = { backStack.popUnlessLast() },
-                    )
-                }
-                entry<HushboxDestination.SettingsSecurity> {
-                    SettingsSecurityScreen(
-                        lockViewModel = lockViewModel,
-                        onRequestBiometricConfirmation = onRequestBiometricConfirmation,
-                        onBackClick = { backStack.popUnlessLast() },
-                    )
-                }
-                entry<HushboxDestination.Debug> {
-                    val snackbarHostState = remember { SnackbarHostState() }
-                    ScreenScaffold(
-                        title = screenLabel(HushboxDestination.Debug),
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
-                    ) { paddingValues ->
-                        DebugScreen(modifier = Modifier.padding(paddingValues), snackbarHostState = snackbarHostState)
-                    }
-                }
-                entry<HushboxDestination.About> {
-                    ScreenScaffold(
-                        title = screenLabel(HushboxDestination.About),
-                        onMenuClick = { coroutineScope.launch { openDrawerSlowly() } },
-                    ) { paddingValues ->
-                        AboutScreen(paddingValues = paddingValues, onFeedbackClick = { openFeedback() })
-                    }
-                }
-                entry<HushboxDestination.Feedback> {
-                    FeedbackScreen(
-                        onBackClick = { backStack.popUnlessLast() },
-                        onFeedbackSent = { backStack.popUnlessLast() },
-                    )
-                }
+                mainScreenNavEntries(
+                    backStack = backStack,
+                    launchTarget = launchTarget,
+                    feedViewModel = feedViewModel,
+                    settingsViewModel = settingsViewModel,
+                    backupViewModel = backupViewModel,
+                    lockViewModel = lockViewModel,
+                    mainViewModel = mainViewModel,
+                    onRequestBiometricConfirmation = onRequestBiometricConfirmation,
+                    onOpenDrawer = { coroutineScope.launch { openDrawerSlowly() } },
+                    onOpenFeedback = ::openFeedback,
+                )
             },
         )
     }
@@ -532,27 +330,12 @@ fun MainScreen(
     }
 
     if (showDisableConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDisableConfirm = false },
-            title = { Text(stringResource(R.string.dialog_disable_processing_title)) },
-            text = {
-                Text(stringResource(R.string.dialog_disable_processing_text))
+        DisableProcessingConfirmDialog(
+            onConfirm = {
+                settingsViewModel.setProcessingEnabled(false)
+                showDisableConfirm = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        settingsViewModel.setProcessingEnabled(false)
-                        showDisableConfirm = false
-                    },
-                ) {
-                    Text(stringResource(R.string.action_disable))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDisableConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { showDisableConfirm = false },
         )
     }
 }
