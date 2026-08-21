@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
@@ -52,6 +53,7 @@ internal fun NotificationFilterBar(
     var checkedPackage by remember { mutableStateOf<String?>(selectedPackage) }
     var appMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -63,7 +65,13 @@ internal fun NotificationFilterBar(
             placeholder = stringResource(R.string.search_by_text_placeholder),
             modifier = Modifier.weight(1f).height(40.dp),
         )
-        IconButton(onClick = { appMenuExpanded = true }) {
+        IconButton(
+            onClick = {
+                // Иначе клавиатура остаётся открытой поверх шторки фильтра.
+                focusManager.clearFocus()
+                appMenuExpanded = true
+            },
+        ) {
             Icon(
                 Icons.Filled.FilterList,
                 contentDescription = stringResource(R.string.cd_filter_by_app),
