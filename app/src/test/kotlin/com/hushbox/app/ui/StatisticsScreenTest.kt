@@ -165,6 +165,48 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
+    fun `shows usefulness empty state when no app has enough engagement`() {
+        runBlocking {
+            repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app"))
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_usefulness)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_chart_empty))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `switching to the usefulness tab shows both leaderboard titles when data is present`() {
+        runBlocking {
+            appAffinityDao.upsert(
+                AppAffinityEntity(
+                    packageName = "com.example.app",
+                    channelId = "chat",
+                    opens = 9.0,
+                    dismissals = 1.0,
+                    score = 0.9,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_usefulness)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_usefulness_useful_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_usefulness_noisy_title))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `tab navigation stays available when top apps chart is empty but other tabs have data`() {
         runBlocking {
             // topApps считается по notifications, а dismissed channels — по отдельной таблице

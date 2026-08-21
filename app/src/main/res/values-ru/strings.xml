@@ -28,6 +28,9 @@
     <string name="stats_tab_apps">Приложения</string>
     <string name="stats_tab_dismissed">Каналы</string>
     <string name="stats_tab_hidden">30 дней</string>
+    <string name="stats_tab_usefulness">Рейтинг</string>
+    <string name="stats_usefulness_useful_title">Топ-5 самых полезных</string>
+    <string name="stats_usefulness_noisy_title">Топ-5 самых шумных</string>
 
     <!-- Экран "О приложении" -->
     <string name="about_title">Глушилка</string>

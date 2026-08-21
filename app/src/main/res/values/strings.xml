@@ -28,6 +28,9 @@
     <string name="stats_tab_apps">Apps</string>
     <string name="stats_tab_dismissed">Channels</string>
     <string name="stats_tab_hidden">30 days</string>
+    <string name="stats_tab_usefulness">Rating</string>
+    <string name="stats_usefulness_useful_title">Top 5 most useful</string>
+    <string name="stats_usefulness_noisy_title">Top 5 noisiest</string>
 
     <!-- About screen -->
     <string name="about_title">Hushbox</string>

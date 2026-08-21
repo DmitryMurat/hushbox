@@ -88,6 +88,7 @@ class StatisticsViewModelTest {
         viewModel = StatisticsViewModel(
             repository,
             classifierDataRepository,
+            eventRepository,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             retentionStore,
         )

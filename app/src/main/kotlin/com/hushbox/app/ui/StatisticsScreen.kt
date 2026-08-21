@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +45,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.notification.AppCount
+import com.hushbox.app.notification.AppUsefulness
 import com.hushbox.app.notification.DailyHiddenCount
 import com.hushbox.app.notification.DismissedChannel
 import java.time.format.DateTimeFormatter
@@ -55,7 +58,11 @@ private val STATS_TABS = listOf(
     StatsTab(R.string.stats_tab_apps, Icons.Filled.Apps),
     StatsTab(R.string.stats_tab_dismissed, Icons.Filled.Waves),
     StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
+    StatsTab(R.string.stats_tab_usefulness, Icons.Filled.Star),
 )
+
+/** Сколько приложений показывать в каждом из двух списков лидеров вкладки «Рейтинг». */
+private const val USEFULNESS_LEADERBOARD_SIZE = 5
 
 /**
  * Экран «Статистика по событиям» (Screen.STATISTICS): частота уведомлений по приложениям за
@@ -89,7 +96,8 @@ fun StatisticsScreen(
                         when (page) {
                             0 -> TopAppsChart(currentStats.topApps)
                             1 -> TopDismissedChannelsChart(currentStats.topDismissedChannels)
-                            else -> HiddenPerDayChart(currentStats.hiddenPerDay)
+                            2 -> HiddenPerDayChart(currentStats.hiddenPerDay)
+                            else -> AppUsefulnessChart(currentStats.appUsefulness)
                         }
                     }
                 }
@@ -234,6 +242,78 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
         }
         Text(
             text = day.count.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 12.dp).width(28.dp),
+        )
+    }
+}
+
+/** Цвет полоски скора — от красного (шумное приложение) к зелёному (полезное), как и просили в
+ *  задаче дашборда: не строгий бинарный порог, а плавный градиент, чтобы 55 и 65 не выглядели
+ *  так же контрастно, как 10 и 90. */
+@Composable
+private fun usefulnessScoreColor(score: Int): Color {
+    val fraction = (score / 100f).coerceIn(0f, 1f)
+    val low = MaterialTheme.colorScheme.error
+    val high = Color(0xFF2E7D32)
+    return androidx.compose.ui.graphics.lerp(low, high, fraction)
+}
+
+@Composable
+private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
+    if (appUsefulness.isEmpty()) {
+        ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
+            Text(
+                text = stringResource(R.string.stats_chart_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+
+    val topUseful = appUsefulness.take(USEFULNESS_LEADERBOARD_SIZE)
+    val topNoisy = appUsefulness.takeLast(USEFULNESS_LEADERBOARD_SIZE).reversed()
+
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                topUseful.forEach { AppUsefulnessRow(it) }
+            }
+        }
+        // Одно и то же приложение не может попасть в оба списка сразу — обе выборки берутся из
+        // одного отсортированного списка с разных концов, пересечение возможно только если во
+        // всём рейтинге меньше 2*USEFULNESS_LEADERBOARD_SIZE приложений (тогда списки просто короче).
+        ChartCard(title = stringResource(R.string.stats_usefulness_noisy_title)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                topNoisy.forEach { AppUsefulnessRow(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppUsefulnessRow(usefulness: AppUsefulness) {
+    val label = rememberAppIcon(usefulness.packageName).label
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(125.dp),
+        )
+        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((usefulness.score / 100f).coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(usefulnessScoreColor(usefulness.score)),
+            )
+        }
+        Text(
+            text = usefulness.score.toString(),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = 12.dp).width(28.dp),
         )
