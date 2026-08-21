@@ -6,20 +6,12 @@ import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,21 +21,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
 
-private fun languageLabelRes(language: String): Int = when (language) {
+internal fun languageLabelRes(language: String): Int = when (language) {
     LANGUAGE_RU -> R.string.language_russian
     else -> R.string.language_english
 }
 
-private fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
+internal fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
     3 -> R.string.settings_backup_interval_3h
     6 -> R.string.settings_backup_interval_6h
     12 -> R.string.settings_backup_interval_12h
@@ -190,93 +180,37 @@ fun SettingsGeneralScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            SettingsClickableRow(
-                title = stringResource(R.string.settings_language_title),
-                subtitle = if (appLanguage == LANGUAGE_RU) {
-                    stringResource(R.string.language_russian)
-                } else {
-                    stringResource(R.string.language_english)
+            GeneralSettingsSection(
+                appLanguage = appLanguage,
+                autostartEnabled = autostartEnabled,
+                manufacturerAutostartTarget = manufacturerAutostartTarget,
+                onLanguageClick = { showLanguageDialog = true },
+                onAutostartChange = { viewModel.setAutostartEnabled(it) },
+                onManufacturerAutostartClick = {
+                    manufacturerAutostartTarget?.let { ManufacturerAutostart.launch(context, it.intent) }
                 },
-                onClick = { showLanguageDialog = true },
             )
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_autostart_title),
-                description = stringResource(R.string.settings_autostart_description),
-                checked = autostartEnabled,
-                onCheckedChange = { viewModel.setAutostartEnabled(it) },
-            )
-            // Не путать с тумблером выше: тот включает/выключает собственный BootCompletedReceiver
-            // приложения (запуск обработки после перезагрузки), а этот пункт — диплинк на системный
-            // экран автозапуска/энергосбережения конкретного производителя устройства (см.
-            // ManufacturerAutostart), который часть OEM-прошивок требует настроить отдельно.
-            if (manufacturerAutostartTarget != null) {
-                SettingsClickableRow(
-                    title = stringResource(R.string.settings_battery_optimization_title),
-                    subtitle = stringResource(R.string.settings_battery_optimization_description),
-                    onClick = { ManufacturerAutostart.launch(context, manufacturerAutostartTarget.intent) },
-                )
-            }
-            val lastSnapshotSubtitle = if (lastSnapshotAt == 0L) {
-                stringResource(R.string.settings_backup_subtitle_never)
-            } else {
-                stringResource(
-                    R.string.settings_backup_subtitle_at,
-                    DateFormat.format("dd.MM.yyyy HH:mm", lastSnapshotAt),
-                )
-            }
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_backup_interval_title),
-                description = stringResource(R.string.settings_backup_toggle_description),
-                checked = backupEnabled,
-                onCheckedChange = { enable ->
+            BackupSettingsSection(
+                backupEnabled = backupEnabled,
+                backupIntervalHours = backupIntervalHours,
+                lastSnapshotAt = lastSnapshotAt,
+                onBackupToggle = { enable ->
                     if (enable) {
                         pendingBackupCodeSetup = PendingBackupCodeSetup.ENABLE_TOGGLE
                     } else {
                         backupViewModel.setBackupEnabled(false)
                     }
                 },
-                modifier = Modifier.testTag(SETTINGS_BACKUP_ENABLED_SWITCH_TEST_TAG),
-                subtitle2 = lastSnapshotSubtitle,
+                onFrequencyClick = { showBackupFrequencyDialog = true },
+                onExportClick = {
+                    if (backupViewModel.isBackupCodeSet()) {
+                        launchExport()
+                    } else {
+                        pendingBackupCodeSetup = PendingBackupCodeSetup.EXPORT
+                    }
+                },
+                onImportClick = { importSnapshotLauncher.launch(arrayOf("application/json")) },
             )
-            SettingsClickableRow(
-                title = stringResource(R.string.settings_backup_frequency_title),
-                subtitle = stringResource(
-                    R.string.settings_backup_subtitle_frequency,
-                    stringResource(backupIntervalLabelRes(backupIntervalHours)).replaceFirstChar { it.lowercase() },
-                ),
-                enabled = backupEnabled,
-                onClick = { showBackupFrequencyDialog = true },
-            )
-            Text(
-                text = stringResource(R.string.settings_backup_file_section_title),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        if (backupViewModel.isBackupCodeSet()) {
-                            launchExport()
-                        } else {
-                            pendingBackupCodeSetup = PendingBackupCodeSetup.EXPORT
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.settings_backup_export_action))
-                }
-                OutlinedButton(
-                    onClick = { importSnapshotLauncher.launch(arrayOf("application/json")) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.settings_backup_import_action))
-                }
-            }
         }
     }
 
@@ -314,27 +248,12 @@ fun SettingsGeneralScreen(
     }
 
     pendingImportUri?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { pendingImportUri = null },
-            title = { Text(stringResource(R.string.dialog_import_backup_title)) },
-            text = {
-                Text(stringResource(R.string.dialog_import_backup_text))
+        ImportBackupConfirmDialog(
+            onConfirm = {
+                backupViewModel.beginImport(uri)
+                pendingImportUri = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        backupViewModel.beginImport(uri)
-                        pendingImportUri = null
-                    },
-                ) {
-                    Text(stringResource(R.string.action_load))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingImportUri = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { pendingImportUri = null },
         )
     }
 }
