@@ -207,6 +207,60 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
+    fun `usefulness tab puts the highest-scoring app only in the useful list and the lowest only in the noisy list`() {
+        runBlocking {
+            // ctr=0.9, dismissRate=0.1, без критичных/времени-до-клика -> score = 0.4*0.9 + 0.2*(1-0.1) = 54.
+            appAffinityDao.upsert(
+                AppAffinityEntity(
+                    packageName = "com.example.useful",
+                    channelId = "chat",
+                    opens = 9.0,
+                    dismissals = 1.0,
+                    score = 0.9,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+            // ctr=0.1, dismissRate=0.9 -> score = 0.4*0.1 + 0.2*(1-0.9) = 6.
+            appAffinityDao.upsert(
+                AppAffinityEntity(
+                    packageName = "com.example.noisy",
+                    channelId = "promo",
+                    opens = 1.0,
+                    dismissals = 9.0,
+                    score = 0.1,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+            // 8 приложений с промежуточным скором (ctr=0.5 -> score=30) — без них при всего 2
+            // приложениях оба топ-5 списка (взятые с разных концов одного отсортированного списка)
+            // перекрывались бы и содержали бы оба приложения сразу (см. комментарий в
+            // AppUsefulnessChart), что не даёт проверить попадание именно в нужный список.
+            repeat(8) { index ->
+                appAffinityDao.upsert(
+                    AppAffinityEntity(
+                        packageName = "com.example.filler$index",
+                        channelId = "chat",
+                        opens = 5.0,
+                        dismissals = 5.0,
+                        score = 0.5,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_usefulness)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.useful").assertIsDisplayed()
+        composeRule.onNodeWithText("54").assertIsDisplayed()
+        composeRule.onNodeWithText("com.example.noisy").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("6").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun `tab navigation stays available when top apps chart is empty but other tabs have data`() {
         runBlocking {
             // topApps считается по notifications, а dismissed channels — по отдельной таблице

@@ -28,9 +28,10 @@ class NotificationEventDaoTest {
         database.close()
     }
 
-    private suspend fun insertNotification(key: String): Long = notificationDao.upsert(
-        NotificationEntity(notificationKey = key, packageName = "com.example.app", title = "Title", text = "Text", postedAt = 1_000),
-    )
+    private suspend fun insertNotification(key: String, packageName: String = "com.example.app", postedAt: Long = 1_000): Long =
+        notificationDao.upsert(
+            NotificationEntity(notificationKey = key, packageName = packageName, title = "Title", text = "Text", postedAt = postedAt),
+        )
 
     @Test
     fun `observeLastReasonByNotificationId returns the most recent non-null reasonCode per notification`() = runTest {
@@ -63,5 +64,62 @@ class NotificationEventDaoTest {
         val rows = eventDao.observeLastReasonByNotificationId().first()
 
         assertEquals(setOf(LastReasonRow(first, 1), LastReasonRow(second, 3)), rows.toSet())
+    }
+
+    @Test
+    fun `observeAvgTimeToClickByPackage returns the delay between postedAt and the OPENED timestamp`() = runTest {
+        val id = insertNotification("key-1", postedAt = 1_000)
+        eventDao.insert(NotificationEventEntity(notificationId = id, eventType = NotificationEventType.OPENED, timestamp = 1_500))
+
+        val rows = eventDao.observeAvgTimeToClickByPackage().first()
+
+        assertEquals(listOf(AvgTimeToClickRow("com.example.app", 500.0)), rows)
+    }
+
+    @Test
+    fun `observeAvgTimeToClickByPackage averages several OPENED events of the same package`() = runTest {
+        val first = insertNotification("key-1", postedAt = 1_000)
+        val second = insertNotification("key-2", postedAt = 1_000)
+        eventDao.insert(NotificationEventEntity(notificationId = first, eventType = NotificationEventType.OPENED, timestamp = 1_100))
+        eventDao.insert(NotificationEventEntity(notificationId = second, eventType = NotificationEventType.OPENED, timestamp = 1_300))
+
+        val rows = eventDao.observeAvgTimeToClickByPackage().first()
+
+        assertEquals(listOf(AvgTimeToClickRow("com.example.app", 200.0)), rows)
+    }
+
+    @Test
+    fun `observeAvgTimeToClickByPackage ignores events other than OPENED`() = runTest {
+        val id = insertNotification("key-1", postedAt = 1_000)
+        eventDao.insert(NotificationEventEntity(notificationId = id, eventType = NotificationEventType.POSTED, timestamp = 1_000))
+        eventDao.insert(NotificationEventEntity(notificationId = id, eventType = NotificationEventType.DISMISSED, timestamp = 9_000))
+
+        val rows = eventDao.observeAvgTimeToClickByPackage().first()
+
+        assertEquals(emptyList<AvgTimeToClickRow>(), rows)
+    }
+
+    @Test
+    fun `observeAvgTimeToClickByPackage keeps packages separate`() = runTest {
+        val a = insertNotification("key-a", packageName = "com.example.a", postedAt = 1_000)
+        val b = insertNotification("key-b", packageName = "com.example.b", postedAt = 1_000)
+        eventDao.insert(NotificationEventEntity(notificationId = a, eventType = NotificationEventType.OPENED, timestamp = 1_100))
+        eventDao.insert(NotificationEventEntity(notificationId = b, eventType = NotificationEventType.OPENED, timestamp = 1_900))
+
+        val rows = eventDao.observeAvgTimeToClickByPackage().first()
+
+        assertEquals(
+            setOf(AvgTimeToClickRow("com.example.a", 100.0), AvgTimeToClickRow("com.example.b", 900.0)),
+            rows.toSet(),
+        )
+    }
+
+    @Test
+    fun `observeAvgTimeToClickByPackage is empty when there are no OPENED events at all`() = runTest {
+        insertNotification("key-1")
+
+        val rows = eventDao.observeAvgTimeToClickByPackage().first()
+
+        assertEquals(emptyList<AvgTimeToClickRow>(), rows)
     }
 }

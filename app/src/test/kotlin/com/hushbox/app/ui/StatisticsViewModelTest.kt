@@ -141,6 +141,36 @@ class StatisticsViewModelTest {
         assertEquals(listOf(com.hushbox.app.notification.AppCount("com.example.app", 1)), stats.topApps)
     }
 
+    @Test
+    fun `app usefulness reflects average time to click recorded through the event repository`() = runTest(mainDispatcher) {
+        val postedAt = System.currentTimeMillis()
+        val id = repository.upsert(sampleNotification(key = "app-1", packageName = "com.example.app", postedAt = postedAt))
+        database.appAffinityDao().upsert(
+            com.hushbox.app.data.local.AppAffinityEntity(
+                packageName = "com.example.app",
+                channelId = "chat",
+                opens = 9.0,
+                dismissals = 1.0,
+                score = 0.9,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+        eventRepository.recordEvent(
+            com.hushbox.app.data.local.NotificationEventEntity(
+                notificationId = id,
+                eventType = com.hushbox.app.data.local.NotificationEventType.OPENED,
+                timestamp = postedAt + 2_000,
+            ),
+        )
+
+        val stats = (
+            viewModel.stats.first { it is LoadState.Loaded && it.value.appUsefulness.isNotEmpty() } as LoadState.Loaded
+            ).value
+
+        val usefulness = stats.appUsefulness.single { it.packageName == "com.example.app" }
+        assertEquals(2_000L, usefulness.avgTimeToClickMs)
+    }
+
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(
         notificationKey = key,
         packageName = packageName,

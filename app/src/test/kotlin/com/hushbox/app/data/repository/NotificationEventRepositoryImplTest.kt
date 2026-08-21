@@ -3,6 +3,7 @@ package com.hushbox.app.data.repository
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AvgTimeToClickRow
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -64,6 +65,16 @@ class NotificationEventRepositoryImplTest {
         val lastReasons = repository.observeLastReasons().first()
 
         assertTrue(lastReasons.any { it.notificationId == id && it.reasonCode == 2 })
+    }
+
+    @Test
+    fun `observeAvgTimeToClickByPackage delegates to the DAO`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification())
+        repository.recordEvent(NotificationEventEntity(notificationId = id, eventType = NotificationEventType.OPENED, timestamp = 1_400))
+
+        val rows = repository.observeAvgTimeToClickByPackage().first()
+
+        assertEquals(listOf(AvgTimeToClickRow("com.example.app", 400.0)), rows)
     }
 
     private fun sampleNotification() = NotificationEntity(

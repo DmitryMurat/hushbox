@@ -187,6 +187,37 @@ class StatisticsTest {
     }
 
     @Test
+    fun `app usefulness score matches the weighted formula for known inputs`() {
+        // ctr = dismissRate = 0.5, criticalShare = 0.5, время до клика — ровно половина потолка:
+        // 0.4*0.5 + 0.2*0.5 + 0.2*0.5 + 0.2*0.5 = 0.5 -> 50.
+        val affinities = listOf(affinity("a", "chat", opens = 5.0, dismissals = 5.0))
+        val important = item("a", 1, Priority.IMPORTANT)
+            .let { it.copy(notification = it.notification.copy(correctedPriority = Priority.IMPORTANT)) }
+        val normal = item("a", 2, Priority.LOW)
+        val halfOfCeiling = 12 * 60 * 60 * 1000L // половина MAX_TIME_TO_CLICK_MS (24ч)
+
+        val usefulness = aggregateAppUsefulness(
+            listOf(important, normal),
+            affinities,
+            avgTimeToClickByPackage = mapOf("a" to halfOfCeiling),
+            minEvents = 5.0,
+        )
+
+        assertEquals(50, usefulness.single().score)
+    }
+
+    @Test
+    fun `app usefulness clamps the time to click contribution at the max threshold`() {
+        val affinities = listOf(affinity("a", "chat", opens = 5.0, dismissals = 0.0))
+        val ceiling = 24 * 60 * 60 * 1000L
+
+        val atCeiling = aggregateAppUsefulness(emptyList(), affinities, mapOf("a" to ceiling), minEvents = 5.0).single()
+        val wayBeyondCeiling = aggregateAppUsefulness(emptyList(), affinities, mapOf("a" to ceiling * 10), minEvents = 5.0).single()
+
+        assertEquals(atCeiling.score, wayBeyondCeiling.score)
+    }
+
+    @Test
     fun `hidden per day starts at the first notification in the DB, not the start of the window`() {
         val items = listOf(
             // приложение стоит только 3 дня — записей за day 1 и 2 в БД нет вовсе
