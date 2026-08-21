@@ -2,6 +2,7 @@ package com.hushbox.app.backup
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
 import org.junit.runner.RunWith
@@ -150,5 +151,58 @@ class BackupSnapshotSerializerTest {
         assertEquals(false, restored.settings.autostartEnabled)
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
         assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)
+    }
+
+    @Test
+    fun `fromJson rejects a schema version newer than the app understands`() {
+        val json = """
+            {
+              "schemaVersion": ${BackupSnapshot.CURRENT_SCHEMA_VERSION + 1},
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {"retentionDays": 30, "processRuleNotifications": true, "showReadNotifications": false}
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
+    }
+
+    @Test
+    fun `fromJson rejects a whitelist rule with an unknown priority value`() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [
+                {"packageName": "com.example.app", "channelId": "messages", "priority": "NOT_A_PRIORITY", "enabled": true, "createdAt": 1, "textPattern": null}
+              ],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {"retentionDays": 30, "processRuleNotifications": true, "showReadNotifications": false}
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
+    }
+
+    @Test
+    fun `fromJson rejects retentionDays out of range`() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {"retentionDays": 999999, "processRuleNotifications": true, "showReadNotifications": false}
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
     }
 }

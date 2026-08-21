@@ -64,6 +64,7 @@ class BackupSnapshotRunnerTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             database.notificationDao(),
+            database,
             RetentionStore(context),
             processingStateStore,
             backupSettingsStore,

@@ -62,6 +62,7 @@ class BackupRepositoryTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             database.notificationDao(),
+            database,
             retentionStore,
             processingStateStore,
             backupSettingsStore,

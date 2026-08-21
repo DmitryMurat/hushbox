@@ -2,6 +2,7 @@ package com.hushbox.app.data.repository
 
 import android.content.Context
 import android.util.Base64
+import androidx.room.withTransaction
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshot
 import com.hushbox.app.backup.BlacklistRuleSnapshot
@@ -10,6 +11,7 @@ import com.hushbox.app.backup.SettingsSnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
 import com.hushbox.app.backup.WeightsSnapshot
 import com.hushbox.app.backup.WhitelistRuleSnapshot
+import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsDao
@@ -52,6 +54,7 @@ class BackupRepositoryImpl @Inject constructor(
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val notificationDao: NotificationDao,
+    private val database: AppDatabase,
     private val retentionStore: RetentionStore,
     private val processingStateStore: ProcessingStateStore,
     private val backupSettingsStore: BackupSettingsStore,
@@ -83,13 +86,20 @@ class BackupRepositoryImpl @Inject constructor(
     }
 
     override suspend fun applySnapshot(snapshot: BackupSnapshot) {
-        // replaceAll, а не построчный upsert: у правил суррогатный autoIncrement id (см.
-        // AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
-        // восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
-        appRuleDao.replaceAll(RuleKind.WHITELIST, snapshot.whitelistRules.map { it.toEntity() })
-        appRuleDao.replaceAll(RuleKind.BLACKLIST, snapshot.blacklistRules.map { it.toEntity() })
-        snapshot.classifierWeights?.let { classifierWeightsDao.upsert(it.toEntity()) }
-        snapshot.classifierWeightsPairs.forEach { classifierWeightsPairDao.upsert(it.toEntity()) }
+        // Все Room-мутации — одной транзакцией: если восстановление упадёт на середине (например,
+        // на N-м из M избранных), в БД не должно остаться частично применённого снапшота. Настройки
+        // в SharedPreferences (retentionStore и т.д.) намеренно вне транзакции — они пишутся только
+        // после успешного применения Room-части, каждая через собственный атомарный commit.
+        database.withTransaction {
+            // replaceAll, а не построчный upsert: у правил суррогатный autoIncrement id (см.
+            // AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
+            // восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
+            appRuleDao.replaceAll(RuleKind.WHITELIST, snapshot.whitelistRules.map { it.toEntity() })
+            appRuleDao.replaceAll(RuleKind.BLACKLIST, snapshot.blacklistRules.map { it.toEntity() })
+            snapshot.classifierWeights?.let { classifierWeightsDao.upsert(it.toEntity()) }
+            snapshot.classifierWeightsPairs.forEach { classifierWeightsPairDao.upsert(it.toEntity()) }
+            snapshot.favorites.forEach { applyFavorite(it) }
+        }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)
         processingStateStore.setProcessRuleNotifications(snapshot.settings.processRuleNotifications)
         processingStateStore.setShowReadNotifications(snapshot.settings.showReadNotifications)
@@ -97,7 +107,6 @@ class BackupRepositoryImpl @Inject constructor(
         processingStateStore.setEnabled(snapshot.settings.processingEnabled)
         processingStateStore.setAutostartEnabled(snapshot.settings.autostartEnabled)
         backupSettingsStore.setIntervalHours(snapshot.settings.backupIntervalHours)
-        snapshot.favorites.forEach { applyFavorite(it) }
     }
 
     // Точечный upsert по (notificationKey, postedAt), а не общий NotificationDao.upsert: тот

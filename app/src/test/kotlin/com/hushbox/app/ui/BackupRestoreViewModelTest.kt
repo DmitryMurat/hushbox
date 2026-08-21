@@ -76,6 +76,7 @@ class BackupRestoreViewModelTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
             database.notificationDao(),
+            database,
             RetentionStore(context),
             ProcessingStateStore(context),
             backupSettingsStore,

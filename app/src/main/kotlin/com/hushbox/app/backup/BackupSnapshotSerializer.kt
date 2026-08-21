@@ -1,7 +1,14 @@
 package com.hushbox.app.backup
 
+import com.hushbox.app.notification.Priority
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** [BackupSnapshotSerializer.fromJson] выбрасывает её вместо `JSONException`/`IllegalArgumentException`
+ *  из `org.json`/`Priority.valueOf` — единый тип для всего, что вызывающий код (импорт с экрана
+ *  «Настройки», авто-восстановление после переустановки) должен трактовать как «файл повреждён или
+ *  не бэкап Hushbox», а не падать необработанным исключением. */
+class BackupValidationException(message: String) : Exception(message)
 
 /**
  * (Де)сериализация [BackupSnapshot] в JSON — `org.json` (входит в Android SDK), отдельная
@@ -20,20 +27,61 @@ object BackupSnapshotSerializer {
         put("favorites", JSONArray(snapshot.favorites.map { it.toJson() }))
     }.toString()
 
+    /** @throws BackupValidationException если JSON слишком большой, версия схемы новее известной,
+     *  или содержимое (enum-значения, число записей, диапазоны) не проходит проверку — снапшот в
+     *  этом случае не строится вообще, чтобы вызывающий код ([BackupRepository.applySnapshot] и
+     *  т.д.) никогда не увидел частично валидный объект. */
     fun fromJson(json: String): BackupSnapshot {
+        val byteSize = json.toByteArray(Charsets.UTF_8).size
+        if (byteSize > BackupSnapshot.MAX_JSON_BYTES) {
+            throw BackupValidationException("Snapshot JSON is too large: $byteSize bytes")
+        }
         val root = JSONObject(json)
+        val schemaVersion = root.getInt("schemaVersion")
+        if (schemaVersion > BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+            throw BackupValidationException("Unsupported schema version: $schemaVersion")
+        }
+        val whitelistRules = root.getJSONArray("whitelistRules").requireSizeAtMost().map { it.toWhitelistRuleSnapshot() }
+        val blacklistRules = root.getJSONArray("blacklistRules").requireSizeAtMost().map { it.toBlacklistRuleSnapshot() }
+        val classifierWeightsPairs = root.getJSONArray("classifierWeightsPairs").requireSizeAtMost().map { it.toWeightsPairSnapshot() }
+        // Поле появилось после schemaVersion=1 — старые бэкапы без него восстанавливаются
+        // без избранных уведомлений, а не падают.
+        val favorites = root.optJSONArray("favorites")?.requireSizeAtMost()?.map { it.toFavoriteNotificationSnapshot() } ?: emptyList()
+        val settings = root.getJSONObject("settings").toSettingsSnapshot()
+        if (settings.retentionDays !in BackupSnapshot.RETENTION_DAYS_RANGE) {
+            throw BackupValidationException("retentionDays out of range: ${settings.retentionDays}")
+        }
+        if (settings.backupIntervalHours !in BackupSnapshot.BACKUP_INTERVAL_HOURS_RANGE) {
+            throw BackupValidationException("backupIntervalHours out of range: ${settings.backupIntervalHours}")
+        }
         return BackupSnapshot(
-            schemaVersion = root.getInt("schemaVersion"),
+            schemaVersion = schemaVersion,
             createdAt = root.getLong("createdAt"),
-            whitelistRules = root.getJSONArray("whitelistRules").map { it.toWhitelistRuleSnapshot() },
-            blacklistRules = root.getJSONArray("blacklistRules").map { it.toBlacklistRuleSnapshot() },
+            whitelistRules = whitelistRules,
+            blacklistRules = blacklistRules,
             classifierWeights = root.optJSONObject("classifierWeights")?.toWeightsSnapshot(),
-            classifierWeightsPairs = root.getJSONArray("classifierWeightsPairs").map { it.toWeightsPairSnapshot() },
-            settings = root.getJSONObject("settings").toSettingsSnapshot(),
-            // Поле появилось после schemaVersion=1 — старые бэкапы без него восстанавливаются
-            // без избранных уведомлений, а не падают.
-            favorites = root.optJSONArray("favorites")?.map { it.toFavoriteNotificationSnapshot() } ?: emptyList(),
+            classifierWeightsPairs = classifierWeightsPairs,
+            settings = settings,
+            favorites = favorites,
         )
+    }
+
+    private fun JSONArray.requireSizeAtMost(): JSONArray {
+        if (length() > BackupSnapshot.MAX_LIST_SIZE) {
+            throw BackupValidationException("Snapshot list too large: ${length()} entries")
+        }
+        return this
+    }
+
+    /** Проверяет, что [value] — имя одной из констант [Priority], а не любую строку из JSON: без
+     *  этого некорректное значение долетало бы до `Priority.valueOf` уже внутри
+     *  [com.hushbox.app.data.repository.BackupRepository.applySnapshot], после того как часть
+     *  других таблиц транзакции уже могла быть подготовлена. */
+    private fun requirePriorityName(value: String): String {
+        if (Priority.entries.none { it.name == value }) {
+            throw BackupValidationException("Unknown priority: $value")
+        }
+        return value
     }
 
     private fun WhitelistRuleSnapshot.toJson(): JSONObject = JSONObject().apply {
@@ -48,7 +96,7 @@ object BackupSnapshotSerializer {
     private fun JSONObject.toWhitelistRuleSnapshot() = WhitelistRuleSnapshot(
         packageName = getString("packageName"),
         channelId = getString("channelId"),
-        priority = getString("priority"),
+        priority = requirePriorityName(getString("priority")),
         enabled = getBoolean("enabled"),
         createdAt = getLong("createdAt"),
         textPattern = optNullableString("textPattern"),
@@ -147,7 +195,7 @@ object BackupSnapshotSerializer {
         title = optNullableString("title"),
         text = optNullableString("text"),
         postedAt = getLong("postedAt"),
-        correctedPriority = optNullableString("correctedPriority"),
+        correctedPriority = optNullableString("correctedPriority")?.let { requirePriorityName(it) },
         attachmentBase64 = optNullableString("attachmentBase64"),
     )
 
