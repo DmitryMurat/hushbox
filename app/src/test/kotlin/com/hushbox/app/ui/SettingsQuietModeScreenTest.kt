@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,44 +69,49 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
         ).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_end)).assertIsDisplayed()
+        // Подписи "Начало"/"Конец" не отображаются как текст (см. запрос пользователя), только как
+        // contentDescription для скринридеров — цифры внутри диалога находим по времени.
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_start)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_end)).assertIsDisplayed()
+        composeRule.onNodeWithText("22:00").assertIsDisplayed()
+        composeRule.onNodeWithText("08:00").assertIsDisplayed()
     }
 
     @Test
-    fun `opening the start hour list from the range dialog shows all 24 hours`() {
+    fun `tapping the start time opens a clock dial time picker`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_start)).performClick()
 
-        composeRule.onNodeWithText("00:00").assertIsDisplayed()
-        composeRule.onNodeWithText("12:00").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_save)).assertIsDisplayed()
     }
 
     @Test
-    fun `selecting a new start hour updates the range dialog subtitle and the store`() {
+    fun `confirming the start time picker without changing it keeps the store value and closes the picker`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_start)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
-        composeRule.onNodeWithText("21:00").performClick()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleStartMinute.value == 21 * 60 }
+        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleStartMinute.value == 22 * 60 }
+        composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
     }
 
     @Test
-    fun `selecting a new end hour updates the range dialog subtitle and the store`() {
+    fun `cancelling the end time picker leaves the store unchanged`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_end)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_end)).performClick()
-        composeRule.onNodeWithText("06:00").performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleEndMinute.value == 6 * 60 }
+        assert(quietModeStateStore.scheduleEndMinute.value == 8 * 60)
+        composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
     }
 
     @Test
@@ -135,8 +141,8 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_day_mon)).performClick()
 
         // Клики по выключенным элементам не должны производить эффекта: диалог выбора интервала
-        // не открылся (подписи "Начало"/"Конец" не появились), и маска дней не изменилась.
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).assertDoesNotExist()
+        // не открылся, и маска дней не изменилась.
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_start)).assertDoesNotExist()
         assert((quietModeStateStore.scheduleDaysMask.value and 1) != 0)
     }
 

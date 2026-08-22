@@ -296,11 +296,11 @@
     <!-- Quiet Mode -->
     <string name="settings_quiet_mode_schedule_title">Quiet Mode schedule</string>
     <string name="settings_quiet_mode_schedule_description">Turn on Quiet Mode automatically according to the set schedule</string>
-    <string name="settings_quiet_mode_schedule_range_title">Quiet Mode active hours</string>
+    <string name="settings_quiet_mode_schedule_range_title">Quiet Mode hours</string>
     <string name="settings_quiet_mode_schedule_range_description">Quiet Mode is active from %1$s to %2$s</string>
     <string name="settings_quiet_mode_schedule_start">Start</string>
     <string name="settings_quiet_mode_schedule_end">End</string>
-    <string name="settings_quiet_mode_schedule_days">Days of week</string>
+    <string name="settings_quiet_mode_schedule_days">Quiet Mode days of week</string>
     <string name="settings_quiet_mode_day_mon">Mo</string>
     <string name="settings_quiet_mode_day_tue">Tu</string>
     <string name="settings_quiet_mode_day_wed">We</string>

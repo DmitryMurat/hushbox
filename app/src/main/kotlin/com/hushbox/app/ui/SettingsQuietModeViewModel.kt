@@ -22,8 +22,8 @@ class SettingsQuietModeViewModel @Inject constructor(
     val scheduleStartMinute: StateFlow<Int> = quietModeStateStore.scheduleStartMinute
     val scheduleEndMinute: StateFlow<Int> = quietModeStateStore.scheduleEndMinute
 
-    fun setScheduleStartHour(hour: Int) = quietModeStateStore.setScheduleWindow(hour * 60, scheduleEndMinute.value)
-    fun setScheduleEndHour(hour: Int) = quietModeStateStore.setScheduleWindow(scheduleStartMinute.value, hour * 60)
+    fun setScheduleStartMinute(minute: Int) = quietModeStateStore.setScheduleWindow(minute, scheduleEndMinute.value)
+    fun setScheduleEndMinute(minute: Int) = quietModeStateStore.setScheduleWindow(scheduleStartMinute.value, minute)
 
     val scheduleDaysMask: StateFlow<Int> = quietModeStateStore.scheduleDaysMask
     fun toggleScheduleDay(dayBit: Int) = quietModeStateStore.setScheduleDaysMask(scheduleDaysMask.value xor dayBit)

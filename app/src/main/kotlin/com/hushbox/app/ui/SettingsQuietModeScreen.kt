@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,23 +9,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.hushbox.app.R
 
 /** Теги переключателей экрана — используются в UI-тестах (SettingsSwitchRow не кликабелен целиком,
@@ -48,7 +60,8 @@ private fun quietModeDayLabels(): List<String> = listOf(
     stringResource(R.string.settings_quiet_mode_day_sun),
 )
 
-private fun formatHour(hour: Int): String = String.format("%02d:00", hour)
+/** [minute] — минуты от начала суток (0..1439). */
+private fun formatTime(minute: Int): String = String.format("%02d:%02d", minute / 60, minute % 60)
 
 /** Экран «Настройки → Тихий режим» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsQuietMode]):
  * повторяющееся расписание тихих часов, исключение для белого списка и синхронизация с системным
@@ -69,9 +82,8 @@ fun SettingsQuietModeScreen(
     val syncSystemDnd by viewModel.syncSystemDnd.collectAsState()
 
     var showRangeDialog by remember { mutableStateOf(false) }
-    var showStartDialog by remember { mutableStateOf(false) }
-    var showEndDialog by remember { mutableStateOf(false) }
-    val hourOptions = remember { (0..23).toList() }
+    var showStartTimePicker by remember { mutableStateOf(false) }
+    var showEndTimePicker by remember { mutableStateOf(false) }
     val dayLabels = quietModeDayLabels()
 
     ScreenScaffold(
@@ -118,8 +130,8 @@ fun SettingsQuietModeScreen(
                 title = stringResource(R.string.settings_quiet_mode_schedule_range_title),
                 subtitle = stringResource(
                     R.string.settings_quiet_mode_schedule_range_description,
-                    formatHour(scheduleStartMinute / 60),
-                    formatHour(scheduleEndMinute / 60),
+                    formatTime(scheduleStartMinute),
+                    formatTime(scheduleEndMinute),
                 ),
                 enabled = scheduleEnabled,
                 onClick = { showRangeDialog = true },
@@ -130,19 +142,19 @@ fun SettingsQuietModeScreen(
                 color = if (scheduleEnabled) Color.Unspecified else LocalContentColor.current.copy(alpha = 0.38f),
                 modifier = Modifier.padding(start = 16.dp, top = 8.dp),
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            ) {
-                QUIET_MODE_DAY_BITS.forEachIndexed { index, bit ->
-                    FilterChip(
-                        selected = (scheduleDaysMask and bit) != 0,
-                        onClick = { viewModel.toggleScheduleDay(bit) },
-                        enabled = scheduleEnabled,
-                        label = { Text(dayLabels[index]) },
-                    )
+            ShrinkToFitWidth {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                ) {
+                    QUIET_MODE_DAY_BITS.forEachIndexed { index, bit ->
+                        FilterChip(
+                            selected = (scheduleDaysMask and bit) != 0,
+                            onClick = { viewModel.toggleScheduleDay(bit) },
+                            enabled = scheduleEnabled,
+                            label = { Text(dayLabels[index]) },
+                        )
+                    }
                 }
             }
         }
@@ -153,42 +165,36 @@ fun SettingsQuietModeScreen(
             startMinute = scheduleStartMinute,
             endMinute = scheduleEndMinute,
             onDismiss = { showRangeDialog = false },
-            onStartClick = { showStartDialog = true },
-            onEndClick = { showEndDialog = true },
+            onStartClick = { showStartTimePicker = true },
+            onEndClick = { showEndTimePicker = true },
         )
     }
-    if (showStartDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.settings_quiet_mode_schedule_start),
-            options = hourOptions,
-            selectedOption = scheduleStartMinute / 60,
-            label = { formatHour(it) },
-            onDismiss = { showStartDialog = false },
-            onSelect = { hour ->
-                showStartDialog = false
-                viewModel.setScheduleStartHour(hour)
+    if (showStartTimePicker) {
+        QuietModeTimeDialog(
+            initialMinute = scheduleStartMinute,
+            onDismiss = { showStartTimePicker = false },
+            onConfirm = { minute ->
+                showStartTimePicker = false
+                viewModel.setScheduleStartMinute(minute)
             },
         )
     }
-    if (showEndDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.settings_quiet_mode_schedule_end),
-            options = hourOptions,
-            selectedOption = scheduleEndMinute / 60,
-            label = { formatHour(it) },
-            onDismiss = { showEndDialog = false },
-            onSelect = { hour ->
-                showEndDialog = false
-                viewModel.setScheduleEndHour(hour)
+    if (showEndTimePicker) {
+        QuietModeTimeDialog(
+            initialMinute = scheduleEndMinute,
+            onDismiss = { showEndTimePicker = false },
+            onConfirm = { minute ->
+                showEndTimePicker = false
+                viewModel.setScheduleEndMinute(minute)
             },
         )
     }
 }
 
-/** Диалог «Время действия тихого режима» — показывает начало/конец интервала, тап по каждому
- *  открывает [SingleChoiceDialog] с выбором часа (циферблат переиспользуется, отдельного колёсика
- *  времени не заводим). Стек диалогов: этот остаётся открытым под диалогом выбора часа и сразу
- *  отражает выбранное значение после его закрытия. */
+/** Диалог «Время тихого режима» — начало и конец интервала показаны крупными цифрами через тире, без
+ *  подписей "Начало"/"Конец" (доступны как contentDescription для скринридеров). Тап по любому из них
+ *  открывает [QuietModeTimeDialog] — циферблат вместо списка часов. Стек диалогов: этот остаётся
+ *  открытым под диалогом выбора времени и сразу отражает выбранное значение после его закрытия. */
 @Composable
 private fun QuietModeTimeRangeDialog(
     startMinute: Int,
@@ -197,27 +203,137 @@ private fun QuietModeTimeRangeDialog(
     onStartClick: () -> Unit,
     onEndClick: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_quiet_mode_schedule_range_title)) },
-        text = {
-            Column {
-                SettingsClickableRow(
-                    title = stringResource(R.string.settings_quiet_mode_schedule_start),
-                    subtitle = formatHour(startMinute / 60),
-                    onClick = onStartClick,
+    val startLabel = stringResource(R.string.settings_quiet_mode_schedule_start)
+    val endLabel = stringResource(R.string.settings_quiet_mode_schedule_end)
+    // Собственная обвязка (Dialog+Surface), а не AlertDialog — у AlertDialog отступ "заголовок ->
+    // контент" и "контент -> кнопки" заданы разными непрозрачными дефолтами M3, которые нельзя
+    // сравнять между собой без полного отказа от его внутренней раскладки. Явные отступы здесь
+    // подобраны так, чтобы РЕАЛЬНЫЙ видимый зазор (измерено на устройстве через uiautomator dump)
+    // совпадал по обе стороны: TextButton несёт свой встроенный вертикальный паддинг (~14dp),
+    // которого нет у заголовка, поэтому отступ перед кнопкой (RANGE_DIALOG_TIME_TO_BUTTON_GAP)
+    // меньше отступа после заголовка (RANGE_DIALOG_VERTICAL_GAP) ровно на эту разницу.
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_quiet_mode_schedule_range_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = RANGE_DIALOG_VERTICAL_GAP),
                 )
-                SettingsClickableRow(
-                    title = stringResource(R.string.settings_quiet_mode_schedule_end),
-                    subtitle = formatHour(endMinute / 60),
-                    onClick = onEndClick,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = RANGE_DIALOG_TIME_TO_BUTTON_GAP),
+                ) {
+                    Text(
+                        text = formatTime(startMinute),
+                        style = MaterialTheme.typography.displaySmall,
+                        modifier = Modifier
+                            .clickable(onClick = onStartClick)
+                            .semantics { contentDescription = startLabel }
+                            .padding(8.dp),
+                    )
+                    Text(
+                        text = "—",
+                        style = MaterialTheme.typography.displaySmall,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    Text(
+                        text = formatTime(endMinute),
+                        style = MaterialTheme.typography.displaySmall,
+                        modifier = Modifier
+                            .clickable(onClick = onEndClick)
+                            .semantics { contentDescription = endLabel }
+                            .padding(8.dp),
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_close))
+        }
+    }
+}
+
+/** Отступ "заголовок -> цифры" и "цифры -> кнопка" в [QuietModeTimeRangeDialog] — намеренно один и
+ *  тот же (см. запрос пользователя сравнять оба отступа). */
+private val RANGE_DIALOG_VERTICAL_GAP = 24.dp
+
+/** Отступ перед кнопкой «Закрыть» — меньше [RANGE_DIALOG_VERTICAL_GAP] на встроенный вертикальный
+ *  паддинг самого TextButton (см. комментарий у [QuietModeTimeRangeDialog]), чтобы итоговый видимый
+ *  зазор совпадал с зазором "заголовок -> цифры". */
+private val RANGE_DIALOG_TIME_TO_BUTTON_GAP = 10.dp
+
+/**
+ * Сжимает единственного composable-ребёнка [content] по ширине, если его естественный размер не
+ * влезает в доступную ширину экрана — семь дней недели на узких экранах иначе обрезаются или
+ * переносятся. Измеряет ребёнка без ограничения по ширине (его "стандартный" размер), затем, если
+ * он шире того, что реально доступно, визуально уменьшает всё через `graphicsLayer` (тот же приём,
+ * что и `ShrinkDatePickerLayout` в SnoozeDialog.kt, но без компенсации `fontScale` — тут только
+ * компактные подписи дней недели, лёгкое сжатие не размывает их заметно). Если ребёнок и так
+ * влезает — размер не меняется.
+ */
+@Composable
+private fun ShrinkToFitWidth(content: @Composable () -> Unit) {
+    Layout(content = content) { measurables, constraints ->
+        val naturalPlaceable = measurables.first().measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+        val availableWidth = constraints.maxWidth
+        val scale = if (naturalPlaceable.width > availableWidth && naturalPlaceable.width > 0) {
+            availableWidth.toFloat() / naturalPlaceable.width
+        } else {
+            1f
+        }
+        val width = (naturalPlaceable.width * scale).toInt()
+        val height = (naturalPlaceable.height * scale).toInt()
+        layout(width, height) {
+            naturalPlaceable.placeRelativeWithLayer(0, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0f)
             }
-        },
+        }
+    }
+}
+
+/** Диалог выбора времени — циферблат ([TimePicker]) вместо списка часов, по образцу шага времени в
+ *  [SnoozeDialog]. Своя копия обвязки (Dialog+Surface), а не переиспользование приватных хелперов
+ *  SnoozeDialog.kt — тут всего один шаг (без даты), обвязка сильно проще. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuietModeTimeDialog(
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (minute: Int) -> Unit,
+) {
+    val context = LocalContext.current
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialMinute / 60,
+        initialMinute = initialMinute % 60,
+        is24Hour = android.text.format.DateFormat.is24HourFormat(context),
     )
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                TimePicker(state = timePickerState)
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    TextButton(onClick = { onConfirm(timePickerState.hour * 60 + timePickerState.minute) }) {
+                        Text(stringResource(R.string.action_save))
+                    }
+                }
+            }
+        }
+    }
 }

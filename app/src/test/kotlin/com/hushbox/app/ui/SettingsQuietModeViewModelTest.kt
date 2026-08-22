@@ -10,8 +10,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * [SettingsQuietModeViewModel] — тонкая обёртка над [QuietModeStateStore] для расписания тихих часов (часы
- * вместо минут). Ручной тумблер "здесь и сейчас" на этот экран не выведен (см. [QuietModeStateStore]
+ * [SettingsQuietModeViewModel] — тонкая обёртка над [QuietModeStateStore] для расписания тихих часов.
+ * Ручной тумблер "здесь и сейчас" на этот экран не выведен (см. [QuietModeStateStore]
  * напрямую — [com.hushbox.app.notification.QuietModeStateStoreTest]), поэтому здесь не тестируется.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -29,18 +29,18 @@ class SettingsQuietModeViewModelTest {
     }
 
     @Test
-    fun `setScheduleStartHour and setScheduleEndHour convert hours to minutes without touching the other bound`() {
+    fun `setScheduleStartMinute and setScheduleEndMinute update one bound without touching the other`() {
         quietModeStateStore.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
 
-        viewModel.setScheduleStartHour(22)
+        viewModel.setScheduleStartMinute(22 * 60 + 30)
 
-        assertEquals(22 * 60, quietModeStateStore.scheduleStartMinute.value)
+        assertEquals(22 * 60 + 30, quietModeStateStore.scheduleStartMinute.value)
         assertEquals(7 * 60, quietModeStateStore.scheduleEndMinute.value)
 
-        viewModel.setScheduleEndHour(6)
+        viewModel.setScheduleEndMinute(6 * 60 + 15)
 
-        assertEquals(22 * 60, quietModeStateStore.scheduleStartMinute.value)
-        assertEquals(6 * 60, quietModeStateStore.scheduleEndMinute.value)
+        assertEquals(22 * 60 + 30, quietModeStateStore.scheduleStartMinute.value)
+        assertEquals(6 * 60 + 15, quietModeStateStore.scheduleEndMinute.value)
     }
 
     @Test
