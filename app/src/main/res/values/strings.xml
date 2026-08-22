@@ -121,7 +121,7 @@
     <string name="cd_show_unread_only">Show unread only</string>
     <string name="cd_show_all">Show all</string>
 
-    <string name="dialog_disable_processing_title">Disable notification processing?</string>
+    <string name="dialog_disable_processing_title">Disabling Processing</string>
     <string name="dialog_disable_processing_text">New notifications from other apps will no longer be intercepted, and the Hushbox summary will disappear from the status bar until processing is turned back on.</string>
     <string name="action_disable">Disable</string>
     <string name="action_cancel">Cancel</string>

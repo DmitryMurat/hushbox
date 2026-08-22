@@ -127,7 +127,7 @@
     <string name="cd_show_unread_only">Показать только непрочитанные</string>
     <string name="cd_show_all">Показать все</string>
 
-    <string name="dialog_disable_processing_title">Отключить обработку уведомлений?</string>
+    <string name="dialog_disable_processing_title">Отключение обработки</string>
     <string name="dialog_disable_processing_text">Новые уведомления от других приложений перестанут перехватываться, а сводка Hushbox исчезнет из шторки, пока обработка не будет включена снова.</string>
     <string name="action_disable">Отключить</string>
     <string name="action_cancel">Отмена</string>

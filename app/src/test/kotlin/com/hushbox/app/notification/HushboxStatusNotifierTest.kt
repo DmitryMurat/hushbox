@@ -571,7 +571,7 @@ class HushboxStatusNotifierTest {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         assertEquals(2, notification.actions?.size)
         val action = notification.actions!![0]
-        assertEquals("Остановить", action.title)
+        assertEquals("Отключить", action.title)
         val receiverIntent = shadowOf(action.actionIntent).savedIntent
         assertEquals(
             NotificationDisableReceiver::class.java.name,
@@ -584,7 +584,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(emptyList(), quietModeManualEnabled = false)
         var notification = activeStatusNotification() ?: error("no status notification posted")
         var action = notification.actions!![1]
-        assertEquals("Включить тихий режим", action.title)
+        assertEquals("Тихий режим", action.title)
         assertEquals(
             QuietModeToggleReceiver::class.java.name,
             shadowOf(action.actionIntent).savedIntent.component?.className,
@@ -593,7 +593,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(emptyList(), quietModeManualEnabled = true)
         notification = activeStatusNotification() ?: error("no status notification posted")
         action = notification.actions!![1]
-        assertEquals("Выключить тихий режим", action.title)
+        assertEquals("Обычный режим", action.title)
     }
 
     private fun statusNotificationText(): String {
