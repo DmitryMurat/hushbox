@@ -299,9 +299,9 @@
     </plurals>
     <string name="status_notification_title">Глушилка</string>
     <string name="status_notification_title_quiet_mode_on">Глушилка в тихом режиме</string>
-    <string name="status_notification_action_disable">Остановить</string>
-    <string name="status_notification_action_quiet_mode_on">Включить тихий режим</string>
-    <string name="status_notification_action_quiet_mode_off">Выключить тихий режим</string>
+    <string name="status_notification_action_disable">Отключить</string>
+    <string name="status_notification_action_quiet_mode_on">Тихий режим</string>
+    <string name="status_notification_action_quiet_mode_off">Обычный режим</string>
 
     <!-- Тихий режим -->
     <string name="settings_quiet_mode_schedule_title">Расписание тихого режима</string>
