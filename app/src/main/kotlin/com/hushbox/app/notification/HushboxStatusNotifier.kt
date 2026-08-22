@@ -130,6 +130,9 @@ class HushboxStatusNotifier @Inject constructor(
         val yesterday = today.minusDays(1)
         val hiddenYesterday = countsByDay[yesterday] ?: 0
         val changeVsYesterdayPercent = when {
+            // Сегодня ещё не пришло ни одного скрытого уведомления — "-100%" тут было бы
+            // артефактом только что начавшихся суток, а не реальным падением тренда.
+            hiddenToday == 0 && hiddenYesterday > 0 -> null
             hiddenYesterday == 0 && hiddenToday == 0 -> 0
             hiddenYesterday == 0 -> 100
             else -> (((hiddenToday - hiddenYesterday).toDouble() / hiddenYesterday) * 100).roundToInt()

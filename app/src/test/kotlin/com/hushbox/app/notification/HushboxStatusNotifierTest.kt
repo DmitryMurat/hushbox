@@ -452,6 +452,17 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `widgetSummary reports no trend right after midnight when yesterday had hidden notifications but today has none yet`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        insertLowNotifications(count = 3, daysAgo = 1, keyPrefix = "yesterday")
+
+        val summary = notifier.widgetSummary()
+
+        assertEquals(0, summary.hiddenToday)
+        assertNull(summary.changeVsYesterdayPercent)
+    }
+
+    @Test
     fun `widgetSummary reports zero change when both today and yesterday have no hidden notifications`() = runTest {
         insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
 
