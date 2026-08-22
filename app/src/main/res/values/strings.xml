@@ -306,8 +306,8 @@
     <string name="settings_quiet_mode_day_fri">Fr</string>
     <string name="settings_quiet_mode_day_sat">Sa</string>
     <string name="settings_quiet_mode_day_sun">Su</string>
-    <string name="settings_quiet_mode_respect_whitelist_title">Whitelist bypass</string>
-    <string name="settings_quiet_mode_respect_whitelist_description">Show notifications from whitelisted apps during Quiet Mode</string>
+    <string name="settings_quiet_mode_respect_whitelist_title">Whitelist</string>
+    <string name="settings_quiet_mode_respect_whitelist_description">Show whitelisted notifications during Quiet Mode</string>
     <string name="settings_quiet_mode_queue_important_title">Important notifications</string>
     <string name="settings_quiet_mode_queue_important_description">Show all important notifications after Quiet Mode turns off</string>
     <string name="settings_quiet_mode_sync_system_title">Sync with DND</string>
