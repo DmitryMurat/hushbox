@@ -295,7 +295,7 @@
         <item quantity="other">Нажмите, чтобы увидеть %1$d новых</item>
     </plurals>
     <string name="status_notification_title">Глушилка</string>
-    <string name="status_notification_action_disable">Отключить</string>
+    <string name="status_notification_action_disable">Остановить</string>
 
     <!-- Виджет на главном экране -->
     <string name="widget_hidden_count_label">Скрыто сегодня</string>

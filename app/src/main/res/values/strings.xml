@@ -285,7 +285,7 @@
         <item quantity="other">Tap to see %1$d new</item>
     </plurals>
     <string name="status_notification_title">Hushbox</string>
-    <string name="status_notification_action_disable">Disable</string>
+    <string name="status_notification_action_disable">Stop</string>
 
     <!-- Home screen widget -->
     <string name="widget_hidden_count_label">Hidden today</string>
