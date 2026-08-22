@@ -61,7 +61,7 @@
     <!-- Настройки -->
     <string name="settings_general_title">Общие</string>
     <string name="settings_notifications_title">Уведомления</string>
-    <string name="settings_dnd_title">Тихий режим (DND)</string>
+    <string name="settings_dnd_title">Тихий режим</string>
     <string name="settings_language_title">Язык приложения</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
@@ -296,16 +296,12 @@
         <item quantity="other">Нажмите, чтобы увидеть %1$d новых</item>
     </plurals>
     <string name="status_notification_title">Глушилка</string>
+    <string name="status_notification_title_dnd_on">Глушилка - режим DND включен</string>
     <string name="status_notification_action_disable">Остановить</string>
     <string name="status_notification_action_dnd_on">Включить DND</string>
     <string name="status_notification_action_dnd_off">Выключить DND</string>
 
     <!-- Тихий режим (DND) -->
-    <string name="settings_dnd_manual_title">Тихий режим сейчас</string>
-    <string name="settings_dnd_manual_description">Приглушает уведомления, кроме критичных (звонки, будильники, экстренные оповещения)</string>
-    <string name="settings_dnd_quick_30m">30 мин</string>
-    <string name="settings_dnd_quick_1h">1 час</string>
-    <string name="settings_dnd_quick_morning">До утра</string>
     <string name="settings_dnd_schedule_title">Расписание тихих часов</string>
     <string name="settings_dnd_schedule_description">Включает тихий режим автоматически по выбранным дням</string>
     <string name="settings_dnd_schedule_start">Начало</string>
@@ -318,10 +314,10 @@
     <string name="settings_dnd_day_fri">Пт</string>
     <string name="settings_dnd_day_sat">Сб</string>
     <string name="settings_dnd_day_sun">Вс</string>
-    <string name="settings_dnd_respect_whitelist_title">Не глушить белый список</string>
-    <string name="settings_dnd_respect_whitelist_description">Уведомления из правил белого списка («Правила») пробиваются сквозь тихий режим</string>
-    <string name="settings_dnd_sync_system_title">Синхронизировать с системным DND Android</string>
-    <string name="settings_dnd_sync_system_description">Включение системного «Не беспокоить» (например, из шторки) включает и тихий режим Hushbox</string>
+    <string name="settings_dnd_respect_whitelist_title">Обработка белого списка</string>
+    <string name="settings_dnd_respect_whitelist_description">Пропускать сквозь тихий режим уведомления из белого списка</string>
+    <string name="settings_dnd_sync_system_title">Синхронизация с DND</string>
+    <string name="settings_dnd_sync_system_description">Включать тихий режим при включении системного режима «Не беспокоить»</string>
 
     <!-- Виджет на главном экране -->
     <string name="widget_hidden_count_label">Скрыто сегодня</string>

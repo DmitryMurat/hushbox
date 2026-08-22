@@ -13,8 +13,8 @@ import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
-/** [SettingsDndScreen] — ручной тумблер с быстрыми таймерами, расписание тихих часов, исключение
- *  для белого списка и синхронизация с системным DND. */
+/** [SettingsDndScreen] — расписание тихих часов, исключение для белого списка и синхронизация с
+ *  системным DND (ручной тумблер "здесь и сейчас" на этот экран не выведен). */
 @HiltAndroidTest
 class SettingsDndScreenTest : HiltComposeScreenTest() {
 
@@ -40,32 +40,12 @@ class SettingsDndScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `manual quiet mode switch is off by default and toggling it updates the store`() {
+    fun `the manual quiet-mode-now switch is not shown on this screen`() {
+        // Убран по запросу пользователя — ручной тумблер "здесь и сейчас" включается только
+        // кнопкой в шторке (см. DndToggleReceiver) или системным DND, а не из Настроек.
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_dnd_manual_title)).assertIsDisplayed()
-        composeRule.onNodeWithTag(SETTINGS_DND_MANUAL_SWITCH_TEST_TAG).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { dndStateStore.manualEnabled.value }
-    }
-
-    @Test
-    fun `tapping the 30 minute quick action enables manual quiet mode with a timer`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_dnd_quick_30m)).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { dndStateStore.manualEnabled.value }
-        assert(dndStateStore.manualUntil.value != 0L)
-    }
-
-    @Test
-    fun `tapping the until-morning quick action enables manual quiet mode`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_dnd_quick_morning)).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { dndStateStore.manualEnabled.value }
+        composeRule.onNodeWithTag("settings_dnd_manual_switch").assertDoesNotExist()
     }
 
     @Test

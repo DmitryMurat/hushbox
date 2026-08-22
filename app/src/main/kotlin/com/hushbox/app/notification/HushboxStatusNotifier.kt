@@ -221,7 +221,12 @@ class HushboxStatusNotifier @Inject constructor(
             )
         }
 
-        val baseTitle = localizedContext.getString(R.string.status_notification_title)
+        // isActiveNow() читается заново на каждую пересборку (а не пробрасывается параметром, как
+        // dndManualEnabled для кнопки) — учитывает не только ручной флаг, но и расписание, которое
+        // само по себе не эмитит события при пересечении границы часа.
+        val baseTitle = localizedContext.getString(
+            if (dndStateStore.isActiveNow()) R.string.status_notification_title_dnd_on else R.string.status_notification_title,
+        )
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)

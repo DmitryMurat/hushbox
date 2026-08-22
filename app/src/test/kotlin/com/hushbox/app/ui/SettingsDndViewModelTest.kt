@@ -3,19 +3,16 @@ package com.hushbox.app.ui
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.DndStateStore
-import java.time.Duration
-import java.time.LocalDateTime
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * [SettingsDndViewModel] — тонкая обёртка над [DndStateStore], проверяем в основном конвертации,
- * которые сам стор не делает: быстрые таймеры и "до утра" с граничной логикой до/после 08:00.
+ * [SettingsDndViewModel] — тонкая обёртка над [DndStateStore] для расписания тихих часов (часы
+ * вместо минут). Ручной тумблер "здесь и сейчас" на этот экран не выведен (см. [DndStateStore]
+ * напрямую — [com.hushbox.app.notification.DndStateStoreTest]), поэтому здесь не тестируется.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsDndViewModelTest {
@@ -30,50 +27,6 @@ class SettingsDndViewModelTest {
         dndStateStore = DndStateStore(context)
         viewModel = SettingsDndViewModel(dndStateStore)
     }
-
-    @Test
-    fun `enableManualFor sets a timer that expires after the given duration`() {
-        val before = System.currentTimeMillis()
-
-        viewModel.enableManualFor(Duration.ofMinutes(30))
-
-        assertTrue(dndStateStore.manualEnabled.value)
-        val until = dndStateStore.manualUntil.value
-        assertTrue(until in (before + Duration.ofMinutes(29).toMillis())..(before + Duration.ofMinutes(31).toMillis()))
-    }
-
-    @Test
-    fun `enableManualUntilMorning before 8am targets today's 8am`() {
-        viewModel.enableManualUntilMorning(now = LocalDateTime.of(2026, 1, 5, 3, 0))
-
-        assertEquals(
-            LocalDateTime.of(2026, 1, 5, 8, 0),
-            untilAsLocalDateTime(),
-        )
-    }
-
-    @Test
-    fun `enableManualUntilMorning after 8am targets tomorrow's 8am`() {
-        viewModel.enableManualUntilMorning(now = LocalDateTime.of(2026, 1, 5, 14, 0))
-
-        assertEquals(
-            LocalDateTime.of(2026, 1, 6, 8, 0),
-            untilAsLocalDateTime(),
-        )
-    }
-
-    @Test
-    fun `enableManualUntilMorning exactly at 8am targets tomorrow's 8am, not right now`() {
-        viewModel.enableManualUntilMorning(now = LocalDateTime.of(2026, 1, 5, 8, 0))
-
-        assertEquals(
-            LocalDateTime.of(2026, 1, 6, 8, 0),
-            untilAsLocalDateTime(),
-        )
-    }
-
-    private fun untilAsLocalDateTime(): LocalDateTime =
-        java.time.Instant.ofEpochMilli(dndStateStore.manualUntil.value).atZone(ZoneId.systemDefault()).toLocalDateTime()
 
     @Test
     fun `setScheduleStartHour and setScheduleEndHour convert hours to minutes without touching the other bound`() {

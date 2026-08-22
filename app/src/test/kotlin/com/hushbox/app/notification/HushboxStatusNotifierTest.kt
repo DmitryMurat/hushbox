@@ -508,6 +508,32 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `title reflects active quiet mode and reverts once it is turned off`() = runTest {
+        notifier.updateNotification(emptyList())
+        assertEquals("Глушилка", statusNotificationTitle())
+
+        dndStateStore.toggleManual()
+        notifier.updateNotification(emptyList())
+        assertEquals("Глушилка - режим DND включен", statusNotificationTitle())
+
+        dndStateStore.toggleManual()
+        notifier.updateNotification(emptyList())
+        assertEquals("Глушилка", statusNotificationTitle())
+    }
+
+    @Test
+    fun `title reflects quiet mode activated by the recurring schedule, not just the manual flag`() = runTest {
+        // Расписание на весь день и все дни недели — не зависит от момента запуска теста.
+        dndStateStore.setScheduleEnabled(true)
+        dndStateStore.setScheduleWindow(startMinute = 0, endMinute = 23 * 60 + 59)
+        dndStateStore.setScheduleDaysMask(DND_ALL_DAYS_MASK)
+
+        notifier.updateNotification(emptyList())
+
+        assertEquals("Глушилка - режим DND включен", statusNotificationTitle())
+    }
+
+    @Test
     fun `refresh reposts the current snapshot using the persisted processing flag`() = runTest {
         insertNotification(key = "low", channelImportance = NotificationManager.IMPORTANCE_LOW)
 

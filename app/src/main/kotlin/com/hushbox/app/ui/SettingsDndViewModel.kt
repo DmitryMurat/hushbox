@@ -4,34 +4,17 @@ import androidx.lifecycle.ViewModel
 import com.hushbox.app.notification.DndStateStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
-import java.time.Duration
-import java.time.LocalDateTime
-import java.time.ZoneId
 import javax.inject.Inject
 
-/** Экран «Настройки → Тихий режим (DND)» (см. [SettingsDndScreen]) — тонкая обёртка над
- *  [DndStateStore], добавляющая только удобные конвертации (быстрые таймеры, часы вместо минут). */
+/** Экран «Настройки → Тихий режим» (см. [SettingsDndScreen]) — тонкая обёртка над [DndStateStore],
+ *  добавляющая только удобную конвертацию часов в минуты для расписания. Ручной тумблер "здесь и
+ *  сейчас" (см. [DndStateStore.enableManual]/[DndStateStore.toggleManual]) на этот экран не
+ *  выведен — включается только кнопкой в шторке ([com.hushbox.app.notification.DndToggleReceiver])
+ *  или системным DND. */
 @HiltViewModel
 class SettingsDndViewModel @Inject constructor(
     private val dndStateStore: DndStateStore,
 ) : ViewModel() {
-
-    val manualEnabled: StateFlow<Boolean> = dndStateStore.manualEnabled
-
-    fun setManualEnabled(enabled: Boolean) {
-        if (enabled) dndStateStore.enableManual(untilMillis = null) else dndStateStore.disableManual()
-    }
-
-    fun enableManualFor(duration: Duration) {
-        dndStateStore.enableManual(System.currentTimeMillis() + duration.toMillis())
-    }
-
-    /** Включает бессрочно "до утра" — до ближайших 08:00 (сегодня, если ещё не наступило, иначе завтра). */
-    fun enableManualUntilMorning(now: LocalDateTime = LocalDateTime.now()) {
-        var morning = now.toLocalDate().atTime(8, 0)
-        if (!morning.isAfter(now)) morning = morning.plusDays(1)
-        dndStateStore.enableManual(morning.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-    }
 
     val scheduleEnabled: StateFlow<Boolean> = dndStateStore.scheduleEnabled
     fun setScheduleEnabled(enabled: Boolean) = dndStateStore.setScheduleEnabled(enabled)

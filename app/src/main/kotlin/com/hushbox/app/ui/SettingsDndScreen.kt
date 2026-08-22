@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,11 +23,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
-import java.time.Duration
 
 /** Теги переключателей экрана — используются в UI-тестах (SettingsSwitchRow не кликабелен целиком,
  *  клик засчитывается только по самому Switch, см. SettingsComponents.kt). */
-const val SETTINGS_DND_MANUAL_SWITCH_TEST_TAG = "settings_dnd_manual_switch"
 const val SETTINGS_DND_SCHEDULE_SWITCH_TEST_TAG = "settings_dnd_schedule_switch"
 const val SETTINGS_DND_RESPECT_WHITELIST_SWITCH_TEST_TAG = "settings_dnd_respect_whitelist_switch"
 const val SETTINGS_DND_SYNC_SYSTEM_SWITCH_TEST_TAG = "settings_dnd_sync_system_switch"
@@ -49,15 +46,16 @@ private fun dndDayLabels(): List<String> = listOf(
 
 private fun formatHour(hour: Int): String = String.format("%02d:00", hour)
 
-/** Экран «Настройки → Тихий режим (DND)» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsDnd]):
- * ручной тумблер с быстрыми таймерами, повторяющееся расписание тихих часов, исключение для белого
- * списка и синхронизация с системным DND Android. */
+/** Экран «Настройки → Тихий режим» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsDnd]):
+ * повторяющееся расписание тихих часов, исключение для белого списка и синхронизация с системным
+ * DND Android. Ручной тумблер "здесь и сейчас" убран из этого экрана — включается только кнопкой
+ * в сводке статус-бара (см. [HushboxStatusNotifier]/[DndToggleReceiver]) или системным DND при
+ * включённой синхронизации. */
 @Composable
 fun SettingsDndScreen(
     viewModel: SettingsDndViewModel,
     onBackClick: () -> Unit,
 ) {
-    val manualEnabled by viewModel.manualEnabled.collectAsState()
     val scheduleEnabled by viewModel.scheduleEnabled.collectAsState()
     val scheduleStartMinute by viewModel.scheduleStartMinute.collectAsState()
     val scheduleEndMinute by viewModel.scheduleEndMinute.collectAsState()
@@ -82,28 +80,19 @@ fun SettingsDndScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_dnd_manual_title),
-                description = stringResource(R.string.settings_dnd_manual_description),
-                checked = manualEnabled,
-                onCheckedChange = { viewModel.setManualEnabled(it) },
-                modifier = Modifier.testTag(SETTINGS_DND_MANUAL_SWITCH_TEST_TAG),
+                title = stringResource(R.string.settings_dnd_respect_whitelist_title),
+                description = stringResource(R.string.settings_dnd_respect_whitelist_description),
+                checked = respectWhitelist,
+                onCheckedChange = { viewModel.setRespectWhitelist(it) },
+                modifier = Modifier.testTag(SETTINGS_DND_RESPECT_WHITELIST_SWITCH_TEST_TAG),
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                OutlinedButton(onClick = { viewModel.enableManualFor(Duration.ofMinutes(30)) }) {
-                    Text(stringResource(R.string.settings_dnd_quick_30m))
-                }
-                OutlinedButton(onClick = { viewModel.enableManualFor(Duration.ofHours(1)) }) {
-                    Text(stringResource(R.string.settings_dnd_quick_1h))
-                }
-                OutlinedButton(onClick = { viewModel.enableManualUntilMorning() }) {
-                    Text(stringResource(R.string.settings_dnd_quick_morning))
-                }
-            }
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_dnd_sync_system_title),
+                description = stringResource(R.string.settings_dnd_sync_system_description),
+                checked = syncSystemDnd,
+                onCheckedChange = { viewModel.setSyncSystemDnd(it) },
+                modifier = Modifier.testTag(SETTINGS_DND_SYNC_SYSTEM_SWITCH_TEST_TAG),
+            )
 
             HorizontalDivider()
 
@@ -143,23 +132,6 @@ fun SettingsDndScreen(
                     )
                 }
             }
-
-            HorizontalDivider()
-
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_dnd_respect_whitelist_title),
-                description = stringResource(R.string.settings_dnd_respect_whitelist_description),
-                checked = respectWhitelist,
-                onCheckedChange = { viewModel.setRespectWhitelist(it) },
-                modifier = Modifier.testTag(SETTINGS_DND_RESPECT_WHITELIST_SWITCH_TEST_TAG),
-            )
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_dnd_sync_system_title),
-                description = stringResource(R.string.settings_dnd_sync_system_description),
-                checked = syncSystemDnd,
-                onCheckedChange = { viewModel.setSyncSystemDnd(it) },
-                modifier = Modifier.testTag(SETTINGS_DND_SYNC_SYSTEM_SWITCH_TEST_TAG),
-            )
         }
     }
 
