@@ -377,6 +377,119 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `widgetSummary falls back to a neutral state when history is shorter than 7 days`() = runTest {
+        insertNotification(key = "today-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        val summary = notifier.widgetSummary()
+
+        assertEquals(1, summary.hiddenToday)
+        assertEquals(TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS, summary.timeSavedMs)
+        assertNull(summary.changeVsYesterdayPercent)
+        assertNull(summary.isNoisyDay)
+        assertNull(summary.calmStreakDays)
+    }
+
+    @Test
+    fun `widgetSummary treats exactly 7 days of history as enough`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 7, keyPrefix = "history-marker")
+
+        val summary = notifier.widgetSummary()
+
+        assertEquals(0, summary.changeVsYesterdayPercent)
+        assertEquals(false, summary.isNoisyDay)
+        // Дни 1..6 пустые (0 <= среднего 1/7), день 7 — сам маркер (1 > среднего 1/7) обрывает серию.
+        assertEquals(6, summary.calmStreakDays)
+    }
+
+    @Test
+    fun `widgetSummary's calm streak stops at the first day above the 7-day average`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 9, keyPrefix = "history-marker")
+        insertLowNotifications(count = 2, daysAgo = 1, keyPrefix = "day1")
+        insertLowNotifications(count = 2, daysAgo = 2, keyPrefix = "day2")
+        insertLowNotifications(count = 12, daysAgo = 3, keyPrefix = "day3-noisy")
+        insertLowNotifications(count = 2, daysAgo = 4, keyPrefix = "day4")
+        insertLowNotifications(count = 2, daysAgo = 5, keyPrefix = "day5")
+        insertLowNotifications(count = 2, daysAgo = 6, keyPrefix = "day6")
+        insertLowNotifications(count = 2, daysAgo = 7, keyPrefix = "day7")
+
+        // Среднее за 7 дней = (2+2+12+2+2+2+2)/7 ≈ 3.43 — день -3 (12) выше среднего и обрывает
+        // серию сразу после двух спокойных дней (-1, -2).
+        assertEquals(2, notifier.widgetSummary().calmStreakDays)
+    }
+
+    @Test
+    fun `widgetSummary's calm streak is bounded by how far back the notification history actually goes`() = runTest {
+        for (daysAgo in 1..7) {
+            insertLowNotifications(count = 2, daysAgo = daysAgo, keyPrefix = "day$daysAgo")
+        }
+
+        // Все 7 дней истории спокойные (счёт всегда равен среднему) — серия не должна "додумывать"
+        // спокойные дни за пределами того, что реально есть в базе (earliestDay = день -7).
+        assertEquals(7, notifier.widgetSummary().calmStreakDays)
+    }
+
+    @Test
+    fun `widgetSummary computes the percent change versus yesterday`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        insertLowNotifications(count = 10, daysAgo = 1, keyPrefix = "yesterday")
+        insertLowNotifications(count = 15, daysAgo = 0, keyPrefix = "today")
+
+        val summary = notifier.widgetSummary()
+
+        assertEquals(15, summary.hiddenToday)
+        assertEquals(50, summary.changeVsYesterdayPercent)
+    }
+
+    @Test
+    fun `widgetSummary reports a 100 percent increase when there were no hidden notifications yesterday`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        insertLowNotifications(count = 3, daysAgo = 0, keyPrefix = "today")
+
+        assertEquals(100, notifier.widgetSummary().changeVsYesterdayPercent)
+    }
+
+    @Test
+    fun `widgetSummary reports zero change when both today and yesterday have no hidden notifications`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+
+        val summary = notifier.widgetSummary()
+
+        assertEquals(0, summary.changeVsYesterdayPercent)
+        assertEquals(false, summary.isNoisyDay)
+    }
+
+    @Test
+    fun `widgetSummary marks the day as noisy when above the 7-day average`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        for (daysAgo in 1..7) {
+            insertLowNotifications(count = 2, daysAgo = daysAgo, keyPrefix = "past-$daysAgo")
+        }
+        insertLowNotifications(count = 5, daysAgo = 0, keyPrefix = "today")
+
+        assertEquals(true, notifier.widgetSummary().isNoisyDay)
+    }
+
+    @Test
+    fun `widgetSummary marks the day as calm when at or below the 7-day average`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        for (daysAgo in 1..7) {
+            insertLowNotifications(count = 4, daysAgo = daysAgo, keyPrefix = "past-$daysAgo")
+        }
+        insertLowNotifications(count = 2, daysAgo = 0, keyPrefix = "today")
+
+        assertEquals(false, notifier.widgetSummary().isNoisyDay)
+    }
+
+    @Test
+    fun `widgetSummary's hiddenToday matches countHiddenToday, using the same definition of hidden`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        insertLowNotifications(count = 3, daysAgo = 0, keyPrefix = "today")
+        insertNotification(key = "today-important", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+
+        assertEquals(notifier.countHiddenToday(), notifier.widgetSummary().hiddenToday)
+    }
+
+    @Test
     fun `title gets a bold-dot prefix while unread low notifications exist, and loses it once all are read`() = runTest {
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
 
@@ -448,6 +561,18 @@ class HushboxStatusNotifierTest {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         val pendingIntent = notification.contentIntent ?: error("no content intent set")
         return shadowOf(pendingIntent).savedIntent.getBooleanExtra(EXTRA_FROM_SHADE, false)
+    }
+
+    /** Вставляет [count] уведомлений с приоритетом LOW за день, отстоящий от "сегодня" на
+     *  [daysAgo] суток — для тестов [HushboxStatusNotifier.widgetSummary], где нужны данные за
+     *  несколько дней подряд. [keyPrefix] должен быть уникален для каждого вызова в тесте, иначе
+     *  дедупликация по совпадению контента (см. комментарий у [sampleNotification]) схлопнёт
+     *  вставки в одну строку. */
+    private suspend fun insertLowNotifications(count: Int, daysAgo: Int, keyPrefix: String) {
+        val postedAt = todayMillis - daysAgo * 24 * 60 * 60 * 1000L
+        repeat(count) { index ->
+            insertNotification(key = "$keyPrefix-$index", channelImportance = NotificationManager.IMPORTANCE_LOW, postedAt = postedAt)
+        }
     }
 
     private var nextId = 1L

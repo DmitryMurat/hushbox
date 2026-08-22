@@ -1,0 +1,162 @@
+package com.hushbox.app.widget
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Row
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.hushbox.app.R
+import com.hushbox.app.di.AppEntryPoint
+import com.hushbox.app.notification.WidgetSummary
+import com.hushbox.app.ui.EXTRA_FROM_SHADE
+import com.hushbox.app.ui.MainActivity
+import kotlin.math.roundToLong
+
+private const val WIDGET_CORNER_RADIUS_DP = 16f
+private const val VALUE_FONT_SIZE_SP = 18f
+private const val ICON_SIZE_DP = 20f
+internal val CALM_COLOR = Color(0xFF032EFA)
+internal val NOISY_COLOR = Color(0xFFE8590C)
+
+/** Виджет 1x4 «Цифровой детокс» главного экрана — четыре показателя эффективности фильтрации
+ * (скрыто сегодня / сэкономлено времени / изменение к вчера / серия спокойных дней подряд, см.
+ * [WidgetSummary]). Ширину нельзя изменить (resizeMode "vertical" в widget_summary_info.xml —
+ * ровно 4 ячейки); при вертикальном ресайзе высота синего прямоугольника не растёт вместе с
+ * виджетом, растягивается только прозрачная зона клика вокруг него, см. [SummaryWidgetContent]. */
+class HushboxSummaryWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val summary = AppEntryPoint.resolve(context).statusNotifier().widgetSummary()
+        provideContent {
+            SummaryWidgetContent(summary)
+        }
+    }
+}
+
+/** Естественная высота одной ячейки на этом лаунчере — ширина виджета (4 ячейки), делённая на 4,
+ * тот же порядок величины, что и реальная сторона квадратного виджета 1x1 на том же лаунчере.
+ * Возвращаемое значение капает высоту фона: при вертикальном ресайзе (resizeMode "vertical" в
+ * widget_summary_info.xml) растягивается только прозрачная зона клика вокруг Box
+ * (contentAlignment.Center в [SummaryWidgetContent]), а сам синий прямоугольник остаётся такого
+ * же размера, как на 1x1, а не раздувается вместе с виджетом. */
+internal fun computeSummaryContentHeightDp(widgetWidthDp: Float, widgetHeightDp: Float): Float {
+    val naturalCellHeightDp = widgetWidthDp / 4f
+    return minOf(widgetHeightDp, naturalCellHeightDp)
+}
+
+/** "′" — общепринятый символ минут в обозначении длительности (как в таймере матча, "90′"), не
+ * завязан на язык интерфейса в отличие от текстовой подписи "мин"/"min". */
+internal fun formatMinutesSavedText(timeSavedMs: Long): String = "${(timeSavedMs / 60_000.0).roundToLong()}′"
+
+internal fun formatStreakText(calmStreakDays: Int?): String = calmStreakDays?.toString() ?: "—"
+
+internal fun formatChangeText(changeVsYesterdayPercent: Int?): String =
+    changeVsYesterdayPercent?.let { percent -> if (percent > 0) "+$percent%" else "$percent%" } ?: "—"
+
+internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
+    changeVsYesterdayPercent == null -> R.drawable.ic_widget_trend_flat
+    changeVsYesterdayPercent > 0 -> R.drawable.ic_widget_trend_up
+    changeVsYesterdayPercent < 0 -> R.drawable.ic_widget_trend_down
+    else -> R.drawable.ic_widget_trend_flat
+}
+
+internal fun selectBackgroundColor(isNoisyDay: Boolean?): Color = if (isNoisyDay == true) NOISY_COLOR else CALM_COLOR
+
+@Composable
+private fun SummaryWidgetContent(summary: WidgetSummary) {
+    val context = LocalContext.current
+    val openAppIntent = Intent(context, MainActivity::class.java)
+        .putExtra(EXTRA_FROM_SHADE, true)
+        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    // Та же логика прозрачной границы, что и у HiddenCountWidget (computeWidgetBorderDp) — единый
+    // отступ для обеих осей от МЕНЬШЕЙ стороны виджета, а не раздельно от своей же оси: на 1x4
+    // высота на порядок меньше ширины, и раздельный расчёт съедал бы 20% доступной ширины на
+    // отступы, вместо того чтобы фон растягивался почти на всю ширину ячейки.
+    val widgetWidthDp = LocalSize.current.width.value
+    val widgetHeightDp = LocalSize.current.height.value
+    val cappedHeightDp = computeSummaryContentHeightDp(widgetWidthDp, widgetHeightDp)
+    val borderDp = computeWidgetBorderDp(minOf(widgetWidthDp, cappedHeightDp))
+    val availableWidthDp = (widgetWidthDp - 2 * borderDp).coerceAtLeast(1f)
+    val availableHeightDp = (cappedHeightDp - 2 * borderDp).coerceAtLeast(1f)
+
+    val backgroundColor = selectBackgroundColor(summary.isNoisyDay)
+    val minutesSavedText = formatMinutesSavedText(summary.timeSavedMs)
+    val streakText = formatStreakText(summary.calmStreakDays)
+    val changeText = formatChangeText(summary.changeVsYesterdayPercent)
+    val trendIconRes = selectTrendIconRes(summary.changeVsYesterdayPercent)
+
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .clickable(actionStartActivity(openAppIntent)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = GlanceModifier
+                .size(availableWidthDp.dp, availableHeightDp.dp)
+                .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
+                .background(backgroundColor)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SummarySegment(R.drawable.ic_widget_material_shield, summary.hiddenToday.toString(), GlanceModifier.defaultWeight())
+            SummarySegment(R.drawable.ic_widget_clock, minutesSavedText, GlanceModifier.defaultWeight())
+            SummarySegment(trendIconRes, changeText, GlanceModifier.defaultWeight())
+            SummarySegment(R.drawable.ic_widget_streak, streakText, GlanceModifier.defaultWeight())
+        }
+    }
+}
+
+/** [modifier] — ширина в 1/4 виджета (defaultWeight на вызывающей стороне); пара иконка+число
+ *  центрируется внутри неё Box'ом, а не просто идёт от левого края Row — иначе при выравнивании
+ *  по ширине с соседними блоками пары визуально прижимались бы к своим внутренним границам
+ *  вместо равномерного распределения по всей ширине виджета. */
+@Composable
+private fun SummarySegment(iconRes: Int, value: String, modifier: GlanceModifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = null,
+                modifier = GlanceModifier.size(ICON_SIZE_DP.dp),
+            )
+            Text(
+                text = value,
+                style = TextStyle(
+                    color = ColorProvider(Color.White),
+                    fontSize = VALUE_FONT_SIZE_SP.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                ),
+                modifier = GlanceModifier.padding(start = 6.dp),
+            )
+        }
+    }
+}

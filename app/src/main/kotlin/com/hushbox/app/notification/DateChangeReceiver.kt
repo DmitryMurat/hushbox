@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.glance.appwidget.updateAll
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.widget.HiddenCountWidget
+import com.hushbox.app.widget.HushboxSummaryWidget
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +31,7 @@ class DateChangeReceiver : BroadcastReceiver() {
                 // goAsync() раньше, чем виджет реально перерисуется.
                 entryPoint.statusNotifier().refresh()
                 HiddenCountWidget().updateAll(context)
+                HushboxSummaryWidget().updateAll(context)
             } finally {
                 pendingResult.finish()
             }

@@ -21,6 +21,7 @@ import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
 import com.hushbox.app.widget.HiddenCountWidget
+import com.hushbox.app.widget.HushboxSummaryWidget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
@@ -28,10 +29,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 
 internal const val STATUS_NOTIFICATION_ID = 1
 
@@ -47,6 +51,13 @@ private const val UNREAD_TITLE_MARKER = "●"
  * уведомлений от разных приложений почти одновременно) в один пересчёт [HushboxStatusNotifier.countLow]
  * вместо одного пересчёта на каждую промежуточную эмиссию [NotificationRepository.observeRecent]. */
 private const val STATUS_DEBOUNCE_MS = 300L
+
+/** Ширина скользящего окна для сравнения "сегодня/вчера" и среднего за это же число дней
+ *  (виджет 1x4 «Цифровой детокс», см. [HushboxStatusNotifier.widgetSummary]) — с запасом в
+ *  двое суток поверх, как и [STATUS_WINDOW_MS], чтобы граница дня по [LocalDate] не терялась
+ *  из-за часового пояса. */
+private const val WIDGET_SUMMARY_AVERAGE_DAYS = 7L
+private const val WIDGET_SUMMARY_WINDOW_MS = (WIDGET_SUMMARY_AVERAGE_DAYS + 2) * 24 * 60 * 60 * 1000L
 
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
@@ -89,6 +100,55 @@ class HushboxStatusNotifier @Inject constructor(
      * прочитаны они или нет — используется виджетом главного экрана. */
     suspend fun countHiddenToday(): Int = countLow(repository.observeRecent(STATUS_WINDOW_MS).first()).today
 
+    /** Сводка для виджета «Цифровой детокс» (1x4) — сегодняшний счёт "Скрытых" (то же
+     *  определение, что и [countHiddenToday]), оценка сэкономленного времени и сравнение с
+     *  историей пользователя. [WidgetSummary.changeVsYesterdayPercent], [WidgetSummary.isNoisyDay]
+     *  и [WidgetSummary.calmStreakDays] — `null`, пока в истории меньше [WIDGET_SUMMARY_AVERAGE_DAYS]
+     *  дней: на такой короткой выборке сравнение шумит и вводит в заблуждение, поэтому виджет в
+     *  этом случае показывает нейтральное состояние вместо цифры. */
+    suspend fun widgetSummary(): WidgetSummary {
+        val notifications = repository.observeRecent(WIDGET_SUMMARY_WINDOW_MS).first()
+        val zoneId = ZoneId.systemDefault()
+        val today = LocalDate.now(zoneId)
+        val countsByDay = countLowByDay(notifications, zoneId)
+        val hiddenToday = countsByDay[today] ?: 0
+        val timeSavedMs = hiddenToday * TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS
+
+        val earliestDay = notifications.minOfOrNull { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
+        val hasEnoughHistory = earliestDay != null &&
+            ChronoUnit.DAYS.between(earliestDay, today) >= WIDGET_SUMMARY_AVERAGE_DAYS
+        if (!hasEnoughHistory) {
+            return WidgetSummary(hiddenToday, timeSavedMs, changeVsYesterdayPercent = null, isNoisyDay = null, calmStreakDays = null)
+        }
+
+        val yesterday = today.minusDays(1)
+        val hiddenYesterday = countsByDay[yesterday] ?: 0
+        val changeVsYesterdayPercent = when {
+            hiddenYesterday == 0 && hiddenToday == 0 -> 0
+            hiddenYesterday == 0 -> 100
+            else -> (((hiddenToday - hiddenYesterday).toDouble() / hiddenYesterday) * 100).roundToInt()
+        }
+        val averageOverWindow = (1..WIDGET_SUMMARY_AVERAGE_DAYS)
+            .map { daysAgo -> countsByDay[today.minusDays(daysAgo)] ?: 0 }
+            .average()
+        val isNoisyDay = hiddenToday > averageOverWindow
+
+        // Серия "спокойных" дней подряд, считая с вчера назад, относительно того же
+        // averageOverWindow, что и isNoisyDay (не пересчитывается заново на каждый день серии —
+        // упрощение ради одного прохода по уже собранным countsByDay). Обрывается на границе
+        // earliestDay — за её пределами данных просто нет, а не "день был спокойным".
+        var calmStreakDays = 0
+        var streakDay = yesterday
+        while (!streakDay.isBefore(earliestDay)) {
+            val count = countsByDay[streakDay] ?: 0
+            if (count > averageOverWindow) break
+            calmStreakDays++
+            streakDay = streakDay.minusDays(1)
+        }
+
+        return WidgetSummary(hiddenToday, timeSavedMs, changeVsYesterdayPercent, isNoisyDay, calmStreakDays)
+    }
+
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
@@ -99,6 +159,7 @@ class HushboxStatusNotifier @Inject constructor(
         // заново через AppEntryPoint при каждом updateAll — здесь достаточно попросить
         // перерисоваться. No-op, если на главном экране нет ни одного экземпляра виджета.
         applicationScope.launch { HiddenCountWidget().updateAll(context) }
+        applicationScope.launch { HushboxSummaryWidget().updateAll(context) }
 
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
@@ -182,6 +243,23 @@ class HushboxStatusNotifier @Inject constructor(
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
+        // Отфильтровываем по дню до классификации (не после) — экономит enrichment на уведомлениях
+        // старше сегодняшнего дня в двухдневном окне STATUS_WINDOW_MS.
+        val today = classifyLow(notifications.filter { it.postedAt >= startOfDayMillis })
+        return LowCounts(today.size, today.count { !it.isRead })
+    }
+
+    /** То же определение "Скрытых" (LOW), что и [countLow], но без ограничения по дню и
+     *  сгруппированное по дате — для сравнения "сегодня/вчера" и среднего в [widgetSummary]. */
+    private suspend fun countLowByDay(notifications: List<NotificationEntity>, zoneId: ZoneId): Map<LocalDate, Int> =
+        classifyLow(notifications)
+            .groupingBy { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
+            .eachCount()
+
+    /** Уведомления из [notifications], классифицированные как "Скрытые" (приоритет [Priority.LOW]) —
+     *  общая часть для [countLow] (сегодняшняя сводка в шторке) и [countLowByDay] (история для
+     *  виджета 1x4), чтобы оба места всегда совпадали в определении "скрыто". */
+    private suspend fun classifyLow(notifications: List<NotificationEntity>): List<NotificationEntity> {
         val processRuleNotifications = processingStateStore.processRuleNotifications.value
 
         // Батч вместо запроса на каждое уведомление в цикле ниже: раньше на каждую строку уходило
@@ -193,18 +271,15 @@ class HushboxStatusNotifier @Inject constructor(
         val enabledWhitelistRules = appWhitelistRuleRepository.observeRules().first().filter { it.enabled }
         val featuresById = classifierDataRepository.getFeatures(notifications.map { it.id })
 
-        var lowToday = 0
-        var lowTodayUnread = 0
-        for (notification in notifications) {
-            if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) continue
+        return notifications.filter { notification ->
+            if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) return@filter false
             // Системные (isUnhideable) не участвуют в счётчике сводки — с ними всё равно ничего
             // нельзя сделать, отдельная вкладка "Системные" не имеет соответствующего badge.
-            if (notification.isSystem) continue
-            if (notification.postedAt < startOfDayMillis) continue
+            if (notification.isSystem) return@filter false
             // Уведомления из белого и чёрного списков на главном экране скрыты целиком всегда (см.
             // NotificationFeedViewModel.notifications) — счётчик сводки не должен считать их
             // "Скрытыми", иначе шторка сообщает о непрочитанном, которого нет ни на одной вкладке.
-            if (notification.isWhitelisted || notification.isBlacklisted) continue
+            if (notification.isWhitelisted || notification.isBlacklisted) return@filter false
             val isCriticalPackage = notification.packageName in criticalPackageNames
             val isEmergencyPackage = notification.packageName in emergencyPackageNames
             val features = featuresById[notification.id]
@@ -231,11 +306,7 @@ class HushboxStatusNotifier @Inject constructor(
                     isEmergencyPackage = isEmergencyPackage,
                 )
             }
-            if (priority == Priority.LOW) {
-                lowToday++
-                if (!notification.isRead) lowTodayUnread++
-            }
+            priority == Priority.LOW
         }
-        return LowCounts(lowToday, lowTodayUnread)
     }
 }

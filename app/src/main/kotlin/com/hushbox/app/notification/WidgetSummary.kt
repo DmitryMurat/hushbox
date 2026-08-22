@@ -1,0 +1,13 @@
+package com.hushbox.app.notification
+
+/** Сводка для виджета «Цифровой детокс» (1x4) — см. [HushboxStatusNotifier.widgetSummary].
+ *  [changeVsYesterdayPercent], [isNoisyDay] и [calmStreakDays] — `null`, пока в истории
+ *  пользователя недостаточно дней для осмысленного сравнения: виджет в этом случае показывает
+ *  нейтральное состояние. */
+data class WidgetSummary(
+    val hiddenToday: Int,
+    val timeSavedMs: Long,
+    val changeVsYesterdayPercent: Int?,
+    val isNoisyDay: Boolean?,
+    val calmStreakDays: Int?,
+)

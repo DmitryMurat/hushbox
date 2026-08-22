@@ -40,24 +40,6 @@
         <item quantity="many">%1$d раз</item>
         <item quantity="other">%1$d раза</item>
     </plurals>
-    <plurals name="rule_effectiveness_seconds">
-        <item quantity="one">%1$d секунда</item>
-        <item quantity="few">%1$d секунды</item>
-        <item quantity="many">%1$d секунд</item>
-        <item quantity="other">%1$d секунды</item>
-    </plurals>
-    <plurals name="rule_effectiveness_minutes">
-        <item quantity="one">%1$d минута</item>
-        <item quantity="few">%1$d минуты</item>
-        <item quantity="many">%1$d минут</item>
-        <item quantity="other">%1$d минуты</item>
-    </plurals>
-    <plurals name="rule_effectiveness_hours">
-        <item quantity="one">%1$d час</item>
-        <item quantity="few">%1$d часа</item>
-        <item quantity="many">%1$d часов</item>
-        <item quantity="other">%1$d часа</item>
-    </plurals>
 
     <!-- Экран "О приложении" -->
     <string name="about_title">Глушилка</string>
@@ -318,6 +300,8 @@
     <!-- Виджет на главном экране -->
     <string name="widget_hidden_count_label">Скрыто сегодня</string>
     <string name="widget_hidden_count_description">Показывает, сколько уведомлений скрыто сегодня</string>
+    <string name="widget_summary_label">Цифровой детокс</string>
+    <string name="widget_summary_description">Скрыто сегодня, сэкономлено времени, изменение по сравнению со вчера и серия спокойных дней подряд</string>
 
     <!-- Блокировка приложения: установка/ввод PIN-кода -->
     <string name="security_setup_pin_title_enter">Придумайте PIN-код</string>

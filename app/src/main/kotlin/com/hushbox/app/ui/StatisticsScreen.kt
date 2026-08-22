@@ -261,9 +261,8 @@ private fun RuleEffectivenessChart(
             LoadState.Loading -> Unit
             is LoadState.Loaded -> {
                 val rules = ruleEffectiveness.value
-                val totalTimeSavedMs = rules.sumOf { it.estimatedTimeSavedMs }
                 Text(
-                    text = stringResource(R.string.rule_effectiveness_summary, formatSavedTime(totalTimeSavedMs)),
+                    text = stringResource(R.string.rule_effectiveness_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 RuleEffectivenessPeriodSelector(selectedPeriod, onPeriodSelected)
@@ -353,24 +352,6 @@ private fun RuleEffectivenessRow(effectiveness: AppRuleEffectiveness, maxTrigger
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp).width(84.dp),
         )
-    }
-}
-
-/** Форматирует [millis] в одну наибольшую значимую единицу (секунды/минуты/часы) — сумма
- *  экономии за период редко требует большей точности, чем одно число с одной единицей. */
-@Composable
-private fun formatSavedTime(millis: Long): String {
-    val totalSeconds = millis / 1000
-    return when {
-        totalSeconds < 60 -> pluralStringResource(R.plurals.rule_effectiveness_seconds, totalSeconds.toInt(), totalSeconds.toInt())
-        totalSeconds < 3600 -> {
-            val minutes = (totalSeconds / 60).toInt()
-            pluralStringResource(R.plurals.rule_effectiveness_minutes, minutes, minutes)
-        }
-        else -> {
-            val hours = (totalSeconds / 3600).toInt()
-            pluralStringResource(R.plurals.rule_effectiveness_hours, hours, hours)
-        }
     }
 }
 

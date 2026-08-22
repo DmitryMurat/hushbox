@@ -115,6 +115,20 @@
                 android:resource="@xml/hidden_count_widget_info" />
         </receiver>
 
+        <!-- Виджет главного экрана 1x4 «Цифровой детокс» — скрыто/сэкономлено/изменение к
+             вчера (HushboxSummaryWidget/HushboxStatusNotifier.widgetSummary). -->
+        <receiver
+            android:name=".widget.HushboxSummaryWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_summary_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_summary_info" />
+        </receiver>
+
         <!-- Firebase иначе инициализируется синхронно ещё до Application.onCreate() через
              собственный ContentProvider — убираем его и вызываем FirebaseApp.initializeApp()
              сами, в фоне вместе с остальной отложенной тяжёлой работой (см.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Единственный кадр до того, как Glance подставит реальный composable-контент
+     (обязателен как initialLayout в AppWidgetProviderInfo). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF032EFA" />

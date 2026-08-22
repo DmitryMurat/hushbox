@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- minWidth/minResizeWidth = 4 ячейки по 40dp (та же базовая ширина ячейки, что и у
+     hidden_count_widget_info) — targetCellWidth уже задаёт нужный формат на лаунчерах,
+     minWidth здесь лишь нижняя граница для тех, что его не поддерживают. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="160dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="160dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:resizeMode="vertical"
+    android:widgetCategory="home_screen"
+    android:initialLayout="@layout/widget_summary_loading"
+    android:previewImage="@mipmap/ic_launcher"
+    android:description="@string/widget_summary_description" />
