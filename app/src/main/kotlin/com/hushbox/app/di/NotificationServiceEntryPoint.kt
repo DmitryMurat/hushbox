@@ -7,6 +7,7 @@ import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationIngestionUseCase
 import com.hushbox.app.notification.PostedNotificationGate
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.QueuedImportantNotifier
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
@@ -36,6 +37,8 @@ interface NotificationServiceEntryPoint {
     fun statusNotifier(): HushboxStatusNotifier
 
     fun cancellationBus(): NotificationCancellationBus
+
+    fun queuedImportantNotifier(): QueuedImportantNotifier
 
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =

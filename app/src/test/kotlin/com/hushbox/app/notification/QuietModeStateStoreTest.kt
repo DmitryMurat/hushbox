@@ -7,6 +7,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -127,5 +128,37 @@ class QuietModeStateStoreTest {
         val store = QuietModeStateStore(context)
 
         assertEquals(false, store.syncSystemDnd.value)
+    }
+
+    @Test
+    fun `queueImportantEnabled defaults to false`() {
+        val store = QuietModeStateStore(context)
+
+        assertEquals(false, store.queueImportantEnabled.value)
+    }
+
+    @Test
+    fun `disableManual emits manualQuietModeEnded only when it was actually enabled`() {
+        val store = QuietModeStateStore(context)
+
+        // Не был включён — выключение не должно эмитить событие.
+        store.disableManual()
+        assertNull(store.manualQuietModeEnded.replayCache.firstOrNull())
+
+        store.toggleManual()
+        store.toggleManual()
+        assertEquals(1, store.manualQuietModeEnded.replayCache.size)
+    }
+
+    @Test
+    fun `manual timer expiry emits manualQuietModeEnded`() {
+        val store = QuietModeStateStore(context)
+        val now = LocalDateTime.of(2026, 1, 1, 12, 0)
+        val untilMillis = now.plusMinutes(30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        store.enableManual(untilMillis)
+
+        store.isActiveNow(now.plusMinutes(31))
+
+        assertEquals(1, store.manualQuietModeEnded.replayCache.size)
     }
 }

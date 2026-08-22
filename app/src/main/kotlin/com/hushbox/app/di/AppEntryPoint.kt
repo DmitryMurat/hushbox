@@ -6,6 +6,7 @@ import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationRetentionRunner
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.QueuedImportantNotifier
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
@@ -25,6 +26,8 @@ interface AppEntryPoint {
     fun retentionRunner(): NotificationRetentionRunner
     fun backupSnapshotRunner(): BackupSnapshotRunner
     fun snoozeAlarmScheduler(): SnoozeAlarmScheduler
+    fun queuedImportantNotifier(): QueuedImportantNotifier
+    fun quietModeScheduleEndScheduler(): QuietModeScheduleEndScheduler
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope
@@ -55,6 +58,8 @@ fun AppEntryPoint.startBackgroundWork(context: Context) {
         startRetentionRunner = { retentionRunner().start() },
         startBackupSnapshotRunner = { backupSnapshotRunner().start() },
         startSnoozeAlarmScheduler = { snoozeAlarmScheduler().start() },
+        startQueuedImportantNotifier = { queuedImportantNotifier().start() },
+        startQuietModeScheduleEndScheduler = { quietModeScheduleEndScheduler().start() },
         syncAutostartComponentState = { processingStateStore().syncAutostartComponentState() },
     )
 }
@@ -69,6 +74,8 @@ internal fun startBackgroundWork(
     startRetentionRunner: () -> Unit,
     startBackupSnapshotRunner: () -> Unit,
     startSnoozeAlarmScheduler: () -> Unit,
+    startQueuedImportantNotifier: () -> Unit,
+    startQuietModeScheduleEndScheduler: () -> Unit,
     syncAutostartComponentState: () -> Unit,
 ) {
     scope.launch {
@@ -77,6 +84,8 @@ internal fun startBackgroundWork(
         startRetentionRunner()
         startBackupSnapshotRunner()
         startSnoozeAlarmScheduler()
+        startQueuedImportantNotifier()
+        startQuietModeScheduleEndScheduler()
         syncAutostartComponentState()
     }
 }

@@ -155,7 +155,12 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     // и автоистечение таймера в isManualActiveNow() идут через один и тот же метод). Слушает
     // QueuedImportantNotifier, чтобы показать накопленные важные уведомления — сам стор не тянет
     // зависимости на репозиторий/уведомления, чтобы остаться простым SharedPreferences-хранилищем.
-    private val _manualQuietModeEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // replay = 1 (а не extraBufferCapacity) — событие не должно теряться, если оно приходит раньше,
+    // чем QueuedImportantNotifier.start() успевает подписаться (например, ресивер разбудил только
+    // что созданный процесс приложения): поздний подписчик всё равно получит последнее событие.
+    // showQueuedIfEnabled() идемпотентен (очередь уже пуста при повторном срабатывании), поэтому
+    // повторная доставка того же события безопасна.
+    private val _manualQuietModeEnded = MutableSharedFlow<Unit>(replay = 1)
     val manualQuietModeEnded: SharedFlow<Unit> = _manualQuietModeEnded.asSharedFlow()
 
     /** true, если тихий режим активен прямо сейчас — по ручному тумблеру (с учётом истечения

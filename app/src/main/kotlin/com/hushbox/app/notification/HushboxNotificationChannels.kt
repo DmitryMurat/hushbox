@@ -43,3 +43,22 @@ fun ensureSnoozeReminderChannel(context: Context) {
     }
     context.getSystemService<NotificationManager>()?.createNotificationChannel(channel)
 }
+
+/**
+ * Канал для повторного показа важных уведомлений, накопленных за время тихого режима (настройка
+ * «Важные уведомления», см. [QuietModeStateStore.queueImportantEnabled]/[QueuedImportantNotifier]).
+ * IMPORTANCE_DEFAULT — по той же логике, что и [SNOOZE_REMINDER_CHANNEL_ID]: пользователь явно
+ * попросил показать их сейчас.
+ */
+const val QUIET_MODE_QUEUED_CHANNEL_ID = "hushbox_quiet_mode_queued"
+
+fun ensureQuietModeQueuedChannel(context: Context) {
+    val channel = NotificationChannel(
+        QUIET_MODE_QUEUED_CHANNEL_ID,
+        context.getString(R.string.channel_quiet_mode_queued_name),
+        NotificationManager.IMPORTANCE_DEFAULT,
+    ).apply {
+        description = context.getString(R.string.channel_quiet_mode_queued_description)
+    }
+    context.getSystemService<NotificationManager>()?.createNotificationChannel(channel)
+}

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.di.startBackgroundWork
+import com.hushbox.app.notification.ensureQuietModeQueuedChannel
 import com.hushbox.app.notification.ensureSnoozeReminderChannel
 import com.hushbox.app.notification.ensureStatusChannel
 import com.hushbox.app.notification.wrapContextWithAppLocale
@@ -20,6 +21,7 @@ class HushboxApp : Application() {
         super.onCreate()
         ensureStatusChannel(this)
         ensureSnoozeReminderChannel(this)
+        ensureQuietModeQueuedChannel(this)
         // Debug-сброс онбординга на каждой переустановке временно отключён здесь — см.
         // debug.resetOnboardingOnEachDebugInstall, функция оставлена на будущее, при
         // необходимости снова отладить онбординг верните вызов.
