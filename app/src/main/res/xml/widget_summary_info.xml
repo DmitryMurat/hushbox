@@ -13,5 +13,5 @@
     android:resizeMode="vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_summary_loading"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/widget_summary_preview"
     android:description="@string/widget_summary_description" />

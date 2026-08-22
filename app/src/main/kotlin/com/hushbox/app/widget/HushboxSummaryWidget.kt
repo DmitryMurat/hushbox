@@ -21,6 +21,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
@@ -39,6 +40,7 @@ import kotlin.math.roundToLong
 
 private const val WIDGET_CORNER_RADIUS_DP = 16f
 private const val VALUE_FONT_SIZE_SP = 18f
+private const val LABEL_FONT_SIZE_SP = 10f
 private const val ICON_SIZE_DP = 20f
 internal val CALM_COLOR = Color(0xFF032EFA)
 internal val NOISY_COLOR = Color(0xFFE8590C)
@@ -126,10 +128,30 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SummarySegment(R.drawable.ic_widget_material_shield, summary.hiddenToday.toString(), GlanceModifier.defaultWeight())
-            SummarySegment(R.drawable.ic_widget_clock, minutesSavedText, GlanceModifier.defaultWeight())
-            SummarySegment(trendIconRes, changeText, GlanceModifier.defaultWeight())
-            SummarySegment(R.drawable.ic_widget_streak, streakText, GlanceModifier.defaultWeight())
+            SummarySegment(
+                R.drawable.ic_widget_material_shield,
+                summary.hiddenToday.toString(),
+                context.getString(R.string.widget_summary_metric_hidden),
+                GlanceModifier.defaultWeight(),
+            )
+            SummarySegment(
+                R.drawable.ic_widget_clock,
+                minutesSavedText,
+                context.getString(R.string.widget_summary_metric_saved),
+                GlanceModifier.defaultWeight(),
+            )
+            SummarySegment(
+                trendIconRes,
+                changeText,
+                context.getString(R.string.widget_summary_metric_trend),
+                GlanceModifier.defaultWeight(),
+            )
+            SummarySegment(
+                R.drawable.ic_widget_streak,
+                streakText,
+                context.getString(R.string.widget_summary_metric_streak),
+                GlanceModifier.defaultWeight(),
+            )
         }
     }
 }
@@ -137,25 +159,36 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
 /** [modifier] — ширина в 1/4 виджета (defaultWeight на вызывающей стороне); пара иконка+число
  *  центрируется внутри неё Box'ом, а не просто идёт от левого края Row — иначе при выравнивании
  *  по ширине с соседними блоками пары визуально прижимались бы к своим внутренним границам
- *  вместо равномерного распределения по всей ширине виджета. */
+ *  вместо равномерного распределения по всей ширине виджета. Под парой — короткая подпись
+ *  метрики (одно слово, локализуется через строковый ресурс). */
 @Composable
-private fun SummarySegment(iconRes: Int, value: String, modifier: GlanceModifier) {
+private fun SummarySegment(iconRes: Int, value: String, label: String, modifier: GlanceModifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                provider = ImageProvider(iconRes),
-                contentDescription = null,
-                modifier = GlanceModifier.size(ICON_SIZE_DP.dp),
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    provider = ImageProvider(iconRes),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(ICON_SIZE_DP.dp),
+                )
+                Text(
+                    text = value,
+                    style = TextStyle(
+                        color = ColorProvider(Color.White),
+                        fontSize = VALUE_FONT_SIZE_SP.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    ),
+                    modifier = GlanceModifier.padding(start = 6.dp),
+                )
+            }
             Text(
-                text = value,
+                text = label,
                 style = TextStyle(
                     color = ColorProvider(Color.White),
-                    fontSize = VALUE_FONT_SIZE_SP.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = LABEL_FONT_SIZE_SP.sp,
                     textAlign = TextAlign.Center,
                 ),
-                modifier = GlanceModifier.padding(start = 6.dp),
             )
         }
     }

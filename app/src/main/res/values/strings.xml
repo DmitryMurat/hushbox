@@ -292,6 +292,10 @@
     <string name="widget_hidden_count_description">Shows how many notifications were hidden today</string>
     <string name="widget_summary_label">Digital detox</string>
     <string name="widget_summary_description">Hidden today, time saved, change vs yesterday, and your calm-day streak</string>
+    <string name="widget_summary_metric_hidden">Hidden</string>
+    <string name="widget_summary_metric_saved">Saved</string>
+    <string name="widget_summary_metric_trend">Trend</string>
+    <string name="widget_summary_metric_streak">Streak</string>
 
     <!-- App lock: PIN setup/entry -->
     <string name="security_setup_pin_title_enter">Create a PIN</string>

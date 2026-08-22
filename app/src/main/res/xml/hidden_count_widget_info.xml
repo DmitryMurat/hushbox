@@ -10,5 +10,5 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_hidden_count_loading"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/widget_hidden_count_preview"
     android:description="@string/widget_hidden_count_description" />
