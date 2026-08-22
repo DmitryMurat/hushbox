@@ -109,12 +109,29 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет `notification_events.ruleId` — id сработавшего [AppRuleEntity] (whitelist или
+     * blacklist), если уведомление подпало под правило при ингестии (см.
+     * [com.hushbox.app.notification.NotificationIngestionUseCase.ingest]) — основа для дашборда
+     * «Эффективность правил» на экране «Статистика».
+     */
+    val MIGRATION_35_36: Migration = object : Migration(35, 36) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notification_events ADD COLUMN ruleId INTEGER")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_notification_events_ruleId_timestamp " +
+                    "ON notification_events(ruleId, timestamp)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
         MIGRATION_32_33,
         MIGRATION_33_34,
         MIGRATION_34_35,
+        MIGRATION_35_36,
     )
 
     /**

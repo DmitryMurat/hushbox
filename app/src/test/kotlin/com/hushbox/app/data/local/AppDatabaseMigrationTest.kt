@@ -215,6 +215,44 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 35 to 36 adds a nullable ruleId column and index preserving existing rows`() {
+        val dbV35 = helper.createDatabase(TEST_DB, 35)
+        dbV35.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath)
+            VALUES
+                ('key-1', 'com.example.app', 'Заголовок', 'Текст', 1000, 0, 0.42, 0.5, 0, 0, 0, 0, NULL, NULL)
+            """.trimIndent(),
+        )
+        dbV35.execSQL(
+            """
+            INSERT INTO notification_events (notificationId, eventType, timestamp) VALUES (1, 'POSTED', 1000)
+            """.trimIndent(),
+        )
+        dbV35.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 36, true, *Migrations.ALL)
+
+        val indexCursor = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'index_notification_events_ruleId_timestamp'",
+        )
+        try {
+            org.junit.Assert.assertEquals(1, indexCursor.count)
+        } finally {
+            indexCursor.close()
+        }
+
+        val cursor = db.query("SELECT ruleId FROM notification_events WHERE notificationId = 1")
+        try {
+            cursor.moveToFirst()
+            org.junit.Assert.assertTrue("ruleId should be NULL for pre-existing rows", cursor.isNull(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

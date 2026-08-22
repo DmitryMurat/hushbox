@@ -31,7 +31,10 @@ enum class NotificationEventType {
     // (покрывает и FK, и observeFor), а reasonCode+timestamp дополнительно ускоряют коррелированный
     // MAX(timestamp)-подзапрос в NotificationEventDao.observeLastReasonByNotificationId, который
     // иначе full-scan'ит эту таблицу при каждом обновлении (append-only лог, растёт неограниченно).
-    indices = [Index(value = ["notificationId", "reasonCode", "timestamp"])],
+    indices = [
+        Index(value = ["notificationId", "reasonCode", "timestamp"]),
+        Index(value = ["ruleId", "timestamp"]),
+    ],
     foreignKeys = [
         ForeignKey(
             entity = NotificationEntity::class,
@@ -48,4 +51,8 @@ data class NotificationEventEntity(
     val timestamp: Long,
     /** Сырой NotificationListenerService.REASON_* для событий удаления; null для POSTED/MARKED_*. */
     val reasonCode: Int? = null,
+    /** id сработавшего [AppRuleEntity] (whitelist или blacklist), если уведомление подпало под
+     *  правило при ингестии — см. [com.hushbox.app.notification.NotificationIngestionUseCase.ingest].
+     *  Null, если ни одно правило не совпало, или для событий, не связанных с ингестией. */
+    val ruleId: Long? = null,
 )
