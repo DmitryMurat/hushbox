@@ -81,7 +81,7 @@ class StatisticsViewModel @Inject constructor(
         val avgTimeToClickByPackage: Map<String, Long>,
     )
 
-    private val ruleEffectivenessPeriod = MutableStateFlow(RuleEffectivenessPeriod.WEEK)
+    private val ruleEffectivenessPeriod = MutableStateFlow(RuleEffectivenessPeriod.DAY)
 
     /** Текущий выбор переключателя периода на вкладке «Правила» — читается UI для подсветки
      *  выбранного [SegmentedButton][androidx.compose.material3.SegmentedButton]. */

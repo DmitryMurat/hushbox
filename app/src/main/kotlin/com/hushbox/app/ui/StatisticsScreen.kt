@@ -31,8 +31,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -253,11 +256,16 @@ private fun RuleEffectivenessChart(
     onPeriodSelected: (RuleEffectivenessPeriod) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        RuleEffectivenessPeriodSelector(selectedPeriod, onPeriodSelected)
         when (ruleEffectiveness) {
             LoadState.Loading -> Unit
             is LoadState.Loaded -> {
                 val rules = ruleEffectiveness.value
+                val totalTimeSavedMs = rules.sumOf { it.estimatedTimeSavedMs }
+                Text(
+                    text = stringResource(R.string.rule_effectiveness_summary, formatSavedTime(totalTimeSavedMs)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                RuleEffectivenessPeriodSelector(selectedPeriod, onPeriodSelected)
                 if (rules.isEmpty()) {
                     Text(
                         text = stringResource(R.string.rule_effectiveness_empty),
@@ -265,21 +273,25 @@ private fun RuleEffectivenessChart(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    val totalTimeSavedMs = rules.sumOf { it.estimatedTimeSavedMs }
-                    Text(
-                        text = stringResource(R.string.rule_effectiveness_summary, formatSavedTime(totalTimeSavedMs)),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
                     val maxTriggerCount = rules.maxOf { it.triggerCount }.coerceAtLeast(1)
                     // Финальная сортировка по отображаемому имени приложения (а не по имени
                     // пакета, как в aggregateRuleEffectiveness) — лейблы резолвятся через
-                    // PackageManager только здесь, в UI-слое (см. AppIconCache).
-                    val sortedRules = remember(rules) {
-                        rules.sortedWith(
-                            compareByDescending<AppRuleEffectiveness> { it.triggerCount }
-                                .thenBy { (AppIconCache.peekLabel(it.packageName) ?: it.packageName).lowercase() },
-                        )
+                    // PackageManager только здесь, в UI-слое (см. AppIconCache). Резолвятся
+                    // асинхронно в resolvedLabels (не remember(rules) с однократным peek) — иначе
+                    // список не пересортировался бы после первой же подгрузки лейбла.
+                    val context = LocalContext.current
+                    val resolvedLabels = remember { mutableStateMapOf<String, String>() }
+                    LaunchedEffect(rules) {
+                        rules.map { it.packageName }.distinct().forEach { packageName ->
+                            if (packageName !in resolvedLabels) {
+                                resolvedLabels[packageName] = AppIconCache.label(context, packageName)
+                            }
+                        }
                     }
+                    val sortedRules = rules.sortedWith(
+                        compareByDescending<AppRuleEffectiveness> { it.triggerCount }
+                            .thenBy { (resolvedLabels[it.packageName] ?: it.packageName).lowercase() },
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         sortedRules.forEach { RuleEffectivenessRow(it, maxTriggerCount) }
                     }
