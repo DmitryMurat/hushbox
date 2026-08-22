@@ -39,6 +39,7 @@ interface NotificationServiceEntryPoint {
     fun cancellationBus(): NotificationCancellationBus
 
     fun queuedImportantNotifier(): QueuedImportantNotifier
+    fun quietModeScheduleEndScheduler(): QuietModeScheduleEndScheduler
 
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =

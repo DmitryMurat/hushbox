@@ -92,6 +92,12 @@
             android:name=".notification.SnoozeAlarmReceiver"
             android:exported="false" />
 
+        <!-- Принимает ежедневный будильник AlarmManager от QuietModeScheduleEndScheduler (конец
+             расписания тихого режима) — вызывается только через PendingIntent внутри приложения. -->
+        <receiver
+            android:name=".notification.QuietModeScheduleEndReceiver"
+            android:exported="false" />
+
         <!-- Пересчитывает сводку "Скрытых" за сегодня (шторка + виджет) при смене дня —
              без него счётчики просто не обновлялись бы вплоть до следующего реального
              уведомления/удаления в БД (см. HushboxStatusNotifier.start()). DATE_CHANGED —
