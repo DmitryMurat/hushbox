@@ -316,8 +316,8 @@
     <string name="settings_quiet_mode_day_fri">Пт</string>
     <string name="settings_quiet_mode_day_sat">Сб</string>
     <string name="settings_quiet_mode_day_sun">Вс</string>
-    <string name="settings_quiet_mode_respect_whitelist_title">Обработка белого списка</string>
-    <string name="settings_quiet_mode_respect_whitelist_description">Пропускать сквозь тихий режим уведомления из белого списка</string>
+    <string name="settings_quiet_mode_respect_whitelist_title">Пропуск белого списка</string>
+    <string name="settings_quiet_mode_respect_whitelist_description">Показывать уведомления от приложений из белого списка в тихом режиме</string>
     <string name="settings_quiet_mode_queue_important_title">Важные уведомления</string>
     <string name="settings_quiet_mode_queue_important_description">Показать все важные уведомления после отключения тихого режима</string>
     <string name="settings_quiet_mode_sync_system_title">Синхронизация с DND</string>
