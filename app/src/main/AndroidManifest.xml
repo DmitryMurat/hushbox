@@ -86,6 +86,21 @@
             android:name=".notification.SnoozeAlarmReceiver"
             android:exported="false" />
 
+        <!-- Пересчитывает сводку "Скрытых" за сегодня (шторка + виджет) при смене дня —
+             без него счётчики просто не обновлялись бы вплоть до следующего реального
+             уведомления/удаления в БД (см. HushboxStatusNotifier.start()). DATE_CHANGED —
+             естественная смена дня, TIME_CHANGED — ручной перевод часов пользователем; это
+             единственные implicit-broadcast'ы такого рода, которые система всё ещё доставляет
+             manifest-декларированному ресиверу без runtime-регистрации. -->
+        <receiver
+            android:name=".notification.DateChangeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
         <!-- Виджет главного экрана 1x1 — число сегодняшних "Скрытых" уведомлений
              (HiddenCountWidget/HushboxStatusNotifier.countHiddenToday). -->
         <receiver
