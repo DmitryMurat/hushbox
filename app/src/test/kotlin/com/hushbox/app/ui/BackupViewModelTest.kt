@@ -103,7 +103,7 @@ class BackupViewModelTest {
             appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
-            com.hushbox.app.notification.DndStateStore(context),
+            com.hushbox.app.notification.QuietModeStateStore(context),
             statusNotifierScope,
         )
         backupSettingsStore = BackupSettingsStore(context)

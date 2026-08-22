@@ -72,7 +72,7 @@ internal fun NavBackStack<NavKey>.popUnlessLast() {
 internal fun HushboxDestination.withParentChain(): List<HushboxDestination> = when (this) {
     HushboxDestination.SettingsGeneral,
     HushboxDestination.SettingsNotifications,
-    HushboxDestination.SettingsDnd,
+    HushboxDestination.SettingsQuietMode,
     HushboxDestination.SettingsSecurity,
     -> listOf(HushboxDestination.Settings, this)
     HushboxDestination.Feedback -> listOf(HushboxDestination.About, this)
@@ -90,7 +90,7 @@ internal fun screenLabel(destination: HushboxDestination): String = when (destin
     HushboxDestination.Settings -> stringResource(R.string.screen_settings)
     HushboxDestination.SettingsGeneral -> stringResource(R.string.settings_general_title)
     HushboxDestination.SettingsNotifications -> stringResource(R.string.settings_notifications_title)
-    HushboxDestination.SettingsDnd -> stringResource(R.string.settings_dnd_title)
+    HushboxDestination.SettingsQuietMode -> stringResource(R.string.settings_quiet_mode_title)
     HushboxDestination.SettingsSecurity -> stringResource(R.string.settings_security_title)
     HushboxDestination.Debug -> stringResource(R.string.screen_debug)
     HushboxDestination.About -> stringResource(R.string.screen_about)
@@ -107,7 +107,7 @@ fun MainScreen(
     onRequestBiometricConfirmation: (onSuccess: () -> Unit) -> Unit = { onSuccess -> onSuccess() },
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
-    settingsDndViewModel: SettingsDndViewModel = hiltViewModel(),
+    settingsQuietModeViewModel: SettingsQuietModeViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
     lockViewModel: AppLockViewModel = hiltViewModel(),
     mainViewModel: MainViewModel = hiltViewModel(),
@@ -275,7 +275,7 @@ fun MainScreen(
                     launchTarget = launchTarget,
                     feedViewModel = feedViewModel,
                     settingsViewModel = settingsViewModel,
-                    settingsDndViewModel = settingsDndViewModel,
+                    settingsQuietModeViewModel = settingsQuietModeViewModel,
                     backupViewModel = backupViewModel,
                     lockViewModel = lockViewModel,
                     mainViewModel = mainViewModel,

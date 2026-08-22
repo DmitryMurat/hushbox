@@ -1,7 +1,7 @@
 package com.hushbox.app.di
 
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.notification.DndStateStore
+import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationIngestionUseCase
@@ -31,7 +31,7 @@ interface NotificationServiceEntryPoint {
 
     fun processingStateStore(): ProcessingStateStore
 
-    fun dndStateStore(): DndStateStore
+    fun quietModeStateStore(): QuietModeStateStore
 
     fun statusNotifier(): HushboxStatusNotifier
 

@@ -72,7 +72,7 @@ class HushboxStatusNotifier @Inject constructor(
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
-    private val dndStateStore: DndStateStore,
+    private val quietModeStateStore: QuietModeStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
@@ -81,10 +81,10 @@ class HushboxStatusNotifier @Inject constructor(
                 repository.observeRecent(STATUS_WINDOW_MS),
                 processingStateStore.enabled,
                 processingStateStore.appLanguage,
-                dndStateStore.manualEnabled,
-            ) { notifications, enabled, _, dndManualEnabled -> Triple(notifications, enabled, dndManualEnabled) }
+                quietModeStateStore.manualEnabled,
+            ) { notifications, enabled, _, quietModeManualEnabled -> Triple(notifications, enabled, quietModeManualEnabled) }
                 .debounce(STATUS_DEBOUNCE_MS)
-                .collect { (notifications, enabled, dndManualEnabled) -> updateNotification(notifications, enabled, dndManualEnabled) }
+                .collect { (notifications, enabled, quietModeManualEnabled) -> updateNotification(notifications, enabled, quietModeManualEnabled) }
         }
     }
 
@@ -93,7 +93,7 @@ class HushboxStatusNotifier @Inject constructor(
         updateNotification(
             repository.observeRecent(STATUS_WINDOW_MS).first(),
             processingStateStore.enabled.value,
-            dndStateStore.manualEnabled.value,
+            quietModeStateStore.manualEnabled.value,
         )
     }
 
@@ -157,7 +157,7 @@ class HushboxStatusNotifier @Inject constructor(
 
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
-    internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true, dndManualEnabled: Boolean = false) {
+    internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true, quietModeManualEnabled: Boolean = false) {
         // Best-effort и не suspend-await здесь: GlanceAppWidgetManager внутри уходит на реальный
         // Dispatchers.IO (не виртуальный тестовый), поэтому await'ing прямо тут ломал бы
         // advanceUntilIdle() в тестах и — что важнее в проде — мог бы задержать/сорвать публикацию
@@ -193,12 +193,12 @@ class HushboxStatusNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        // Тот же паттерн для кнопки "Включить DND"/"Выключить DND" (см. DndToggleReceiver) —
+        // Тот же паттерн для кнопки "Включить тихий режим"/"Выключить тихий режим" (см. QuietModeToggleReceiver) —
         // requestCode 1, чтобы не переиспользовать PendingIntent кнопки "Отключить" (requestCode 0).
-        val dndToggleIntent = PendingIntent.getBroadcast(
+        val quietModeToggleIntent = PendingIntent.getBroadcast(
             context,
             1,
-            Intent(context, DndToggleReceiver::class.java),
+            Intent(context, QuietModeToggleReceiver::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -222,10 +222,10 @@ class HushboxStatusNotifier @Inject constructor(
         }
 
         // isActiveNow() читается заново на каждую пересборку (а не пробрасывается параметром, как
-        // dndManualEnabled для кнопки) — учитывает не только ручной флаг, но и расписание, которое
+        // quietModeManualEnabled для кнопки) — учитывает не только ручной флаг, но и расписание, которое
         // само по себе не эмитит события при пересечении границы часа.
         val baseTitle = localizedContext.getString(
-            if (dndStateStore.isActiveNow()) R.string.status_notification_title_dnd_on else R.string.status_notification_title,
+            if (quietModeStateStore.isActiveNow()) R.string.status_notification_title_quiet_mode_on else R.string.status_notification_title,
         )
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
@@ -249,9 +249,9 @@ class HushboxStatusNotifier @Inject constructor(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
                     localizedContext.getString(
-                        if (dndManualEnabled) R.string.status_notification_action_dnd_off else R.string.status_notification_action_dnd_on,
+                        if (quietModeManualEnabled) R.string.status_notification_action_quiet_mode_off else R.string.status_notification_action_quiet_mode_on,
                     ),
-                    dndToggleIntent,
+                    quietModeToggleIntent,
                 ).build(),
             )
             .build()

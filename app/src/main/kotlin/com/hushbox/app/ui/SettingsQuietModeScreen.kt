@@ -26,34 +26,34 @@ import com.hushbox.app.R
 
 /** Теги переключателей экрана — используются в UI-тестах (SettingsSwitchRow не кликабелен целиком,
  *  клик засчитывается только по самому Switch, см. SettingsComponents.kt). */
-const val SETTINGS_DND_SCHEDULE_SWITCH_TEST_TAG = "settings_dnd_schedule_switch"
-const val SETTINGS_DND_RESPECT_WHITELIST_SWITCH_TEST_TAG = "settings_dnd_respect_whitelist_switch"
-const val SETTINGS_DND_SYNC_SYSTEM_SWITCH_TEST_TAG = "settings_dnd_sync_system_switch"
+const val SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG = "settings_quiet_mode_schedule_switch"
+const val SETTINGS_QUIET_MODE_RESPECT_WHITELIST_SWITCH_TEST_TAG = "settings_quiet_mode_respect_whitelist_switch"
+const val SETTINGS_QUIET_MODE_SYNC_SYSTEM_SWITCH_TEST_TAG = "settings_quiet_mode_sync_system_switch"
 
-/** Бит каждого дня недели (индекс 0 = понедельник) — совпадает с [com.hushbox.app.notification.DndStateStore.scheduleDaysMask]. */
-private val DND_DAY_BITS = (0..6).map { 1 shl it }
+/** Бит каждого дня недели (индекс 0 = понедельник) — совпадает с [com.hushbox.app.notification.QuietModeStateStore.scheduleDaysMask]. */
+private val QUIET_MODE_DAY_BITS = (0..6).map { 1 shl it }
 
 @Composable
-private fun dndDayLabels(): List<String> = listOf(
-    stringResource(R.string.settings_dnd_day_mon),
-    stringResource(R.string.settings_dnd_day_tue),
-    stringResource(R.string.settings_dnd_day_wed),
-    stringResource(R.string.settings_dnd_day_thu),
-    stringResource(R.string.settings_dnd_day_fri),
-    stringResource(R.string.settings_dnd_day_sat),
-    stringResource(R.string.settings_dnd_day_sun),
+private fun quietModeDayLabels(): List<String> = listOf(
+    stringResource(R.string.settings_quiet_mode_day_mon),
+    stringResource(R.string.settings_quiet_mode_day_tue),
+    stringResource(R.string.settings_quiet_mode_day_wed),
+    stringResource(R.string.settings_quiet_mode_day_thu),
+    stringResource(R.string.settings_quiet_mode_day_fri),
+    stringResource(R.string.settings_quiet_mode_day_sat),
+    stringResource(R.string.settings_quiet_mode_day_sun),
 )
 
 private fun formatHour(hour: Int): String = String.format("%02d:00", hour)
 
-/** Экран «Настройки → Тихий режим» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsDnd]):
+/** Экран «Настройки → Тихий режим» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsQuietMode]):
  * повторяющееся расписание тихих часов, исключение для белого списка и синхронизация с системным
  * DND Android. Ручной тумблер "здесь и сейчас" убран из этого экрана — включается только кнопкой
- * в сводке статус-бара (см. [HushboxStatusNotifier]/[DndToggleReceiver]) или системным DND при
+ * в сводке статус-бара (см. [HushboxStatusNotifier]/[QuietModeToggleReceiver]) или системным DND при
  * включённой синхронизации. */
 @Composable
-fun SettingsDndScreen(
-    viewModel: SettingsDndViewModel,
+fun SettingsQuietModeScreen(
+    viewModel: SettingsQuietModeViewModel,
     onBackClick: () -> Unit,
 ) {
     val scheduleEnabled by viewModel.scheduleEnabled.collectAsState()
@@ -66,10 +66,10 @@ fun SettingsDndScreen(
     var showStartDialog by remember { mutableStateOf(false) }
     var showEndDialog by remember { mutableStateOf(false) }
     val hourOptions = remember { (0..23).toList() }
-    val dayLabels = dndDayLabels()
+    val dayLabels = quietModeDayLabels()
 
     ScreenScaffold(
-        title = stringResource(R.string.settings_dnd_title),
+        title = stringResource(R.string.settings_quiet_mode_title),
         onMenuClick = onBackClick,
         showBackArrow = true,
     ) { paddingValues ->
@@ -80,41 +80,41 @@ fun SettingsDndScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_dnd_respect_whitelist_title),
-                description = stringResource(R.string.settings_dnd_respect_whitelist_description),
+                title = stringResource(R.string.settings_quiet_mode_respect_whitelist_title),
+                description = stringResource(R.string.settings_quiet_mode_respect_whitelist_description),
                 checked = respectWhitelist,
                 onCheckedChange = { viewModel.setRespectWhitelist(it) },
-                modifier = Modifier.testTag(SETTINGS_DND_RESPECT_WHITELIST_SWITCH_TEST_TAG),
+                modifier = Modifier.testTag(SETTINGS_QUIET_MODE_RESPECT_WHITELIST_SWITCH_TEST_TAG),
             )
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_dnd_sync_system_title),
-                description = stringResource(R.string.settings_dnd_sync_system_description),
+                title = stringResource(R.string.settings_quiet_mode_sync_system_title),
+                description = stringResource(R.string.settings_quiet_mode_sync_system_description),
                 checked = syncSystemDnd,
                 onCheckedChange = { viewModel.setSyncSystemDnd(it) },
-                modifier = Modifier.testTag(SETTINGS_DND_SYNC_SYSTEM_SWITCH_TEST_TAG),
+                modifier = Modifier.testTag(SETTINGS_QUIET_MODE_SYNC_SYSTEM_SWITCH_TEST_TAG),
             )
 
             HorizontalDivider()
 
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_dnd_schedule_title),
-                description = stringResource(R.string.settings_dnd_schedule_description),
+                title = stringResource(R.string.settings_quiet_mode_schedule_title),
+                description = stringResource(R.string.settings_quiet_mode_schedule_description),
                 checked = scheduleEnabled,
                 onCheckedChange = { viewModel.setScheduleEnabled(it) },
-                modifier = Modifier.testTag(SETTINGS_DND_SCHEDULE_SWITCH_TEST_TAG),
+                modifier = Modifier.testTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG),
             )
             SettingsClickableRow(
-                title = stringResource(R.string.settings_dnd_schedule_start),
+                title = stringResource(R.string.settings_quiet_mode_schedule_start),
                 subtitle = formatHour(scheduleStartMinute / 60),
                 onClick = { showStartDialog = true },
             )
             SettingsClickableRow(
-                title = stringResource(R.string.settings_dnd_schedule_end),
+                title = stringResource(R.string.settings_quiet_mode_schedule_end),
                 subtitle = formatHour(scheduleEndMinute / 60),
                 onClick = { showEndDialog = true },
             )
             Text(
-                text = stringResource(R.string.settings_dnd_schedule_days),
+                text = stringResource(R.string.settings_quiet_mode_schedule_days),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(start = 16.dp, top = 8.dp),
             )
@@ -124,7 +124,7 @@ fun SettingsDndScreen(
                     .fillMaxWidth()
                     .padding(16.dp),
             ) {
-                DND_DAY_BITS.forEachIndexed { index, bit ->
+                QUIET_MODE_DAY_BITS.forEachIndexed { index, bit ->
                     FilterChip(
                         selected = (scheduleDaysMask and bit) != 0,
                         onClick = { viewModel.toggleScheduleDay(bit) },
@@ -137,7 +137,7 @@ fun SettingsDndScreen(
 
     if (showStartDialog) {
         SingleChoiceDialog(
-            title = stringResource(R.string.settings_dnd_schedule_start),
+            title = stringResource(R.string.settings_quiet_mode_schedule_start),
             options = hourOptions,
             selectedOption = scheduleStartMinute / 60,
             label = { formatHour(it) },
@@ -150,7 +150,7 @@ fun SettingsDndScreen(
     }
     if (showEndDialog) {
         SingleChoiceDialog(
-            title = stringResource(R.string.settings_dnd_schedule_end),
+            title = stringResource(R.string.settings_quiet_mode_schedule_end),
             options = hourOptions,
             selectedOption = scheduleEndMinute / 60,
             label = { formatHour(it) },

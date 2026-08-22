@@ -20,7 +20,7 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     launchTarget: LaunchTarget?,
     feedViewModel: NotificationFeedViewModel,
     settingsViewModel: SettingsViewModel,
-    settingsDndViewModel: SettingsDndViewModel,
+    settingsQuietModeViewModel: SettingsQuietModeViewModel,
     backupViewModel: BackupViewModel,
     lockViewModel: AppLockViewModel,
     mainViewModel: MainViewModel,
@@ -80,7 +80,7 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
         SettingsScreen(
             onOpenGeneral = { backStack.add(HushboxDestination.SettingsGeneral) },
             onOpenNotifications = { backStack.add(HushboxDestination.SettingsNotifications) },
-            onOpenDnd = { backStack.add(HushboxDestination.SettingsDnd) },
+            onOpenQuietMode = { backStack.add(HushboxDestination.SettingsQuietMode) },
             onOpenSecurity = { backStack.add(HushboxDestination.SettingsSecurity) },
             onMenuClick = onOpenDrawer,
         )
@@ -95,8 +95,8 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     entry<HushboxDestination.SettingsNotifications> {
         SettingsNotificationsScreen(viewModel = settingsViewModel, onBackClick = { backStack.popUnlessLast() })
     }
-    entry<HushboxDestination.SettingsDnd> {
-        SettingsDndScreen(viewModel = settingsDndViewModel, onBackClick = { backStack.popUnlessLast() })
+    entry<HushboxDestination.SettingsQuietMode> {
+        SettingsQuietModeScreen(viewModel = settingsQuietModeViewModel, onBackClick = { backStack.popUnlessLast() })
     }
     entry<HushboxDestination.SettingsSecurity> {
         SettingsSecurityScreen(

@@ -79,7 +79,7 @@ class SettingsViewModelTest {
             appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
-            com.hushbox.app.notification.DndStateStore(context),
+            com.hushbox.app.notification.QuietModeStateStore(context),
             statusNotifierScope,
         )
         viewModel = SettingsViewModel(

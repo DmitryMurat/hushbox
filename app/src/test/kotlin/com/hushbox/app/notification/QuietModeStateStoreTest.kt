@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class DndStateStoreTest {
+class QuietModeStateStoreTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
@@ -25,7 +25,7 @@ class DndStateStoreTest {
 
     @Test
     fun `manual toggle enables indefinitely and is active regardless of time`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
 
         store.toggleManual()
 
@@ -35,7 +35,7 @@ class DndStateStoreTest {
 
     @Test
     fun `manual toggle twice returns to disabled`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
 
         store.toggleManual()
         store.toggleManual()
@@ -45,7 +45,7 @@ class DndStateStoreTest {
 
     @Test
     fun `manual enable with a future timer is active before expiry and clears itself after`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
         val now = LocalDateTime.of(2026, 1, 1, 12, 0)
         val untilMillis = now.plusMinutes(30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         store.enableManual(untilMillis)
@@ -58,7 +58,7 @@ class DndStateStoreTest {
 
     @Test
     fun `schedule within the same day is active only inside the window on enabled days`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(1 shl (DayOfWeek.MONDAY.value - 1))
@@ -73,10 +73,10 @@ class DndStateStoreTest {
 
     @Test
     fun `schedule crossing midnight is active on both sides of the boundary`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
-        store.setScheduleDaysMask(DND_ALL_DAYS_MASK)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
 
         val lateEvening = LocalDateTime.of(2026, 1, 5, 23, 30)
         val earlyMorning = LocalDateTime.of(2026, 1, 6, 5, 0)
@@ -89,10 +89,10 @@ class DndStateStoreTest {
 
     @Test
     fun `schedule crossing midnight with a single enabled day does not bleed into the following day`() {
-        // Отдельно от предыдущего теста (который использует DND_ALL_DAYS_MASK и не может отличить
+        // Отдельно от предыдущего теста (который использует QUIET_MODE_ALL_DAYS_MASK и не может отличить
         // правильный расчёт "дня начала интервала" от полностью сломанного) — маска только на
         // пятницу должна распространяться на утро субботы, но не на утро воскресенья.
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
         store.setScheduleDaysMask(1 shl (DayOfWeek.FRIDAY.value - 1))
@@ -110,21 +110,21 @@ class DndStateStoreTest {
 
     @Test
     fun `schedule disabled by default and does not activate on its own`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
 
         assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 1, 0, 0)))
     }
 
     @Test
     fun `respectWhitelist defaults to true`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
 
         assertEquals(true, store.respectWhitelist.value)
     }
 
     @Test
     fun `syncSystemDnd defaults to false`() {
-        val store = DndStateStore(context)
+        val store = QuietModeStateStore(context)
 
         assertEquals(false, store.syncSystemDnd.value)
     }

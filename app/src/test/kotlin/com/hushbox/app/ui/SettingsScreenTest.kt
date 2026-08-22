@@ -18,7 +18,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
 
     private var openGeneralCount = 0
     private var openNotificationsCount = 0
-    private var openDndCount = 0
+    private var openQuietModeCount = 0
     private var openSecurityCount = 0
 
     private fun setContent() {
@@ -27,7 +27,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
                 SettingsScreen(
                     onOpenGeneral = { openGeneralCount++ },
                     onOpenNotifications = { openNotificationsCount++ },
-                    onOpenDnd = { openDndCount++ },
+                    onOpenQuietMode = { openQuietModeCount++ },
                     onOpenSecurity = { openSecurityCount++ },
                     onMenuClick = {},
                 )
@@ -41,7 +41,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithText(string(R.string.settings_general_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_notifications_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_dnd_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_security_title)).assertIsDisplayed()
     }
 
@@ -64,12 +64,12 @@ class SettingsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `tapping the dnd row invokes onOpenDnd`() {
+    fun `tapping the quiet mode row invokes onOpenQuietMode`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_dnd_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_title)).performClick()
 
-        assert(openDndCount == 1)
+        assert(openQuietModeCount == 1)
     }
 
     @Test

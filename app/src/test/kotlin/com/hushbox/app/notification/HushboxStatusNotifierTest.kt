@@ -53,7 +53,7 @@ class HushboxStatusNotifierTest {
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var processingStateStore: ProcessingStateStore
-    private lateinit var dndStateStore: DndStateStore
+    private lateinit var quietModeStateStore: QuietModeStateStore
     private lateinit var notifier: HushboxStatusNotifier
     private lateinit var notifierScope: CoroutineScope
     private lateinit var shadowNotificationManager: ShadowNotificationManager
@@ -97,7 +97,7 @@ class HushboxStatusNotifierTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
-        dndStateStore = DndStateStore(context)
+        quietModeStateStore = QuietModeStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
         notifier = HushboxStatusNotifier(
             context,
@@ -106,7 +106,7 @@ class HushboxStatusNotifierTest {
             appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
-            dndStateStore,
+            quietModeStateStore,
             notifierScope,
         )
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
@@ -512,11 +512,11 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(emptyList())
         assertEquals("Глушилка", statusNotificationTitle())
 
-        dndStateStore.toggleManual()
+        quietModeStateStore.toggleManual()
         notifier.updateNotification(emptyList())
-        assertEquals("Глушилка - режим DND включен", statusNotificationTitle())
+        assertEquals("Глушилка в тихом режиме", statusNotificationTitle())
 
-        dndStateStore.toggleManual()
+        quietModeStateStore.toggleManual()
         notifier.updateNotification(emptyList())
         assertEquals("Глушилка", statusNotificationTitle())
     }
@@ -524,13 +524,13 @@ class HushboxStatusNotifierTest {
     @Test
     fun `title reflects quiet mode activated by the recurring schedule, not just the manual flag`() = runTest {
         // Расписание на весь день и все дни недели — не зависит от момента запуска теста.
-        dndStateStore.setScheduleEnabled(true)
-        dndStateStore.setScheduleWindow(startMinute = 0, endMinute = 23 * 60 + 59)
-        dndStateStore.setScheduleDaysMask(DND_ALL_DAYS_MASK)
+        quietModeStateStore.setScheduleEnabled(true)
+        quietModeStateStore.setScheduleWindow(startMinute = 0, endMinute = 23 * 60 + 59)
+        quietModeStateStore.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
 
         notifier.updateNotification(emptyList())
 
-        assertEquals("Глушилка - режим DND включен", statusNotificationTitle())
+        assertEquals("Глушилка в тихом режиме", statusNotificationTitle())
     }
 
     @Test
@@ -569,20 +569,20 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `the summary carries a DND toggle action wired to DndToggleReceiver, label reflecting current state`() = runTest {
-        notifier.updateNotification(emptyList(), dndManualEnabled = false)
+    fun `the summary carries a quiet mode toggle action wired to QuietModeToggleReceiver, label reflecting current state`() = runTest {
+        notifier.updateNotification(emptyList(), quietModeManualEnabled = false)
         var notification = activeStatusNotification() ?: error("no status notification posted")
         var action = notification.actions!![1]
-        assertEquals("Включить DND", action.title)
+        assertEquals("Включить тихий режим", action.title)
         assertEquals(
-            DndToggleReceiver::class.java.name,
+            QuietModeToggleReceiver::class.java.name,
             shadowOf(action.actionIntent).savedIntent.component?.className,
         )
 
-        notifier.updateNotification(emptyList(), dndManualEnabled = true)
+        notifier.updateNotification(emptyList(), quietModeManualEnabled = true)
         notification = activeStatusNotification() ?: error("no status notification posted")
         action = notification.actions!![1]
-        assertEquals("Выключить DND", action.title)
+        assertEquals("Выключить тихий режим", action.title)
     }
 
     private fun statusNotificationText(): String {

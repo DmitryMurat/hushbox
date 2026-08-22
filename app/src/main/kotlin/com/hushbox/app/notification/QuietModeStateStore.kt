@@ -12,18 +12,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val PREFS_NAME = "hushbox_settings"
-private const val KEY_DND_MANUAL_ENABLED = "dnd_manual_enabled"
-private const val KEY_DND_MANUAL_UNTIL = "dnd_manual_until"
-private const val KEY_DND_SCHEDULE_ENABLED = "dnd_schedule_enabled"
-private const val KEY_DND_SCHEDULE_START_MINUTE = "dnd_schedule_start_minute"
-private const val KEY_DND_SCHEDULE_END_MINUTE = "dnd_schedule_end_minute"
-private const val KEY_DND_SCHEDULE_DAYS_MASK = "dnd_schedule_days_mask"
-private const val KEY_DND_RESPECT_WHITELIST = "dnd_respect_whitelist"
-private const val KEY_DND_SYNC_SYSTEM = "dnd_sync_system"
+private const val KEY_QUIET_MODE_MANUAL_ENABLED = "quiet_mode_manual_enabled"
+private const val KEY_QUIET_MODE_MANUAL_UNTIL = "quiet_mode_manual_until"
+private const val KEY_QUIET_MODE_SCHEDULE_ENABLED = "quiet_mode_schedule_enabled"
+private const val KEY_QUIET_MODE_SCHEDULE_START_MINUTE = "quiet_mode_schedule_start_minute"
+private const val KEY_QUIET_MODE_SCHEDULE_END_MINUTE = "quiet_mode_schedule_end_minute"
+private const val KEY_QUIET_MODE_SCHEDULE_DAYS_MASK = "quiet_mode_schedule_days_mask"
+private const val KEY_QUIET_MODE_RESPECT_WHITELIST = "quiet_mode_respect_whitelist"
+private const val KEY_QUIET_MODE_SYNC_SYSTEM = "quiet_mode_sync_system"
 
-/** Маска всех 7 дней недели — дефолт расписания DND до первого явного выбора пользователем (см.
- *  [DndStateStore.scheduleDaysMask]). Бит i — (DayOfWeek.value - 1), т.е. бит 0 = понедельник. */
-const val DND_ALL_DAYS_MASK = 0b1111111
+/** Маска всех 7 дней недели — дефолт расписания тихого режима до первого явного выбора пользователем (см.
+ *  [QuietModeStateStore.scheduleDaysMask]). Бит i — (DayOfWeek.value - 1), т.е. бит 0 = понедельник. */
+const val QUIET_MODE_ALL_DAYS_MASK = 0b1111111
 
 /** 23:00 в минутах от начала суток — дефолтное начало расписания "тихих часов". */
 private const val DEFAULT_SCHEDULE_START_MINUTE = 23 * 60
@@ -32,101 +32,101 @@ private const val DEFAULT_SCHEDULE_START_MINUTE = 23 * 60
 private const val DEFAULT_SCHEDULE_END_MINUTE = 7 * 60
 
 /**
- * Настройки функции "Тихий режим" (DND) — SharedPreferences-стор по тому же паттерну, что и
+ * Настройки функции "Тихий режим" — SharedPreferences-стор по тому же паттерну, что и
  * [ProcessingStateStore]. Два независимых источника активности: ручной тумблер (с опциональным
  * таймером истечения) и одно повторяющееся расписание "тихих часов" (набор дней недели + время
  * начала/конца, может переходить через полночь). Итоговое состояние — [isActiveNow].
  *
- * Область действия DND (что именно приглушается, пока активен) определяется вызывающей стороной —
+ * Область действия тихого режима (что именно приглушается, пока активен) определяется вызывающей стороной —
  * см. [NotificationIngestionUseCase.ingest]: критичные уведомления (звонки/будильники/экстренные)
  * всегда проходят, whitelist-уведомления пропускаются, если включён [respectWhitelist].
  */
 @Singleton
-class DndStateStore @Inject constructor(@ApplicationContext private val context: Context) {
+class QuietModeStateStore @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _manualEnabled = MutableStateFlow(prefs.getBoolean(KEY_DND_MANUAL_ENABLED, false))
+    private val _manualEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false))
     val manualEnabled: StateFlow<Boolean> = _manualEnabled.asStateFlow()
 
     /** 0 — бессрочно (пока не выключат вручную), иначе epoch millis, до которого действует ручное включение. */
-    private val _manualUntil = MutableStateFlow(prefs.getLong(KEY_DND_MANUAL_UNTIL, 0L))
+    private val _manualUntil = MutableStateFlow(prefs.getLong(KEY_QUIET_MODE_MANUAL_UNTIL, 0L))
     val manualUntil: StateFlow<Long> = _manualUntil.asStateFlow()
 
     /** Включает ручной тихий режим ([untilMillis] == null — бессрочно, до явного [disableManual]). */
     fun enableManual(untilMillis: Long? = null) {
         prefs.edit {
-            putBoolean(KEY_DND_MANUAL_ENABLED, true)
-            putLong(KEY_DND_MANUAL_UNTIL, untilMillis ?: 0L)
+            putBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, true)
+            putLong(KEY_QUIET_MODE_MANUAL_UNTIL, untilMillis ?: 0L)
         }
         _manualEnabled.value = true
         _manualUntil.value = untilMillis ?: 0L
     }
 
     fun disableManual() {
-        prefs.edit { putBoolean(KEY_DND_MANUAL_ENABLED, false) }
+        prefs.edit { putBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false) }
         _manualEnabled.value = false
     }
 
-    /** Кнопка "Включить DND"/"Выключить DND" в сводке статус-бара (см. [DndToggleReceiver]) —
+    /** Кнопка "Включить тихий режим"/"Выключить тихий режим" в сводке статус-бара (см. [QuietModeToggleReceiver]) —
      *  включает бессрочно, выключает если уже включён. */
     fun toggleManual() {
         if (_manualEnabled.value) disableManual() else enableManual(untilMillis = null)
     }
 
-    private val _scheduleEnabled = MutableStateFlow(prefs.getBoolean(KEY_DND_SCHEDULE_ENABLED, false))
+    private val _scheduleEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_SCHEDULE_ENABLED, false))
     val scheduleEnabled: StateFlow<Boolean> = _scheduleEnabled.asStateFlow()
 
     fun setScheduleEnabled(value: Boolean) {
-        prefs.edit { putBoolean(KEY_DND_SCHEDULE_ENABLED, value) }
+        prefs.edit { putBoolean(KEY_QUIET_MODE_SCHEDULE_ENABLED, value) }
         _scheduleEnabled.value = value
     }
 
     // Минуты от начала суток (0..1439, кратно 60 — экран Настроек выбирает только целый час).
     // scheduleEndMinute < scheduleStartMinute означает переход через полночь (напр. 23:00–07:00).
-    private val _scheduleStartMinute = MutableStateFlow(prefs.getInt(KEY_DND_SCHEDULE_START_MINUTE, DEFAULT_SCHEDULE_START_MINUTE))
+    private val _scheduleStartMinute = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_START_MINUTE, DEFAULT_SCHEDULE_START_MINUTE))
     val scheduleStartMinute: StateFlow<Int> = _scheduleStartMinute.asStateFlow()
 
-    private val _scheduleEndMinute = MutableStateFlow(prefs.getInt(KEY_DND_SCHEDULE_END_MINUTE, DEFAULT_SCHEDULE_END_MINUTE))
+    private val _scheduleEndMinute = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_END_MINUTE, DEFAULT_SCHEDULE_END_MINUTE))
     val scheduleEndMinute: StateFlow<Int> = _scheduleEndMinute.asStateFlow()
 
     fun setScheduleWindow(startMinute: Int, endMinute: Int) {
         prefs.edit {
-            putInt(KEY_DND_SCHEDULE_START_MINUTE, startMinute)
-            putInt(KEY_DND_SCHEDULE_END_MINUTE, endMinute)
+            putInt(KEY_QUIET_MODE_SCHEDULE_START_MINUTE, startMinute)
+            putInt(KEY_QUIET_MODE_SCHEDULE_END_MINUTE, endMinute)
         }
         _scheduleStartMinute.value = startMinute
         _scheduleEndMinute.value = endMinute
     }
 
     // Бит i = (DayOfWeek.value - 1) — расписание активно в этот день недели.
-    private val _scheduleDaysMask = MutableStateFlow(prefs.getInt(KEY_DND_SCHEDULE_DAYS_MASK, DND_ALL_DAYS_MASK))
+    private val _scheduleDaysMask = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_DAYS_MASK, QUIET_MODE_ALL_DAYS_MASK))
     val scheduleDaysMask: StateFlow<Int> = _scheduleDaysMask.asStateFlow()
 
     fun setScheduleDaysMask(mask: Int) {
-        prefs.edit { putInt(KEY_DND_SCHEDULE_DAYS_MASK, mask) }
+        prefs.edit { putInt(KEY_QUIET_MODE_SCHEDULE_DAYS_MASK, mask) }
         _scheduleDaysMask.value = mask
     }
 
     // Тумблер "Не глушить белый список" на экране Настроек → Тихий режим. По умолчанию включено —
     // правила белого списка (AppRuleEntity/RuleKind.WHITELIST) уже явно помечены пользователем как
-    // важные для себя, и DND не должен их перекрывать без явного отключения этой опции.
-    private val _respectWhitelist = MutableStateFlow(prefs.getBoolean(KEY_DND_RESPECT_WHITELIST, true))
+    // важные для себя, и тихий режим не должен их перекрывать без явного отключения этой опции.
+    private val _respectWhitelist = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_RESPECT_WHITELIST, true))
     val respectWhitelist: StateFlow<Boolean> = _respectWhitelist.asStateFlow()
 
     fun setRespectWhitelist(value: Boolean) {
-        prefs.edit { putBoolean(KEY_DND_RESPECT_WHITELIST, value) }
+        prefs.edit { putBoolean(KEY_QUIET_MODE_RESPECT_WHITELIST, value) }
         _respectWhitelist.value = value
     }
 
-    // Тумблер "Синхронизировать с системным DND Android" — при включении, изменение системного
-    // Interruption Filter (см. HushboxNotificationListenerService.onInterruptionFilterChanged)
-    // зеркалируется в ручной тихий режим Hushbox. Однонаправленно: Hushbox только читает системный
-    // DND, но не включает его сам (это требует отдельного разрешения ACCESS_NOTIFICATION_POLICY).
-    private val _syncSystemDnd = MutableStateFlow(prefs.getBoolean(KEY_DND_SYNC_SYSTEM, false))
+    // Тумблер "Синхронизация с DND" — при включении, изменение системного Interruption Filter
+    // (см. HushboxNotificationListenerService.onInterruptionFilterChanged) зеркалируется в ручной
+    // тихий режим Hushbox. Однонаправленно: Hushbox только читает системный DND, но не включает его
+    // сам (это требует отдельного разрешения ACCESS_NOTIFICATION_POLICY).
+    private val _syncSystemDnd = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_SYNC_SYSTEM, false))
     val syncSystemDnd: StateFlow<Boolean> = _syncSystemDnd.asStateFlow()
 
     fun setSyncSystemDnd(value: Boolean) {
-        prefs.edit { putBoolean(KEY_DND_SYNC_SYSTEM, value) }
+        prefs.edit { putBoolean(KEY_QUIET_MODE_SYNC_SYSTEM, value) }
         _syncSystemDnd.value = value
     }
 

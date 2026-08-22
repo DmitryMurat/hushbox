@@ -41,7 +41,7 @@ class NotificationIngestionUseCaseTest {
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
-    private lateinit var dndStateStore: DndStateStore
+    private lateinit var quietModeStateStore: QuietModeStateStore
     private lateinit var useCase: NotificationIngestionUseCase
 
     @Before
@@ -71,12 +71,12 @@ class NotificationIngestionUseCaseTest {
         )
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        dndStateStore = DndStateStore(context)
+        quietModeStateStore = QuietModeStateStore(context)
         useCase = NotificationIngestionUseCase(
             repository,
             eventRepository,
             classifierDataRepository,
-            dndStateStore,
+            quietModeStateStore,
             context,
         )
     }
@@ -411,7 +411,7 @@ class NotificationIngestionUseCaseTest {
 
     @Test
     fun `an active quiet mode mutes an otherwise-visible notification`() = runTest {
-        dndStateStore.toggleManual()
+        quietModeStateStore.toggleManual()
 
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
@@ -431,7 +431,7 @@ class NotificationIngestionUseCaseTest {
 
     @Test
     fun `an active quiet mode does not mute a critical package`() = runTest {
-        dndStateStore.toggleManual()
+        quietModeStateStore.toggleManual()
 
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
@@ -451,7 +451,7 @@ class NotificationIngestionUseCaseTest {
 
     @Test
     fun `an active quiet mode does not mute a whitelisted notification by default`() = runTest {
-        dndStateStore.toggleManual()
+        quietModeStateStore.toggleManual()
 
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
@@ -471,8 +471,8 @@ class NotificationIngestionUseCaseTest {
 
     @Test
     fun `an active quiet mode mutes a whitelisted notification when respectWhitelist is off`() = runTest {
-        dndStateStore.toggleManual()
-        dndStateStore.setRespectWhitelist(false)
+        quietModeStateStore.toggleManual()
+        quietModeStateStore.setRespectWhitelist(false)
 
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
@@ -510,7 +510,7 @@ class NotificationIngestionUseCaseTest {
 
     @Test
     fun `an active quiet mode mutes a non-critical system notification`() = runTest {
-        dndStateStore.toggleManual()
+        quietModeStateStore.toggleManual()
 
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
@@ -548,7 +548,7 @@ class NotificationIngestionUseCaseTest {
             racyRepository,
             eventRepository,
             classifierDataRepository,
-            DndStateStore(ApplicationProvider.getApplicationContext()),
+            QuietModeStateStore(ApplicationProvider.getApplicationContext()),
             ApplicationProvider.getApplicationContext(),
         )
 
@@ -602,7 +602,7 @@ class NotificationIngestionUseCaseTest {
             racyRepository,
             eventRepository,
             classifierDataRepository,
-            DndStateStore(ApplicationProvider.getApplicationContext()),
+            QuietModeStateStore(ApplicationProvider.getApplicationContext()),
             ApplicationProvider.getApplicationContext(),
         )
 

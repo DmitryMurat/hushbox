@@ -67,7 +67,7 @@ class LaunchTargetResolverTest {
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             ProcessingStateStore(context),
-            com.hushbox.app.notification.DndStateStore(context),
+            com.hushbox.app.notification.QuietModeStateStore(context),
             statusNotifierScope,
         )
         resolver = LaunchTargetResolver(lastScreenStore, statusNotifier)
