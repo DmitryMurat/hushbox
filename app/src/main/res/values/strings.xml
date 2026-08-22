@@ -27,7 +27,7 @@
     <string name="stats_usefulness_useful_title">Most useful apps</string>
     <string name="stats_usefulness_noisy_title">Noisiest apps</string>
     <string name="stats_tab_rules">Rules</string>
-    <string name="rule_effectiveness_summary">User time savings — %s</string>
+    <string name="rule_effectiveness_summary">Time saved — %s</string>
     <string name="rule_effectiveness_period_day">Day</string>
     <string name="rule_effectiveness_period_week">7 days</string>
     <string name="rule_effectiveness_period_month">30 days</string>

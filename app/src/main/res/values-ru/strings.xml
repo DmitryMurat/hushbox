@@ -27,7 +27,7 @@
     <string name="stats_usefulness_useful_title">Самые полезные приложения</string>
     <string name="stats_usefulness_noisy_title">Самые шумные приложения</string>
     <string name="stats_tab_rules">Правила</string>
-    <string name="rule_effectiveness_summary">Экономия времени пользователя — %s</string>
+    <string name="rule_effectiveness_summary">Экономия времени — %s</string>
     <string name="rule_effectiveness_period_day">День</string>
     <string name="rule_effectiveness_period_week">7 дней</string>
     <string name="rule_effectiveness_period_month">30 дней</string>
