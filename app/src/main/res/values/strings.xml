@@ -59,6 +59,7 @@
     <!-- Settings -->
     <string name="settings_general_title">General</string>
     <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_dnd_title">Do Not Disturb (DND)</string>
     <string name="settings_language_title">App language</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
@@ -286,6 +287,31 @@
     </plurals>
     <string name="status_notification_title">Hushbox</string>
     <string name="status_notification_action_disable">Stop</string>
+    <string name="status_notification_action_dnd_on">Turn on DND</string>
+    <string name="status_notification_action_dnd_off">Turn off DND</string>
+
+    <!-- Do Not Disturb (DND) -->
+    <string name="settings_dnd_manual_title">Quiet mode now</string>
+    <string name="settings_dnd_manual_description">Mutes notifications except critical ones (calls, alarms, emergency alerts)</string>
+    <string name="settings_dnd_quick_30m">30 min</string>
+    <string name="settings_dnd_quick_1h">1 hour</string>
+    <string name="settings_dnd_quick_morning">Until morning</string>
+    <string name="settings_dnd_schedule_title">Quiet hours schedule</string>
+    <string name="settings_dnd_schedule_description">Turns on quiet mode automatically on the selected days</string>
+    <string name="settings_dnd_schedule_start">Start</string>
+    <string name="settings_dnd_schedule_end">End</string>
+    <string name="settings_dnd_schedule_days">Days of week</string>
+    <string name="settings_dnd_day_mon">Mo</string>
+    <string name="settings_dnd_day_tue">Tu</string>
+    <string name="settings_dnd_day_wed">We</string>
+    <string name="settings_dnd_day_thu">Th</string>
+    <string name="settings_dnd_day_fri">Fr</string>
+    <string name="settings_dnd_day_sat">Sa</string>
+    <string name="settings_dnd_day_sun">Su</string>
+    <string name="settings_dnd_respect_whitelist_title">Don\'t mute whitelist</string>
+    <string name="settings_dnd_respect_whitelist_description">Notifications matching whitelist rules (\"Rules\") pass through quiet mode</string>
+    <string name="settings_dnd_sync_system_title">Sync with Android system DND</string>
+    <string name="settings_dnd_sync_system_description">Turning on the system Do Not Disturb (e.g. from the shade) also turns on Hushbox quiet mode</string>
 
     <!-- Home screen widget -->
     <string name="widget_hidden_count_label">Hidden today</string>

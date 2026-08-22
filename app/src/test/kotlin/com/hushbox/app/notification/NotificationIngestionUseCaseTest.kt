@@ -41,6 +41,7 @@ class NotificationIngestionUseCaseTest {
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
+    private lateinit var dndStateStore: DndStateStore
     private lateinit var useCase: NotificationIngestionUseCase
 
     @Before
@@ -68,7 +69,16 @@ class NotificationIngestionUseCaseTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        useCase = NotificationIngestionUseCase(repository, eventRepository, classifierDataRepository, ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        dndStateStore = DndStateStore(context)
+        useCase = NotificationIngestionUseCase(
+            repository,
+            eventRepository,
+            classifierDataRepository,
+            dndStateStore,
+            context,
+        )
     }
 
     @After
@@ -399,6 +409,125 @@ class NotificationIngestionUseCaseTest {
         assertEquals(null, stored.attachmentPath)
     }
 
+    @Test
+    fun `an active quiet mode mutes an otherwise-visible notification`() = runTest {
+        dndStateStore.toggleManual()
+
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertTrue(shouldHide)
+    }
+
+    @Test
+    fun `an active quiet mode does not mute a critical package`() = runTest {
+        dndStateStore.toggleManual()
+
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.android.dialer",
+            channelId = "calls",
+            postedAt = 1_000,
+            title = "Incoming call",
+            text = "Jane Doe",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = true,
+        )
+
+        assertFalse(shouldHide)
+    }
+
+    @Test
+    fun `an active quiet mode does not mute a whitelisted notification by default`() = runTest {
+        dndStateStore.toggleManual()
+
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = Priority.IMPORTANT,
+            isCriticalPackage = false,
+        )
+
+        assertFalse(shouldHide)
+    }
+
+    @Test
+    fun `an active quiet mode mutes a whitelisted notification when respectWhitelist is off`() = runTest {
+        dndStateStore.toggleManual()
+        dndStateStore.setRespectWhitelist(false)
+
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = Priority.IMPORTANT,
+            isCriticalPackage = false,
+        )
+
+        assertTrue(shouldHide)
+    }
+
+    @Test
+    fun `quiet mode does not mute anything when inactive`() = runTest {
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertFalse(shouldHide)
+    }
+
+    @Test
+    fun `an active quiet mode mutes a non-critical system notification`() = runTest {
+        dndStateStore.toggleManual()
+
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "status",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = true,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertTrue(shouldHide)
+    }
+
     /** Регресс на гонку в [NotificationIngestionUseCase.ingest]: до появления мьютекса на пакет два
      *  почти одновременных `onNotificationPosted` для одного и того же уведомления (Android иногда
      *  перевыпускает его с новым notificationKey за миллисекунды — см. пример с Gmail в истории
@@ -419,6 +548,7 @@ class NotificationIngestionUseCaseTest {
             racyRepository,
             eventRepository,
             classifierDataRepository,
+            DndStateStore(ApplicationProvider.getApplicationContext()),
             ApplicationProvider.getApplicationContext(),
         )
 
@@ -472,6 +602,7 @@ class NotificationIngestionUseCaseTest {
             racyRepository,
             eventRepository,
             classifierDataRepository,
+            DndStateStore(ApplicationProvider.getApplicationContext()),
             ApplicationProvider.getApplicationContext(),
         )
 

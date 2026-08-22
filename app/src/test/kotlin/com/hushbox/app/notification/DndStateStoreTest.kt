@@ -1,0 +1,131 @@
+package com.hushbox.app.notification
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DndStateStoreTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before
+    fun setUp() {
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @Test
+    fun `manual toggle enables indefinitely and is active regardless of time`() {
+        val store = DndStateStore(context)
+
+        store.toggleManual()
+
+        assertTrue(store.manualEnabled.value)
+        assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 1, 3, 0)))
+    }
+
+    @Test
+    fun `manual toggle twice returns to disabled`() {
+        val store = DndStateStore(context)
+
+        store.toggleManual()
+        store.toggleManual()
+
+        assertFalse(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `manual enable with a future timer is active before expiry and clears itself after`() {
+        val store = DndStateStore(context)
+        val now = LocalDateTime.of(2026, 1, 1, 12, 0)
+        val untilMillis = now.plusMinutes(30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        store.enableManual(untilMillis)
+
+        assertTrue(store.isActiveNow(now.plusMinutes(10)))
+        assertFalse(store.isActiveNow(now.plusMinutes(31)))
+        // Истечение таймера должно снять флаг сразу же, а не просто перестать считаться активным.
+        assertFalse(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `schedule within the same day is active only inside the window on enabled days`() {
+        val store = DndStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(1 shl (DayOfWeek.MONDAY.value - 1))
+
+        val monday = LocalDateTime.of(2026, 1, 5, 12, 0) // понедельник
+        val tuesday = LocalDateTime.of(2026, 1, 6, 12, 0) // вторник, не в маске
+
+        assertTrue(store.isActiveNow(monday))
+        assertFalse(store.isActiveNow(monday.withHour(20)))
+        assertFalse(store.isActiveNow(tuesday))
+    }
+
+    @Test
+    fun `schedule crossing midnight is active on both sides of the boundary`() {
+        val store = DndStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
+        store.setScheduleDaysMask(DND_ALL_DAYS_MASK)
+
+        val lateEvening = LocalDateTime.of(2026, 1, 5, 23, 30)
+        val earlyMorning = LocalDateTime.of(2026, 1, 6, 5, 0)
+        val midday = LocalDateTime.of(2026, 1, 6, 12, 0)
+
+        assertTrue(store.isActiveNow(lateEvening))
+        assertTrue(store.isActiveNow(earlyMorning))
+        assertFalse(store.isActiveNow(midday))
+    }
+
+    @Test
+    fun `schedule crossing midnight with a single enabled day does not bleed into the following day`() {
+        // Отдельно от предыдущего теста (который использует DND_ALL_DAYS_MASK и не может отличить
+        // правильный расчёт "дня начала интервала" от полностью сломанного) — маска только на
+        // пятницу должна распространяться на утро субботы, но не на утро воскресенья.
+        val store = DndStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
+        store.setScheduleDaysMask(1 shl (DayOfWeek.FRIDAY.value - 1))
+
+        val fridayNight = LocalDateTime.of(2026, 1, 2, 23, 30) // пятница
+        val saturdayMorning = LocalDateTime.of(2026, 1, 3, 5, 0) // хвост пятничного интервала
+        val saturdayNight = LocalDateTime.of(2026, 1, 3, 23, 30) // суббота не в маске
+        val sundayMorning = LocalDateTime.of(2026, 1, 4, 5, 0) // хвост субботы, тоже не в маске
+
+        assertTrue(store.isActiveNow(fridayNight))
+        assertTrue(store.isActiveNow(saturdayMorning))
+        assertFalse(store.isActiveNow(saturdayNight))
+        assertFalse(store.isActiveNow(sundayMorning))
+    }
+
+    @Test
+    fun `schedule disabled by default and does not activate on its own`() {
+        val store = DndStateStore(context)
+
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 1, 0, 0)))
+    }
+
+    @Test
+    fun `respectWhitelist defaults to true`() {
+        val store = DndStateStore(context)
+
+        assertEquals(true, store.respectWhitelist.value)
+    }
+
+    @Test
+    fun `syncSystemDnd defaults to false`() {
+        val store = DndStateStore(context)
+
+        assertEquals(false, store.syncSystemDnd.value)
+    }
+}

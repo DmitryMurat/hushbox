@@ -44,6 +44,7 @@ class NotificationServiceEntryPointTest {
         assertNotNull(entryPoint.applicationScope())
         assertNotNull(entryPoint.timeProvider())
         assertNotNull(entryPoint.processingStateStore())
+        assertNotNull(entryPoint.dndStateStore())
         assertNotNull(entryPoint.statusNotifier())
         assertNotNull(entryPoint.cancellationBus())
     }

@@ -18,6 +18,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
 
     private var openGeneralCount = 0
     private var openNotificationsCount = 0
+    private var openDndCount = 0
     private var openSecurityCount = 0
 
     private fun setContent() {
@@ -26,6 +27,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
                 SettingsScreen(
                     onOpenGeneral = { openGeneralCount++ },
                     onOpenNotifications = { openNotificationsCount++ },
+                    onOpenDnd = { openDndCount++ },
                     onOpenSecurity = { openSecurityCount++ },
                     onMenuClick = {},
                 )
@@ -34,11 +36,12 @@ class SettingsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `shows all three category rows`() {
+    fun `shows all four category rows`() {
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_general_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_notifications_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_dnd_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_security_title)).assertIsDisplayed()
     }
 
@@ -58,6 +61,15 @@ class SettingsScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(string(R.string.settings_notifications_title)).performClick()
 
         assert(openNotificationsCount == 1)
+    }
+
+    @Test
+    fun `tapping the dnd row invokes onOpenDnd`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_dnd_title)).performClick()
+
+        assert(openDndCount == 1)
     }
 
     @Test

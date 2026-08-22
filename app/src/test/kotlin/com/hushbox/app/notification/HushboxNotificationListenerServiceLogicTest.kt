@@ -43,6 +43,14 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `system DND is considered on for any interruption filter other than ALL`() {
+        assertFalse(isSystemDndOn(NotificationListenerService.INTERRUPTION_FILTER_ALL))
+        assertTrue(isSystemDndOn(NotificationListenerService.INTERRUPTION_FILTER_PRIORITY))
+        assertTrue(isSystemDndOn(NotificationListenerService.INTERRUPTION_FILTER_NONE))
+        assertTrue(isSystemDndOn(NotificationListenerService.INTERRUPTION_FILTER_ALARMS))
+    }
+
+    @Test
     fun `a ringing clock alarm is only recognized for the alarm category from a clock package`() {
         assertTrue(isRingingClockAlarm(isClockPackage = true, category = Notification.CATEGORY_ALARM))
         assertFalse(isRingingClockAlarm(isClockPackage = true, category = null))

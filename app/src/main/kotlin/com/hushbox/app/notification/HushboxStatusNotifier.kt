@@ -72,6 +72,7 @@ class HushboxStatusNotifier @Inject constructor(
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
+    private val dndStateStore: DndStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
@@ -80,15 +81,20 @@ class HushboxStatusNotifier @Inject constructor(
                 repository.observeRecent(STATUS_WINDOW_MS),
                 processingStateStore.enabled,
                 processingStateStore.appLanguage,
-            ) { notifications, enabled, _ -> notifications to enabled }
+                dndStateStore.manualEnabled,
+            ) { notifications, enabled, _, dndManualEnabled -> Triple(notifications, enabled, dndManualEnabled) }
                 .debounce(STATUS_DEBOUNCE_MS)
-                .collect { (notifications, enabled) -> updateNotification(notifications, enabled) }
+                .collect { (notifications, enabled, dndManualEnabled) -> updateNotification(notifications, enabled, dndManualEnabled) }
         }
     }
 
     /** Принудительный repost текущего снимка — например, если пользователь смахнул собственное уведомление вручную. */
     suspend fun refresh() {
-        updateNotification(repository.observeRecent(STATUS_WINDOW_MS).first(), processingStateStore.enabled.value)
+        updateNotification(
+            repository.observeRecent(STATUS_WINDOW_MS).first(),
+            processingStateStore.enabled.value,
+            dndStateStore.manualEnabled.value,
+        )
     }
 
     /** Есть ли хотя бы одно непрочитанное сегодняшнее уведомление с приоритетом «Скрытые» (LOW) —
@@ -151,7 +157,7 @@ class HushboxStatusNotifier @Inject constructor(
 
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
-    internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true) {
+    internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true, dndManualEnabled: Boolean = false) {
         // Best-effort и не suspend-await здесь: GlanceAppWidgetManager внутри уходит на реальный
         // Dispatchers.IO (не виртуальный тестовый), поэтому await'ing прямо тут ломал бы
         // advanceUntilIdle() в тестах и — что важнее в проде — мог бы задержать/сорвать публикацию
@@ -184,6 +190,15 @@ class HushboxStatusNotifier @Inject constructor(
             context,
             0,
             Intent(context, NotificationDisableReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        // Тот же паттерн для кнопки "Включить DND"/"Выключить DND" (см. DndToggleReceiver) —
+        // requestCode 1, чтобы не переиспользовать PendingIntent кнопки "Отключить" (requestCode 0).
+        val dndToggleIntent = PendingIntent.getBroadcast(
+            context,
+            1,
+            Intent(context, DndToggleReceiver::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -223,6 +238,15 @@ class HushboxStatusNotifier @Inject constructor(
                     R.drawable.ic_notification,
                     localizedContext.getString(R.string.status_notification_action_disable),
                     disableIntent,
+                ).build(),
+            )
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_notification,
+                    localizedContext.getString(
+                        if (dndManualEnabled) R.string.status_notification_action_dnd_off else R.string.status_notification_action_dnd_on,
+                    ),
+                    dndToggleIntent,
                 ).build(),
             )
             .build()

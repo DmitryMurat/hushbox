@@ -32,6 +32,7 @@ class NotificationIngestionUseCase @Inject constructor(
     private val repository: NotificationRepository,
     private val eventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
+    private val dndStateStore: DndStateStore,
     @ApplicationContext private val context: Context,
 ) {
     /** Мьютекс на пакет — сериализует [ingest] для уведомлений одного приложения. Без этого два
@@ -100,7 +101,7 @@ class NotificationIngestionUseCase @Inject constructor(
         // условием) должно суметь скрыть часть системных уведомлений, которые реально можно смахнуть.
         // Для по-настоящему несмахиваемых (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR) cancelNotification() и
         // так молча ничего не делает (см. isUnhideable) — отдельно различать эти случаи здесь не нужно.
-        if (isSystemNotification) return isBlacklisted
+        if (isSystemNotification) return isBlacklisted || isDndMuted(isWhitelisted, isCriticalPackage, isEmergencyPackage, isCallOrAlarmCategory)
 
         val appCategory = AppCategoryResolver.resolve(context, packageName)
         val features = NotificationFeatureExtractor.extract(
@@ -136,6 +137,22 @@ class NotificationIngestionUseCase @Inject constructor(
             pairWeights,
         )
         repository.updateScore(id, decision.score)
-        return decision.shouldHide
+        val dndMuted = decision.priority != Priority.CRITICAL &&
+            isDndMuted(isWhitelisted, isCriticalPackage, isEmergencyPackage, isCallOrAlarmCategory)
+        return decision.shouldHide || dndMuted
+    }
+
+    /** Тихий режим приглушает всё, кроме критичных уведомлений (звонки/будильники/экстренные —
+     *  см. вызывающую сторону) и, если включён [DndStateStore.respectWhitelist], уведомлений из
+     *  белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]/[com.hushbox.app.data.local.RuleKind.WHITELIST]). */
+    private fun isDndMuted(
+        isWhitelisted: Boolean,
+        isCriticalPackage: Boolean,
+        isEmergencyPackage: Boolean,
+        isCallOrAlarmCategory: Boolean,
+    ): Boolean {
+        if (isCriticalPackage || isEmergencyPackage || isCallOrAlarmCategory) return false
+        if (isWhitelisted && dndStateStore.respectWhitelist.value) return false
+        return dndStateStore.isActiveNow()
     }
 }

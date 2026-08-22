@@ -19,6 +19,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var applicationScope: CoroutineScope
     private lateinit var timeProvider: TimeProvider
     private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var dndStateStore: DndStateStore
     private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var cancellationBus: NotificationCancellationBus
     private var cancellationJob: Job? = null
@@ -32,6 +33,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         applicationScope = entryPoint.applicationScope()
         timeProvider = entryPoint.timeProvider()
         processingStateStore = entryPoint.processingStateStore()
+        dndStateStore = entryPoint.dndStateStore()
         statusNotifier = entryPoint.statusNotifier()
         cancellationBus = entryPoint.cancellationBus()
 
@@ -46,6 +48,18 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     override fun onDestroy() {
         cancellationJob?.cancel()
         super.onDestroy()
+    }
+
+    /**
+     * Системный "Не беспокоить" изменился (например, пользователь включил его из шторки или через
+     * кнопку громкости) — если включена [DndStateStore.syncSystemDnd], зеркалируем в ручной тихий
+     * режим Hushbox. Однонаправленно: этот сервис только читает Interruption Filter, не меняет его
+     * (запись потребовала бы отдельного разрешения ACCESS_NOTIFICATION_POLICY).
+     */
+    override fun onInterruptionFilterChanged(interruptionFilter: Int) {
+        super.onInterruptionFilterChanged(interruptionFilter)
+        if (!dndStateStore.syncSystemDnd.value) return
+        if (isSystemDndOn(interruptionFilter)) dndStateStore.enableManual() else dndStateStore.disableManual()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
@@ -295,6 +309,11 @@ internal fun isSystemNotification(
  * не завязанный на конкретный пакет (в отличие от [com.hushbox.app.data.local.CriticalPackageEntity]).
  * Ловит сторонние VoIP-звонки (мессенджеры) и будильники не из seed-списка PHONE/CLOCK.
  */
+/** Системный "Не беспокоить" считается включённым при любом Interruption Filter, кроме "разрешать
+ *  всё" — см. [HushboxNotificationListenerService.onInterruptionFilterChanged]/[DndStateStore.syncSystemDnd]. */
+internal fun isSystemDndOn(interruptionFilter: Int): Boolean =
+    interruptionFilter != NotificationListenerService.INTERRUPTION_FILTER_ALL
+
 internal fun isCallOrAlarmCategory(category: String?): Boolean =
     category == android.app.Notification.CATEGORY_CALL || category == android.app.Notification.CATEGORY_ALARM
 

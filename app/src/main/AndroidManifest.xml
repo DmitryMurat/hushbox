@@ -80,6 +80,12 @@
             android:name=".notification.NotificationDisableReceiver"
             android:exported="false" />
 
+        <!-- Кнопка "Включить DND"/"Выключить DND" в сводке статус-бара (HushboxStatusNotifier) —
+             вызывается только через PendingIntent внутри приложения, извне не адресуется. -->
+        <receiver
+            android:name=".notification.DndToggleReceiver"
+            android:exported="false" />
+
         <!-- Принимает точные будильники AlarmManager от SnoozeAlarmScheduler ("Отложить
              уведомление") — вызывается только через PendingIntent внутри приложения. -->
         <receiver

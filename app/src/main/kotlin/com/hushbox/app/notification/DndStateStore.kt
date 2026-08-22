@@ -1,0 +1,172 @@
+package com.hushbox.app.notification
+
+import android.content.Context
+import androidx.core.content.edit
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDateTime
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private const val PREFS_NAME = "hushbox_settings"
+private const val KEY_DND_MANUAL_ENABLED = "dnd_manual_enabled"
+private const val KEY_DND_MANUAL_UNTIL = "dnd_manual_until"
+private const val KEY_DND_SCHEDULE_ENABLED = "dnd_schedule_enabled"
+private const val KEY_DND_SCHEDULE_START_MINUTE = "dnd_schedule_start_minute"
+private const val KEY_DND_SCHEDULE_END_MINUTE = "dnd_schedule_end_minute"
+private const val KEY_DND_SCHEDULE_DAYS_MASK = "dnd_schedule_days_mask"
+private const val KEY_DND_RESPECT_WHITELIST = "dnd_respect_whitelist"
+private const val KEY_DND_SYNC_SYSTEM = "dnd_sync_system"
+
+/** Маска всех 7 дней недели — дефолт расписания DND до первого явного выбора пользователем (см.
+ *  [DndStateStore.scheduleDaysMask]). Бит i — (DayOfWeek.value - 1), т.е. бит 0 = понедельник. */
+const val DND_ALL_DAYS_MASK = 0b1111111
+
+/** 23:00 в минутах от начала суток — дефолтное начало расписания "тихих часов". */
+private const val DEFAULT_SCHEDULE_START_MINUTE = 23 * 60
+
+/** 07:00 в минутах от начала суток — дефолтный конец расписания "тихих часов". */
+private const val DEFAULT_SCHEDULE_END_MINUTE = 7 * 60
+
+/**
+ * Настройки функции "Тихий режим" (DND) — SharedPreferences-стор по тому же паттерну, что и
+ * [ProcessingStateStore]. Два независимых источника активности: ручной тумблер (с опциональным
+ * таймером истечения) и одно повторяющееся расписание "тихих часов" (набор дней недели + время
+ * начала/конца, может переходить через полночь). Итоговое состояние — [isActiveNow].
+ *
+ * Область действия DND (что именно приглушается, пока активен) определяется вызывающей стороной —
+ * см. [NotificationIngestionUseCase.ingest]: критичные уведомления (звонки/будильники/экстренные)
+ * всегда проходят, whitelist-уведомления пропускаются, если включён [respectWhitelist].
+ */
+@Singleton
+class DndStateStore @Inject constructor(@ApplicationContext private val context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _manualEnabled = MutableStateFlow(prefs.getBoolean(KEY_DND_MANUAL_ENABLED, false))
+    val manualEnabled: StateFlow<Boolean> = _manualEnabled.asStateFlow()
+
+    /** 0 — бессрочно (пока не выключат вручную), иначе epoch millis, до которого действует ручное включение. */
+    private val _manualUntil = MutableStateFlow(prefs.getLong(KEY_DND_MANUAL_UNTIL, 0L))
+    val manualUntil: StateFlow<Long> = _manualUntil.asStateFlow()
+
+    /** Включает ручной тихий режим ([untilMillis] == null — бессрочно, до явного [disableManual]). */
+    fun enableManual(untilMillis: Long? = null) {
+        prefs.edit {
+            putBoolean(KEY_DND_MANUAL_ENABLED, true)
+            putLong(KEY_DND_MANUAL_UNTIL, untilMillis ?: 0L)
+        }
+        _manualEnabled.value = true
+        _manualUntil.value = untilMillis ?: 0L
+    }
+
+    fun disableManual() {
+        prefs.edit { putBoolean(KEY_DND_MANUAL_ENABLED, false) }
+        _manualEnabled.value = false
+    }
+
+    /** Кнопка "Включить DND"/"Выключить DND" в сводке статус-бара (см. [DndToggleReceiver]) —
+     *  включает бессрочно, выключает если уже включён. */
+    fun toggleManual() {
+        if (_manualEnabled.value) disableManual() else enableManual(untilMillis = null)
+    }
+
+    private val _scheduleEnabled = MutableStateFlow(prefs.getBoolean(KEY_DND_SCHEDULE_ENABLED, false))
+    val scheduleEnabled: StateFlow<Boolean> = _scheduleEnabled.asStateFlow()
+
+    fun setScheduleEnabled(value: Boolean) {
+        prefs.edit { putBoolean(KEY_DND_SCHEDULE_ENABLED, value) }
+        _scheduleEnabled.value = value
+    }
+
+    // Минуты от начала суток (0..1439, кратно 60 — экран Настроек выбирает только целый час).
+    // scheduleEndMinute < scheduleStartMinute означает переход через полночь (напр. 23:00–07:00).
+    private val _scheduleStartMinute = MutableStateFlow(prefs.getInt(KEY_DND_SCHEDULE_START_MINUTE, DEFAULT_SCHEDULE_START_MINUTE))
+    val scheduleStartMinute: StateFlow<Int> = _scheduleStartMinute.asStateFlow()
+
+    private val _scheduleEndMinute = MutableStateFlow(prefs.getInt(KEY_DND_SCHEDULE_END_MINUTE, DEFAULT_SCHEDULE_END_MINUTE))
+    val scheduleEndMinute: StateFlow<Int> = _scheduleEndMinute.asStateFlow()
+
+    fun setScheduleWindow(startMinute: Int, endMinute: Int) {
+        prefs.edit {
+            putInt(KEY_DND_SCHEDULE_START_MINUTE, startMinute)
+            putInt(KEY_DND_SCHEDULE_END_MINUTE, endMinute)
+        }
+        _scheduleStartMinute.value = startMinute
+        _scheduleEndMinute.value = endMinute
+    }
+
+    // Бит i = (DayOfWeek.value - 1) — расписание активно в этот день недели.
+    private val _scheduleDaysMask = MutableStateFlow(prefs.getInt(KEY_DND_SCHEDULE_DAYS_MASK, DND_ALL_DAYS_MASK))
+    val scheduleDaysMask: StateFlow<Int> = _scheduleDaysMask.asStateFlow()
+
+    fun setScheduleDaysMask(mask: Int) {
+        prefs.edit { putInt(KEY_DND_SCHEDULE_DAYS_MASK, mask) }
+        _scheduleDaysMask.value = mask
+    }
+
+    // Тумблер "Не глушить белый список" на экране Настроек → Тихий режим. По умолчанию включено —
+    // правила белого списка (AppRuleEntity/RuleKind.WHITELIST) уже явно помечены пользователем как
+    // важные для себя, и DND не должен их перекрывать без явного отключения этой опции.
+    private val _respectWhitelist = MutableStateFlow(prefs.getBoolean(KEY_DND_RESPECT_WHITELIST, true))
+    val respectWhitelist: StateFlow<Boolean> = _respectWhitelist.asStateFlow()
+
+    fun setRespectWhitelist(value: Boolean) {
+        prefs.edit { putBoolean(KEY_DND_RESPECT_WHITELIST, value) }
+        _respectWhitelist.value = value
+    }
+
+    // Тумблер "Синхронизировать с системным DND Android" — при включении, изменение системного
+    // Interruption Filter (см. HushboxNotificationListenerService.onInterruptionFilterChanged)
+    // зеркалируется в ручной тихий режим Hushbox. Однонаправленно: Hushbox только читает системный
+    // DND, но не включает его сам (это требует отдельного разрешения ACCESS_NOTIFICATION_POLICY).
+    private val _syncSystemDnd = MutableStateFlow(prefs.getBoolean(KEY_DND_SYNC_SYSTEM, false))
+    val syncSystemDnd: StateFlow<Boolean> = _syncSystemDnd.asStateFlow()
+
+    fun setSyncSystemDnd(value: Boolean) {
+        prefs.edit { putBoolean(KEY_DND_SYNC_SYSTEM, value) }
+        _syncSystemDnd.value = value
+    }
+
+    /** true, если тихий режим активен прямо сейчас — по ручному тумблеру (с учётом истечения
+     *  таймера) или по повторяющемуся расписанию. Синхронная проверка (без DAO/suspend) — вызывается
+     *  на каждое поступающее уведомление в [NotificationIngestionUseCase.ingest]. */
+    fun isActiveNow(now: LocalDateTime = LocalDateTime.now()): Boolean =
+        isManualActiveNow(now) || isScheduleActiveNow(now)
+
+    private fun isManualActiveNow(now: LocalDateTime): Boolean {
+        if (!_manualEnabled.value) return false
+        val until = _manualUntil.value
+        if (until == 0L) return true
+        val nowMillis = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (nowMillis >= until) {
+            // Таймер истёк — снимаем ручной флаг сразу же, иначе UI (кнопка в шторке, тумблер в
+            // Настройках) показывал бы "включено" бесконечно после истечения срока.
+            disableManual()
+            return false
+        }
+        return true
+    }
+
+    private fun isScheduleActiveNow(now: LocalDateTime): Boolean {
+        if (!_scheduleEnabled.value) return false
+        val startMinute = _scheduleStartMinute.value
+        val endMinute = _scheduleEndMinute.value
+        val nowMinute = now.hour * 60 + now.minute
+        val todayBit = dayBit(now.dayOfWeek.value)
+        return if (startMinute <= endMinute) {
+            (_scheduleDaysMask.value and todayBit) != 0 && nowMinute in startMinute until endMinute
+        } else {
+            // Переход через полночь (напр. 23:00–07:00): "сегодняшняя" половина интервала
+            // проверяется по дню начала, "утренний хвост" — по дню, начавшемуся вчера.
+            val activeFromToday = (_scheduleDaysMask.value and todayBit) != 0 && nowMinute >= startMinute
+            val yesterdayBit = dayBit(((now.dayOfWeek.value - 1 + 6) % 7) + 1)
+            val activeFromYesterday = (_scheduleDaysMask.value and yesterdayBit) != 0 && nowMinute < endMinute
+            activeFromToday || activeFromYesterday
+        }
+    }
+
+    private fun dayBit(isoDayOfWeek: Int): Int = 1 shl (isoDayOfWeek - 1)
+}

@@ -53,6 +53,7 @@ class HushboxStatusNotifierTest {
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var processingStateStore: ProcessingStateStore
+    private lateinit var dndStateStore: DndStateStore
     private lateinit var notifier: HushboxStatusNotifier
     private lateinit var notifierScope: CoroutineScope
     private lateinit var shadowNotificationManager: ShadowNotificationManager
@@ -96,6 +97,7 @@ class HushboxStatusNotifierTest {
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         processingStateStore = ProcessingStateStore(context)
+        dndStateStore = DndStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
         notifier = HushboxStatusNotifier(
             context,
@@ -104,6 +106,7 @@ class HushboxStatusNotifierTest {
             appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
+            dndStateStore,
             notifierScope,
         )
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
@@ -529,14 +532,31 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(emptyList())
 
         val notification = activeStatusNotification() ?: error("no status notification posted")
-        assertEquals(1, notification.actions?.size)
+        assertEquals(2, notification.actions?.size)
         val action = notification.actions!![0]
-        assertEquals("Отключить", action.title)
+        assertEquals("Остановить", action.title)
         val receiverIntent = shadowOf(action.actionIntent).savedIntent
         assertEquals(
             NotificationDisableReceiver::class.java.name,
             receiverIntent.component?.className,
         )
+    }
+
+    @Test
+    fun `the summary carries a DND toggle action wired to DndToggleReceiver, label reflecting current state`() = runTest {
+        notifier.updateNotification(emptyList(), dndManualEnabled = false)
+        var notification = activeStatusNotification() ?: error("no status notification posted")
+        var action = notification.actions!![1]
+        assertEquals("Включить DND", action.title)
+        assertEquals(
+            DndToggleReceiver::class.java.name,
+            shadowOf(action.actionIntent).savedIntent.component?.className,
+        )
+
+        notifier.updateNotification(emptyList(), dndManualEnabled = true)
+        notification = activeStatusNotification() ?: error("no status notification posted")
+        action = notification.actions!![1]
+        assertEquals("Выключить DND", action.title)
     }
 
     private fun statusNotificationText(): String {

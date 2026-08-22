@@ -15,6 +15,7 @@ import com.hushbox.app.R
 fun SettingsScreen(
     onOpenGeneral: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenDnd: () -> Unit,
     onOpenSecurity: () -> Unit,
     onMenuClick: () -> Unit,
 ) {
@@ -34,6 +35,10 @@ fun SettingsScreen(
             SettingsClickableRow(
                 title = stringResource(R.string.settings_notifications_title),
                 onClick = onOpenNotifications,
+            )
+            SettingsClickableRow(
+                title = stringResource(R.string.settings_dnd_title),
+                onClick = onOpenDnd,
             )
             SettingsClickableRow(
                 title = stringResource(R.string.settings_security_title),
