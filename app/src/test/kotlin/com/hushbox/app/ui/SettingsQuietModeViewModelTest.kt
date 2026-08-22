@@ -57,4 +57,11 @@ class SettingsQuietModeViewModelTest {
 
         assertEquals(mondayBit or tuesdayBit, quietModeStateStore.scheduleDaysMask.value)
     }
+
+    @Test
+    fun `setQueueImportantEnabled delegates to the store`() {
+        viewModel.setQueueImportantEnabled(true)
+
+        assertEquals(true, quietModeStateStore.queueImportantEnabled.value)
+    }
 }

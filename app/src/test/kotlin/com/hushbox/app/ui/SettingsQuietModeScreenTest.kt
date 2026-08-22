@@ -118,6 +118,17 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
+    fun `queue important switch is off by default and toggling it updates the store`() {
+        setContent()
+
+        assert(!quietModeStateStore.queueImportantEnabled.value)
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_queue_important_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_QUEUE_IMPORTANT_SWITCH_TEST_TAG).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.queueImportantEnabled.value }
+    }
+
+    @Test
     fun `sync system dnd switch is off by default and toggling it updates the store`() {
         setContent()
 
