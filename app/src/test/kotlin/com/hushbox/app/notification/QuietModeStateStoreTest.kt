@@ -110,6 +110,30 @@ class QuietModeStateStoreTest {
     }
 
     @Test
+    fun `schedule window end is exclusive, both within the same day and crossing midnight`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 5, 18, 0)))
+
+        store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 7, 0)))
+    }
+
+    @Test
+    fun `a zero-length schedule window never activates`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 9 * 60)
+
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 5, 9, 0)))
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 5, 12, 0)))
+    }
+
+    @Test
     fun `schedule disabled by default and does not activate on its own`() {
         val store = QuietModeStateStore(context)
 

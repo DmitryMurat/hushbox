@@ -115,6 +115,60 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
+    fun `cancelling the start time picker leaves the store unchanged`() {
+        // Симметрично предыдущему тесту (там отмена проверена для конца интервала, тут — для начала).
+        setContent()
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_start)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        assert(quietModeStateStore.scheduleStartMinute.value == 22 * 60)
+        composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `confirming the end time picker without changing it keeps the store value and closes the picker`() {
+        // Симметрично тесту "confirming the start time picker..." выше (там подтверждение проверено
+        // для начала интервала, тут — для конца).
+        setContent()
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.settings_quiet_mode_schedule_end)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleEndMinute.value == 8 * 60 }
+        composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `range row formats a non-zero-minute window with minute precision, not rounded to the hour`() {
+        // Раньше расписание хранило только целый час — этот тест закрепляет минутную точность,
+        // добавленную вместе с TimePicker (см. QuietModeStateStoreTest для самого стора).
+        quietModeStateStore.setScheduleWindow(startMinute = 22 * 60 + 15, endMinute = 7 * 60 + 45)
+        setContent()
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+
+        composeRule.onNodeWithText(
+            string(R.string.settings_quiet_mode_schedule_range_description, "22:15", "07:45"),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `all seven day chips stay visible on a narrow screen`() {
+        // ShrinkToFitWidth введён специально для узких экранов, где 7 чипов дней недели не влезают
+        // по естественной ширине — на дефолтной ширине теста (+w360dp) сжатие, скорее всего, не
+        // срабатывает вовсе.
+        RuntimeEnvironment.setQualifiers("+w240dp-h1600dp")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_day_mon)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_day_sun)).assertIsDisplayed()
+    }
+
+    @Test
     fun `all seven day chips are shown, all selected by default`() {
         setContent()
 

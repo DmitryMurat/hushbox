@@ -58,8 +58,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      */
     override fun onInterruptionFilterChanged(interruptionFilter: Int) {
         super.onInterruptionFilterChanged(interruptionFilter)
-        if (!quietModeStateStore.syncSystemDnd.value) return
-        if (isSystemDndOn(interruptionFilter)) quietModeStateStore.enableManual() else quietModeStateStore.disableManual()
+        applySystemDndSync(quietModeStateStore, interruptionFilter)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
@@ -313,6 +312,13 @@ internal fun isSystemNotification(
  *  всё" — см. [HushboxNotificationListenerService.onInterruptionFilterChanged]/[QuietModeStateStore.syncSystemDnd]. */
 internal fun isSystemDndOn(interruptionFilter: Int): Boolean =
     interruptionFilter != NotificationListenerService.INTERRUPTION_FILTER_ALL
+
+/** Тело [HushboxNotificationListenerService.onInterruptionFilterChanged], вынесенное в отдельную
+ *  функцию ради юнит-теста (сам сервис создаётся системой, а не Hilt-графом под Robolectric). */
+internal fun applySystemDndSync(quietModeStateStore: QuietModeStateStore, interruptionFilter: Int) {
+    if (!quietModeStateStore.syncSystemDnd.value) return
+    if (isSystemDndOn(interruptionFilter)) quietModeStateStore.enableManual() else quietModeStateStore.disableManual()
+}
 
 internal fun isCallOrAlarmCategory(category: String?): Boolean =
     category == android.app.Notification.CATEGORY_CALL || category == android.app.Notification.CATEGORY_ALARM
