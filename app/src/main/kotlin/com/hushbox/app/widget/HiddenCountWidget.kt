@@ -16,6 +16,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -23,6 +24,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -33,13 +35,25 @@ import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
 
-private const val WIDGET_PADDING_DP = 6f
+// Доля ширины виджета, оставляемая прозрачной с каждой стороны (10% слева/справа/сверху/снизу) —
+// сам щит рисуется в центральных 80% отведённого пространства.
+private const val WIDGET_BORDER_FRACTION = 0.1f
 // Почти не влияет на выбор шрифта на практике — только страховка от вырожденного near-0
 // значения на аномально маленьких размерах. НЕ поднимать: раньше 14f перебивал более строгий
 // расчёт по ширине на узких 1x1/1x2 и три цифры переставали влезать (см. фидбэк с реального
 // устройства) — по ширине гарантия помещения трёх цифр важнее минимальной читаемости.
 private const val FONT_SIZE_MIN_SP = 8f
 private const val FONT_SIZE_MAX_SP = 34f
+// Фиксированный радиус скругления в dp, одинаковый по обеим осям независимо от формы виджета
+// (1x1, 1x2, 2x1) — задаётся модификатором GlanceModifier.cornerRadius на реальном фоне, а не
+// геометрией растягиваемого drawable, иначе при непропорциональном ресайзе радиус визуально
+// эллиптически искажался бы по более длинной оси.
+private const val WIDGET_CORNER_RADIUS_DP = 12f
+// Отступ щита от верхней и нижней границ синего прямоугольника — по 10% высоты с каждой стороны.
+private const val SHIELD_VERTICAL_MARGIN_FRACTION = 0.1f
+// Насколько цифра приподнимается вверх от центра синего прямоугольника — доля его высоты.
+// Было 0.1f, затем 0.05f, по фидбэку сдвинули ещё чуть ниже.
+private const val TEXT_RAISE_FRACTION = 0.025f
 
 /** Виджет 1x1 главного экрана — число сегодняшних «Скрытых» уведомлений на фоне фирменного
  * щита (см. [com.hushbox.app.notification.HushboxStatusNotifier.countHiddenToday]). */
@@ -57,6 +71,45 @@ class HiddenCountWidget : GlanceAppWidget() {
     }
 }
 
+/** Прозрачная граница считается от собственного измерения виджета (WIDGET_BORDER_FRACTION —
+ * отдельно от ширины для левой/правой стороны, отдельно от высоты для верхней/нижней). Это,
+ * а не фиксированный dp или доля только ширины, нужно для корректного ресайза: при вытягивании
+ * виджета в 1x2/2x1 фон должен заполнять всю доступную высоту/ширину, а не оставаться квадратом
+ * по центру со старыми пропорциями. */
+internal fun computeWidgetBorderDp(dimensionDp: Float): Float = dimensionDp * WIDGET_BORDER_FRACTION
+
+/** Реальные dp одной "ячейки" на конкретном лаунчере оказались заметно больше стандартных
+ * 40dp (см. коммит с отладочным логом) — формула от доли меньшей стороны в лоб быстро
+ * становилась слишком крупной уже на 1x1. Вместо этого считаем от двух независимых
+ * ограничений по уже вычтенным прозрачным границам (см. [computeWidgetBorderDp]):
+ *  - по ширине — жёсткая гарантия, что три цифры ("999") влезут не обрезаясь;
+ *  - по высоте — более сдержанный множитель, чтобы на компактных размерах цифра не
+ *    выглядела раздутой (визуально совпадает со старым фиксированным 20sp на 1x1).
+ * Итоговый шрифт — минимум из них, финально ограниченный сверху FONT_SIZE_MAX_SP. */
+internal fun computeWidgetFontSizeSp(availableWidthDp: Float, availableHeightDp: Float): Float {
+    // Делитель 3.0 — предельно консервативная оценка (реальные цифры уже него, ~0.6-0.7 кегля),
+    // но 0.62 и 0.7 на практике всё равно давали обрезание на реальном устройстве (лог с реальным
+    // рендером RemoteViews это подтвердил) — раз помещение трёх цифр обязательно, гарантия
+    // важнее точности: делитель = "ширина цифры равна кеглю" не оставляет шанса на переполнение.
+    val widthBasedMax = availableWidthDp / 3f
+    val heightBasedMax = availableHeightDp * 0.3f
+    return minOf(widthBasedMax, heightBasedMax, FONT_SIZE_MAX_SP).coerceAtLeast(FONT_SIZE_MIN_SP)
+}
+
+/** Сторона квадратного щита: заполняет высоту синего прямоугольника за вычетом отступа
+ * SHIELD_VERTICAL_MARGIN_FRACTION сверху и снизу, но не шире доступной ширины (иначе на
+ * вытянутых по горизонтали формах, 2x1, щит вылез бы за боковые границы синего). */
+internal fun computeWidgetShieldSideDp(availableWidthDp: Float, availableHeightDp: Float): Float {
+    val heightBasedSide = availableHeightDp * (1f - 2 * SHIELD_VERTICAL_MARGIN_FRACTION)
+    return heightBasedSide.coerceAtMost(availableWidthDp)
+}
+
+/** Нижний padding текста, дающий визуальный подъём цифры на TEXT_RAISE_FRACTION высоты вверх от
+ * центра синего прямоугольника: при Alignment.Center внутри Box увеличение нижнего отступа на
+ * 2*shift сдвигает центр содержимого вверх ровно на shift (см. вывод в комментарии к вызову). */
+internal fun computeWidgetTextBottomPaddingDp(availableHeightDp: Float): Float =
+    2f * availableHeightDp * TEXT_RAISE_FRACTION
+
 @Composable
 private fun WidgetContent(count: Int) {
     val context = LocalContext.current
@@ -67,27 +120,25 @@ private fun WidgetContent(count: Int) {
         .putExtra(EXTRA_FROM_SHADE, true)
         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-    // Реальные dp одной "ячейки" на конкретном лаунчере оказались заметно больше стандартных
-    // 40dp (см. коммит с отладочным логом) — формула от доли меньшей стороны в лоб быстро
-    // становилась слишком крупной уже на 1x1. Вместо этого считаем от двух независимых
-    // ограничений после вычета внутренних отступов (WIDGET_PADDING с обеих сторон):
-    //  - по ширине — жёсткая гарантия, что три цифры ("999") влезут не обрезаясь;
-    //  - по высоте — более сдержанный множитель, чтобы на компактных размерах цифра не
-    //    выглядела раздутой (визуально совпадает со старым фиксированным 20sp на 1x1).
-    // Итоговый шрифт — минимум из них, финально ограниченный сверху FONT_SIZE_MAX_SP.
-    val availableWidth = (LocalSize.current.width.value - 2 * WIDGET_PADDING_DP).coerceAtLeast(1f)
-    val availableHeight = (LocalSize.current.height.value - 2 * WIDGET_PADDING_DP).coerceAtLeast(1f)
-    // Делитель 3.0 — предельно консервативная оценка (реальные цифры уже него, ~0.6-0.7 кегля),
-    // но 0.62 и 0.7 на практике всё равно давали обрезание на реальном устройстве (лог с реальным
-    // рендером RemoteViews это подтвердил) — раз помещение трёх цифр обязательно, гарантия
-    // важнее точности: делитель = "ширина цифры равна кеглю" не оставляет шанса на переполнение.
-    val widthBasedMax = availableWidth / 3f
-    val heightBasedMax = availableHeight * 0.3f
-    val fontSize = minOf(widthBasedMax, heightBasedMax, FONT_SIZE_MAX_SP).coerceAtLeast(FONT_SIZE_MIN_SP).sp
+    val widgetWidthDp = LocalSize.current.width.value
+    val widgetHeightDp = LocalSize.current.height.value
+    // Границы считаются раздельно по осям: левая/правая — от ширины, верхняя/нижняя — от
+    // высоты (см. computeWidgetBorderDp) — иначе на 1x2/2x1 фон не заполнял бы всю доступную
+    // сторону, оставаясь квадратом с "лишним" пустым полем сверху/снизу или по бокам.
+    val borderXDp = computeWidgetBorderDp(widgetWidthDp)
+    val borderYDp = computeWidgetBorderDp(widgetHeightDp)
+    val availableWidthDp = (widgetWidthDp - 2 * borderXDp).coerceAtLeast(1f)
+    val availableHeightDp = (widgetHeightDp - 2 * borderYDp).coerceAtLeast(1f)
+    val fontSize = computeWidgetFontSizeSp(availableWidthDp, availableHeightDp).sp
+    // Щит — единственный элемент, которому нельзя растягиваться непропорционально (в отличие от
+    // фона), поэтому его сторона — квадрат с отступом сверху/снизу от синего прямоугольника.
+    val shieldSideDp = computeWidgetShieldSideDp(availableWidthDp, availableHeightDp)
+    val textBottomPaddingDp = computeWidgetTextBottomPaddingDp(availableHeightDp)
 
-    // Полный размер ячейки — только зона клика (как площадь тапа под иконкой приложения);
-    // сам синий щит рисуется с отступом внутри неё, а не во всю ширину виджета — иначе он
-    // визуально крупнее соседних иконок, у которых вокруг глифа всегда есть поле.
+    // Полный размер ячейки — зона клика (как площадь тапа под иконкой приложения). Отступ до
+    // синего фона задан явным .size(availableWidth, availableHeight) вместо GlanceModifier.padding —
+    // некоторые OEM-лаунчеры (замечено на ColorOS) сбрасывают padding контейнера с фоном при
+    // инфлейте RemoteViews и растягивают фон на всю ячейку, а явный размер вложенного Box они не трогают.
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -96,26 +147,26 @@ private fun WidgetContent(count: Int) {
     ) {
         Box(
             modifier = GlanceModifier
-                .fillMaxSize()
-                .padding(WIDGET_PADDING_DP.dp)
+                .size(availableWidthDp.dp, availableHeightDp.dp)
+                .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
                 .background(Color(0xFF032EFA)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_shield),
-                contentDescription = null,
-                modifier = GlanceModifier.fillMaxSize(),
-            )
-            Text(
-                text = count.toString(),
-                style = TextStyle(
-                    color = ColorProvider(Color.White),
-                    fontSize = fontSize,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                ),
-                modifier = GlanceModifier.fillMaxWidth(),
-            )
-        }
+        ) {}
+        Image(
+            provider = ImageProvider(R.drawable.ic_widget_shield),
+            contentDescription = null,
+            modifier = GlanceModifier.size(shieldSideDp.dp),
+        )
+        Text(
+            text = count.toString(),
+            style = TextStyle(
+                color = ColorProvider(Color.White),
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            ),
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(bottom = textBottomPaddingDp.dp),
+        )
     }
 }
