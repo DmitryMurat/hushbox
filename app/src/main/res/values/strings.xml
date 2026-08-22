@@ -277,6 +277,8 @@
     <string name="channel_status_description">Persistent summary of the number of unread notifications</string>
     <string name="channel_snooze_reminder_name">Snoozed notifications</string>
     <string name="channel_snooze_reminder_description">Reminder shown when a snoozed notification is due</string>
+    <string name="channel_quiet_mode_queued_name">Queued important notifications</string>
+    <string name="channel_quiet_mode_queued_description">Important notifications shown after Quiet Mode turns off</string>
     <plurals name="status_hidden_today">
         <item quantity="one">%1$d notifications hidden today</item>
         <item quantity="other">%1$d notifications hidden today</item>
@@ -306,6 +308,8 @@
     <string name="settings_quiet_mode_day_sun">Su</string>
     <string name="settings_quiet_mode_respect_whitelist_title">Whitelist handling</string>
     <string name="settings_quiet_mode_respect_whitelist_description">Let whitelisted notifications pass through Quiet Mode</string>
+    <string name="settings_quiet_mode_queue_important_title">Important notifications</string>
+    <string name="settings_quiet_mode_queue_important_description">Show all important notifications after Quiet Mode turns off</string>
     <string name="settings_quiet_mode_sync_system_title">Sync with DND</string>
     <string name="settings_quiet_mode_sync_system_description">Turn on Quiet Mode when the system Do Not Disturb is turned on</string>
 

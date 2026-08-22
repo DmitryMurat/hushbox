@@ -3,8 +3,11 @@ package com.hushbox.app.notification
 import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -20,6 +23,7 @@ private const val KEY_QUIET_MODE_SCHEDULE_END_MINUTE = "quiet_mode_schedule_end_
 private const val KEY_QUIET_MODE_SCHEDULE_DAYS_MASK = "quiet_mode_schedule_days_mask"
 private const val KEY_QUIET_MODE_RESPECT_WHITELIST = "quiet_mode_respect_whitelist"
 private const val KEY_QUIET_MODE_SYNC_SYSTEM = "quiet_mode_sync_system"
+private const val KEY_QUIET_MODE_QUEUE_IMPORTANT = "quiet_mode_queue_important"
 
 /** Маска всех 7 дней недели — дефолт расписания тихого режима до первого явного выбора пользователем (см.
  *  [QuietModeStateStore.scheduleDaysMask]). Бит i — (DayOfWeek.value - 1), т.е. бит 0 = понедельник. */
@@ -63,8 +67,10 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     }
 
     fun disableManual() {
+        val wasEnabled = _manualEnabled.value
         prefs.edit { putBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false) }
         _manualEnabled.value = false
+        if (wasEnabled) _manualQuietModeEnded.tryEmit(Unit)
     }
 
     /** Кнопка "Включить тихий режим"/"Выключить тихий режим" в сводке статус-бара (см. [QuietModeToggleReceiver]) —
@@ -129,6 +135,28 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         prefs.edit { putBoolean(KEY_QUIET_MODE_SYNC_SYSTEM, value) }
         _syncSystemDnd.value = value
     }
+
+    // Тумблер "Важные уведомления" — при включении, важные уведомления (Priority.IMPORTANT),
+    // приглушённые тихим режимом, не пропадают безвозвратно, а копятся и показываются все разом
+    // по завершении тихого режима (см. QueuedImportantNotifier, помечающий их в
+    // NotificationIngestionUseCase.ingest через NotificationEntity.queuedForQuietMode). По
+    // умолчанию выключено — это дополнительное, не всегда желаемое поведение поверх обычного
+    // приглушения.
+    private val _queueImportantEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_QUEUE_IMPORTANT, false))
+    val queueImportantEnabled: StateFlow<Boolean> = _queueImportantEnabled.asStateFlow()
+
+    fun setQueueImportantEnabled(value: Boolean) {
+        prefs.edit { putBoolean(KEY_QUIET_MODE_QUEUE_IMPORTANT, value) }
+        _queueImportantEnabled.value = value
+    }
+
+    // Событие "ручной тихий режим только что закончился" — эмитится из disableManual(), единой
+    // точки, где ручной режим переходит в выключенное состояние (явное выключение кнопкой/тумблером
+    // и автоистечение таймера в isManualActiveNow() идут через один и тот же метод). Слушает
+    // QueuedImportantNotifier, чтобы показать накопленные важные уведомления — сам стор не тянет
+    // зависимости на репозиторий/уведомления, чтобы остаться простым SharedPreferences-хранилищем.
+    private val _manualQuietModeEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val manualQuietModeEnded: SharedFlow<Unit> = _manualQuietModeEnded.asSharedFlow()
 
     /** true, если тихий режим активен прямо сейчас — по ручному тумблеру (с учётом истечения
      *  таймера) или по повторяющемуся расписанию. Синхронная проверка (без DAO/suspend) — вызывается

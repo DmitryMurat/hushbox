@@ -31,6 +31,9 @@ class SettingsQuietModeViewModel @Inject constructor(
     val respectWhitelist: StateFlow<Boolean> = quietModeStateStore.respectWhitelist
     fun setRespectWhitelist(value: Boolean) = quietModeStateStore.setRespectWhitelist(value)
 
+    val queueImportantEnabled: StateFlow<Boolean> = quietModeStateStore.queueImportantEnabled
+    fun setQueueImportantEnabled(value: Boolean) = quietModeStateStore.setQueueImportantEnabled(value)
+
     val syncSystemDnd: StateFlow<Boolean> = quietModeStateStore.syncSystemDnd
     fun setSyncSystemDnd(value: Boolean) = quietModeStateStore.setSyncSystemDnd(value)
 }

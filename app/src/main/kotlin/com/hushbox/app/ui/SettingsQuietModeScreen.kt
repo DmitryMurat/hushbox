@@ -28,6 +28,7 @@ import com.hushbox.app.R
  *  клик засчитывается только по самому Switch, см. SettingsComponents.kt). */
 const val SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG = "settings_quiet_mode_schedule_switch"
 const val SETTINGS_QUIET_MODE_RESPECT_WHITELIST_SWITCH_TEST_TAG = "settings_quiet_mode_respect_whitelist_switch"
+const val SETTINGS_QUIET_MODE_QUEUE_IMPORTANT_SWITCH_TEST_TAG = "settings_quiet_mode_queue_important_switch"
 const val SETTINGS_QUIET_MODE_SYNC_SYSTEM_SWITCH_TEST_TAG = "settings_quiet_mode_sync_system_switch"
 
 /** Бит каждого дня недели (индекс 0 = понедельник) — совпадает с [com.hushbox.app.notification.QuietModeStateStore.scheduleDaysMask]. */
@@ -61,6 +62,7 @@ fun SettingsQuietModeScreen(
     val scheduleEndMinute by viewModel.scheduleEndMinute.collectAsState()
     val scheduleDaysMask by viewModel.scheduleDaysMask.collectAsState()
     val respectWhitelist by viewModel.respectWhitelist.collectAsState()
+    val queueImportantEnabled by viewModel.queueImportantEnabled.collectAsState()
     val syncSystemDnd by viewModel.syncSystemDnd.collectAsState()
 
     var showStartDialog by remember { mutableStateOf(false) }
@@ -85,6 +87,13 @@ fun SettingsQuietModeScreen(
                 checked = respectWhitelist,
                 onCheckedChange = { viewModel.setRespectWhitelist(it) },
                 modifier = Modifier.testTag(SETTINGS_QUIET_MODE_RESPECT_WHITELIST_SWITCH_TEST_TAG),
+            )
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_quiet_mode_queue_important_title),
+                description = stringResource(R.string.settings_quiet_mode_queue_important_description),
+                checked = queueImportantEnabled,
+                onCheckedChange = { viewModel.setQueueImportantEnabled(it) },
+                modifier = Modifier.testTag(SETTINGS_QUIET_MODE_QUEUE_IMPORTANT_SWITCH_TEST_TAG),
             )
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_quiet_mode_sync_system_title),
