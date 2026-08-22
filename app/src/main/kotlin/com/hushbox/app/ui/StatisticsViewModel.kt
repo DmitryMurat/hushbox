@@ -3,15 +3,21 @@ package com.hushbox.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppRuleEntity
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.EnrichmentContext
+import com.hushbox.app.notification.RuleEffectiveness
 import com.hushbox.app.notification.Statistics
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.notification.aggregateRuleEffectiveness
 import com.hushbox.app.notification.aggregateStatistics
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -20,6 +26,9 @@ import javax.inject.Inject
 
 private const val STATS_WINDOW_DAYS = 30
 private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+/** Период дашборда «Эффективность правил» — переключатель на UI (см. [StatisticsScreen]). */
+enum class RuleEffectivenessPeriod(val days: Int) { DAY(1), WEEK(7), MONTH(30) }
 
 /**
  * Экран «Статистика по событиям» (Screen.STATISTICS) — частота уведомлений по приложениям за
@@ -36,6 +45,8 @@ class StatisticsViewModel @Inject constructor(
     private val eventRepository: NotificationEventRepository,
     private val enricher: NotificationEnricher,
     private val retentionStore: RetentionStore,
+    private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
+    private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
 ) : ViewModel() {
 
     val stats: StateFlow<LoadState<Statistics>> = combine(
@@ -68,5 +79,29 @@ class StatisticsViewModel @Inject constructor(
         val retentionDays: Int,
         val affinities: List<AppAffinityEntity>,
         val avgTimeToClickByPackage: Map<String, Long>,
+    )
+
+    private val ruleEffectivenessPeriod = MutableStateFlow(RuleEffectivenessPeriod.WEEK)
+
+    fun setRuleEffectivenessPeriod(period: RuleEffectivenessPeriod) {
+        ruleEffectivenessPeriod.value = period
+    }
+
+    val ruleEffectiveness: StateFlow<LoadState<List<RuleEffectiveness>>> = combine(
+        appWhitelistRuleRepository.observeRules(),
+        appBlacklistRuleRepository.observeRules(),
+        ruleEffectivenessPeriod,
+    ) { whitelistRules, blacklistRules, period -> RuleInputs(whitelistRules + blacklistRules, period) }
+        .flatMapLatest { inputs ->
+            val since = System.currentTimeMillis() - inputs.period.days * DAY_MS
+            eventRepository.observeEventCountsByRule(since).map { counts ->
+                aggregateRuleEffectiveness(inputs.rules, counts)
+            }
+        }
+        .stateInLoadable(viewModelScope)
+
+    private data class RuleInputs(
+        val rules: List<AppRuleEntity>,
+        val period: RuleEffectivenessPeriod,
     )
 }

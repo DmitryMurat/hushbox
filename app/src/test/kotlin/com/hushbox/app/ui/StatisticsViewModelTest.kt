@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
@@ -44,6 +47,7 @@ class StatisticsViewModelTest {
     private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
+    private lateinit var appBlacklistRuleRepository: AppBlacklistRuleRepository
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
     private lateinit var viewModel: StatisticsViewModel
@@ -80,6 +84,7 @@ class StatisticsViewModelTest {
         )
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appBlacklistRuleRepository = AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
@@ -91,6 +96,8 @@ class StatisticsViewModelTest {
             eventRepository,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             retentionStore,
+            appWhitelistRuleRepository,
+            appBlacklistRuleRepository,
         )
     }
 
@@ -169,6 +176,69 @@ class StatisticsViewModelTest {
 
         val usefulness = stats.appUsefulness.single { it.packageName == "com.example.app" }
         assertEquals(2_000L, usefulness.avgTimeToClickMs)
+    }
+
+    @Test
+    fun `rule effectiveness counts posted events attributed to a blacklist rule within the selected period`() = runTest(mainDispatcher) {
+        database.appRuleDao().upsert(
+            com.hushbox.app.data.local.AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.spam",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val ruleId = database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().id
+        val postedAt = System.currentTimeMillis()
+        val id = repository.upsert(sampleNotification(key = "spam-1", packageName = "com.example.spam", postedAt = postedAt))
+        eventRepository.recordEvent(
+            com.hushbox.app.data.local.NotificationEventEntity(
+                notificationId = id,
+                eventType = com.hushbox.app.data.local.NotificationEventType.POSTED,
+                timestamp = postedAt,
+                ruleId = ruleId,
+            ),
+        )
+
+        val result = (
+            viewModel.ruleEffectiveness.first { it is LoadState.Loaded && it.value.isNotEmpty() } as LoadState.Loaded
+            ).value
+
+        val effectiveness = result.single { it.rule.id == ruleId }
+        assertEquals(1, effectiveness.triggerCount)
+        assertEquals(com.hushbox.app.notification.TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS, effectiveness.estimatedTimeSavedMs)
+    }
+
+    @Test
+    fun `rule effectiveness excludes events outside the selected period`() = runTest(mainDispatcher) {
+        database.appRuleDao().upsert(
+            com.hushbox.app.data.local.AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.spam",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val ruleId = database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().id
+        val staleTimestamp = System.currentTimeMillis() - 10L * 24 * 60 * 60 * 1000
+        val id = repository.upsert(sampleNotification(key = "old-spam", packageName = "com.example.spam", postedAt = staleTimestamp))
+        eventRepository.recordEvent(
+            com.hushbox.app.data.local.NotificationEventEntity(
+                notificationId = id,
+                eventType = com.hushbox.app.data.local.NotificationEventType.POSTED,
+                timestamp = staleTimestamp,
+                ruleId = ruleId,
+            ),
+        )
+        viewModel.setRuleEffectivenessPeriod(RuleEffectivenessPeriod.WEEK)
+
+        val result = (
+            viewModel.ruleEffectiveness.first { it is LoadState.Loaded && it.value.any { row -> row.rule.id == ruleId } } as LoadState.Loaded
+            ).value
+
+        assertEquals(0, result.single { it.rule.id == ruleId }.triggerCount)
     }
 
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(
