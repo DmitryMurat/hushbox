@@ -83,6 +83,10 @@ class StatisticsViewModel @Inject constructor(
 
     private val ruleEffectivenessPeriod = MutableStateFlow(RuleEffectivenessPeriod.WEEK)
 
+    /** Текущий выбор переключателя периода на вкладке «Правила» — читается UI для подсветки
+     *  выбранного [SegmentedButton][androidx.compose.material3.SegmentedButton]. */
+    val currentRuleEffectivenessPeriod: StateFlow<RuleEffectivenessPeriod> = ruleEffectivenessPeriod
+
     fun setRuleEffectivenessPeriod(period: RuleEffectivenessPeriod) {
         ruleEffectivenessPeriod.value = period
     }

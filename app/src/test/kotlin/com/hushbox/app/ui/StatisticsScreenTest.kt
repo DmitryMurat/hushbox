@@ -7,9 +7,16 @@ import androidx.compose.ui.test.performScrollTo
 import com.hushbox.app.R
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppRuleDao
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationEventEntity
+import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.flow.first
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.time.ZoneId
@@ -31,6 +38,12 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var appAffinityDao: AppAffinityDao
+
+    @Inject
+    lateinit var appRuleDao: AppRuleDao
+
+    @Inject
+    lateinit var eventRepository: NotificationEventRepository
 
     private fun setContent() {
         composeRule.setContent {
@@ -221,6 +234,46 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_hidden_per_day_title))
             .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `shows the rule effectiveness empty state when no rules exist`() {
+        setContent()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_rules)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.rule_effectiveness_empty))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `shows trigger count for a blacklist rule that hid a notification`() {
+        runBlocking {
+            appRuleDao.upsert(
+                AppRuleEntity(
+                    kind = RuleKind.BLACKLIST,
+                    packageName = "com.example.spam",
+                    channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                    enabled = true,
+                    createdAt = 0,
+                ),
+            )
+            val ruleId = appRuleDao.observeAll(RuleKind.BLACKLIST).first().single().id
+            val postedAt = System.currentTimeMillis()
+            val id = repository.upsert(sampleNotification(key = "spam-1", packageName = "com.example.spam"))
+            eventRepository.recordEvent(
+                NotificationEventEntity(notificationId = id, eventType = NotificationEventType.POSTED, timestamp = postedAt, ruleId = ruleId),
+            )
+        }
+
+        setContent()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_rules)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.rule_effectiveness_trigger_count, 1))
             .assertIsDisplayed()
     }
 }

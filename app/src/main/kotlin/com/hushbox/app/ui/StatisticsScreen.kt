@@ -20,11 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -36,13 +40,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.AppUsefulness
 import com.hushbox.app.notification.DailyHiddenCount
+import com.hushbox.app.notification.RuleEffectiveness
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -51,6 +58,7 @@ private data class StatsTab(val labelRes: Int, val icon: ImageVector)
 private val STATS_TABS = listOf(
     StatsTab(R.string.stats_tab_usefulness, Icons.Filled.Star),
     StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
+    StatsTab(R.string.stats_tab_rules, Icons.Filled.Rule),
 )
 
 /** Сколько приложений показывать в каждом из двух списков лидеров вкладки «Рейтинг». */
@@ -68,6 +76,8 @@ fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel(),
 ) {
     val stats by viewModel.stats.collectAsState()
+    val ruleEffectiveness by viewModel.ruleEffectiveness.collectAsState()
+    val ruleEffectivenessPeriod by viewModel.currentRuleEffectivenessPeriod.collectAsState()
 
     when (val state = stats) {
         LoadState.Loading -> Box(modifier = modifier.fillMaxSize())
@@ -86,7 +96,12 @@ fun StatisticsScreen(
                     ) {
                         when (page) {
                             0 -> AppUsefulnessChart(currentStats.appUsefulness)
-                            else -> HiddenPerDayChart(currentStats.hiddenPerDay)
+                            1 -> HiddenPerDayChart(currentStats.hiddenPerDay)
+                            else -> RuleEffectivenessChart(
+                                ruleEffectiveness = ruleEffectiveness,
+                                selectedPeriod = ruleEffectivenessPeriod,
+                                onPeriodSelected = viewModel::setRuleEffectivenessPeriod,
+                            )
                         }
                     }
                 }
@@ -228,6 +243,116 @@ private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, light
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = 12.dp).width(28.dp),
         )
+    }
+}
+
+@Composable
+private fun RuleEffectivenessChart(
+    ruleEffectiveness: LoadState<List<RuleEffectiveness>>,
+    selectedPeriod: RuleEffectivenessPeriod,
+    onPeriodSelected: (RuleEffectivenessPeriod) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        RuleEffectivenessPeriodSelector(selectedPeriod, onPeriodSelected)
+        when (ruleEffectiveness) {
+            LoadState.Loading -> Unit
+            is LoadState.Loaded -> {
+                val rules = ruleEffectiveness.value
+                if (rules.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.rule_effectiveness_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    val totalTimeSavedMs = rules.sumOf { it.estimatedTimeSavedMs }
+                    Text(
+                        text = stringResource(R.string.rule_effectiveness_summary, formatSavedTime(totalTimeSavedMs)),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val maxTriggerCount = rules.maxOf { it.triggerCount }.coerceAtLeast(1)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rules.forEach { RuleEffectivenessRow(it, maxTriggerCount) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuleEffectivenessPeriodSelector(selected: RuleEffectivenessPeriod, onSelected: (RuleEffectivenessPeriod) -> Unit) {
+    val options = listOf(
+        RuleEffectivenessPeriod.DAY to R.string.rule_effectiveness_period_day,
+        RuleEffectivenessPeriod.WEEK to R.string.rule_effectiveness_period_week,
+        RuleEffectivenessPeriod.MONTH to R.string.rule_effectiveness_period_month,
+    )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (period, labelRes) ->
+            SegmentedButton(
+                selected = selected == period,
+                onClick = { onSelected(period) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+            ) {
+                Text(stringResource(labelRes))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuleEffectivenessRow(effectiveness: RuleEffectiveness, maxTriggerCount: Int) {
+    val label = rememberAppIcon(effectiveness.rule.packageName).label
+    val kindLabel = stringResource(
+        if (effectiveness.rule.kind == RuleKind.WHITELIST) {
+            R.string.rule_effectiveness_kind_whitelist
+        } else {
+            R.string.rule_effectiveness_kind_blacklist
+        },
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.width(125.dp)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = kindLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((effectiveness.triggerCount.toFloat() / maxTriggerCount).coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+        Text(
+            text = if (effectiveness.triggerCount == 0) {
+                stringResource(R.string.rule_effectiveness_never_triggered)
+            } else {
+                stringResource(R.string.rule_effectiveness_trigger_count, effectiveness.triggerCount)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp).width(84.dp),
+        )
+    }
+}
+
+/** Форматирует [millis] в одну наибольшую значимую единицу (секунды/минуты/часы) — сумма
+ *  экономии за период редко требует большей точности, чем одно число с одной единицей. */
+@Composable
+private fun formatSavedTime(millis: Long): String {
+    val totalSeconds = millis / 1000
+    return when {
+        totalSeconds < 60 -> pluralStringResource(R.plurals.rule_effectiveness_seconds, totalSeconds.toInt(), totalSeconds.toInt())
+        totalSeconds < 3600 -> {
+            val minutes = (totalSeconds / 60).toInt()
+            pluralStringResource(R.plurals.rule_effectiveness_minutes, minutes, minutes)
+        }
+        else -> {
+            val hours = (totalSeconds / 3600).toInt()
+            pluralStringResource(R.plurals.rule_effectiveness_hours, hours, hours)
+        }
     }
 }
 

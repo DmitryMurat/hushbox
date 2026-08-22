@@ -26,6 +26,34 @@
     <string name="stats_tab_usefulness">Рейтинг</string>
     <string name="stats_usefulness_useful_title">Самые полезные приложения</string>
     <string name="stats_usefulness_noisy_title">Самые шумные приложения</string>
+    <string name="stats_tab_rules">Правила</string>
+    <string name="rule_effectiveness_summary">Сэкономлено примерно %s за период</string>
+    <string name="rule_effectiveness_period_day">День</string>
+    <string name="rule_effectiveness_period_week">Неделя</string>
+    <string name="rule_effectiveness_period_month">Месяц</string>
+    <string name="rule_effectiveness_trigger_count">%d срабатываний</string>
+    <string name="rule_effectiveness_never_triggered">Ни разу не сработало</string>
+    <string name="rule_effectiveness_kind_whitelist">Белый список</string>
+    <string name="rule_effectiveness_kind_blacklist">Чёрный список</string>
+    <string name="rule_effectiveness_empty">Правил пока нет — создайте их на экране «Правила»</string>
+    <plurals name="rule_effectiveness_seconds">
+        <item quantity="one">%1$d секунда</item>
+        <item quantity="few">%1$d секунды</item>
+        <item quantity="many">%1$d секунд</item>
+        <item quantity="other">%1$d секунды</item>
+    </plurals>
+    <plurals name="rule_effectiveness_minutes">
+        <item quantity="one">%1$d минута</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минуты</item>
+    </plurals>
+    <plurals name="rule_effectiveness_hours">
+        <item quantity="one">%1$d час</item>
+        <item quantity="few">%1$d часа</item>
+        <item quantity="many">%1$d часов</item>
+        <item quantity="other">%1$d часа</item>
+    </plurals>
 
     <!-- Экран "О приложении" -->
     <string name="about_title">Глушилка</string>
