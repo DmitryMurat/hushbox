@@ -15,7 +15,7 @@ import androidx.room.TypeConverters
         CriticalPackageEntity::class,
         AppRuleEntity::class,
     ],
-    version = 36,
+    version = 37,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

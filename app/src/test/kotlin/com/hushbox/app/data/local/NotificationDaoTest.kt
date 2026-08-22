@@ -384,6 +384,30 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `setQueuedForQuietMode sets the flag and clearQueuedForQuietMode resets it`() = runTest {
+        val id = dao.upsert(sampleNotification(key = "key-1"))
+
+        dao.setQueuedForQuietMode(id)
+        assertEquals(true, dao.observeAll().first().single().queuedForQuietMode)
+
+        dao.clearQueuedForQuietMode(listOf(id))
+        assertEquals(false, dao.observeAll().first().single().queuedForQuietMode)
+    }
+
+    @Test
+    fun `getAllQueuedForQuietMode returns only flagged rows ordered by postedAt ascending`() = runTest {
+        val laterId = dao.upsert(sampleNotification(key = "key-later", title = "Later", postedAt = 2_000))
+        dao.setQueuedForQuietMode(laterId)
+        val earlierId = dao.upsert(sampleNotification(key = "key-earlier", title = "Earlier", postedAt = 1_000))
+        dao.setQueuedForQuietMode(earlierId)
+        dao.upsert(sampleNotification(key = "key-not-queued", title = "Not queued", postedAt = 3_000))
+
+        val queued = dao.getAllQueuedForQuietMode()
+
+        assertEquals(listOf("key-earlier", "key-later"), queued.map { it.notificationKey })
+    }
+
+    @Test
     fun `findById returns the row for a known id and null for an unknown one`() = runTest {
         val id = dao.upsert(sampleNotification(key = "key-1"))
 

@@ -253,6 +253,30 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 36 to 37 adds a non-null queuedForQuietMode column defaulting to false`() {
+        val dbV36 = helper.createDatabase(TEST_DB, 36)
+        dbV36.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath)
+            VALUES
+                ('key-1', 'com.example.app', 'Заголовок', 'Текст', 1000, 0, 0.42, 0.5, 0, 0, 0, 0, NULL, NULL)
+            """.trimIndent(),
+        )
+        dbV36.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 37, true, *Migrations.ALL)
+
+        val cursor = db.query("SELECT queuedForQuietMode FROM notifications WHERE notificationKey = 'key-1'")
+        try {
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }

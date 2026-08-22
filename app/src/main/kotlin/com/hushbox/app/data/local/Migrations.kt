@@ -125,6 +125,19 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет `notifications.queuedForQuietMode` — флаг важного (Priority.IMPORTANT) уведомления,
+     * приглушённого тихим режимом при включённой настройке «Важные уведомления» (см.
+     * [com.hushbox.app.notification.NotificationIngestionUseCase.ingest]); по нему
+     * [com.hushbox.app.notification.QueuedImportantNotifier] находит накопленные уведомления, когда
+     * тихий режим заканчивается, и репостит их.
+     */
+    val MIGRATION_36_37: Migration = object : Migration(36, 37) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN queuedForQuietMode INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -132,6 +145,7 @@ object Migrations {
         MIGRATION_33_34,
         MIGRATION_34_35,
         MIGRATION_35_36,
+        MIGRATION_36_37,
     )
 
     /**

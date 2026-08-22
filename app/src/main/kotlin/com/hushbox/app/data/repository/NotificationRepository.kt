@@ -91,6 +91,16 @@ interface NotificationRepository {
 
     /** Все ещё отложенные уведомления — см. [com.hushbox.app.data.local.NotificationDao.getAllSnoozed]. */
     suspend fun getAllSnoozed(): List<NotificationEntity>
+
+    /** Помечает уведомление накопленным для показа по завершении тихого режима — см.
+     *  [NotificationEntity.queuedForQuietMode]. */
+    suspend fun setQueuedForQuietMode(id: Long)
+
+    /** Все накопленные важные уведомления — см. [com.hushbox.app.data.local.NotificationDao.getAllQueuedForQuietMode]. */
+    suspend fun getAllQueuedForQuietMode(): List<NotificationEntity>
+
+    /** Снимает флаг накопления у уже показанных уведомлений. */
+    suspend fun clearQueuedForQuietMode(ids: List<Long>)
 }
 
 @Singleton
@@ -182,4 +192,10 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun findById(id: Long): NotificationEntity? = notificationDao.findById(id)
 
     override suspend fun getAllSnoozed(): List<NotificationEntity> = notificationDao.getAllSnoozed()
+
+    override suspend fun setQueuedForQuietMode(id: Long) = notificationDao.setQueuedForQuietMode(id)
+
+    override suspend fun getAllQueuedForQuietMode(): List<NotificationEntity> = notificationDao.getAllQueuedForQuietMode()
+
+    override suspend fun clearQueuedForQuietMode(ids: List<Long>) = notificationDao.clearQueuedForQuietMode(ids)
 }

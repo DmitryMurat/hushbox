@@ -331,4 +331,15 @@ interface NotificationDao {
      *  того же бэкапа не плодило дубликаты строк. */
     @Query("SELECT id FROM notifications WHERE notificationKey = :key AND postedAt = :postedAt LIMIT 1")
     suspend fun findIdByKeyAndPostedAt(key: String, postedAt: Long): Long?
+
+    @Query("UPDATE notifications SET queuedForQuietMode = 1 WHERE id = :id")
+    suspend fun setQueuedForQuietMode(id: Long)
+
+    /** Накопленные важные уведомления, ждущие показа по завершении тихого режима — забирает
+     *  [com.hushbox.app.notification.QueuedImportantNotifier]. */
+    @Query("SELECT * FROM notifications WHERE queuedForQuietMode = 1 ORDER BY postedAt ASC")
+    suspend fun getAllQueuedForQuietMode(): List<NotificationEntity>
+
+    @Query("UPDATE notifications SET queuedForQuietMode = 0 WHERE id IN (:ids)")
+    suspend fun clearQueuedForQuietMode(ids: List<Long>)
 }

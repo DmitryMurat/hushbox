@@ -64,4 +64,9 @@ data class NotificationEntity(
      * если приложение не вложило изображение в уведомление. Файл живёт синхронно с этой строкой:
      * удаляется вместе с ней (см. [com.hushbox.app.data.repository.NotificationRepositoryImpl]). */
     val attachmentPath: String? = null,
+    /** Важное уведомление (Priority.IMPORTANT), приглушённое тихим режимом при включённой настройке
+     * «Важные уведомления» (см. [com.hushbox.app.notification.QuietModeStateStore.queueImportantEnabled])
+     * — ждёт повторного показа по завершении тихого режима (см.
+     * [com.hushbox.app.notification.QueuedImportantNotifier]), который сбрасывает флаг обратно после показа. */
+    val queuedForQuietMode: Boolean = false,
 )
