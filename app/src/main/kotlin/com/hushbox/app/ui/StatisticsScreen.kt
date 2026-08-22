@@ -174,11 +174,10 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
 // Светлый/тёмный оттенок на каждый список — не единая красно-зелёная шкала на весь диапазон
 // 0..100, а два самостоятельных градиента: чем длиннее полоска (то есть чем "полезнее"/"шумнее"
 // именно в своём списке), тем темнее оттенок. Так каждый список визуально консистентен сам по
-// себе, а не подмешивает чужой цвет на своей половине шкалы.
-private val USEFUL_LIGHT = Color(0xFFA5D6A7)
-private val USEFUL_DARK = Color(0xFF1B5E20)
-private val NOISY_LIGHT = Color(0xFFEF9A9A)
-private val NOISY_DARK = Color(0xFFB71C1C)
+// себе, а не подмешивает чужой цвет на своей половине шкалы. Светлый конец каждого градиента —
+// это цвет темы (primary/secondary), осветлённый смешиванием с белым наполовину.
+private fun lightenColor(color: Color, factor: Float = 0.5f): Color =
+    androidx.compose.ui.graphics.lerp(color, Color.White, factor)
 
 private fun leaderboardBarColor(displayScore: Int, light: Color, dark: Color): Color {
     val fraction = (displayScore / 100f).coerceIn(0f, 1f)
@@ -203,11 +202,13 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
     // показывается инвертированной оценкой (100 - score): сейчас у самого шумного приложения
     // score близок к 0, а на этом экране пользователь должен видеть высокую "оценку шумности".
     val topNoisy = appUsefulness.takeLast(USEFULNESS_LEADERBOARD_SIZE).reversed()
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = USEFUL_LIGHT, dark = USEFUL_DARK) }
+                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = lightenColor(primary), dark = primary) }
             }
         }
         // Одно и то же приложение не может попасть в оба списка сразу — обе выборки берутся из
@@ -215,7 +216,7 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
         // всём рейтинге меньше 2*USEFULNESS_LEADERBOARD_SIZE приложений (тогда списки просто короче).
         ChartCard(title = stringResource(R.string.stats_usefulness_noisy_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = NOISY_LIGHT, dark = NOISY_DARK) }
+                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = lightenColor(secondary), dark = secondary) }
             }
         }
     }
