@@ -59,11 +59,11 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `start row shows the default 23-00 and opening it lists all 24 hours`() {
+    fun `start row shows the default 22-00 and opening it lists all 24 hours`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
 
-        composeRule.onNodeWithText("23:00").assertIsDisplayed()
+        composeRule.onNodeWithText("22:00").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
 
         composeRule.onNodeWithText("00:00").assertIsDisplayed()
@@ -76,9 +76,9 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
 
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
-        composeRule.onNodeWithText("22:00").performClick()
+        composeRule.onNodeWithText("21:00").performClick()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleStartMinute.value == 22 * 60 }
+        composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleStartMinute.value == 21 * 60 }
     }
 
     @Test

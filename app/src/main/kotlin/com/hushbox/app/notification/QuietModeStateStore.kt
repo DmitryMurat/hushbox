@@ -29,11 +29,11 @@ private const val KEY_QUIET_MODE_QUEUE_IMPORTANT = "quiet_mode_queue_important"
  *  [QuietModeStateStore.scheduleDaysMask]). Бит i — (DayOfWeek.value - 1), т.е. бит 0 = понедельник. */
 const val QUIET_MODE_ALL_DAYS_MASK = 0b1111111
 
-/** 23:00 в минутах от начала суток — дефолтное начало расписания "тихих часов". */
-private const val DEFAULT_SCHEDULE_START_MINUTE = 23 * 60
+/** 22:00 в минутах от начала суток — дефолтное начало расписания "тихих часов". */
+private const val DEFAULT_SCHEDULE_START_MINUTE = 22 * 60
 
-/** 07:00 в минутах от начала суток — дефолтный конец расписания "тихих часов". */
-private const val DEFAULT_SCHEDULE_END_MINUTE = 7 * 60
+/** 08:00 в минутах от начала суток — дефолтный конец расписания "тихих часов". */
+private const val DEFAULT_SCHEDULE_END_MINUTE = 8 * 60
 
 /**
  * Настройки функции "Тихий режим" — SharedPreferences-стор по тому же паттерну, что и
