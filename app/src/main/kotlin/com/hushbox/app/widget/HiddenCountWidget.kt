@@ -71,12 +71,13 @@ class HiddenCountWidget : GlanceAppWidget() {
     }
 }
 
-/** Прозрачная граница считается от собственного измерения виджета (WIDGET_BORDER_FRACTION —
- * отдельно от ширины для левой/правой стороны, отдельно от высоты для верхней/нижней). Это,
- * а не фиксированный dp или доля только ширины, нужно для корректного ресайза: при вытягивании
- * виджета в 1x2/2x1 фон должен заполнять всю доступную высоту/ширину, а не оставаться квадратом
- * по центру со старыми пропорциями. */
-internal fun computeWidgetBorderDp(dimensionDp: Float): Float = dimensionDp * WIDGET_BORDER_FRACTION
+/** Прозрачная граница — единая для обеих осей, посчитанная как WIDGET_BORDER_FRACTION от
+ * меньшей стороны виджета. Раздельный расчёт (доля от своей же оси отдельно по ширине и
+ * отдельно по высоте) давал на 1x2/2x1 заметно разные по dp отступы сверху/снизу и по бокам,
+ * так как эти виджеты не квадратные — одна ось в 2 раза больше другой. Общий отступ от меньшей
+ * стороны устраняет асимметрию ценой того, что на вытянутой оси остаётся больше прозрачного
+ * поля по краям (фон уже не растягивается на всю доступную длинную сторону). */
+internal fun computeWidgetBorderDp(shortDimensionDp: Float): Float = shortDimensionDp * WIDGET_BORDER_FRACTION
 
 /** Реальные dp одной "ячейки" на конкретном лаунчере оказались заметно больше стандартных
  * 40dp (см. коммит с отладочным логом) — формула от доли меньшей стороны в лоб быстро
@@ -104,11 +105,14 @@ internal fun computeWidgetShieldSideDp(availableWidthDp: Float, availableHeightD
     return heightBasedSide.coerceAtMost(availableWidthDp)
 }
 
-/** Нижний padding текста, дающий визуальный подъём цифры на TEXT_RAISE_FRACTION высоты вверх от
- * центра синего прямоугольника: при Alignment.Center внутри Box увеличение нижнего отступа на
- * 2*shift сдвигает центр содержимого вверх ровно на shift (см. вывод в комментарии к вызову). */
-internal fun computeWidgetTextBottomPaddingDp(availableHeightDp: Float): Float =
-    2f * availableHeightDp * TEXT_RAISE_FRACTION
+/** Нижний padding текста, дающий визуальный подъём цифры на TEXT_RAISE_FRACTION высоты щита вверх
+ * от его центра: при Alignment.Center внутри Box увеличение нижнего отступа на 2*shift сдвигает
+ * центр содержимого вверх ровно на shift (см. вывод в комментарии к вызову). Считаем от стороны
+ * щита [shieldSideDp], а не от высоты синего прямоугольника — на вытянутых формах (1x2) щит
+ * заметно меньше высоты фона (см. computeWidgetShieldSideDp), и подъём, посчитанный от фона,
+ * уводил цифру далеко вверх от центра самого щита. */
+internal fun computeWidgetTextBottomPaddingDp(shieldSideDp: Float): Float =
+    2f * shieldSideDp * TEXT_RAISE_FRACTION
 
 @Composable
 private fun WidgetContent(count: Int) {
@@ -122,18 +126,16 @@ private fun WidgetContent(count: Int) {
 
     val widgetWidthDp = LocalSize.current.width.value
     val widgetHeightDp = LocalSize.current.height.value
-    // Границы считаются раздельно по осям: левая/правая — от ширины, верхняя/нижняя — от
-    // высоты (см. computeWidgetBorderDp) — иначе на 1x2/2x1 фон не заполнял бы всю доступную
-    // сторону, оставаясь квадратом с "лишним" пустым полем сверху/снизу или по бокам.
-    val borderXDp = computeWidgetBorderDp(widgetWidthDp)
-    val borderYDp = computeWidgetBorderDp(widgetHeightDp)
-    val availableWidthDp = (widgetWidthDp - 2 * borderXDp).coerceAtLeast(1f)
-    val availableHeightDp = (widgetHeightDp - 2 * borderYDp).coerceAtLeast(1f)
+    // Единый отступ от меньшей стороны для обеих осей (см. computeWidgetBorderDp) — иначе на
+    // 1x2/2x1 отступы по ширине и высоте отличались бы в разы, так как эти формы не квадратные.
+    val borderDp = computeWidgetBorderDp(minOf(widgetWidthDp, widgetHeightDp))
+    val availableWidthDp = (widgetWidthDp - 2 * borderDp).coerceAtLeast(1f)
+    val availableHeightDp = (widgetHeightDp - 2 * borderDp).coerceAtLeast(1f)
     val fontSize = computeWidgetFontSizeSp(availableWidthDp, availableHeightDp).sp
     // Щит — единственный элемент, которому нельзя растягиваться непропорционально (в отличие от
     // фона), поэтому его сторона — квадрат с отступом сверху/снизу от синего прямоугольника.
     val shieldSideDp = computeWidgetShieldSideDp(availableWidthDp, availableHeightDp)
-    val textBottomPaddingDp = computeWidgetTextBottomPaddingDp(availableHeightDp)
+    val textBottomPaddingDp = computeWidgetTextBottomPaddingDp(shieldSideDp)
 
     // Полный размер ячейки — зона клика (как площадь тапа под иконкой приложения). Отступ до
     // синего фона задан явным .size(availableWidth, availableHeight) вместо GlanceModifier.padding —
