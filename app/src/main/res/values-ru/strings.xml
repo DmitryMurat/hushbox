@@ -21,13 +21,13 @@
 
     <!-- Экран статистики по событиям -->
     <string name="stats_chart_empty">Накопите больше данных для диаграммы</string>
-    <string name="stats_hidden_per_day_title">Скрытые уведомления за 30 дней</string>
-    <string name="stats_tab_hidden">30 дней</string>
+    <string name="stats_hidden_per_day_title">Скрытые уведомления</string>
+    <string name="stats_tab_hidden">14 дней</string>
     <string name="stats_tab_usefulness">Рейтинг</string>
-    <string name="stats_usefulness_useful_title">Самые полезные приложения</string>
-    <string name="stats_usefulness_noisy_title">Самые шумные приложения</string>
+    <string name="stats_usefulness_useful_title">Полезные приложения</string>
+    <string name="stats_usefulness_noisy_title">Шумные приложения</string>
     <string name="stats_tab_rules">Правила</string>
-    <string name="rule_effectiveness_title">Применение пользовательских правил</string>
+    <string name="rule_effectiveness_title">Пользовательские правила</string>
     <string name="rule_effectiveness_period_day">День</string>
     <string name="rule_effectiveness_period_week">7 дней</string>
     <string name="rule_effectiveness_period_month">30 дней</string>

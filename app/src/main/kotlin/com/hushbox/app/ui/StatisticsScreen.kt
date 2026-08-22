@@ -256,7 +256,7 @@ private fun RuleEffectivenessChart(
     selectedPeriod: RuleEffectivenessPeriod,
     onPeriodSelected: (RuleEffectivenessPeriod) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (ruleEffectiveness) {
             LoadState.Loading -> Unit
             is LoadState.Loaded -> {

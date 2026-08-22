@@ -10,7 +10,8 @@ import kotlin.math.roundToInt
 data class AppCount(val packageName: String, val count: Int)
 
 /** Число уведомлений с приоритетом [Priority.LOW] («Скрытые»), полученных за конкретный день —
- *  для графика тренда на экране «Статистика по событиям». */
+ *  для графика тренда на экране «Статистика по событиям». Горизонт графика — последние
+ *  [HIDDEN_CHART_WINDOW_DAYS] дней (может быть короче общего [Statistics.windowDays]). */
 data class DailyHiddenCount(val date: LocalDate, val count: Int)
 
 /** Пара приложение+канал среди тех, что чаще всего смахивают не открывая — кандидат на правило
@@ -49,6 +50,10 @@ data class Statistics(
 
 private const val TOP_APPS_LIMIT = 10
 private const val TOP_DISMISSED_CHANNELS_LIMIT = 10
+
+/** Горизонт графика «Скрытые уведомления» — короче общего окна статистики ([windowDays]),
+ *  чтобы бары оставались читаемыми на маленьком экране. */
+private const val HIDDEN_CHART_WINDOW_DAYS = 14
 
 /** Ниже этого суммарного числа open+dismiss событий приложение не попадает в рейтинг полезности —
  *  та же логика, что и у [MIN_DISMISSALS]: на 1-2 событиях CTR/dismissRate — это 0% либо 100%,
@@ -101,11 +106,13 @@ fun aggregateStatistics(
 
     val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
     val windowStart = today.minusDays((windowDays.coerceAtLeast(1) - 1).toLong())
+    val hiddenChartDays = minOf(HIDDEN_CHART_WINDOW_DAYS, windowDays.coerceAtLeast(1))
+    val hiddenChartWindowStart = maxOf(windowStart, today.minusDays((hiddenChartDays - 1).toLong()))
     // Не показываем дни до первого уведомления в БД (в пределах окна) — иначе если приложение
     // стоит меньше windowDays, в начале графика были бы пустые дни, когда сбора данных ещё не
     // было, что выглядело бы как "0 скрытых", а не "данных нет".
     val earliestItemDay = items.minOfOrNull { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
-    val firstDay = earliestItemDay?.let { maxOf(it, windowStart) } ?: windowStart
+    val firstDay = earliestItemDay?.let { maxOf(it, hiddenChartWindowStart) } ?: hiddenChartWindowStart
     val hiddenByDay = items
         .filter { it.priority == Priority.LOW }
         .groupingBy { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
