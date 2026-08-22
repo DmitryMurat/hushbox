@@ -11,6 +11,10 @@ data class LastReasonRow(val notificationId: Long, val reasonCode: Int?)
 /** Строка результата [NotificationEventDao.observeAvgTimeToClickByPackage]. */
 data class AvgTimeToClickRow(val packageName: String, val avgTimeToClickMs: Double)
 
+/** Строка результата [NotificationEventDao.observeEventCountsByRule] — число событий одного типа
+ *  ([eventType]), залогированных при срабатывании правила [ruleId], за выбранный период. */
+data class RuleEventCountRow(val ruleId: Long, val eventType: NotificationEventType, val count: Int)
+
 @Dao
 interface NotificationEventDao {
 
@@ -56,6 +60,21 @@ interface NotificationEventDao {
         """,
     )
     fun observeAvgTimeToClickByPackage(): Flow<List<AvgTimeToClickRow>>
+
+    /**
+     * Число событий по типам для каждого сработавшего правила с [timestamp] не раньше
+     * [sinceTimestamp] — источник для дашборда «Эффективность правил» на экране «Статистика»
+     * (см. [com.hushbox.app.notification.aggregateRuleEffectiveness]).
+     */
+    @Query(
+        """
+        SELECT ruleId, eventType, COUNT(*) AS count
+        FROM notification_events
+        WHERE ruleId IS NOT NULL AND timestamp >= :sinceTimestamp
+        GROUP BY ruleId, eventType
+        """,
+    )
+    fun observeEventCountsByRule(sinceTimestamp: Long): Flow<List<RuleEventCountRow>>
 
     @Query("DELETE FROM notification_events")
     suspend fun deleteAll()

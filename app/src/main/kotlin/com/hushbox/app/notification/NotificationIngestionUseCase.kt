@@ -66,6 +66,7 @@ class NotificationIngestionUseCase @Inject constructor(
         isEmergencyPackage: Boolean = false,
         isBlacklisted: Boolean = false,
         attachmentPath: String? = null,
+        ruleId: Long? = null,
     ): Boolean = mutexFor(packageName).withLock {
         val isWhitelisted = rawRulePriority == Priority.IMPORTANT
         val id = repository.upsert(
@@ -91,6 +92,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 notificationId = id,
                 eventType = NotificationEventType.POSTED,
                 timestamp = postedAt,
+                ruleId = ruleId,
             ),
         )
 

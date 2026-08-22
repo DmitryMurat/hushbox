@@ -121,6 +121,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isEmergencyPackage = gateResult.isEmergencyPackage,
                 isBlacklisted = gateResult.isBlacklisted,
                 attachmentPath = attachmentPath,
+                ruleId = gateResult.matchedRuleId,
             )
 
             // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом

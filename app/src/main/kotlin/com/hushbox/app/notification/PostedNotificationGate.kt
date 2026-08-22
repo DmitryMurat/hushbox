@@ -19,6 +19,9 @@ data class PostedNotificationGateResult(
     val isCallOrAlarmCategory: Boolean,
     val rawRulePriority: Priority?,
     val isBlacklisted: Boolean,
+    /** id сработавшего whitelist- или blacklist-правила (взаимоисключающе на практике) — для
+     *  [NotificationIngestionUseCase.ingest], который логирует его в [com.hushbox.app.data.local.NotificationEventEntity.ruleId]. */
+    val matchedRuleId: Long?,
 )
 
 /**
@@ -63,7 +66,9 @@ class PostedNotificationGate @Inject constructor(
         )
 
         val rawRulePriority = appWhitelistRuleRepository.findEnabledRulePriority(packageName, channelId, title, text)
+        val whitelistRuleId = appWhitelistRuleRepository.findEnabledRuleId(packageName, channelId, title, text)
         val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(packageName, channelId, title, text)
+        val blacklistRuleId = appBlacklistRuleRepository.findEnabledRuleId(packageName, channelId, title, text)
 
         return PostedNotificationGateResult(
             isSystemNotification = isSystemNotification,
@@ -72,6 +77,7 @@ class PostedNotificationGate @Inject constructor(
             isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory),
             rawRulePriority = rawRulePriority,
             isBlacklisted = isBlacklisted,
+            matchedRuleId = whitelistRuleId ?: blacklistRuleId,
         )
     }
 }

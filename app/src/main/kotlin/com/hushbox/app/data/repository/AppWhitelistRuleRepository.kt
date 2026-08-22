@@ -33,6 +33,13 @@ interface AppWhitelistRuleRepository : AppRuleRepository {
      * иначе как будто правила нет вовсе. `null`, если подходящего правила нет.
      */
     suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Priority?
+
+    /**
+     * То же совпадение, что и [findEnabledRulePriority], но возвращает [AppRuleEntity.id]
+     * сработавшего правила вместо его приоритета — для логирования в [com.hushbox.app.data.local.NotificationEventEntity.ruleId]
+     * (дашборд «Эффективность правил»). `null`, если подходящего правила нет.
+     */
+    suspend fun findEnabledRuleId(packageName: String?, channelId: String?, title: String? = null, text: String? = null): Long?
 }
 
 /**
@@ -71,9 +78,15 @@ class AppWhitelistRuleRepositoryImpl @Inject constructor(
 ) : BaseAppRuleRepositoryImpl(appRuleDao, notificationDao, notificationFeatureDao, RuleKind.WHITELIST),
     AppWhitelistRuleRepository {
 
-    override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String?, text: String?): Priority? {
+    override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String?, text: String?): Priority? =
+        findMatchingRule(packageName, channelId, title, text)?.priority
+
+    override suspend fun findEnabledRuleId(packageName: String?, channelId: String?, title: String?, text: String?): Long? =
+        findMatchingRule(packageName, channelId, title, text)?.id
+
+    private suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? {
         if (packageName == null) return null
         val candidates = appRuleDao.findEnabledCandidates(RuleKind.WHITELIST, packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-        return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }?.priority
+        return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }
     }
 }

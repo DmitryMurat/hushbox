@@ -4,6 +4,7 @@ import com.hushbox.app.data.local.AvgTimeToClickRow
 import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
+import com.hushbox.app.data.local.RuleEventCountRow
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,6 +23,9 @@ interface NotificationEventRepository {
 
     /** Среднее время до клика по пакету — см. [com.hushbox.app.data.local.NotificationEventDao.observeAvgTimeToClickByPackage]. */
     fun observeAvgTimeToClickByPackage(): Flow<List<AvgTimeToClickRow>>
+
+    /** Число событий по правилам за период — см. [com.hushbox.app.data.local.NotificationEventDao.observeEventCountsByRule]. */
+    fun observeEventCountsByRule(sinceTimestamp: Long): Flow<List<RuleEventCountRow>>
 }
 
 @Singleton
@@ -35,4 +39,7 @@ class NotificationEventRepositoryImpl @Inject constructor(
 
     override fun observeAvgTimeToClickByPackage(): Flow<List<AvgTimeToClickRow>> =
         notificationEventDao.observeAvgTimeToClickByPackage()
+
+    override fun observeEventCountsByRule(sinceTimestamp: Long): Flow<List<RuleEventCountRow>> =
+        notificationEventDao.observeEventCountsByRule(sinceTimestamp)
 }
