@@ -18,6 +18,7 @@ import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -51,6 +52,9 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
     lateinit var statusNotifier: HushboxStatusNotifier
 
     @Inject
+    lateinit var quietModeStateStore: QuietModeStateStore
+
+    @Inject
     lateinit var backupSettingsStore: BackupSettingsStore
 
     @Inject
@@ -70,6 +74,7 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
         context.getSharedPreferences("hushbox_backup_code_store", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         viewModel = SettingsViewModel(
             processingStateStore,
+            quietModeStateStore,
             retentionStore,
             repository,
             statusNotifier,

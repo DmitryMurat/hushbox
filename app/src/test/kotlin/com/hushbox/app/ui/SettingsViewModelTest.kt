@@ -72,6 +72,7 @@ class SettingsViewModelTest {
         )
         val appWhitelistRuleRepository = com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository = com.hushbox.app.data.repository.CriticalPackageRepositoryImpl(database.criticalPackageDao())
+        val quietModeStateStore = com.hushbox.app.notification.QuietModeStateStore(context)
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,
@@ -79,11 +80,12 @@ class SettingsViewModelTest {
             appWhitelistRuleRepository,
             criticalPackageRepository,
             processingStateStore,
-            com.hushbox.app.notification.QuietModeStateStore(context),
+            quietModeStateStore,
             statusNotifierScope,
         )
         viewModel = SettingsViewModel(
             processingStateStore,
+            quietModeStateStore,
             retentionStore,
             repository,
             statusNotifier,

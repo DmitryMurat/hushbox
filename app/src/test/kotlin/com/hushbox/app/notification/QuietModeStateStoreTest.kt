@@ -185,4 +185,73 @@ class QuietModeStateStoreTest {
 
         assertEquals(1, store.manualQuietModeEnded.replayCache.size)
     }
+
+    @Test
+    fun `syncManualWithScheduleIfActive does nothing when schedule is not active`() {
+        val store = QuietModeStateStore(context)
+
+        store.syncManualWithScheduleIfActive(LocalDateTime.of(2026, 1, 5, 12, 0))
+
+        assertFalse(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `syncManualWithScheduleIfActive does nothing when manual is already enabled`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        store.toggleManual() // включён бессрочно (untilMillis = 0), до расписания это не должно затронуть
+
+        store.syncManualWithScheduleIfActive(LocalDateTime.of(2026, 1, 5, 12, 0))
+
+        // Не подменяем бессрочное включение таймером до конца окна расписания.
+        assertTrue(store.isActiveNow(LocalDateTime.of(2027, 1, 1, 0, 0)))
+    }
+
+    @Test
+    fun `syncManualWithScheduleIfActive enables manual with expiry at the end of a same-day window`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+
+        store.syncManualWithScheduleIfActive(LocalDateTime.of(2026, 1, 5, 12, 0))
+
+        assertTrue(store.manualEnabled.value)
+        assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 5, 17, 59)))
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 5, 18, 0)))
+        // Автоистечение таймера должно снять ручной флаг, а не просто перестать считаться активным.
+        assertFalse(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `syncManualWithScheduleIfActive during the evening half of a midnight-crossing window expires the next day`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+
+        store.syncManualWithScheduleIfActive(LocalDateTime.of(2026, 1, 5, 23, 30))
+
+        assertTrue(store.manualEnabled.value)
+        assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 6, 59)))
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 7, 0)))
+    }
+
+    @Test
+    fun `syncManualWithScheduleIfActive during the morning tail of a midnight-crossing window expires the same day`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+
+        store.syncManualWithScheduleIfActive(LocalDateTime.of(2026, 1, 6, 5, 0))
+
+        assertTrue(store.manualEnabled.value)
+        assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 6, 59)))
+        // Если бы конец ошибочно считался "завтра" (как для вечерней половины), эта проверка не поймала бы баг —
+        // здесь важно именно 7:00 того же дня, а не 7:00 следующего.
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 7, 0)))
+    }
 }

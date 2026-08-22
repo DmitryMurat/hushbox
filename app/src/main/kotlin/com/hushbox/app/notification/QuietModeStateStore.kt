@@ -52,9 +52,9 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     private val _manualEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false))
     val manualEnabled: StateFlow<Boolean> = _manualEnabled.asStateFlow()
 
-    /** 0 — бессрочно (пока не выключат вручную), иначе epoch millis, до которого действует ручное включение. */
+    /** 0 — бессрочно (пока не выключат вручную), иначе epoch millis, до которого действует ручное включение.
+     *  Наружу не отдаётся: единственный потребитель — [isManualActiveNow] (автоистечение). */
     private val _manualUntil = MutableStateFlow(prefs.getLong(KEY_QUIET_MODE_MANUAL_UNTIL, 0L))
-    val manualUntil: StateFlow<Long> = _manualUntil.asStateFlow()
 
     /** Включает ручной тихий режим ([untilMillis] == null — бессрочно, до явного [disableManual]). */
     fun enableManual(untilMillis: Long? = null) {
@@ -181,6 +181,40 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
             return false
         }
         return true
+    }
+
+    /** Если текущее время попадает в окно повторяющегося расписания, а ручной флаг ещё не
+     *  установлен — включает его с истечением ровно в момент конца текущего окна расписания.
+     *  Нужно потому, что [isActiveNow] уже и так учитывает расписание, но код, читающий именно
+     *  [manualEnabled] напрямую (кнопка тихого режима в сводке статус-бара, см.
+     *  [HushboxStatusNotifier]), без этого показывал бы «выключено» до первого входящего
+     *  уведомления. Вызывается на старте приложения и при включении/выключении обработки
+     *  уведомлений (см. AppEntryPoint.startBackgroundWork, SettingsViewModel.setProcessingEnabled,
+     *  NotificationDisableReceiver). Истечение через [untilMillis], а не бессрочно — иначе после
+     *  конца окна расписания ручной флаг остался бы включённым навсегда. */
+    fun syncManualWithScheduleIfActive(now: LocalDateTime = LocalDateTime.now()) {
+        if (_manualEnabled.value) return
+        if (!isScheduleActiveNow(now)) return
+        val untilMillis = nextScheduleEndMillis(now)
+        enableManual(untilMillis)
+    }
+
+    /** Ближайший момент конца текущего окна расписания в epoch millis — вызывается только когда
+     *  уже известно, что [now] внутри окна (см. [syncManualWithScheduleIfActive]), поэтому
+     *  достаточно определить, относится ли текущий момент к "сегодняшней" половине интервала
+     *  (конец — сегодня в [scheduleEndMinute]) или к "хвосту" после полуночи от вчерашнего начала
+     *  (конец — тоже сегодня, т.к. полночь уже пройдена) либо к обычному интервалу без перехода
+     *  через полночь (конец всегда сегодня). Единственный случай, когда конец — "завтра": переход
+     *  через полночь и текущее время ещё в вечерней половине (nowMinute >= startMinute). */
+    private fun nextScheduleEndMillis(now: LocalDateTime): Long {
+        val startMinute = _scheduleStartMinute.value
+        val endMinute = _scheduleEndMinute.value
+        val nowMinute = now.hour * 60 + now.minute
+        val crossesMidnight = startMinute > endMinute
+        val endToday = !crossesMidnight || nowMinute < endMinute
+        var end = now.withHour(endMinute / 60).withMinute(endMinute % 60).withSecond(0).withNano(0)
+        if (!endToday) end = end.plusDays(1)
+        return end.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
     private fun isScheduleActiveNow(now: LocalDateTime): Boolean {

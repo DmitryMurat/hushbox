@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.notification.RetentionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val processingStateStore: ProcessingStateStore,
+    private val quietModeStateStore: QuietModeStateStore,
     private val retentionStore: RetentionStore,
     private val repository: NotificationRepository,
     private val statusNotifier: HushboxStatusNotifier,
@@ -29,6 +31,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setProcessingEnabled(enabled: Boolean) {
         processingStateStore.setEnabled(enabled)
+        quietModeStateStore.syncManualWithScheduleIfActive()
     }
 
     /** Переключатель на экране «Настройки» — показывать ли уже прочитанные уведомления по

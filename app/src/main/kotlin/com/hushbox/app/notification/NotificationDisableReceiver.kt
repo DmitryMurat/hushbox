@@ -16,6 +16,7 @@ class NotificationDisableReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         entryPoint.processingStateStore().setEnabled(false)
+        entryPoint.quietModeStateStore().syncManualWithScheduleIfActive()
         // Не полагаемся только на collect() в HushboxStatusNotifier.start() — тот тоже отменит
         // уведомление по обновлению Flow, но с задержкой на диспетчеризацию корутины; здесь сразу
         // же убираем сводку из шторки, как того требует нажатая кнопка.
