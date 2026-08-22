@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -103,8 +104,6 @@ fun SettingsQuietModeScreen(
                 modifier = Modifier.testTag(SETTINGS_QUIET_MODE_SYNC_SYSTEM_SWITCH_TEST_TAG),
             )
 
-            HorizontalDivider()
-
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_quiet_mode_schedule_title),
                 description = stringResource(R.string.settings_quiet_mode_schedule_description),
@@ -115,16 +114,19 @@ fun SettingsQuietModeScreen(
             SettingsClickableRow(
                 title = stringResource(R.string.settings_quiet_mode_schedule_start),
                 subtitle = formatHour(scheduleStartMinute / 60),
+                enabled = scheduleEnabled,
                 onClick = { showStartDialog = true },
             )
             SettingsClickableRow(
                 title = stringResource(R.string.settings_quiet_mode_schedule_end),
                 subtitle = formatHour(scheduleEndMinute / 60),
+                enabled = scheduleEnabled,
                 onClick = { showEndDialog = true },
             )
             Text(
                 text = stringResource(R.string.settings_quiet_mode_schedule_days),
                 style = MaterialTheme.typography.bodyLarge,
+                color = if (scheduleEnabled) Color.Unspecified else LocalContentColor.current.copy(alpha = 0.38f),
                 modifier = Modifier.padding(start = 16.dp, top = 8.dp),
             )
             Row(
@@ -137,6 +139,7 @@ fun SettingsQuietModeScreen(
                     FilterChip(
                         selected = (scheduleDaysMask and bit) != 0,
                         onClick = { viewModel.toggleScheduleDay(bit) },
+                        enabled = scheduleEnabled,
                         label = { Text(dayLabels[index]) },
                     )
                 }

@@ -304,8 +304,8 @@
     <string name="status_notification_action_quiet_mode_off">Выключить тихий режим</string>
 
     <!-- Тихий режим -->
-    <string name="settings_quiet_mode_schedule_title">Расписание тихих часов</string>
-    <string name="settings_quiet_mode_schedule_description">Включает тихий режим автоматически по выбранным дням</string>
+    <string name="settings_quiet_mode_schedule_title">Расписание режима</string>
+    <string name="settings_quiet_mode_schedule_description">Включать тихий режим автоматически согласно заданному расписанию</string>
     <string name="settings_quiet_mode_schedule_start">Начало</string>
     <string name="settings_quiet_mode_schedule_end">Конец</string>
     <string name="settings_quiet_mode_schedule_days">Дни недели</string>

@@ -294,8 +294,8 @@
     <string name="status_notification_action_quiet_mode_off">Turn off Quiet Mode</string>
 
     <!-- Quiet Mode -->
-    <string name="settings_quiet_mode_schedule_title">Quiet hours schedule</string>
-    <string name="settings_quiet_mode_schedule_description">Turns on Quiet Mode automatically on the selected days</string>
+    <string name="settings_quiet_mode_schedule_title">Mode schedule</string>
+    <string name="settings_quiet_mode_schedule_description">Turn on Quiet Mode automatically according to the set schedule</string>
     <string name="settings_quiet_mode_schedule_start">Start</string>
     <string name="settings_quiet_mode_schedule_end">End</string>
     <string name="settings_quiet_mode_schedule_days">Days of week</string>
