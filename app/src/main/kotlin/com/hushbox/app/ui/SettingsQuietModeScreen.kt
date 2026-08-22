@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +68,7 @@ fun SettingsQuietModeScreen(
     val queueImportantEnabled by viewModel.queueImportantEnabled.collectAsState()
     val syncSystemDnd by viewModel.syncSystemDnd.collectAsState()
 
+    var showRangeDialog by remember { mutableStateOf(false) }
     var showStartDialog by remember { mutableStateOf(false) }
     var showEndDialog by remember { mutableStateOf(false) }
     val hourOptions = remember { (0..23).toList() }
@@ -112,16 +115,14 @@ fun SettingsQuietModeScreen(
                 modifier = Modifier.testTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG),
             )
             SettingsClickableRow(
-                title = stringResource(R.string.settings_quiet_mode_schedule_start),
-                subtitle = formatHour(scheduleStartMinute / 60),
+                title = stringResource(R.string.settings_quiet_mode_schedule_range_title),
+                subtitle = stringResource(
+                    R.string.settings_quiet_mode_schedule_range_description,
+                    formatHour(scheduleStartMinute / 60),
+                    formatHour(scheduleEndMinute / 60),
+                ),
                 enabled = scheduleEnabled,
-                onClick = { showStartDialog = true },
-            )
-            SettingsClickableRow(
-                title = stringResource(R.string.settings_quiet_mode_schedule_end),
-                subtitle = formatHour(scheduleEndMinute / 60),
-                enabled = scheduleEnabled,
-                onClick = { showEndDialog = true },
+                onClick = { showRangeDialog = true },
             )
             Text(
                 text = stringResource(R.string.settings_quiet_mode_schedule_days),
@@ -147,6 +148,15 @@ fun SettingsQuietModeScreen(
         }
     }
 
+    if (showRangeDialog) {
+        QuietModeTimeRangeDialog(
+            startMinute = scheduleStartMinute,
+            endMinute = scheduleEndMinute,
+            onDismiss = { showRangeDialog = false },
+            onStartClick = { showStartDialog = true },
+            onEndClick = { showEndDialog = true },
+        )
+    }
     if (showStartDialog) {
         SingleChoiceDialog(
             title = stringResource(R.string.settings_quiet_mode_schedule_start),
@@ -173,4 +183,41 @@ fun SettingsQuietModeScreen(
             },
         )
     }
+}
+
+/** Диалог «Время действия тихого режима» — показывает начало/конец интервала, тап по каждому
+ *  открывает [SingleChoiceDialog] с выбором часа (циферблат переиспользуется, отдельного колёсика
+ *  времени не заводим). Стек диалогов: этот остаётся открытым под диалогом выбора часа и сразу
+ *  отражает выбранное значение после его закрытия. */
+@Composable
+private fun QuietModeTimeRangeDialog(
+    startMinute: Int,
+    endMinute: Int,
+    onDismiss: () -> Unit,
+    onStartClick: () -> Unit,
+    onEndClick: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_quiet_mode_schedule_range_title)) },
+        text = {
+            Column {
+                SettingsClickableRow(
+                    title = stringResource(R.string.settings_quiet_mode_schedule_start),
+                    subtitle = formatHour(startMinute / 60),
+                    onClick = onStartClick,
+                )
+                SettingsClickableRow(
+                    title = stringResource(R.string.settings_quiet_mode_schedule_end),
+                    subtitle = formatHour(endMinute / 60),
+                    onClick = onEndClick,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
 }

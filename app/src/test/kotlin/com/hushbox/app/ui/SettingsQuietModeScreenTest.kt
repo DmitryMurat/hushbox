@@ -59,11 +59,25 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `start row shows the default 22-00 and opening it lists all 24 hours`() {
+    fun `range row shows the default 22-00 to 08-00 and opens the range dialog`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
 
-        composeRule.onNodeWithText("22:00").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            string(R.string.settings_quiet_mode_schedule_range_description, "22:00", "08:00"),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_end)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `opening the start hour list from the range dialog shows all 24 hours`() {
+        setContent()
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
+
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
 
         composeRule.onNodeWithText("00:00").assertIsDisplayed()
@@ -71,9 +85,10 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `selecting a new start hour updates the subtitle and the store`() {
+    fun `selecting a new start hour updates the range dialog subtitle and the store`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
 
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
         composeRule.onNodeWithText("21:00").performClick()
@@ -82,9 +97,10 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `selecting a new end hour updates the subtitle and the store`() {
+    fun `selecting a new end hour updates the range dialog subtitle and the store`() {
         setContent()
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
 
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_end)).performClick()
         composeRule.onNodeWithText("06:00").performClick()
@@ -112,16 +128,15 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `start-end rows and day chips are disabled while the schedule switch is off`() {
+    fun `range row and day chips are disabled while the schedule switch is off`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).performClick()
-        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_end)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_range_title)).performClick()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_day_mon)).performClick()
 
-        // Клики по выключенным элементам не должны производить эффекта: ни один диалог не
-        // открылся (00:00 из списка часов не появился), и маска дней не изменилась.
-        composeRule.onNodeWithText("00:00").assertDoesNotExist()
+        // Клики по выключенным элементам не должны производить эффекта: диалог выбора интервала
+        // не открылся (подписи "Начало"/"Конец" не появились), и маска дней не изменилась.
+        composeRule.onNodeWithText(string(R.string.settings_quiet_mode_schedule_start)).assertDoesNotExist()
         assert((quietModeStateStore.scheduleDaysMask.value and 1) != 0)
     }
 
