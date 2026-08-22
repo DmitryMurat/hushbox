@@ -509,6 +509,71 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
+    fun `an active quiet mode with queueImportantEnabled flags a muted IMPORTANT notification for later replay`() = runTest {
+        quietModeStateStore.toggleManual()
+        quietModeStateStore.setQueueImportantEnabled(true)
+
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertTrue(stored.queuedForQuietMode)
+    }
+
+    @Test
+    fun `an active quiet mode does not flag a muted notification when queueImportantEnabled is off`() = runTest {
+        quietModeStateStore.toggleManual()
+
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertFalse(stored.queuedForQuietMode)
+    }
+
+    @Test
+    fun `an active quiet mode with queueImportantEnabled does not flag a LOW-priority muted notification`() = runTest {
+        quietModeStateStore.toggleManual()
+        quietModeStateStore.setQueueImportantEnabled(true)
+
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        assertFalse(stored.queuedForQuietMode)
+    }
+
+    @Test
     fun `an active quiet mode mutes a non-critical system notification`() = runTest {
         quietModeStateStore.toggleManual()
 

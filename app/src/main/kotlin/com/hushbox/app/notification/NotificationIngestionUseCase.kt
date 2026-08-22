@@ -139,6 +139,12 @@ class NotificationIngestionUseCase @Inject constructor(
         repository.updateScore(id, decision.score)
         val quietModeMuted = decision.priority != Priority.CRITICAL &&
             isQuietModeMuted(isWhitelisted, isCriticalPackage, isEmergencyPackage, isCallOrAlarmCategory)
+        // Настройка «Важные уведомления» (см. QuietModeStateStore.queueImportantEnabled): важное
+        // уведомление, приглушённое тихим режимом, не пропадает безвозвратно — помечается для
+        // повторного показа по завершении тихого режима (см. QueuedImportantNotifier).
+        if (quietModeMuted && decision.priority == Priority.IMPORTANT && quietModeStateStore.queueImportantEnabled.value) {
+            repository.setQueuedForQuietMode(id)
+        }
         return decision.shouldHide || quietModeMuted
     }
 
