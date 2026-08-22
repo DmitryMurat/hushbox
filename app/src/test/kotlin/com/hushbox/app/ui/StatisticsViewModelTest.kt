@@ -205,7 +205,7 @@ class StatisticsViewModelTest {
             viewModel.ruleEffectiveness.first { it is LoadState.Loaded && it.value.isNotEmpty() } as LoadState.Loaded
             ).value
 
-        val effectiveness = result.single { it.rule.id == ruleId }
+        val effectiveness = result.single { it.packageName == "com.example.spam" && it.kind == RuleKind.BLACKLIST }
         assertEquals(1, effectiveness.triggerCount)
         assertEquals(com.hushbox.app.notification.TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS, effectiveness.estimatedTimeSavedMs)
     }
@@ -235,10 +235,12 @@ class StatisticsViewModelTest {
         viewModel.setRuleEffectivenessPeriod(RuleEffectivenessPeriod.WEEK)
 
         val result = (
-            viewModel.ruleEffectiveness.first { it is LoadState.Loaded && it.value.any { row -> row.rule.id == ruleId } } as LoadState.Loaded
+            viewModel.ruleEffectiveness.first {
+                it is LoadState.Loaded && it.value.any { row -> row.packageName == "com.example.spam" && row.kind == RuleKind.BLACKLIST }
+            } as LoadState.Loaded
             ).value
 
-        assertEquals(0, result.single { it.rule.id == ruleId }.triggerCount)
+        assertEquals(0, result.single { it.packageName == "com.example.spam" && it.kind == RuleKind.BLACKLIST }.triggerCount)
     }
 
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(

@@ -47,9 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
 import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.notification.AppRuleEffectiveness
 import com.hushbox.app.notification.AppUsefulness
 import com.hushbox.app.notification.DailyHiddenCount
-import com.hushbox.app.notification.RuleEffectiveness
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -57,8 +57,8 @@ private data class StatsTab(val labelRes: Int, val icon: ImageVector)
 
 private val STATS_TABS = listOf(
     StatsTab(R.string.stats_tab_usefulness, Icons.Filled.Star),
-    StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
     StatsTab(R.string.stats_tab_rules, Icons.Filled.Rule),
+    StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
 )
 
 /** Сколько приложений показывать в каждом из двух списков лидеров вкладки «Рейтинг». */
@@ -96,12 +96,12 @@ fun StatisticsScreen(
                     ) {
                         when (page) {
                             0 -> AppUsefulnessChart(currentStats.appUsefulness)
-                            1 -> HiddenPerDayChart(currentStats.hiddenPerDay)
-                            else -> RuleEffectivenessChart(
+                            1 -> RuleEffectivenessChart(
                                 ruleEffectiveness = ruleEffectiveness,
                                 selectedPeriod = ruleEffectivenessPeriod,
                                 onPeriodSelected = viewModel::setRuleEffectivenessPeriod,
                             )
+                            else -> HiddenPerDayChart(currentStats.hiddenPerDay)
                         }
                     }
                 }
@@ -248,7 +248,7 @@ private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, light
 
 @Composable
 private fun RuleEffectivenessChart(
-    ruleEffectiveness: LoadState<List<RuleEffectiveness>>,
+    ruleEffectiveness: LoadState<List<AppRuleEffectiveness>>,
     selectedPeriod: RuleEffectivenessPeriod,
     onPeriodSelected: (RuleEffectivenessPeriod) -> Unit,
 ) {
@@ -271,8 +271,17 @@ private fun RuleEffectivenessChart(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     val maxTriggerCount = rules.maxOf { it.triggerCount }.coerceAtLeast(1)
+                    // Финальная сортировка по отображаемому имени приложения (а не по имени
+                    // пакета, как в aggregateRuleEffectiveness) — лейблы резолвятся через
+                    // PackageManager только здесь, в UI-слое (см. AppIconCache).
+                    val sortedRules = remember(rules) {
+                        rules.sortedWith(
+                            compareByDescending<AppRuleEffectiveness> { it.triggerCount }
+                                .thenBy { (AppIconCache.peekLabel(it.packageName) ?: it.packageName).lowercase() },
+                        )
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        rules.forEach { RuleEffectivenessRow(it, maxTriggerCount) }
+                        sortedRules.forEach { RuleEffectivenessRow(it, maxTriggerCount) }
                     }
                 }
             }
@@ -301,10 +310,10 @@ private fun RuleEffectivenessPeriodSelector(selected: RuleEffectivenessPeriod, o
 }
 
 @Composable
-private fun RuleEffectivenessRow(effectiveness: RuleEffectiveness, maxTriggerCount: Int) {
-    val label = rememberAppIcon(effectiveness.rule.packageName).label
+private fun RuleEffectivenessRow(effectiveness: AppRuleEffectiveness, maxTriggerCount: Int) {
+    val label = rememberAppIcon(effectiveness.packageName).label
     val kindLabel = stringResource(
-        if (effectiveness.rule.kind == RuleKind.WHITELIST) {
+        if (effectiveness.kind == RuleKind.WHITELIST) {
             R.string.rule_effectiveness_kind_whitelist
         } else {
             R.string.rule_effectiveness_kind_blacklist
@@ -325,11 +334,7 @@ private fun RuleEffectivenessRow(effectiveness: RuleEffectiveness, maxTriggerCou
             )
         }
         Text(
-            text = if (effectiveness.triggerCount == 0) {
-                stringResource(R.string.rule_effectiveness_never_triggered)
-            } else {
-                stringResource(R.string.rule_effectiveness_trigger_count, effectiveness.triggerCount)
-            },
+            text = pluralStringResource(R.plurals.rule_effectiveness_trigger_count, effectiveness.triggerCount, effectiveness.triggerCount),
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

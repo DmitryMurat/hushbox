@@ -273,7 +273,7 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.stats_tab_rules)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(string(R.string.rule_effectiveness_trigger_count, 1))
-            .assertIsDisplayed()
+        val expectedLabel = composeRule.activity.resources.getQuantityString(R.plurals.rule_effectiveness_trigger_count, 1, 1)
+        composeRule.onNodeWithText(expectedLabel).assertIsDisplayed()
     }
 }

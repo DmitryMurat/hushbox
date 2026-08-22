@@ -9,8 +9,8 @@ import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.AppRuleEffectiveness
 import com.hushbox.app.notification.EnrichmentContext
-import com.hushbox.app.notification.RuleEffectiveness
 import com.hushbox.app.notification.Statistics
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.RetentionStore
@@ -91,7 +91,7 @@ class StatisticsViewModel @Inject constructor(
         ruleEffectivenessPeriod.value = period
     }
 
-    val ruleEffectiveness: StateFlow<LoadState<List<RuleEffectiveness>>> = combine(
+    val ruleEffectiveness: StateFlow<LoadState<List<AppRuleEffectiveness>>> = combine(
         appWhitelistRuleRepository.observeRules(),
         appBlacklistRuleRepository.observeRules(),
         ruleEffectivenessPeriod,
