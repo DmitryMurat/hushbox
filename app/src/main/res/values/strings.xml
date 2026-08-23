@@ -64,6 +64,11 @@
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
 
+    <string name="settings_theme_title">App theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
     <string name="settings_autostart_title">App autostart</string>
     <string name="settings_autostart_description">Start the app automatically after the phone reboots</string>
 

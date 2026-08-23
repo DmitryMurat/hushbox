@@ -27,10 +27,19 @@ import com.hushbox.app.backup.BACKUP_INTERVAL_HOURS_OPTIONS
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.LANGUAGE_RU
+import com.hushbox.app.notification.THEME_DARK
+import com.hushbox.app.notification.THEME_LIGHT
+import com.hushbox.app.notification.THEME_SYSTEM
 
 internal fun languageLabelRes(language: String): Int = when (language) {
     LANGUAGE_RU -> R.string.language_russian
     else -> R.string.language_english
+}
+
+internal fun themeLabelRes(theme: String): Int = when (theme) {
+    THEME_LIGHT -> R.string.theme_light
+    THEME_DARK -> R.string.theme_dark
+    else -> R.string.theme_system
 }
 
 internal fun backupIntervalLabelRes(hours: Int): Int = when (hours) {
@@ -60,6 +69,7 @@ fun SettingsGeneralScreen(
 ) {
     val autostartEnabled by viewModel.autostartEnabled.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val appTheme by viewModel.appTheme.collectAsState()
     val backupEnabled by backupViewModel.backupEnabled.collectAsState()
     val backupIntervalHours by backupViewModel.backupIntervalHours.collectAsState()
     val lastSnapshotAt by backupViewModel.lastSnapshotAt.collectAsState()
@@ -70,6 +80,7 @@ fun SettingsGeneralScreen(
     val activity = context as? Activity
     val manufacturerAutostartTarget = remember { ManufacturerAutostart.resolve(context) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
     var showBackupFrequencyDialog by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var pendingBackupCodeSetup by remember { mutableStateOf<PendingBackupCodeSetup?>(null) }
@@ -182,9 +193,11 @@ fun SettingsGeneralScreen(
         ) {
             GeneralSettingsSection(
                 appLanguage = appLanguage,
+                appTheme = appTheme,
                 autostartEnabled = autostartEnabled,
                 manufacturerAutostartTarget = manufacturerAutostartTarget,
                 onLanguageClick = { showLanguageDialog = true },
+                onThemeClick = { showThemeDialog = true },
                 onAutostartChange = { viewModel.setAutostartEnabled(it) },
                 onManufacturerAutostartClick = {
                     manufacturerAutostartTarget?.let { ManufacturerAutostart.launch(context, it.intent) }
@@ -229,6 +242,20 @@ fun SettingsGeneralScreen(
                         activity?.recreate()
                     }
                 }
+            },
+        )
+    }
+
+    if (showThemeDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_theme_title),
+            options = listOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK),
+            selectedOption = appTheme,
+            label = { stringResource(themeLabelRes(it)) },
+            onDismiss = { showThemeDialog = false },
+            onSelect = { theme ->
+                showThemeDialog = false
+                if (theme != appTheme) viewModel.setAppTheme(theme)
             },
         )
     }

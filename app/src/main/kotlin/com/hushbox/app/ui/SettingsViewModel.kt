@@ -65,6 +65,13 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setAppLanguage(language)
     }
 
+    /** Переключатель темы на экране «Настройки» — см. [ProcessingStateStore.setAppTheme]. */
+    val appTheme: StateFlow<String> = processingStateStore.appTheme
+
+    fun setAppTheme(theme: String) {
+        processingStateStore.setAppTheme(theme)
+    }
+
     /** Селектор горизонта хранения истории на экране «Настройки» — см. [RetentionStore]. */
     val retentionDays: StateFlow<Int> = retentionStore.retentionDays
 

@@ -15,6 +15,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +33,8 @@ import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
+import com.hushbox.app.notification.THEME_DARK
+import com.hushbox.app.notification.THEME_LIGHT
 import com.hushbox.app.notification.wrapContextWithAppLocale
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
@@ -125,7 +128,13 @@ class MainActivity : FragmentActivity() {
             launchTarget = null
         }
         setContent {
-            HushboxTheme {
+            val appTheme by processingStateStore.appTheme.collectAsState()
+            val darkTheme = when (appTheme) {
+                THEME_LIGHT -> false
+                THEME_DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            HushboxTheme(darkTheme = darkTheme) {
                 val lockEnabled by lockViewModel.lockEnabled.collectAsState()
                 val isUnlocked by lockViewModel.isUnlocked.collectAsState()
                 val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()

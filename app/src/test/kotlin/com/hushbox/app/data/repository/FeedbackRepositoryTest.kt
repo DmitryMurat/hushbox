@@ -5,6 +5,8 @@ import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.notification.LANGUAGE_EN
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.notification.THEME_DARK
+import com.hushbox.app.notification.THEME_SYSTEM
 import com.hushbox.app.security.AppLockStore
 import com.hushbox.app.security.DEFAULT_LOCK_TIMEOUT_MINUTES
 import org.junit.Assert.assertEquals
@@ -37,6 +39,7 @@ class FeedbackRepositoryTest {
         processingStateStore.setAutostartEnabled(true)
         processingStateStore.setShowReadNotifications(true)
         processingStateStore.setAppLanguage(LANGUAGE_EN)
+        processingStateStore.setAppTheme(THEME_DARK)
         retentionStore.setRetentionDays(90)
         appLockStore.setPin("1234")
         appLockStore.setBiometricEnabled(true)
@@ -56,6 +59,7 @@ class FeedbackRepositoryTest {
         assertEquals(true, stats["autostartEnabled"])
         assertEquals(true, stats["showReadNotifications"])
         assertEquals(LANGUAGE_EN, stats["appLanguage"])
+        assertEquals(THEME_DARK, stats["appTheme"])
         assertEquals(90, stats["retentionDays"])
         assertEquals(true, stats["lockEnabled"])
         assertEquals(true, stats["biometricEnabled"])
@@ -77,6 +81,7 @@ class FeedbackRepositoryTest {
         assertEquals(true, stats["processRuleNotifications"])
         assertEquals(false, stats["autostartEnabled"])
         assertEquals(false, stats["showReadNotifications"])
+        assertEquals(THEME_SYSTEM, stats["appTheme"])
         assertEquals(30, stats["retentionDays"])
         assertEquals(false, stats["lockEnabled"])
         assertEquals(false, stats["biometricEnabled"])

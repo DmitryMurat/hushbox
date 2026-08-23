@@ -16,15 +16,17 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.LANGUAGE_RU
 
-/** «Язык», «Автозапуск» и, если применимо к производителю устройства, диплинк на его системный
- *  экран автозапуска/энергосбережения — вынесено из [SettingsGeneralScreen], который занимался и
- *  этим блоком, и резервным копированием в одном большом composable. */
+/** «Язык», «Тема», «Автозапуск» и, если применимо к производителю устройства, диплинк на его
+ *  системный экран автозапуска/энергосбережения — вынесено из [SettingsGeneralScreen], который
+ *  занимался и этим блоком, и резервным копированием в одном большом composable. */
 @Composable
 internal fun GeneralSettingsSection(
     appLanguage: String,
+    appTheme: String,
     autostartEnabled: Boolean,
     manufacturerAutostartTarget: ManufacturerAutostartTarget?,
     onLanguageClick: () -> Unit,
+    onThemeClick: () -> Unit,
     onAutostartChange: (Boolean) -> Unit,
     onManufacturerAutostartClick: () -> Unit,
 ) {
@@ -36,6 +38,11 @@ internal fun GeneralSettingsSection(
             stringResource(R.string.language_english)
         },
         onClick = onLanguageClick,
+    )
+    SettingsClickableRow(
+        title = stringResource(R.string.settings_theme_title),
+        subtitle = stringResource(themeLabelRes(appTheme)),
+        onClick = onThemeClick,
     )
     SettingsSwitchRow(
         title = stringResource(R.string.settings_autostart_title),

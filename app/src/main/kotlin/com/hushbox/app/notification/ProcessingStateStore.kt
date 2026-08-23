@@ -25,11 +25,17 @@ private const val KEY_PROCESS_RULE_NOTIFICATIONS = "process_rule_notifications"
 private const val KEY_AUTOSTART_ENABLED = "autostart_enabled"
 private const val KEY_SHOW_READ_NOTIFICATIONS = "show_read_notifications"
 private const val KEY_APP_LANGUAGE = "app_language"
+private const val KEY_APP_THEME = "app_theme"
 private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
 /** Языки, доступные в переключателе на экране Настроек. */
 const val LANGUAGE_RU = "ru"
 const val LANGUAGE_EN = "en"
+
+/** Варианты темы, доступные в переключателе на экране Настроек. */
+const val THEME_SYSTEM = "system"
+const val THEME_LIGHT = "light"
+const val THEME_DARK = "dark"
 
 /**
  * `stored` — явный выбор пользователя ("ru"/"en") или null, если он ни разу не менял язык.
@@ -179,6 +185,16 @@ class ProcessingStateStore @Inject constructor(@ApplicationContext private val c
      * жизненного цикла Activity — например, в статус-уведомлении шторки, которое иначе оставалось
      * бы на старом языке до перезапуска приложения. */
     fun localizedContext(): Context = applyLocaleToContext(context, _appLanguage.value)
+
+    // Тема приложения на экране Настроек — THEME_SYSTEM (по умолчанию) следует системной теме,
+    // THEME_LIGHT/THEME_DARK фиксируют выбор явно (см. HushboxTheme/MainActivity).
+    private val _appTheme = MutableStateFlow(prefs.getString(KEY_APP_THEME, THEME_SYSTEM) ?: THEME_SYSTEM)
+    val appTheme: StateFlow<String> = _appTheme.asStateFlow()
+
+    fun setAppTheme(theme: String) {
+        prefs.edit { putString(KEY_APP_THEME, theme) }
+        _appTheme.value = theme
+    }
 
     // Экран первого запуска (см. ui.OnboardingScreen). Пока false — MainActivity показывает
     // онбординг вместо обычного флоу PermissionScreen/MainScreen.

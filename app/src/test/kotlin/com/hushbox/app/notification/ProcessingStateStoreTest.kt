@@ -297,6 +297,32 @@ class ProcessingStateStoreTest {
     }
 
     @Test
+    fun `appTheme defaults to system before anything was ever saved`() {
+        val store = ProcessingStateStore(context)
+
+        assertEquals(THEME_SYSTEM, store.appTheme.value)
+    }
+
+    @Test
+    fun `setAppTheme updates the in-memory flow`() {
+        val store = ProcessingStateStore(context)
+
+        store.setAppTheme(THEME_DARK)
+
+        assertEquals(THEME_DARK, store.appTheme.value)
+    }
+
+    @Test
+    fun `the saved theme survives recreating the store, simulating a process restart`() {
+        val store = ProcessingStateStore(context)
+        store.setAppTheme(THEME_DARK)
+
+        val recreated = ProcessingStateStore(context)
+
+        assertEquals(THEME_DARK, recreated.appTheme.value)
+    }
+
+    @Test
     fun `wrapContextWithAppLocale applies the saved language to the returned context's resources`() {
         val store = ProcessingStateStore(context)
         store.setAppLanguage(LANGUAGE_RU)

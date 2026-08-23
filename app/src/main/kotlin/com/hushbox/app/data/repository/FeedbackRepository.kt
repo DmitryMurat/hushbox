@@ -32,6 +32,7 @@ internal fun collectDeviceStats(
         "deviceManufacturer" to Build.MANUFACTURER,
         "deviceModel" to Build.MODEL,
         "appLanguage" to processingStateStore.appLanguage.value,
+        "appTheme" to processingStateStore.appTheme.value,
         "screenWidthPx" to displayMetrics.widthPixels,
         "screenHeightPx" to displayMetrics.heightPixels,
         "screenDensityDpi" to displayMetrics.densityDpi,

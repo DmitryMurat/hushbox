@@ -66,6 +66,11 @@
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
 
+    <string name="settings_theme_title">Тема приложения</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Темная</string>
+
     <string name="settings_autostart_title">Автозапуск приложения</string>
     <string name="settings_autostart_description">Запускать приложение автоматически после перезагрузки телефона</string>
 
