@@ -212,7 +212,12 @@ fun SnoozeDialog(
                             Text(
                                 text = stringResource(R.string.snooze_dialog_pick_date_title),
                                 style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
+                                modifier = Modifier.padding(
+                                    start = DIALOG_HORIZONTAL_PADDING,
+                                    end = DIALOG_HORIZONTAL_PADDING,
+                                    top = DIALOG_TOP_GAP,
+                                    bottom = DIALOG_TOP_GAP,
+                                ),
                             )
                         },
                         picker = {
@@ -248,7 +253,7 @@ fun SnoozeDialog(
                         },
                         buttons = {
                             Row(
-                                modifier = Modifier.padding(8.dp),
+                                modifier = Modifier.padding(DIALOG_BOTTOM_GAP),
                                 horizontalArrangement = Arrangement.End,
                             ) {
                                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
@@ -280,11 +285,17 @@ fun SnoozeDialog(
                         // не поддающийся контролю разрыв — между цифровым временем и циферблатом
                         // внутри самого TimePicker, у него нет отдельного публичного слота между
                         // ними, чтобы задать его так же).
-                        Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
+                        Column(
+                            modifier = Modifier.padding(
+                                start = DIALOG_HORIZONTAL_PADDING,
+                                end = DIALOG_HORIZONTAL_PADDING,
+                                top = DIALOG_TOP_GAP,
+                            ),
+                        ) {
                             Text(
                                 text = stringResource(R.string.snooze_dialog_pick_time_title),
                                 style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.padding(bottom = 24.dp),
+                                modifier = Modifier.padding(bottom = DIALOG_TOP_GAP),
                             )
                             // TimePicker несёт собственный запас пустого места снизу (часть его
                             // layout, недоступна для настройки через публичный API) — TrimBottom
@@ -316,7 +327,7 @@ fun SnoozeDialog(
                         // паддинг контента) — эталонные 8dp, под которые подгоняются остальные
                         // вертикальные отступы выше.
                         Row(
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(DIALOG_BOTTOM_GAP),
                             horizontalArrangement = Arrangement.End,
                         ) {
                             TextButton(onClick = { step = SnoozeDialogStep.DATE }) {

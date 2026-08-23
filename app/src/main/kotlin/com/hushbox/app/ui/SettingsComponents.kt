@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -133,31 +132,30 @@ fun <T> SingleChoiceDialog(
     onDismiss: () -> Unit,
     onSelect: (T) -> Unit,
 ) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                options.forEach { option ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(option) },
-                    ) {
-                        RadioButton(
-                            selected = option == selectedOption,
-                            onClick = { onSelect(option) },
-                        )
-                        Text(label(option))
-                    }
-                }
-            }
-        },
-        confirmButton = {
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        buttons = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
-    )
+    ) {
+        Column {
+            options.forEach { option ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(option) },
+                ) {
+                    RadioButton(
+                        selected = option == selectedOption,
+                        onClick = { onSelect(option) },
+                    )
+                    Text(label(option))
+                }
+            }
+        }
+    }
 }

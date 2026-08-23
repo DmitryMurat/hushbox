@@ -21,7 +21,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -146,11 +145,13 @@ fun OnboardingScreen(
     }
 
     if (showBiometricOfferDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showBiometricOfferDialog = false },
-            title = { Text(stringResource(R.string.onboarding_biometric_offer_title)) },
-            text = { Text(stringResource(R.string.onboarding_biometric_offer_body)) },
-            confirmButton = {
+            title = { Text(stringResource(R.string.onboarding_biometric_offer_title), style = MaterialTheme.typography.headlineSmall) },
+            buttons = {
+                TextButton(onClick = { showBiometricOfferDialog = false }) {
+                    Text(stringResource(R.string.action_not_now))
+                }
                 TextButton(
                     onClick = {
                         onEnableBiometric()
@@ -160,12 +161,9 @@ fun OnboardingScreen(
                     Text(stringResource(R.string.action_enable))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showBiometricOfferDialog = false }) {
-                    Text(stringResource(R.string.action_not_now))
-                }
-            },
-        )
+        ) {
+            Text(stringResource(R.string.onboarding_biometric_offer_body))
+        }
     }
 }
 

@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -93,13 +93,13 @@ fun SettingsNotificationsScreen(
     }
 
     if (showClearDataConfirm) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showClearDataConfirm = false },
-            title = { Text(stringResource(R.string.dialog_clear_data_title)) },
-            text = {
-                Text(stringResource(R.string.dialog_clear_data_text))
-            },
-            confirmButton = {
+            title = { Text(stringResource(R.string.dialog_clear_data_title), style = MaterialTheme.typography.headlineSmall) },
+            buttons = {
+                TextButton(onClick = { showClearDataConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
                 TextButton(
                     onClick = {
                         viewModel.clearAllData()
@@ -109,11 +109,8 @@ fun SettingsNotificationsScreen(
                     Text(stringResource(R.string.action_clear))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showClearDataConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+        ) {
+            Text(stringResource(R.string.dialog_clear_data_text))
+        }
     }
 }

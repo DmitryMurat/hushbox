@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -36,7 +35,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.hushbox.app.R
 
 /** Теги переключателей экрана — используются в UI-тестах (SettingsSwitchRow не кликабелен целиком,
@@ -205,71 +203,49 @@ private fun QuietModeTimeRangeDialog(
 ) {
     val startLabel = stringResource(R.string.settings_quiet_mode_schedule_start)
     val endLabel = stringResource(R.string.settings_quiet_mode_schedule_end)
-    // Собственная обвязка (Dialog+Surface), а не AlertDialog — у AlertDialog отступ "заголовок ->
-    // контент" и "контент -> кнопки" заданы разными непрозрачными дефолтами M3, которые нельзя
-    // сравнять между собой без полного отказа от его внутренней раскладки. Явные отступы здесь
-    // подобраны так, чтобы РЕАЛЬНЫЙ видимый зазор (измерено на устройстве через uiautomator dump)
-    // совпадал по обе стороны: TextButton несёт свой встроенный вертикальный паддинг (~14dp),
-    // которого нет у заголовка, поэтому отступ перед кнопкой (RANGE_DIALOG_TIME_TO_BUTTON_GAP)
-    // меньше отступа после заголовка (RANGE_DIALOG_VERTICAL_GAP) ровно на эту разницу.
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_quiet_mode_schedule_range_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = RANGE_DIALOG_VERTICAL_GAP),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = RANGE_DIALOG_TIME_TO_BUTTON_GAP),
-                ) {
-                    Text(
-                        text = formatTime(startMinute),
-                        style = MaterialTheme.typography.displaySmall,
-                        modifier = Modifier
-                            .clickable(onClick = onStartClick)
-                            .semantics { contentDescription = startLabel }
-                            .padding(8.dp),
-                    )
-                    Text(
-                        text = "—",
-                        style = MaterialTheme.typography.displaySmall,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                    Text(
-                        text = formatTime(endMinute),
-                        style = MaterialTheme.typography.displaySmall,
-                        modifier = Modifier
-                            .clickable(onClick = onEndClick)
-                            .semantics { contentDescription = endLabel }
-                            .padding(8.dp),
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.action_close))
-                    }
-                }
+    AppDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_quiet_mode_schedule_range_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
+        buttons = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
             }
+        },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = formatTime(startMinute),
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier
+                    .clickable(onClick = onStartClick)
+                    .semantics { contentDescription = startLabel }
+                    .padding(8.dp),
+            )
+            Text(
+                text = "—",
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Text(
+                text = formatTime(endMinute),
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier
+                    .clickable(onClick = onEndClick)
+                    .semantics { contentDescription = endLabel }
+                    .padding(8.dp),
+            )
         }
     }
 }
-
-/** Отступ "заголовок -> цифры" и "цифры -> кнопка" в [QuietModeTimeRangeDialog] — намеренно один и
- *  тот же (см. запрос пользователя сравнять оба отступа). */
-private val RANGE_DIALOG_VERTICAL_GAP = 24.dp
-
-/** Отступ перед кнопкой «Закрыть» — меньше [RANGE_DIALOG_VERTICAL_GAP] на встроенный вертикальный
- *  паддинг самого TextButton (см. комментарий у [QuietModeTimeRangeDialog]), чтобы итоговый видимый
- *  зазор совпадал с зазором "заголовок -> цифры". */
-private val RANGE_DIALOG_TIME_TO_BUTTON_GAP = 10.dp
 
 /**
  * Сжимает единственного composable-ребёнка [content] по ширине, если его естественный размер не
@@ -303,8 +279,8 @@ private fun ShrinkToFitWidth(content: @Composable () -> Unit) {
 }
 
 /** Диалог выбора времени — циферблат ([TimePicker]) вместо списка часов, по образцу шага времени в
- *  [SnoozeDialog]. Своя копия обвязки (Dialog+Surface), а не переиспользование приватных хелперов
- *  SnoozeDialog.kt — тут всего один шаг (без даты), обвязка сильно проще. */
+ *  [SnoozeDialog], но на общей обвязке [AppDialog] (без заголовка — циферблат сразу под верхней
+ *  границей окна). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuietModeTimeDialog(
@@ -318,22 +294,17 @@ private fun QuietModeTimeDialog(
         initialMinute = initialMinute % 60,
         is24Hour = android.text.format.DateFormat.is24HourFormat(context),
     )
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                TimePicker(state = timePickerState)
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                    TextButton(onClick = { onConfirm(timePickerState.hour * 60 + timePickerState.minute) }) {
-                        Text(stringResource(R.string.action_save))
-                    }
-                }
+    AppDialog(
+        onDismissRequest = onDismiss,
+        buttons = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
             }
-        }
+            TextButton(onClick = { onConfirm(timePickerState.hour * 60 + timePickerState.minute) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+    ) {
+        TimePicker(state = timePickerState)
     }
 }
