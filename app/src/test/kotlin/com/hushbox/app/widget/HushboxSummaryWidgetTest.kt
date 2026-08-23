@@ -50,9 +50,9 @@ class HushboxSummaryWidgetTest {
     }
 
     @Test
-    fun `change text carries an explicit plus sign only for positive change`() {
-        assertEquals("+50%", formatChangeText(changeVsYesterdayPercent = 50))
-        assertEquals("-23%", formatChangeText(changeVsYesterdayPercent = -23))
+    fun `change text is an unsigned percent, direction is carried by the trend icon`() {
+        assertEquals("50%", formatChangeText(changeVsYesterdayPercent = 50))
+        assertEquals("23%", formatChangeText(changeVsYesterdayPercent = -23))
         assertEquals("0%", formatChangeText(changeVsYesterdayPercent = 0))
     }
 

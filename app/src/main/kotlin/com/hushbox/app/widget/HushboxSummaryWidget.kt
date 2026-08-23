@@ -36,6 +36,7 @@ import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.notification.WidgetSummary
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
 private const val WIDGET_CORNER_RADIUS_DP = 16f
@@ -79,7 +80,7 @@ internal fun formatMinutesSavedText(timeSavedMs: Long): String = "${(timeSavedMs
 internal fun formatStreakText(calmStreakDays: Int?): String = calmStreakDays?.toString() ?: "—"
 
 internal fun formatChangeText(changeVsYesterdayPercent: Int?): String =
-    changeVsYesterdayPercent?.let { percent -> if (percent > 0) "+$percent%" else "$percent%" } ?: "—"
+    changeVsYesterdayPercent?.let { percent -> "${abs(percent)}%" } ?: "—"
 
 internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
     changeVsYesterdayPercent == null -> R.drawable.ic_widget_trend_flat
