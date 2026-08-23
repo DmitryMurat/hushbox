@@ -173,19 +173,6 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
     }
 }
 
-// Светлый/тёмный оттенок на каждый список — не единая красно-зелёная шкала на весь диапазон
-// 0..100, а два самостоятельных градиента: чем длиннее полоска (то есть чем "полезнее"/"шумнее"
-// именно в своём списке), тем темнее оттенок. Так каждый список визуально консистентен сам по
-// себе, а не подмешивает чужой цвет на своей половине шкалы. Светлый конец каждого градиента —
-// это цвет темы (primary/secondary), осветлённый смешиванием с белым наполовину.
-private fun lightenColor(color: Color, factor: Float = 0.5f): Color =
-    androidx.compose.ui.graphics.lerp(color, Color.White, factor)
-
-private fun leaderboardBarColor(displayScore: Int, light: Color, dark: Color): Color {
-    val fraction = (displayScore / 100f).coerceIn(0f, 1f)
-    return androidx.compose.ui.graphics.lerp(light, dark, fraction)
-}
-
 @Composable
 private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
     if (appUsefulness.isEmpty()) {
@@ -208,7 +195,7 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = lightenColor(CALM_COLOR), dark = CALM_COLOR) }
+                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, color = CALM_COLOR) }
             }
         }
         // Одно и то же приложение не может попасть в оба списка сразу — обе выборки берутся из
@@ -216,14 +203,14 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
         // всём рейтинге меньше 2*USEFULNESS_LEADERBOARD_SIZE приложений (тогда списки просто короче).
         ChartCard(title = stringResource(R.string.stats_usefulness_noisy_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = lightenColor(NOISY_COLOR), dark = NOISY_COLOR) }
+                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, color = NOISY_COLOR) }
             }
         }
     }
 }
 
 @Composable
-private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, light: Color, dark: Color) {
+private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, color: Color) {
     val label = rememberAppIcon(usefulness.packageName).label
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -239,7 +226,7 @@ private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, light
                     .fillMaxWidth((displayScore / 100f).coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(4.dp))
-                    .background(leaderboardBarColor(displayScore, light, dark)),
+                    .background(color),
             )
         }
         Text(
