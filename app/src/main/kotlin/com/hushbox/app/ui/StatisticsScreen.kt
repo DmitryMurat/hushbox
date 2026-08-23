@@ -350,7 +350,7 @@ private fun RuleEffectivenessRow(effectiveness: AppRuleEffectiveness, maxTrigger
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 12.dp).width(84.dp),
+            modifier = Modifier.padding(start = 12.dp).width(42.dp),
         )
     }
 }
