@@ -17,6 +17,8 @@ import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.notification.aggregateRuleEffectiveness
 import com.hushbox.app.notification.aggregateStatistics
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,8 +29,19 @@ import javax.inject.Inject
 private const val STATS_WINDOW_DAYS = 30
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 
-/** Период дашборда «Эффективность правил» — переключатель на UI (см. [StatisticsScreen]). */
+/** Период дашборда «Эффективность правил» — переключатель на UI (см. [StatisticsScreen]). [days] —
+ *  число календарных суток, включая сегодняшний, а не скользящее окно в часах: «День» — это весь
+ *  сегодняшний день с полуночи, а не последние 24 часа. */
 enum class RuleEffectivenessPeriod(val days: Int) { DAY(1), WEEK(7), MONTH(30) }
+
+/** Начало периода [period] — полночь [days]-1 суток назад по локальной таймзоне устройства
+ *  («День» = только сегодняшние сутки, «7 дней» = сегодня + 6 предыдущих полных суток). */
+private fun periodStartMillis(period: RuleEffectivenessPeriod): Long =
+    LocalDate.now(ZoneId.systemDefault())
+        .minusDays((period.days - 1).toLong())
+        .atStartOfDay(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli()
 
 /**
  * Экран «Статистика по событиям» (Screen.STATISTICS) — частота уведомлений по приложениям за
@@ -97,7 +110,7 @@ class StatisticsViewModel @Inject constructor(
         ruleEffectivenessPeriod,
     ) { whitelistRules, blacklistRules, period -> RuleInputs(whitelistRules + blacklistRules, period) }
         .flatMapLatest { inputs ->
-            val since = System.currentTimeMillis() - inputs.period.days * DAY_MS
+            val since = periodStartMillis(inputs.period)
             eventRepository.observeEventCountsByRule(since).map { counts ->
                 aggregateRuleEffectiveness(inputs.rules, counts)
             }

@@ -25,6 +25,7 @@ import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -241,6 +242,44 @@ class StatisticsViewModelTest {
             ).value
 
         assertEquals(0, result.single { it.packageName == "com.example.spam" && it.kind == RuleKind.BLACKLIST }.triggerCount)
+    }
+
+    @Test
+    fun `switching period while already subscribed updates the displayed counts`() = runTest(mainDispatcher) {
+        database.appRuleDao().upsert(
+            com.hushbox.app.data.local.AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.spam",
+                channelId = com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        val ruleId = database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().id
+        val threeDaysAgo = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000
+        val id = repository.upsert(sampleNotification(key = "spam-1", packageName = "com.example.spam", postedAt = threeDaysAgo))
+        eventRepository.recordEvent(
+            com.hushbox.app.data.local.NotificationEventEntity(
+                notificationId = id,
+                eventType = com.hushbox.app.data.local.NotificationEventType.POSTED,
+                timestamp = threeDaysAgo,
+                ruleId = ruleId,
+            ),
+        )
+
+        val collected = mutableListOf<LoadState<List<com.hushbox.app.notification.AppRuleEffectiveness>>>()
+        val job = launch { viewModel.ruleEffectiveness.collect { collected.add(it) } }
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val dayCount = (collected.last() as LoadState.Loaded).value.singleOrNull { it.packageName == "com.example.spam" }?.triggerCount ?: 0
+        assertEquals(0, dayCount)
+
+        viewModel.setRuleEffectivenessPeriod(RuleEffectivenessPeriod.WEEK)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        val weekCount = (collected.last() as LoadState.Loaded).value.single { it.packageName == "com.example.spam" }.triggerCount
+        assertEquals(1, weekCount)
+        job.cancel()
     }
 
     private fun sampleNotification(key: String, packageName: String, postedAt: Long = System.currentTimeMillis()) = NotificationEntity(
