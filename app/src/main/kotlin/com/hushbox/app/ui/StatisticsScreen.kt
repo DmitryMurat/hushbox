@@ -56,6 +56,7 @@ import com.hushbox.app.notification.DailyHiddenCount
 import com.hushbox.app.widget.CALM_COLOR
 import com.hushbox.app.widget.NOISY_COLOR
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 private data class StatsTab(val labelRes: Int, val icon: ImageVector)
@@ -139,7 +140,11 @@ private fun HiddenPerDayChart(hiddenPerDay: List<DailyHiddenCount>) {
             )
         } else {
             val maxCount = hiddenPerDay.maxOf { it.count }.coerceAtLeast(1)
-            val dateFormatter = remember { DateTimeFormatter.ofPattern("d.MM") }
+            val dateFormatter = remember {
+                val locale = Locale.getDefault()
+                val pattern = if (locale.language == "ru") "d MMMM" else "MMMM d"
+                DateTimeFormatter.ofPattern(pattern, locale)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 hiddenPerDay.forEach { day -> DailyHiddenRow(day, maxCount, dateFormatter) }
             }
@@ -154,9 +159,9 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
             text = day.date.format(dateFormatter),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(96.dp),
         )
-        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+        Box(modifier = Modifier.padding(start = 12.dp, end = 4.dp).weight(1f).height(16.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(day.count.toFloat() / maxCount)
@@ -168,7 +173,7 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
         Text(
             text = day.count.toString(),
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(start = 12.dp).width(28.dp),
+            modifier = Modifier.padding(start = 16.dp).width(28.dp),
         )
     }
 }
@@ -220,7 +225,7 @@ private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, color
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(125.dp),
         )
-        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+        Box(modifier = Modifier.padding(start = 12.dp, end = 4.dp).weight(1f).height(16.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth((displayScore / 100f).coerceIn(0f, 1f))
@@ -232,7 +237,7 @@ private fun AppUsefulnessRow(usefulness: AppUsefulness, displayScore: Int, color
         Text(
             text = displayScore.toString(),
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(start = 12.dp).width(28.dp),
+            modifier = Modifier.padding(start = 16.dp).width(28.dp),
         )
     }
 }
@@ -323,7 +328,7 @@ private fun RuleEffectivenessRow(effectiveness: AppRuleEffectiveness, maxTrigger
             Text(text = label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(text = kindLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Box(modifier = Modifier.padding(start = 12.dp).weight(1f).height(16.dp)) {
+        Box(modifier = Modifier.padding(start = 12.dp, end = 4.dp).weight(1f).height(16.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth((effectiveness.triggerCount.toFloat() / maxTriggerCount).coerceIn(0f, 1f))
@@ -337,7 +342,7 @@ private fun RuleEffectivenessRow(effectiveness: AppRuleEffectiveness, maxTrigger
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 12.dp).width(42.dp),
+            modifier = Modifier.padding(start = 16.dp).width(56.dp),
         )
     }
 }
