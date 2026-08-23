@@ -21,7 +21,7 @@
 
     <!-- Event stats screen -->
     <string name="stats_chart_empty">Gather more data for the chart</string>
-    <string name="stats_hidden_per_day_title">Hidden notifications</string>
+    <string name="stats_hidden_per_day_title">14-day hiding trend</string>
     <string name="stats_tab_hidden">14 days</string>
     <string name="stats_tab_usefulness">Rating</string>
     <string name="stats_usefulness_useful_title">Useful apps</string>

@@ -21,7 +21,7 @@
 
     <!-- Экран статистики по событиям -->
     <string name="stats_chart_empty">Накопите больше данных для диаграммы</string>
-    <string name="stats_hidden_per_day_title">Скрытые уведомления</string>
+    <string name="stats_hidden_per_day_title">Динамика скрытия за 14 дней</string>
     <string name="stats_tab_hidden">14 дней</string>
     <string name="stats_tab_usefulness">Рейтинг</string>
     <string name="stats_usefulness_useful_title">Полезные приложения</string>
