@@ -226,7 +226,7 @@
     <string name="action_open_app">Открыть приложение</string>
     <string name="action_add_to_favorite">Добавить в избранное</string>
     <string name="action_remove_from_favorite">Убрать из избранного</string>
-    <string name="action_copy_text">Скопировать текст</string>
+    <string name="action_share">Поделиться…</string>
     <string name="action_snooze">Поставить напоминание</string>
     <string name="snooze_dialog_already_snoozed_title">Напоминание</string>
     <string name="snooze_dialog_already_snoozed_message">Напоминание уже установлено.\nВыбранное время: %1$s %2$s</string>

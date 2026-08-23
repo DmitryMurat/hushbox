@@ -220,7 +220,7 @@
     <string name="action_open_app">Open app</string>
     <string name="action_add_to_favorite">Add to favorites</string>
     <string name="action_remove_from_favorite">Remove from favorites</string>
-    <string name="action_copy_text">Copy text</string>
+    <string name="action_share">Share…</string>
     <string name="action_snooze">Set reminder</string>
     <string name="snooze_dialog_already_snoozed_title">Reminder</string>
     <string name="snooze_dialog_already_snoozed_message">The reminder is already set.\nSelected time: %1$s %2$s</string>

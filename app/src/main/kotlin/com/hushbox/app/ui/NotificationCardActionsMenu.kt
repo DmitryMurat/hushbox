@@ -1,6 +1,6 @@
 package com.hushbox.app.ui
 
-import android.content.ClipData
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -8,9 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -24,17 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
-import kotlinx.coroutines.launch
 
 /**
  * Скрепка вложения (если есть) + выпадающее меню действий над карточкой [item] — вынесено из
@@ -56,8 +52,6 @@ internal fun NotificationCardActionsMenu(
 ) {
     val notification = item.notification
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val coroutineScope = rememberCoroutineScope()
     var showMenu by remember { mutableStateOf(false) }
     var showAttachment by remember { mutableStateOf(false) }
     val attachmentPath = notification.attachmentPath
@@ -129,15 +123,17 @@ internal fun NotificationCardActionsMenu(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_copy_text)) },
-                    leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                    text = { Text(stringResource(R.string.action_share)) },
+                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                     onClick = {
                         showMenu = false
                         val title = notification.title.orEmpty()
                         val text = notification.text.orEmpty()
-                        coroutineScope.launch {
-                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, "$title\n$text")))
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "$title\n$text")
                         }
+                        context.startActivity(Intent.createChooser(sendIntent, null))
                     },
                 )
                 // Системные (Priority.SYSTEM) не проходят классификацию и их нельзя скрыть из

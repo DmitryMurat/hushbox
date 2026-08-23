@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
-import android.content.ClipboardManager
-import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Пункт меню "Open app" (P0) — карточка сама по себе действий не показывает (см. PLAN.md).
@@ -28,13 +28,18 @@ class NotificationCardActionsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun sampleItem(priority: Priority = Priority.IMPORTANT, matchesRule: Boolean = false) = NotificationListItem(
+    private fun sampleItem(
+        priority: Priority = Priority.IMPORTANT,
+        matchesRule: Boolean = false,
+        title: String? = "Title",
+        text: String? = "Text",
+    ) = NotificationListItem(
         notification = NotificationEntity(
             id = 1,
             notificationKey = "key-1",
             packageName = "com.example.app",
-            title = "Title",
-            text = "Text",
+            title = title,
+            text = text,
             postedAt = 0,
         ),
         priority = priority,
@@ -52,13 +57,15 @@ class NotificationCardActionsTest {
         favoritesScreen: Boolean = false,
         priority: Priority = Priority.IMPORTANT,
         matchesRule: Boolean = false,
+        title: String? = "Title",
+        text: String? = "Text",
         showReclassifyAction: Boolean = true,
         onSnoozeClick: () -> Unit = {},
         onReclassifyClick: (Priority) -> Unit = {},
     ) {
         composeRule.setContent {
             NotificationCard(
-                item = sampleItem(priority, matchesRule),
+                item = sampleItem(priority, matchesRule, title, text),
                 onClick = {},
                 onReclassifyClick = onReclassifyClick,
                 onDeleteClick = {},
@@ -85,16 +92,34 @@ class NotificationCardActionsTest {
     }
 
     @Test
-    fun `copy text menu item copies title and body to the clipboard`() {
+    fun `share menu item starts a share chooser with title and body`() {
         setCard()
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Copy text").performClick()
+        composeRule.onNodeWithText("Share…").performClick()
         composeRule.waitForIdle()
 
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val clipboardManager = context.getSystemService(ClipboardManager::class.java)
-        assertEquals("Title\nText", clipboardManager.primaryClip?.getItemAt(0)?.text.toString())
+        val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val chooserIntent = shadowOf(application).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooserIntent.action)
+        val sendIntent = chooserIntent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals(Intent.ACTION_SEND, sendIntent?.action)
+        assertEquals("text/plain", sendIntent?.type)
+        assertEquals("Title\nText", sendIntent?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `share menu item omits null title and body instead of the literal word null`() {
+        setCard(title = null, text = null)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Share…").performClick()
+        composeRule.waitForIdle()
+
+        val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val chooserIntent = shadowOf(application).nextStartedActivity
+        val sendIntent = chooserIntent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals("\n", sendIntent?.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     @Test
