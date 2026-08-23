@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,35 +69,37 @@ fun VerifyPinScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(text = title, style = MaterialTheme.typography.headlineSmall)
-        if (subtitle != null) {
+    Surface(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(text = title, style = MaterialTheme.typography.headlineSmall)
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = subtitle,
+                text = if (showWrongPinError) wrongCodeText else "",
                 style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.error,
             )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = if (showWrongPinError) wrongCodeText else "",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
-        Spacer(modifier = Modifier.height(32.dp))
-        PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
-        Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-            Text(cancelText)
+            Spacer(modifier = Modifier.height(24.dp))
+            PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
+            Spacer(modifier = Modifier.height(32.dp))
+            PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
+            Spacer(modifier = Modifier.height(16.dp))
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                Text(cancelText)
+            }
         }
     }
 }
