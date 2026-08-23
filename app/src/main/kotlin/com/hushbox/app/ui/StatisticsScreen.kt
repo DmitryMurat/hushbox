@@ -53,6 +53,8 @@ import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.AppRuleEffectiveness
 import com.hushbox.app.notification.AppUsefulness
 import com.hushbox.app.notification.DailyHiddenCount
+import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.NOISY_COLOR
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -160,7 +162,7 @@ private fun DailyHiddenRow(day: DailyHiddenCount, maxCount: Int, dateFormatter: 
                     .fillMaxWidth(day.count.toFloat() / maxCount)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(CALM_COLOR),
             )
         }
         Text(
@@ -202,13 +204,11 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
     // показывается инвертированной оценкой (100 - score): сейчас у самого шумного приложения
     // score близок к 0, а на этом экране пользователь должен видеть высокую "оценку шумности".
     val topNoisy = appUsefulness.takeLast(USEFULNESS_LEADERBOARD_SIZE).reversed()
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ChartCard(title = stringResource(R.string.stats_usefulness_useful_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = lightenColor(primary), dark = primary) }
+                topUseful.forEach { AppUsefulnessRow(it, displayScore = it.score, light = lightenColor(CALM_COLOR), dark = CALM_COLOR) }
             }
         }
         // Одно и то же приложение не может попасть в оба списка сразу — обе выборки берутся из
@@ -216,7 +216,7 @@ private fun AppUsefulnessChart(appUsefulness: List<AppUsefulness>) {
         // всём рейтинге меньше 2*USEFULNESS_LEADERBOARD_SIZE приложений (тогда списки просто короче).
         ChartCard(title = stringResource(R.string.stats_usefulness_noisy_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = lightenColor(secondary), dark = secondary) }
+                topNoisy.forEach { AppUsefulnessRow(it, displayScore = 100 - it.score, light = lightenColor(NOISY_COLOR), dark = NOISY_COLOR) }
             }
         }
     }
@@ -342,7 +342,7 @@ private fun RuleEffectivenessRow(effectiveness: AppRuleEffectiveness, maxTrigger
                     .fillMaxWidth((effectiveness.triggerCount.toFloat() / maxTriggerCount).coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(CALM_COLOR),
             )
         }
         Text(
