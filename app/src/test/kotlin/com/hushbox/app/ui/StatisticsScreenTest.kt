@@ -97,7 +97,9 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
         composeRule.waitForIdle()
 
         val today = java.time.Instant.now().atZone(ZoneId.systemDefault()).toLocalDate()
-        val todayLabel = today.format(DateTimeFormatter.ofPattern("d.MM"))
+        val locale = java.util.Locale.getDefault()
+        val pattern = if (locale.language == "ru") "d MMMM" else "MMMM d"
+        val todayLabel = today.format(DateTimeFormatter.ofPattern(pattern, locale))
         composeRule.onNodeWithText(todayLabel).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("2").performScrollTo().assertIsDisplayed()
     }
