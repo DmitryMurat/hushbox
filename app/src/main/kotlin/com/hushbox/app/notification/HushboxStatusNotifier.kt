@@ -58,6 +58,7 @@ private const val STATUS_DEBOUNCE_MS = 300L
  *  из-за часового пояса. */
 private const val WIDGET_SUMMARY_AVERAGE_DAYS = 7L
 private const val WIDGET_SUMMARY_WINDOW_MS = (WIDGET_SUMMARY_AVERAGE_DAYS + 2) * 24 * 60 * 60 * 1000L
+private const val NOISY_DAY_THRESHOLD_MULTIPLIER = 1.2
 
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
@@ -140,17 +141,21 @@ class HushboxStatusNotifier @Inject constructor(
         val averageOverWindow = (1..WIDGET_SUMMARY_AVERAGE_DAYS)
             .map { daysAgo -> countsByDay[today.minusDays(daysAgo)] ?: 0 }
             .average()
-        val isNoisyDay = hiddenToday > averageOverWindow
+        // "Шумным" считается день, где скрытых уведомлений на NOISY_DAY_THRESHOLD_MULTIPLIER
+        // больше среднего за неделю — небольшие колебания вокруг среднего не должны красить
+        // виджет оранжевым, иначе цвет мигал бы туда-сюда почти каждый день.
+        val noisyThreshold = averageOverWindow * NOISY_DAY_THRESHOLD_MULTIPLIER
+        val isNoisyDay = hiddenToday > noisyThreshold
 
         // Серия "спокойных" дней подряд, считая с вчера назад, относительно того же
-        // averageOverWindow, что и isNoisyDay (не пересчитывается заново на каждый день серии —
+        // noisyThreshold, что и isNoisyDay (не пересчитывается заново на каждый день серии —
         // упрощение ради одного прохода по уже собранным countsByDay). Обрывается на границе
         // earliestDay — за её пределами данных просто нет, а не "день был спокойным".
         var calmStreakDays = 0
         var streakDay = yesterday
         while (!streakDay.isBefore(earliestDay)) {
             val count = countsByDay[streakDay] ?: 0
-            if (count > averageOverWindow) break
+            if (count > noisyThreshold) break
             calmStreakDays++
             streakDay = streakDay.minusDays(1)
         }

@@ -495,6 +495,28 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `widgetSummary stays calm when today is above the average but within the 20 percent margin`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        for (daysAgo in 1..7) {
+            insertLowNotifications(count = 10, daysAgo = daysAgo, keyPrefix = "past-$daysAgo")
+        }
+        insertLowNotifications(count = 12, daysAgo = 0, keyPrefix = "today")
+
+        assertEquals(false, notifier.widgetSummary().isNoisyDay)
+    }
+
+    @Test
+    fun `widgetSummary marks the day as noisy when today exceeds the average by more than 20 percent`() = runTest {
+        insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
+        for (daysAgo in 1..7) {
+            insertLowNotifications(count = 10, daysAgo = daysAgo, keyPrefix = "past-$daysAgo")
+        }
+        insertLowNotifications(count = 13, daysAgo = 0, keyPrefix = "today")
+
+        assertEquals(true, notifier.widgetSummary().isNoisyDay)
+    }
+
+    @Test
     fun `widgetSummary's hiddenToday matches countHiddenToday, using the same definition of hidden`() = runTest {
         insertLowNotifications(count = 1, daysAgo = 8, keyPrefix = "history-marker")
         insertLowNotifications(count = 3, daysAgo = 0, keyPrefix = "today")
