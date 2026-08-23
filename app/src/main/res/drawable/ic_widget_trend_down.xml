@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Третий блок виджета 1x4 «Цифровой детокс» (снижение нагрузки к вчера) — официальная иконка
-     Google Fonts / Material Icons "TrendingDown" (fonts.google.com/icons), пара к TrendingUp. -->
+<!-- Третий блок виджета 1x4 «Цифровой детокс» (снижение нагрузки к вчера) — иконка
+     Google Fonts / Material Symbols "Straight" (fonts.google.com/icons), зеркально
+     отражённая по горизонтальной оси симметрии (стрелка вниз), пара к ic_widget_trend_up. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M16,18l2.29,-2.29 -4.88,-4.88 -4,4L2,7.41 3.41,6l6,6 4,-4 6.3,6.29L22,12v6Z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group
+        android:pivotX="480"
+        android:pivotY="480"
+        android:scaleY="-1">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M440,840v-567l-64 63-56-56 160-160 160 160-56 56-64-63v567h-80Z" />
+    </group>
 </vector>

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Третий блок виджета 1x4 «Цифровой детокс» (нет тренда — недостаточно истории или 0%
-     изменения) — официальная иконка Google Fonts / Material Icons "TrendingFlat"
-     (fonts.google.com/icons), пара к TrendingUp/TrendingDown. -->
+     изменения) — официальная иконка Google Fonts / Material Symbols "Height"
+     (fonts.google.com/icons), пара к ic_widget_trend_up/ic_widget_trend_down. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="960"
+    android:viewportHeight="960">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M22,12l-4,-4v3H3v2h15v3Z" />
+        android:pathData="M480,840 320,680l56-56 64 63v-414l-64 63-56-56 160-160 160 160-56 57-64-64v414l64-63 56 56-160 160Z" />
 </vector>
