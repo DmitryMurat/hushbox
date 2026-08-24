@@ -1,10 +1,17 @@
 package com.hushbox.app.notification
 
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.AppWhitelistRuleRepository
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNotificationManager
 
 /**
@@ -26,6 +34,7 @@ import org.robolectric.shadows.ShadowNotificationManager
  * отдельную функцию ради юнит-теста (сам receiver резолвит зависимости через Hilt-EntryPoint,
  * недоступный под Robolectric — см. прецедент [showSnoozeReminder] в SnoozeAlarmReceiver.kt).
  */
+@Config(qualifiers = "ru")
 @RunWith(RobolectricTestRunner::class)
 class QuietModeScheduleEndReceiverTest {
 
@@ -35,6 +44,7 @@ class QuietModeScheduleEndReceiverTest {
     private lateinit var quietModeStateStore: QuietModeStateStore
     private lateinit var notifierScope: CoroutineScope
     private lateinit var notifier: QueuedImportantNotifier
+    private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var shadowNotificationManager: ShadowNotificationManager
 
     @Before
@@ -64,6 +74,21 @@ class QuietModeScheduleEndReceiverTest {
         quietModeStateStore = QuietModeStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
         notifier = QueuedImportantNotifier(context, repository, quietModeStateStore, notifierScope)
+        statusNotifier = HushboxStatusNotifier(
+            context,
+            repository,
+            ClassifierDataRepositoryImpl(
+                database.notificationFeatureDao(),
+                database.appAffinityDao(),
+                database.classifierWeightsDao(),
+                database.classifierWeightsPairDao(),
+            ),
+            AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ProcessingStateStore(context),
+            quietModeStateStore,
+            notifierScope,
+        )
 
         ensureQuietModeQueuedChannel(context)
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
@@ -85,7 +110,7 @@ class QuietModeScheduleEndReceiverTest {
         repository.setQueuedForQuietMode(id)
         // Расписание уже не активно (по умолчанию выключено), ручного оверрайда нет.
 
-        handleScheduleEnd(quietModeStateStore, notifier)
+        handleScheduleEnd(quietModeStateStore, notifier, statusNotifier)
 
         assertTrue(repository.getAllQueuedForQuietMode().isEmpty())
     }
@@ -99,10 +124,33 @@ class QuietModeScheduleEndReceiverTest {
         // фактически ещё не закончился.
         quietModeStateStore.enableManual()
 
-        handleScheduleEnd(quietModeStateStore, notifier)
+        handleScheduleEnd(quietModeStateStore, notifier, statusNotifier)
 
         assertEquals(1, repository.getAllQueuedForQuietMode().size)
     }
+
+    @Test
+    fun `title reverts to normal once schedule-driven quiet mode actually ends`() = runTest {
+        // Тихий режим был активен (например, включён расписанием), заголовок шторки это отражал.
+        quietModeStateStore.enableManual()
+        statusNotifier.updateNotification(emptyList(), quietModeManualEnabled = true)
+        assertEquals("Глушилка в тихом режиме", statusNotificationTitle())
+
+        // К моменту срабатывания будильника расписание уже неактивно, ручного оверрайда нет —
+        // тихий режим фактически закончился.
+        quietModeStateStore.disableManual()
+
+        handleScheduleEnd(quietModeStateStore, notifier, statusNotifier)
+
+        assertEquals("Глушилка", statusNotificationTitle())
+    }
+
+    private fun statusNotificationTitle(): String {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        return notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+    }
+
+    private fun activeStatusNotification(): Notification? = shadowNotificationManager.getNotification(STATUS_NOTIFICATION_ID)
 
     private fun sampleNotification() = NotificationEntity(
         notificationKey = "key-1",
