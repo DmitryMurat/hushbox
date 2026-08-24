@@ -257,6 +257,7 @@ private fun NotificationCardListScaffold(
     val undoLabel = stringResource(R.string.action_undo)
     val deletedMessage = stringResource(R.string.msg_notification_deleted)
     val addedToFavoriteMessage = stringResource(R.string.msg_added_to_favorite)
+    val alreadyFavoriteMessage = stringResource(R.string.msg_already_favorite)
     val removedFromFavoriteMessage = stringResource(R.string.msg_removed_from_favorite)
     val movedToImportantMessage = stringResource(R.string.msg_moved_to_important)
 
@@ -270,8 +271,12 @@ private fun NotificationCardListScaffold(
                 }
                 else -> content(
                     { item ->
-                        onAddToFavorites(item)
-                        scope.showTimedSnackbar(snackbarHostState, context, addedToFavoriteMessage)
+                        if (item.notification.isFavorite) {
+                            scope.showTimedSnackbar(snackbarHostState, context, alreadyFavoriteMessage)
+                        } else {
+                            onAddToFavorites(item)
+                            scope.showTimedSnackbar(snackbarHostState, context, addedToFavoriteMessage)
+                        }
                     },
                     { item ->
                         scope.launch {

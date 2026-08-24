@@ -98,8 +98,10 @@ internal fun NotificationCardActionsMenu(
                     )
                 }
                 // Экран "Избранное" убирает пункт целиком — там снятие пометки идёт через
-                // отдельный пункт "Убрать из избранного" ниже, а не через повторное добавление.
-                if (!favoritesScreen && !notification.isFavorite) {
+                // отдельный пункт "Убрать из избранного" ниже. Пункт не меняет подпись и не
+                // прячется при isFavorite: повторный клик по уже избранному уведомлению просто
+                // покажет снэкбар "Уведомление уже в избранном" (см. onAddToFavoritesClick).
+                if (!favoritesScreen) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_add_to_favorite)) },
                         leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
@@ -160,7 +162,9 @@ internal fun NotificationCardActionsMenu(
                         )
                     }
                 }
-                if (favoritesScreen || notification.isFavorite) {
+                // Экран "Сегодня" не показывает этот пункт — там снятие пометки не нужно
+                // (см. упрощение работы с избранным), доступно только на экране "Избранное".
+                if (favoritesScreen) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_remove_from_favorite)) },
                         leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
@@ -182,14 +186,18 @@ internal fun NotificationCardActionsMenu(
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_delete_from_list)) },
-                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                    onClick = {
-                        showMenu = false
-                        onDeleteClick()
-                    },
-                )
+                // Экран "Избранное" не показывает удаление уведомления целиком — там убрать
+                // элемент из списка можно только через "Убрать из избранного" выше.
+                if (!favoritesScreen) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_delete_from_list)) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onDeleteClick()
+                        },
+                    )
+                }
             }
         }
     }

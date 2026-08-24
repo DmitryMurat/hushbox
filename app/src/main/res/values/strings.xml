@@ -211,6 +211,7 @@
     <string name="msg_notification_deleted">Notification deleted</string>
     <string name="msg_removed_from_favorite">Removed from favorites</string>
     <string name="msg_added_to_favorite">Added to favorites</string>
+    <string name="msg_already_favorite">Notification is already in favorites</string>
     <string name="msg_moved_to_important">Moved to important</string>
     <string name="cd_unread">Unread</string>
     <string name="cd_whitelisted_notification">Whitelisted</string>
