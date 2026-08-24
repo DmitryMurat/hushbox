@@ -83,10 +83,10 @@ internal fun formatChangeText(changeVsYesterdayPercent: Int?): String =
     changeVsYesterdayPercent?.let { percent -> "${abs(percent)}%" } ?: "—"
 
 internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
-    changeVsYesterdayPercent == null -> R.drawable.ic_widget_trend_flat
+    changeVsYesterdayPercent == null -> R.drawable.ic_widget_mode_standby
     changeVsYesterdayPercent > 0 -> R.drawable.ic_widget_trend_up
     changeVsYesterdayPercent < 0 -> R.drawable.ic_widget_trend_down
-    else -> R.drawable.ic_widget_trend_flat
+    else -> R.drawable.ic_widget_mode_standby
 }
 
 internal fun selectBackgroundColor(isNoisyDay: Boolean?): Color = if (isNoisyDay == true) NOISY_COLOR else CALM_COLOR

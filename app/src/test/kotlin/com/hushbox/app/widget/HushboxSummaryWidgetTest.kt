@@ -57,13 +57,13 @@ class HushboxSummaryWidgetTest {
     }
 
     @Test
-    fun `trend icon is flat when there is not enough history`() {
-        assertEquals(R.drawable.ic_widget_trend_flat, selectTrendIconRes(changeVsYesterdayPercent = null))
+    fun `trend icon is mode standby when there is not enough history`() {
+        assertEquals(R.drawable.ic_widget_mode_standby, selectTrendIconRes(changeVsYesterdayPercent = null))
     }
 
     @Test
-    fun `trend icon is flat for exactly zero change`() {
-        assertEquals(R.drawable.ic_widget_trend_flat, selectTrendIconRes(changeVsYesterdayPercent = 0))
+    fun `trend icon is mode standby for exactly zero change`() {
+        assertEquals(R.drawable.ic_widget_mode_standby, selectTrendIconRes(changeVsYesterdayPercent = 0))
     }
 
     @Test
