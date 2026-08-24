@@ -324,4 +324,67 @@ class QuietModeStateStoreTest {
         // Более позднее наступление окна расписания должно сработать как обычно.
         assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 12, 0)))
     }
+
+    @Test
+    fun `setScheduleEnabledByUser turns on quiet mode immediately if now is already inside the window`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
+        assertFalse(store.isActiveNow(duringWindow))
+
+        store.setScheduleEnabledByUser(true, duringWindow)
+
+        assertTrue(store.isActiveNow(duringWindow))
+        assertTrue(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `setScheduleEnabledByUser turns off quiet mode immediately if it was active only via the schedule`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
+        store.setScheduleEnabledByUser(true, duringWindow)
+        assertTrue(store.isActiveNow(duringWindow))
+
+        store.setScheduleEnabledByUser(false, duringWindow)
+
+        assertFalse(store.isActiveNow(duringWindow))
+        assertFalse(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `setScheduleEnabledByUser disabling schedule does not touch an explicit indefinite manual override`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val outsideWindow = LocalDateTime.of(2026, 1, 5, 20, 0)
+        // Пользователь включил тихий режим вручную и бессрочно, независимо от расписания.
+        store.toggleManual(outsideWindow)
+
+        store.setScheduleEnabledByUser(false, outsideWindow)
+
+        assertTrue(store.manualEnabled.value)
+        assertTrue(store.isActiveNow(outsideWindow))
+    }
+
+    @Test
+    fun `setScheduleEnabledByUser re-enabling clears a leftover suppression from a previous disable`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
+        store.setScheduleEnabledByUser(true, duringWindow)
+        store.toggleManual(duringWindow) // кнопка в шторке: выключить, пока расписание активно — подавляет окно
+        assertFalse(store.isActiveNow(duringWindow))
+
+        store.setScheduleEnabledByUser(false, duringWindow)
+        store.setScheduleEnabledByUser(true, duringWindow)
+
+        // Повторное осознанное включение расписания должно сработать немедленно, а не оставаться
+        // подавленным до конца уже неактуального окна.
+        assertTrue(store.isActiveNow(duringWindow))
+    }
 }

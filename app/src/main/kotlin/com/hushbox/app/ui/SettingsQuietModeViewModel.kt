@@ -17,7 +17,7 @@ class SettingsQuietModeViewModel @Inject constructor(
 ) : ViewModel() {
 
     val scheduleEnabled: StateFlow<Boolean> = quietModeStateStore.scheduleEnabled
-    fun setScheduleEnabled(enabled: Boolean) = quietModeStateStore.setScheduleEnabled(enabled)
+    fun setScheduleEnabled(enabled: Boolean) = quietModeStateStore.setScheduleEnabledByUser(enabled)
 
     val scheduleStartMinute: StateFlow<Int> = quietModeStateStore.scheduleStartMinute
     val scheduleEndMinute: StateFlow<Int> = quietModeStateStore.scheduleEndMinute

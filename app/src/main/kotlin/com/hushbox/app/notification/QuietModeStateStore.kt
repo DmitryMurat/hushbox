@@ -101,6 +101,28 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         _scheduleEnabled.value = value
     }
 
+    /** Тумблер "Расписание тихих часов" на экране Настроек (см. [SettingsQuietModeViewModel]) —
+     *  в отличие от голого [setScheduleEnabled] (используется и как внутренний сеттер, и в тестах
+     *  для настройки сценария без побочных эффектов), это точка входа именно для реального
+     *  переключения пользователем: должна сразу же отразиться на эффективном состоянии тихого
+     *  режима, а не только на будущих проверках [isActiveNow] — иначе включение расписания
+     *  посреди уже наступившего окна не включало бы тихий режим немедленно, а выключение не
+     *  гасило бы его, если он был активен только за счёт расписания. */
+    fun setScheduleEnabledByUser(value: Boolean, now: LocalDateTime = LocalDateTime.now()) {
+        setScheduleEnabled(value)
+        if (value) {
+            // Пользователь только что осознанно включил расписание — старое подавление от
+            // предыдущего окна не должно его блокировать (см. suppressScheduleUntilWindowEnds).
+            clearScheduleSuppression()
+            syncManualWithScheduleIfActive(now)
+        } else if (_manualEnabled.value && _manualUntil.value != 0L) {
+            // Ручной флаг синхронизирован именно с расписанием (see syncManualWithScheduleIfActive —
+            // отличается от бессрочного explicit-включения кнопкой by untilMillis != 0), значит тихий
+            // режим сейчас активен только благодаря расписанию — гасим его вместе с расписанием.
+            disableManual()
+        }
+    }
+
     // Минуты от начала суток (0..1439, кратно 60 — экран Настроек выбирает только целый час).
     // scheduleEndMinute < scheduleStartMinute означает переход через полночь (напр. 23:00–07:00).
     private val _scheduleStartMinute = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_START_MINUTE, DEFAULT_SCHEDULE_START_MINUTE))
@@ -231,6 +253,12 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         _scheduleSuppressedUntil.value = untilMillis
     }
 
+    private fun clearScheduleSuppression() {
+        if (_scheduleSuppressedUntil.value == 0L) return
+        prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L) }
+        _scheduleSuppressedUntil.value = 0L
+    }
+
     /** true, пока действует подавление из [suppressScheduleUntilWindowEnds] — самоочищается по
      *  истечении [_scheduleSuppressedUntil], поэтому на следующее окно расписания (или на
      *  следующий день) уже не переносится. */
@@ -239,8 +267,7 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         if (until == 0L) return false
         val nowMillis = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (nowMillis >= until) {
-            prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L) }
-            _scheduleSuppressedUntil.value = 0L
+            clearScheduleSuppression()
             return false
         }
         return true
