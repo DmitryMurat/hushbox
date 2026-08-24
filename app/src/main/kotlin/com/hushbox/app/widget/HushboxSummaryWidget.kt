@@ -180,7 +180,7 @@ private fun SummarySegment(iconRes: Int, value: String, label: String, modifier:
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     ),
-                    modifier = GlanceModifier.padding(start = 6.dp),
+                    modifier = GlanceModifier.padding(start = 4.dp),
                 )
             }
             Text(
