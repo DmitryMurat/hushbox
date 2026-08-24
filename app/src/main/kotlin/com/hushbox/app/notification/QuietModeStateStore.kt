@@ -21,6 +21,7 @@ private const val KEY_QUIET_MODE_SCHEDULE_ENABLED = "quiet_mode_schedule_enabled
 private const val KEY_QUIET_MODE_SCHEDULE_START_MINUTE = "quiet_mode_schedule_start_minute"
 private const val KEY_QUIET_MODE_SCHEDULE_END_MINUTE = "quiet_mode_schedule_end_minute"
 private const val KEY_QUIET_MODE_SCHEDULE_DAYS_MASK = "quiet_mode_schedule_days_mask"
+private const val KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL = "quiet_mode_schedule_suppressed_until"
 private const val KEY_QUIET_MODE_RESPECT_WHITELIST = "quiet_mode_respect_whitelist"
 private const val KEY_QUIET_MODE_SYNC_SYSTEM = "quiet_mode_sync_system"
 private const val KEY_QUIET_MODE_QUEUE_IMPORTANT = "quiet_mode_queue_important"
@@ -37,9 +38,13 @@ private const val DEFAULT_SCHEDULE_END_MINUTE = 8 * 60
 
 /**
  * Настройки функции "Тихий режим" — SharedPreferences-стор по тому же паттерну, что и
- * [ProcessingStateStore]. Два независимых источника активности: ручной тумблер (с опциональным
+ * [ProcessingStateStore]. Два источника активности: ручной тумблер (с опциональным
  * таймером истечения) и одно повторяющееся расписание "тихих часов" (набор дней недели + время
- * начала/конца, может переходить через полночь). Итоговое состояние — [isActiveNow].
+ * начала/конца, может переходить через полночь). Итоговое состояние — [isActiveNow]: обычно
+ * ручной флаг и расписание складываются по ИЛИ, но явное выключение кнопкой во время активного
+ * окна расписания дополнительно подавляет расписание до конца этого окна (см. [toggleManual],
+ * [suppressScheduleUntilWindowEnds]) — иначе ручной флаг не мог бы реально выключить то, что уже
+ * включено расписанием.
  *
  * Область действия тихого режима (что именно приглушается, пока активен) определяется вызывающей стороной —
  * см. [NotificationIngestionUseCase.ingest]: критичные уведомления (звонки/будильники/экстренные)
@@ -74,9 +79,18 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     }
 
     /** Кнопка "Включить тихий режим"/"Выключить тихий режим" в сводке статус-бара (см. [QuietModeToggleReceiver]) —
-     *  включает бессрочно, выключает если уже включён. */
-    fun toggleManual() {
-        if (_manualEnabled.value) disableManual() else enableManual(untilMillis = null)
+     *  включает бессрочно, выключает если уже включён. Ручной флаг и расписание объединяются через
+     *  [isActiveNow] по ИЛИ, поэтому простого disableManual() недостаточно, чтобы реально выключить
+     *  тихий режим, пока идёт окно расписания — [isScheduleActiveNow] всё равно вернёт true. Явное
+     *  нажатие "выключить" в этом случае дополнительно подавляет расписание до конца текущего окна
+     *  (см. [suppressScheduleUntilWindowEnds]), иначе кнопка выглядела бы полностью нерабочей. */
+    fun toggleManual(now: LocalDateTime = LocalDateTime.now()) {
+        if (_manualEnabled.value) {
+            if (isScheduleActiveNow(now)) suppressScheduleUntilWindowEnds(now)
+            disableManual()
+        } else {
+            enableManual(untilMillis = null)
+        }
     }
 
     private val _scheduleEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_SCHEDULE_ENABLED, false))
@@ -163,11 +177,16 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     private val _manualQuietModeEnded = MutableSharedFlow<Unit>(replay = 1)
     val manualQuietModeEnded: SharedFlow<Unit> = _manualQuietModeEnded.asSharedFlow()
 
+    /** До какого момента (epoch millis, 0 — не подавлено) расписание игнорируется в [isActiveNow],
+     *  даже если формально попадает в своё окно — см. [suppressScheduleUntilWindowEnds]. */
+    private val _scheduleSuppressedUntil = MutableStateFlow(prefs.getLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L))
+
     /** true, если тихий режим активен прямо сейчас — по ручному тумблеру (с учётом истечения
-     *  таймера) или по повторяющемуся расписанию. Синхронная проверка (без DAO/suspend) — вызывается
+     *  таймера) или по повторяющемуся расписанию (если оно не подавлено явным выключением, см.
+     *  [isScheduleSuppressedNow]). Синхронная проверка (без DAO/suspend) — вызывается
      *  на каждое поступающее уведомление в [NotificationIngestionUseCase.ingest]. */
     fun isActiveNow(now: LocalDateTime = LocalDateTime.now()): Boolean =
-        isManualActiveNow(now) || isScheduleActiveNow(now)
+        isManualActiveNow(now) || (!isScheduleSuppressedNow(now) && isScheduleActiveNow(now))
 
     private fun isManualActiveNow(now: LocalDateTime): Boolean {
         if (!_manualEnabled.value) return false
@@ -194,9 +213,37 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
      *  конца окна расписания ручной флаг остался бы включённым навсегда. */
     fun syncManualWithScheduleIfActive(now: LocalDateTime = LocalDateTime.now()) {
         if (_manualEnabled.value) return
+        if (isScheduleSuppressedNow(now)) return
         if (!isScheduleActiveNow(now)) return
         val untilMillis = nextScheduleEndMillis(now)
         enableManual(untilMillis)
+    }
+
+    /** Подавляет расписание до конца его текущего окна — вызывается, когда пользователь явно
+     *  нажимает "выключить тихий режим" (см. [toggleManual]), пока расписание всё ещё активно.
+     *  Без этого [isActiveNow] игнорировал бы disableManual() и продолжал бы считать тихий режим
+     *  включённым за счёт одного только расписания, а [syncManualWithScheduleIfActive] на следующем
+     *  старте приложения тут же включил бы ручной флаг обратно — то самое "приложение всегда
+     *  стартует в тихом режиме", даже если пользователь только что явно его выключил. */
+    private fun suppressScheduleUntilWindowEnds(now: LocalDateTime) {
+        val untilMillis = nextScheduleEndMillis(now)
+        prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, untilMillis) }
+        _scheduleSuppressedUntil.value = untilMillis
+    }
+
+    /** true, пока действует подавление из [suppressScheduleUntilWindowEnds] — самоочищается по
+     *  истечении [_scheduleSuppressedUntil], поэтому на следующее окно расписания (или на
+     *  следующий день) уже не переносится. */
+    private fun isScheduleSuppressedNow(now: LocalDateTime): Boolean {
+        val until = _scheduleSuppressedUntil.value
+        if (until == 0L) return false
+        val nowMillis = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (nowMillis >= until) {
+            prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L) }
+            _scheduleSuppressedUntil.value = 0L
+            return false
+        }
+        return true
     }
 
     /** Ближайший момент конца текущего окна расписания в epoch millis — вызывается только когда

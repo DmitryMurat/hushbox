@@ -254,4 +254,74 @@ class QuietModeStateStoreTest {
         // здесь важно именно 7:00 того же дня, а не 7:00 следующего.
         assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 7, 0)))
     }
+
+    @Test
+    fun `toggling manual off during an active schedule window suppresses the schedule until it ends`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
+        // Как на старте приложения (см. AppEntryPoint.startBackgroundWork): расписание уже активно,
+        // поэтому ручной флаг синхронизирован в true, чтобы кнопка в шторке показывала "выключить".
+        store.syncManualWithScheduleIfActive(duringWindow)
+        assertTrue(store.isActiveNow(duringWindow))
+
+        // Пользователь жмёт кнопку "выключить тихий режим" в шторке.
+        store.toggleManual(duringWindow)
+
+        // Без подавления isActiveNow() остался бы true за счёт одного расписания — кнопка "выключить"
+        // выглядела бы нерабочей.
+        assertFalse(store.isActiveNow(duringWindow))
+        assertFalse(store.manualEnabled.value)
+    }
+
+    @Test
+    fun `schedule suppression does not bleed into the next schedule window`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
+        store.syncManualWithScheduleIfActive(duringWindow)
+        store.toggleManual(duringWindow)
+        assertFalse(store.isActiveNow(duringWindow))
+
+        // Тот же день, после конца окна — подавление не должно "просачиваться" за пределы своего окна.
+        assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 5, 18, 0)))
+        // Следующий день, новое окно расписания — уже не подавлено.
+        assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 12, 0)))
+    }
+
+    @Test
+    fun `syncManualWithScheduleIfActive does not re-enable manual while schedule is suppressed`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
+        store.syncManualWithScheduleIfActive(duringWindow)
+        store.toggleManual(duringWindow)
+
+        // Например, повторный холодный старт приложения в том же окне расписания — не должен
+        // тут же снова включить ручной флаг поверх того, что пользователь только что явно выключил.
+        store.syncManualWithScheduleIfActive(duringWindow)
+
+        assertFalse(store.manualEnabled.value)
+        assertFalse(store.isActiveNow(duringWindow))
+    }
+
+    @Test
+    fun `toggling manual off when schedule is not active does not create a suppression`() {
+        val store = QuietModeStateStore(context)
+        store.setScheduleEnabled(true)
+        store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
+        store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
+        val outsideWindow = LocalDateTime.of(2026, 1, 5, 20, 0)
+        store.toggleManual(outsideWindow) // включает бессрочно вручную вне окна расписания
+        store.toggleManual(outsideWindow) // выключает — расписание тут ни при чём
+
+        // Более позднее наступление окна расписания должно сработать как обычно.
+        assertTrue(store.isActiveNow(LocalDateTime.of(2026, 1, 6, 12, 0)))
+    }
 }
