@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -161,15 +162,21 @@ fun RuleFormSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.label_text_pattern), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    val onToggleNegated = remember { { isNegated = !isNegated } }
-                    NegateToggleChip(selected = isNegated, onClick = onToggleNegated)
+                    val onSelectPositive = remember { { isNegated = false } }
+                    val onSelectNegative = remember { { isNegated = true } }
+                    TextPatternLabelToggle(
+                        isNegated = isNegated,
+                        onSelectPositive = onSelectPositive,
+                        onSelectNegative = onSelectNegative,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(stringResource(R.string.label_optional), style = MaterialTheme.typography.labelLarge)
                 }
                 val textPatternInteractionSource = remember { MutableInteractionSource() }
                 BasicTextField(
                     value = textPattern,
                     onValueChange = { textPattern = it },
-                    modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 4.dp).testTag(TextPatternFieldTestTag),
+                    modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 8.dp).testTag(TextPatternFieldTestTag),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
                     singleLine = true,
                     interactionSource = textPatternInteractionSource,
@@ -225,23 +232,39 @@ fun RuleFormSheet(
     }
 }
 
-/** Тумблер инверсии текстового условия («НЕ содержит») — цветом текста, без своего чипа-фона.
+/** «Содержит | Не содержит текст» — оба варианта видны одновременно, выбранный подсвечен зелёным
+ *  (тот же оттенок, что у иконки «в белом списке» на главном экране, см. `TabNotificationScreen`);
+ *  клик по любому из слов «Содержит»/«Не содержит» выбирает соответствующее значение
+ *  [com.hushbox.app.data.local.AppRuleEntity.isNegated].
  *
- *  Экспериментально сведено (см. [RuleFormSheetTest]/[RulesScreenTest]): любой `Modifier.padding`
- *  (в любом виде и порядке) или скруглённый фон/рамка ([Surface]/`background`+`border`/[clip]) на
- *  ЭТОМ конкретном узле, добавленные ВМЕСТЕ с `Modifier.clickable`, детерминированно вешают
- *  тест-клок Robolectric в момент закрытия [ModalBottomSheet] по «Сохранить» (клик по кнопке
- *  происходит, но её колбэк уже не долетает — все `waitUntil`-проверки после этого таймаутятся).
- *  Просто `clickable` без соседних модификаторов на этом узле — безопасен, поэтому визуальный
- *  чип-фон здесь принципиально не используется; отступ от соседнего текста делается через
- *  `Arrangement.spacedBy` на родительском [Row], а не модификатором самого элемента. */
+ *  Без `Modifier.padding`/фона/рамки на кликабельных `Text` — экспериментально подтверждено (см.
+ *  [RuleFormSheetTest]/[RulesScreenTest]), что сочетание таких модификаторов с `Modifier.clickable`
+ *  именно в этом месте детерминированно вешает тест-клок Robolectric в момент закрытия
+ *  [ModalBottomSheet] по «Сохранить» (клик происходит, но колбэк уже не долетает). */
 @Composable
-private fun NegateToggleChip(selected: Boolean, onClick: () -> Unit) {
-    Text(
-        stringResource(R.string.label_text_pattern_negate),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+private fun TextPatternLabelToggle(
+    isNegated: Boolean,
+    onSelectPositive: () -> Unit,
+    onSelectNegative: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedColor = Color(0xFF2E7D32)
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.label_text_pattern_positive_word),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (isNegated) unselectedColor else selectedColor,
+            modifier = Modifier.clickable(onClick = onSelectPositive),
+        )
+        Text(" | ", style = MaterialTheme.typography.labelLarge, color = unselectedColor)
+        Text(
+            stringResource(R.string.label_text_pattern_negative_word),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (isNegated) selectedColor else unselectedColor,
+            modifier = Modifier.clickable(onClick = onSelectNegative),
+        )
+    }
 }
 
 @Composable

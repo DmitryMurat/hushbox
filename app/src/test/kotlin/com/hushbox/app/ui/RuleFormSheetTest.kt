@@ -188,7 +188,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `toggling the negate chip passes isNegated through to onSave`() {
+    fun `selecting the negative text pattern option passes isNegated through to onSave`() {
         seedNotificationWithChannel("com.example.app", "messages")
         var savedNegated: Boolean? = null
 
@@ -198,7 +198,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText("com.example.app").performClick()
         composeRule.onNodeWithText("messages").performClick()
         composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
-        composeRule.onNodeWithText(string(R.string.label_text_pattern_negate)).performClick()
+        composeRule.onNodeWithText(string(R.string.label_text_pattern_negative_word)).performClick()
         waitForSaveEnabled()
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
 

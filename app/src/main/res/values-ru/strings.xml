@@ -202,10 +202,11 @@
     <string name="rule_form_title_edit">Изменить правило</string>
     <string name="rule_form_title_new">Новое правило</string>
     <string name="rule_duplicate_error">Такое правило уже было создано</string>
-    <string name="label_naming">Наименование</string>
+    <string name="label_naming">Приложение</string>
     <string name="label_channel">Канал</string>
-    <string name="label_text_pattern">Содержит текст (необязательно)</string>
-    <string name="label_text_pattern_negate">НЕ</string>
+    <string name="label_text_pattern_positive_word">Содержит</string>
+    <string name="label_text_pattern_negative_word">Не содержит</string>
+    <string name="label_optional">(необязательно)</string>
     <string name="rule_form_critical_warning">Это приложение считается критичным (звонки, коды, банк). Это правило всё равно сможет скрыть его уведомления из шторки.</string>
     <string name="rule_row_text_pattern_prefix">Содержит: %1$s</string>
     <string name="rule_row_text_pattern_negated_prefix">Не содержит: %1$s</string>
