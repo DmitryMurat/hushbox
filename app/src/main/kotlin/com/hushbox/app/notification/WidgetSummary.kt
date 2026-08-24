@@ -10,4 +10,5 @@ data class WidgetSummary(
     val changeVsYesterdayPercent: Int?,
     val isNoisyDay: Boolean?,
     val calmStreakDays: Int?,
+    val hasUnreadToday: Boolean,
 )

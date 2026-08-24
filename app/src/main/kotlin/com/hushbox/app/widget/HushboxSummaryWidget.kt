@@ -43,6 +43,9 @@ private const val WIDGET_CORNER_RADIUS_DP = 16f
 private const val VALUE_FONT_SIZE_SP = 18f
 private const val LABEL_FONT_SIZE_SP = 10f
 private const val ICON_SIZE_DP = 20f
+// Тот же символ и то же значение "есть непрочитанное скрытое", что и UNREAD_TITLE_MARKER в
+// HushboxStatusNotifier (шторка) — префикс к подписи "Скрыто", пока есть непрочитанные за сегодня.
+private const val UNREAD_LABEL_MARKER = "●"
 internal val CALM_COLOR = Color(0xFF032EFA)
 internal val NOISY_COLOR = Color(0xFFE8590C)
 
@@ -76,6 +79,11 @@ internal fun computeSummaryContentHeightDp(widgetWidthDp: Float, widgetHeightDp:
 /** "′" — общепринятый символ минут в обозначении длительности (как в таймере матча, "90′"), не
  * завязан на язык интерфейса в отличие от текстовой подписи "мин"/"min". */
 internal fun formatMinutesSavedText(timeSavedMs: Long): String = "${(timeSavedMs / 60_000.0).roundToLong()}′"
+
+/** Подпись метрики "Скрыто" с префиксом-точкой (как UNREAD_TITLE_MARKER в шторке), пока есть
+ *  хотя бы одно непрочитанное сегодняшнее "Скрытое" уведомление. */
+internal fun formatHiddenLabelText(baseLabel: String, hasUnreadToday: Boolean): String =
+    if (hasUnreadToday) "$UNREAD_LABEL_MARKER $baseLabel" else baseLabel
 
 internal fun formatStreakText(calmStreakDays: Int?): String = calmStreakDays?.toString() ?: "—"
 
@@ -132,7 +140,7 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
             SummarySegment(
                 R.drawable.ic_widget_material_shield,
                 summary.hiddenToday.toString(),
-                context.getString(R.string.widget_summary_metric_hidden),
+                formatHiddenLabelText(context.getString(R.string.widget_summary_metric_hidden), summary.hasUnreadToday),
                 GlanceModifier.defaultWeight(),
             )
             SummarySegment(

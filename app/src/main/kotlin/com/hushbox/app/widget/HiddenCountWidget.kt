@@ -54,6 +54,14 @@ private const val SHIELD_VERTICAL_MARGIN_FRACTION = 0.1f
 // Насколько цифра приподнимается вверх от центра синего прямоугольника — доля его высоты.
 // Было 0.1f, затем 0.05f, по фидбэку сдвинули ещё чуть ниже.
 private const val TEXT_RAISE_FRACTION = 0.025f
+// Координаты верхнего острого угла щита в исходном viewport ic_widget_shield.xml ("M12,2 ..." —
+// верхняя точка контура, 24x24 viewport). Нужны, чтобы посчитать, где этот угол физически
+// оказывается на отрисованном щите стороной shieldSideDp.
+private const val SHIELD_VIEWPORT_SIZE = 24f
+private const val SHIELD_TOP_VERTEX_Y = 2f
+// Точка непрочитанных «Скрытых» рисуется тем же UNREAD_TITLE_MARKER-символом, что и в шторке
+// (см. HushboxStatusNotifier) — общий текстовый маркер для обоих мест.
+private const val UNREAD_DOT_MARKER = "●"
 
 /** Виджет 1x1 главного экрана — число сегодняшних «Скрытых» уведомлений на фоне фирменного
  * щита (см. [com.hushbox.app.notification.HushboxStatusNotifier.countHiddenToday]). */
@@ -64,9 +72,11 @@ class HiddenCountWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val count = AppEntryPoint.resolve(context).statusNotifier().countHiddenToday()
+        val statusNotifier = AppEntryPoint.resolve(context).statusNotifier()
+        val count = statusNotifier.countHiddenToday()
+        val hasUnread = statusNotifier.hasUnreadHidden()
         provideContent {
-            WidgetContent(count)
+            WidgetContent(count, hasUnread)
         }
     }
 }
@@ -114,8 +124,25 @@ internal fun computeWidgetShieldSideDp(availableWidthDp: Float, availableHeightD
 internal fun computeWidgetTextBottomPaddingDp(shieldSideDp: Float): Float =
     2f * shieldSideDp * TEXT_RAISE_FRACTION
 
+/** Нижний padding точки "непрочитано", ставящий её по центру воображаемого отрезка между верхней
+ * границей выводимого числа и верхним острым углом щита. Оба ориентира считаются как смещение
+ * вверх от центра синего прямоугольника (та же точка отсчёта, что и у [computeWidgetTextBottomPaddingDp]):
+ *  - верхний угол щита — вершина контура ic_widget_shield.xml (SHIELD_TOP_VERTEX_Y из 24-юнитного
+ *    viewport), масштабированная на реальную сторону щита [shieldSideDp];
+ *  - верхняя граница числа — оценивается как центр числа (см. [computeWidgetTextBottomPaddingDp])
+ *    плюс половина кегля [digitFontSizeSp] (кегль ≈ высота цифры).
+ * Середина между ними переводится в bottom padding по тому же приёму удвоения сдвига, что и у
+ * самой цифры: при Alignment.Center увеличение нижнего отступа элемента на 2*shift сдвигает его
+ * центр вверх ровно на shift. */
+internal fun computeUnreadDotBottomPaddingDp(shieldSideDp: Float, digitFontSizeSp: Float): Float {
+    val shieldTopVertexOffsetDp = shieldSideDp * (0.5f - SHIELD_TOP_VERTEX_Y / SHIELD_VIEWPORT_SIZE)
+    val digitTopEdgeOffsetDp = shieldSideDp * TEXT_RAISE_FRACTION + digitFontSizeSp / 2f
+    val midpointOffsetDp = (shieldTopVertexOffsetDp + digitTopEdgeOffsetDp) / 2f
+    return 2f * midpointOffsetDp
+}
+
 @Composable
-private fun WidgetContent(count: Int) {
+private fun WidgetContent(count: Int, hasUnread: Boolean) {
     val context = LocalContext.current
     // Тот же Intent, что и у тапа по статус-уведомлению (HushboxStatusNotifier.updateNotification) —
     // FLAG_ACTIVITY_NEW_TASK обязателен здесь: клик по виджету стартует Activity не из контекста
@@ -170,5 +197,21 @@ private fun WidgetContent(count: Int) {
                 .fillMaxWidth()
                 .padding(bottom = textBottomPaddingDp.dp),
         )
+        if (hasUnread) {
+            Text(
+                text = UNREAD_DOT_MARKER,
+                style = TextStyle(
+                    color = ColorProvider(Color.White),
+                    // Размер точки берётся из того же шрифта, что и цифра, — так он автоматически
+                    // масштабируется вместе с ней при ресайзе виджета.
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                ),
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .padding(bottom = computeUnreadDotBottomPaddingDp(shieldSideDp, fontSize.value).dp),
+            )
+        }
     }
 }

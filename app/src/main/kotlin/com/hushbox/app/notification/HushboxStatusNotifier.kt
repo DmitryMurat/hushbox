@@ -117,15 +117,31 @@ class HushboxStatusNotifier @Inject constructor(
         val notifications = repository.observeRecent(WIDGET_SUMMARY_WINDOW_MS).first()
         val zoneId = ZoneId.systemDefault()
         val today = LocalDate.now(zoneId)
-        val countsByDay = countLowByDay(notifications, zoneId)
+        // Классифицируем один раз и берём из того же списка и группировку по дням, и признак
+        // непрочитанности за сегодня — чтобы точка на виджете 1x4 совпадала по определению
+        // "непрочитанного" с точкой в шторке (см. UNREAD_TITLE_MARKER).
+        val lowNotifications = classifyLow(notifications)
+        val countsByDay = lowNotifications
+            .groupingBy { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
+            .eachCount()
         val hiddenToday = countsByDay[today] ?: 0
+        val hasUnreadToday = lowNotifications.any {
+            Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() == today && !it.isRead
+        }
         val timeSavedMs = hiddenToday * TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS
 
         val earliestDay = notifications.minOfOrNull { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
         val hasEnoughHistory = earliestDay != null &&
             ChronoUnit.DAYS.between(earliestDay, today) >= WIDGET_SUMMARY_AVERAGE_DAYS
         if (!hasEnoughHistory) {
-            return WidgetSummary(hiddenToday, timeSavedMs, changeVsYesterdayPercent = null, isNoisyDay = null, calmStreakDays = null)
+            return WidgetSummary(
+                hiddenToday,
+                timeSavedMs,
+                changeVsYesterdayPercent = null,
+                isNoisyDay = null,
+                calmStreakDays = null,
+                hasUnreadToday = hasUnreadToday,
+            )
         }
 
         val yesterday = today.minusDays(1)
@@ -160,7 +176,7 @@ class HushboxStatusNotifier @Inject constructor(
             streakDay = streakDay.minusDays(1)
         }
 
-        return WidgetSummary(hiddenToday, timeSavedMs, changeVsYesterdayPercent, isNoisyDay, calmStreakDays)
+        return WidgetSummary(hiddenToday, timeSavedMs, changeVsYesterdayPercent, isNoisyDay, calmStreakDays, hasUnreadToday)
     }
 
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
@@ -286,16 +302,9 @@ class HushboxStatusNotifier @Inject constructor(
         return LowCounts(today.size, today.count { !it.isRead })
     }
 
-    /** То же определение "Скрытых" (LOW), что и [countLow], но без ограничения по дню и
-     *  сгруппированное по дате — для сравнения "сегодня/вчера" и среднего в [widgetSummary]. */
-    private suspend fun countLowByDay(notifications: List<NotificationEntity>, zoneId: ZoneId): Map<LocalDate, Int> =
-        classifyLow(notifications)
-            .groupingBy { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
-            .eachCount()
-
     /** Уведомления из [notifications], классифицированные как "Скрытые" (приоритет [Priority.LOW]) —
-     *  общая часть для [countLow] (сегодняшняя сводка в шторке) и [countLowByDay] (история для
-     *  виджета 1x4), чтобы оба места всегда совпадали в определении "скрыто". */
+     *  общая часть для [countLow] (сегодняшняя сводка в шторке) и [widgetSummary] (история и
+     *  непрочитанность для виджета 1x4), чтобы оба места всегда совпадали в определении "скрыто". */
     private suspend fun classifyLow(notifications: List<NotificationEntity>): List<NotificationEntity> {
         val processRuleNotifications = processingStateStore.processRuleNotifications.value
 
