@@ -42,15 +42,15 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 
 /**
- * Проверяет ветвление на клике "Отложить уведомление" (см. NotificationsScreen.onSnooze):
+ * Проверяет ветвление на клике "Отложить уведомление" (см. TodayScreen.onSnooze):
  * без разрешения "Будильники и напоминания" открывается [ExactAlarmPermissionDialog] вместо
- * [SnoozeDialog]. Использует [NotificationsScreen] (а не [HistoryScreen]/[FavoritesScreen]) — он
+ * [SnoozeDialog]. Использует [TodayScreen] (а не [HistoryScreen]/[FavoritesScreen]) — он
  * принимает и viewModel, и список уведомлений параметрами, без `hiltViewModel()`/пейджинга,
  * поэтому не требует ни Hilt-графа, ни обхода известной флейковости `LazyPagingItems` под
  * Robolectric (см. комментарий в HistoryScreenTest).
  */
 @RunWith(RobolectricTestRunner::class)
-class NotificationsScreenSnoozeGateTest {
+class TodayScreenSnoozeGateTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -135,7 +135,7 @@ class NotificationsScreenSnoozeGateTest {
 
     private fun setContentAndOpenSnoozeDialog() {
         composeRule.setContent {
-            NotificationsScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
+            TodayScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
         }
         // notifications — StateFlow, собираемый в viewModelScope (Dispatchers.Main = mainDispatcher);
         // без явной прокачки виртуального времени тестового диспетчера список остаётся в Loading,
@@ -174,7 +174,7 @@ class NotificationsScreenSnoozeGateTest {
         repository.setSnoozedUntil(notificationId, 4_102_444_800_000L) // 2100-01-01
 
         composeRule.setContent {
-            NotificationsScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
+            TodayScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
         }
         mainDispatcher.scheduler.advanceUntilIdle()
         composeRule.waitForIdle()

@@ -82,7 +82,7 @@ internal fun HushboxDestination.withParentChain(): List<HushboxDestination> = wh
 /** Название экрана — используется и как подпись пункта меню, и как заголовок TopAppBar. */
 @Composable
 internal fun screenLabel(destination: HushboxDestination): String = when (destination) {
-    HushboxDestination.Main -> stringResource(R.string.screen_main)
+    HushboxDestination.Main -> stringResource(R.string.screen_today)
     HushboxDestination.Statistics -> stringResource(R.string.screen_statistics)
     HushboxDestination.Rules -> stringResource(R.string.screen_rules)
     HushboxDestination.History -> stringResource(R.string.screen_history)
@@ -198,7 +198,7 @@ fun MainScreen(
 
     // clear()+add() перед каждым переходом полностью очищает back stack — в нём всегда ровно
     // один экран. Иначе «Назад» с любого вторичного экрана либо возвращал бы на MAIN
-    // («Уведомления») вместо выхода из приложения, либо переходы между самими вторичными
+    // («Сегодня») вместо выхода из приложения, либо переходы между самими вторичными
     // экранами копились бы в истории.
     fun navigateFromDrawer(destination: HushboxDestination) {
         val fromIndex = drawerOrder.indexOf(currentDestination)

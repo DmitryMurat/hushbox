@@ -74,10 +74,10 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `initial screen is the main notifications list with the drawer closed`() {
+    fun `initial screen is the main today list with the drawer closed`() {
         setContent()
 
-        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Notifications"))
+        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Today"))
         composeRule.onNodeWithText("Rules").assertIsNotDisplayed()
     }
 

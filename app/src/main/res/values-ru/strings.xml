@@ -8,7 +8,7 @@
     <string name="tab_low">Скрытые</string>
     <string name="tab_system">Системные</string>
 
-    <string name="screen_main">Уведомления</string>
+    <string name="screen_today">Сегодня</string>
     <string name="screen_statistics">Статистика</string>
     <string name="screen_rules">Правила</string>
     <string name="tab_allowlist">Белый список</string>

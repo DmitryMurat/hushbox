@@ -69,7 +69,7 @@ private val TABS = listOf(
 
 /**
  * Фильтрация по прочитанности + группировка по приоритету для всех вкладок сразу — вынесено из
- * [NotificationsScreen] отдельной функцией, чтобы посчитать это один раз на composition (см. её
+ * [TodayScreen] отдельной функцией, чтобы посчитать это один раз на composition (см. её
  * `derivedStateOf`), а не заново в каждой из вкладок [TabNotificationScreen] при каждой
  * рекомпозиции.
  */
@@ -80,12 +80,12 @@ internal fun groupNotificationsByPriority(
     notifications.filter { showAll || !it.notification.isRead }.groupBy { it.priority }
 
 /**
- * Экран «Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Main]): 4 вкладки,
+ * Экран «Сегодня» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Main]): 4 вкладки,
  * каждая показывает уведомления, отфильтрованные по приоритету.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationsScreen(
+fun TodayScreen(
     viewModel: NotificationFeedViewModel,
     initialPriority: Priority?,
     // Уникален для каждого события открытия из шторки (см. MainActivity.LaunchTarget.id) — в
@@ -174,7 +174,7 @@ fun NotificationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.screen_main), modifier = Modifier.testTag(SCREEN_TITLE_TEST_TAG)) },
+                title = { Text(stringResource(R.string.screen_today), modifier = Modifier.testTag(SCREEN_TITLE_TEST_TAG)) },
                 navigationIcon = {
                     IconButton(onClick = onMenuClick) {
                         Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))

@@ -11,8 +11,8 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +83,7 @@ internal fun MainDrawerContent(
         }
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.Main)) },
-            icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Today, contentDescription = null) },
             selected = currentDestination == HushboxDestination.Main,
             onClick = { onNavigate(HushboxDestination.Main) },
         )

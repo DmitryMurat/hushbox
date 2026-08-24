@@ -29,13 +29,13 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     onOpenFeedback: () -> Unit,
 ) {
     entry<HushboxDestination.Main> {
-        NotificationsScreen(
+        TodayScreen(
             viewModel = feedViewModel,
             initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
             // launchTarget.id уникален для каждого события открытия из шторки — в
             // отличие от initialPriority, который при двух подряд идущих открытиях на
             // одну и ту же вкладку («Скрытые») не меняется и не заставит эффекты в
-            // NotificationsScreen (переключение страницы, скролл к началу) перезапуститься.
+            // TodayScreen (переключение страницы, скролл к началу) перезапуститься.
             openToken = launchTarget?.id,
             onTabSelected = { priority -> mainViewModel.recordTab(priority) },
             onMenuClick = onOpenDrawer,
