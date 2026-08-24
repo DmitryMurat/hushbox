@@ -67,7 +67,7 @@ internal fun findEnabledRulePriorityInMemory(
             compareByDescending<AppRuleEntity> { it.channelId == effectiveChannelId }
                 .thenByDescending { it.textPattern != null },
         )
-    return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }?.priority
+    return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text, it.isNegated) }?.priority
 }
 
 @Singleton
@@ -87,6 +87,6 @@ class AppWhitelistRuleRepositoryImpl @Inject constructor(
     private suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? {
         if (packageName == null) return null
         val candidates = appRuleDao.findEnabledCandidates(RuleKind.WHITELIST, packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-        return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text) }
+        return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text, it.isNegated) }
     }
 }

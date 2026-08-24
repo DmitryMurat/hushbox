@@ -13,12 +13,13 @@ interface AppRuleRepository {
     suspend fun setRuleEnabled(id: Long, enabled: Boolean)
 
     /**
-     * Есть ли уже правило с такой же (packageName, channelId, textPattern) — сравнение textPattern
-     * без учёта регистра/пробелов, как и матчинг ([matchesTextPattern]); `null`/пустой textPattern
-     * считается одним и тем же "пустым" условием. [excludeId] — id редактируемого правила, чтобы не
-     * считать его дубликатом самого себя.
+     * Есть ли уже правило с такой же (packageName, channelId, textPattern, isNegated) — сравнение
+     * textPattern без учёта регистра/пробелов, как и матчинг ([matchesTextPattern]); `null`/пустой
+     * textPattern считается одним и тем же "пустым" условием. Правила с одинаковым текстом, но
+     * разным [isNegated], дубликатами не считаются. [excludeId] — id редактируемого правила, чтобы
+     * не считать его дубликатом самого себя.
      */
-    suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, excludeId: Long = 0): Boolean
+    suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, isNegated: Boolean = false, excludeId: Long = 0): Boolean
 
     /** Уникальные пакеты, уже встречавшиеся в истории оповещений — источник для выбора приложения в форме правила. */
     fun observeDistinctPackagesForRules(): Flow<List<String>>

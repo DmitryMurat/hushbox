@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
@@ -60,11 +61,11 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Приложение+канал(+текстовое условие), с которых нужно предзаполнить форму — используется при
  * редактировании существующего правила (см. [RuleFormSheet]). */
-data class RulePrefill(val packageName: String, val channelId: String, val textPattern: String? = null)
+data class RulePrefill(val packageName: String, val channelId: String, val textPattern: String? = null, val isNegated: Boolean = false)
 
 /** Минимум, нужный для отрисовки строки правила в списке — не зависит от того, из белого или
  * чёрного списка пришла запись (см. [AppRuleEntity]/[com.hushbox.app.data.local.RuleKind]). */
-private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean, val textPattern: String? = null)
+private data class RuleUiItem(val packageName: String, val channelId: String, val enabled: Boolean, val textPattern: String? = null, val isNegated: Boolean = false)
 
 /**
  * Экран «Правила» (Screen.RULES в [MainScreen]): две вкладки-зеркала друг друга — «Белый
@@ -108,12 +109,12 @@ private fun AllowlistTab(
         rules = viewModel.rules,
         availableApps = viewModel.availableApps,
         channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-        isDuplicate = { target, packageName, channelId, textPattern -> viewModel.isDuplicate(target, packageName, channelId, textPattern) },
+        isDuplicate = { target, packageName, channelId, textPattern, isNegated -> viewModel.isDuplicate(target, packageName, channelId, textPattern, isNegated) },
         isCriticalPackage = null,
         onDelete = { rule -> viewModel.delete(rule) },
         onRestore = { rule -> viewModel.restore(rule) },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
-        onSave = { target, packageName, channelId, textPattern -> viewModel.save(target, packageName, channelId, textPattern) },
+        onSave = { target, packageName, channelId, textPattern, isNegated -> viewModel.save(target, packageName, channelId, textPattern, isNegated) },
     )
 }
 
@@ -129,12 +130,12 @@ private fun BlocklistTab(
         rules = viewModel.rules,
         availableApps = viewModel.availableApps,
         channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-        isDuplicate = { target, packageName, channelId, textPattern -> viewModel.isDuplicate(target, packageName, channelId, textPattern) },
+        isDuplicate = { target, packageName, channelId, textPattern, isNegated -> viewModel.isDuplicate(target, packageName, channelId, textPattern, isNegated) },
         isCriticalPackage = { packageName -> viewModel.isCriticalPackage(packageName) },
         onDelete = { rule -> viewModel.delete(rule) },
         onRestore = { rule -> viewModel.restore(rule) },
         onToggleEnabled = { rule -> viewModel.setEnabled(rule, !rule.enabled) },
-        onSave = { target, packageName, channelId, textPattern -> viewModel.save(target, packageName, channelId, textPattern) },
+        onSave = { target, packageName, channelId, textPattern, isNegated -> viewModel.save(target, packageName, channelId, textPattern, isNegated) },
     )
 }
 
@@ -147,12 +148,12 @@ private fun RuleTab(
     rules: StateFlow<LoadState<List<AppRuleEntity>>>,
     availableApps: StateFlow<List<String>>,
     channelsFor: suspend (String) -> List<String>,
-    isDuplicate: suspend (AppRuleEntity?, String, String, String?) -> Boolean,
+    isDuplicate: suspend (AppRuleEntity?, String, String, String?, Boolean) -> Boolean,
     isCriticalPackage: (suspend (String) -> Boolean)?,
     onDelete: (AppRuleEntity) -> Unit,
     onRestore: (AppRuleEntity) -> Unit,
     onToggleEnabled: (AppRuleEntity) -> Unit,
-    onSave: (AppRuleEntity?, String, String, String?) -> Unit,
+    onSave: (AppRuleEntity?, String, String, String?, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -173,9 +174,9 @@ private fun RuleTab(
         phase = rulePhase(rulesState, sortedRules),
         items = sortedRules,
         keyOf = { it.id },
-        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern) },
+        toUiItem = { RuleUiItem(it.packageName, it.channelId, it.enabled, it.textPattern, it.isNegated) },
         onAdd = { formTarget = null; formInitial = null; showForm = true },
-        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern); showForm = true },
+        onEdit = { rule -> formTarget = rule; formInitial = RulePrefill(rule.packageName, rule.channelId, rule.textPattern, rule.isNegated); showForm = true },
         onDeleteRequest = { rule ->
             onDelete(rule)
             scope.showUndoSnackbar(snackbarHostState, context, ruleDeletedMessage, undoLabel) { onRestore(rule) }
@@ -189,11 +190,11 @@ private fun RuleTab(
             availableApps = availableAppsState,
             initial = formInitial,
             channelsFor = channelsFor,
-            isDuplicate = { packageName, channelId, textPattern -> isDuplicate(formTarget, packageName, channelId, textPattern) },
+            isDuplicate = { packageName, channelId, textPattern, isNegated -> isDuplicate(formTarget, packageName, channelId, textPattern, isNegated) },
             isCriticalPackage = isCriticalPackage ?: { false },
             onDismiss = { showForm = false },
-            onSave = { packageName, channelId, textPattern ->
-                onSave(formTarget, packageName, channelId, textPattern)
+            onSave = { packageName, channelId, textPattern, isNegated ->
+                onSave(formTarget, packageName, channelId, textPattern, isNegated)
                 showForm = false
             },
         )
@@ -315,12 +316,25 @@ private fun RuleRow(
                 )
                 Text(channelLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!item.textPattern.isNullOrBlank()) {
-                    Text(
-                        stringResource(R.string.rule_row_text_pattern_prefix, item.textPattern),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (item.isNegated) {
+                            Icon(
+                                Icons.Filled.Block,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                        Text(
+                            stringResource(
+                                if (item.isNegated) R.string.rule_row_text_pattern_negated_prefix else R.string.rule_row_text_pattern_prefix,
+                                item.textPattern,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             Box {

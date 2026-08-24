@@ -55,7 +55,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         original: AppRuleEntity? = null,
         initial: RulePrefill? = null,
         isCriticalPackage: suspend (String) -> Boolean = { false },
-        onSave: (String, String, String?) -> Unit = { _, _, _ -> },
+        onSave: (String, String, String?, Boolean) -> Unit = { _, _, _, _ -> },
     ) {
         composeRule.setContent {
             HushboxTheme {
@@ -65,7 +65,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
                     availableApps = availableApps,
                     initial = initial,
                     channelsFor = { packageName -> viewModel.channelsFor(packageName) },
-                    isDuplicate = { packageName, channelId, textPattern -> viewModel.isDuplicate(original, packageName, channelId, textPattern) },
+                    isDuplicate = { packageName, channelId, textPattern, isNegated -> viewModel.isDuplicate(original, packageName, channelId, textPattern, isNegated) },
                     isCriticalPackage = isCriticalPackage,
                     onDismiss = {},
                     onSave = onSave,
@@ -98,7 +98,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         )
     }
 
-    @Test
+@Test
     fun `new rule shows the app picker and the save button disabled`() {
         setContent()
 
@@ -128,7 +128,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         seedNotificationWithChannel("com.example.app", "messages")
         var saved: Pair<String, String>? = null
 
-        setContent(onSave = { packageName, channelId, _ -> saved = packageName to channelId })
+        setContent(onSave = { packageName, channelId, _, _ -> saved = packageName to channelId })
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("com.example.app").performClick()
@@ -145,7 +145,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         seedNotificationWithChannel("com.example.app", "messages")
         var saved: Pair<String, String>? = null
 
-        setContent(onSave = { packageName, channelId, _ -> saved = packageName to channelId })
+        setContent(onSave = { packageName, channelId, _, _ -> saved = packageName to channelId })
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("com.example.app").performClick()
@@ -174,7 +174,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         seedNotificationWithChannel("com.example.app", "messages")
         var savedPattern: String? = null
 
-        setContent(onSave = { _, _, textPattern -> savedPattern = textPattern })
+        setContent(onSave = { _, _, textPattern, _ -> savedPattern = textPattern })
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("com.example.app").performClick()
@@ -185,6 +185,25 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
 
         composeRule.waitUntil(timeoutMillis = 5_000) { savedPattern != null }
         assert(savedPattern == "код")
+    }
+
+    @Test
+    fun `toggling the negate chip passes isNegated through to onSave`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        var savedNegated: Boolean? = null
+
+        setContent(onSave = { _, _, _, isNegated -> savedNegated = isNegated })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText("messages").performClick()
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
+        composeRule.onNodeWithText(string(R.string.label_text_pattern_negate)).performClick()
+        waitForSaveEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { savedNegated != null }
+        assert(savedNegated == true)
     }
 
     @Test
@@ -235,6 +254,31 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         runBlocking {
             appWhitelistRuleRepository.upsertRule(
                 AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID, enabled = true, createdAt = 1_000),
+            )
+        }
+
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = AppRuleEntity.ALL_CHANNELS_ID))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
+        waitForSaveEnabled()
+
+        composeRule.onAllNodesWithText(string(R.string.rule_duplicate_error)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `same pair and text but different negation is not treated as a duplicate`() {
+        runBlocking {
+            appWhitelistRuleRepository.upsertRule(
+                AppRuleEntity(
+                    kind = RuleKind.WHITELIST,
+                    packageName = "com.example.app",
+                    channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                    enabled = true,
+                    createdAt = 1_000,
+                    textPattern = "код",
+                    isNegated = true,
+                ),
             )
         }
 

@@ -5,12 +5,15 @@ package com.hushbox.app.data.repository
  * kind, WHITELIST и BLACKLIST) — регистронезависимое вхождение подстроки в заголовок
  * или текст уведомления (ищем по объединению обоих полей, а не по каждому отдельно: пользователю
  * неважно, в каком именно поле встретилась строка). `null`/пустой [pattern] — правило без
- * текстового условия, совпадает всегда (прежнее поведение "только пакет+канал").
+ * текстового условия, совпадает всегда (прежнее поведение "только пакет+канал"), независимо от
+ * [negated]. [negated] (см. `AppRuleEntity.isNegated`) инвертирует результат при непустом
+ * [pattern] — правило матчится, когда подстрока НЕ найдена.
  */
-internal fun matchesTextPattern(pattern: String?, title: String?, text: String?): Boolean {
+internal fun matchesTextPattern(pattern: String?, title: String?, text: String?, negated: Boolean = false): Boolean {
     if (pattern.isNullOrBlank()) return true
     val haystack = listOfNotNull(title, text).joinToString(" ")
-    return haystack.contains(pattern, ignoreCase = true)
+    val contains = haystack.contains(pattern, ignoreCase = true)
+    return if (negated) !contains else contains
 }
 
 /**

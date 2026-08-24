@@ -199,8 +199,10 @@
     <string name="label_naming">Application</string>
     <string name="label_channel">Channel</string>
     <string name="label_text_pattern">Contains text (optional)</string>
+    <string name="label_text_pattern_negate">NOT</string>
     <string name="rule_form_critical_warning">This app is treated as critical (calls, codes, banking). This rule can hide its notifications from the shade even so.</string>
     <string name="rule_row_text_pattern_prefix">Contains: %1$s</string>
+    <string name="rule_row_text_pattern_negated_prefix">Doesn\'t contain: %1$s</string>
     <string name="action_change">Change</string>
     <string name="action_save">Save</string>
 

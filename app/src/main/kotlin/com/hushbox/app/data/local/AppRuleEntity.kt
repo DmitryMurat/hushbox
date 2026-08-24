@@ -38,7 +38,8 @@ enum class RuleKind { WHITELIST, BLACKLIST }
  *
  * [textPattern] — необязательное доп. условие: правило применяется, только если заголовок или текст
  * уведомления содержат эту подстроку (регистронезависимо). `null` — прежнее поведение, правило
- * зависит только от пакета+канала.
+ * зависит только от пакета+канала. [isNegated] инвертирует это условие («не содержит» вместо
+ * «содержит»); на правило без [textPattern] не влияет.
  */
 @Entity(tableName = "app_rules", indices = [Index(value = ["kind", "packageName", "channelId"])])
 data class AppRuleEntity(
@@ -50,6 +51,7 @@ data class AppRuleEntity(
     val enabled: Boolean,
     val createdAt: Long,
     val textPattern: String? = null,
+    val isNegated: Boolean = false,
 ) {
     companion object {
         /** «Все каналы» этого пакета. */

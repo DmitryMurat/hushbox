@@ -138,6 +138,16 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет `app_rules.isNegated` — инверсия текстового условия правила (`textPattern`):
+     * при `true` правило матчится, когда подстрока НЕ найдена (см. [com.hushbox.app.data.repository.matchesTextPattern]).
+     */
+    val MIGRATION_37_38: Migration = object : Migration(37, 38) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE app_rules ADD COLUMN isNegated INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -146,6 +156,7 @@ object Migrations {
         MIGRATION_34_35,
         MIGRATION_35_36,
         MIGRATION_36_37,
+        MIGRATION_37_38,
     )
 
     /**

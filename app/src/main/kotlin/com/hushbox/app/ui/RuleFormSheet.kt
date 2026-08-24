@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
@@ -68,10 +69,10 @@ fun RuleFormSheet(
     availableApps: List<String>,
     initial: RulePrefill?,
     channelsFor: suspend (packageName: String) -> List<String>,
-    isDuplicate: suspend (packageName: String, channelId: String, textPattern: String?) -> Boolean,
+    isDuplicate: suspend (packageName: String, channelId: String, textPattern: String?, isNegated: Boolean) -> Boolean,
     isCriticalPackage: suspend (packageName: String) -> Boolean = { false },
     onDismiss: () -> Unit,
-    onSave: (packageName: String, channelId: String, textPattern: String?) -> Unit,
+    onSave: (packageName: String, channelId: String, textPattern: String?, isNegated: Boolean) -> Unit,
 ) {
     // skipPartiallyExpanded — иначе перетаскивание списка приложений/каналов периодически
     // распознаётся как жест изменения размера самой шторки, а не скролл LazyColumn.
@@ -80,6 +81,7 @@ fun RuleFormSheet(
     var selectedPackage by remember { mutableStateOf(initial?.packageName) }
     var selectedChannel by remember { mutableStateOf(initial?.channelId) }
     var textPattern by remember { mutableStateOf(initial?.textPattern ?: "") }
+    var isNegated by remember { mutableStateOf(initial?.isNegated ?: false) }
     var seenChannels by remember { mutableStateOf<List<String>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
     var isDuplicateState by remember { mutableStateOf(false) }
@@ -91,11 +93,11 @@ fun RuleFormSheet(
         isCriticalState = packageName != null && isCriticalPackage(packageName)
     }
 
-    LaunchedEffect(selectedPackage, selectedChannel, textPattern) {
+    LaunchedEffect(selectedPackage, selectedChannel, textPattern, isNegated) {
         val packageName = selectedPackage
         val channelId = selectedChannel
         isDuplicateState = if (packageName != null && channelId != null) {
-            isDuplicate(packageName, channelId, textPattern.trim().ifBlank { null })
+            isDuplicate(packageName, channelId, textPattern.trim().ifBlank { null }, isNegated)
         } else {
             false
         }
@@ -154,7 +156,15 @@ fun RuleFormSheet(
             }
 
             if (currentPackage != null && selectedChannel != null) {
-                Text(stringResource(R.string.label_text_pattern), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.label_text_pattern), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    val onToggleNegated = remember { { isNegated = !isNegated } }
+                    NegateToggleChip(selected = isNegated, onClick = onToggleNegated)
+                }
                 val textPatternInteractionSource = remember { MutableInteractionSource() }
                 BasicTextField(
                     value = textPattern,
@@ -205,7 +215,7 @@ fun RuleFormSheet(
             }
 
             Button(
-                onClick = { onSave(selectedPackage!!, selectedChannel!!, textPattern.trim().ifBlank { null }) },
+                onClick = { onSave(selectedPackage!!, selectedChannel!!, textPattern.trim().ifBlank { null }, isNegated) },
                 enabled = selectedPackage != null && selectedChannel != null && !isDuplicateState,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
             ) {
@@ -213,6 +223,25 @@ fun RuleFormSheet(
             }
         }
     }
+}
+
+/** Тумблер инверсии текстового условия («НЕ содержит») — цветом текста, без своего чипа-фона.
+ *
+ *  Экспериментально сведено (см. [RuleFormSheetTest]/[RulesScreenTest]): любой `Modifier.padding`
+ *  (в любом виде и порядке) или скруглённый фон/рамка ([Surface]/`background`+`border`/[clip]) на
+ *  ЭТОМ конкретном узле, добавленные ВМЕСТЕ с `Modifier.clickable`, детерминированно вешают
+ *  тест-клок Robolectric в момент закрытия [ModalBottomSheet] по «Сохранить» (клик по кнопке
+ *  происходит, но её колбэк уже не долетает — все `waitUntil`-проверки после этого таймаутятся).
+ *  Просто `clickable` без соседних модификаторов на этом узле — безопасен, поэтому визуальный
+ *  чип-фон здесь принципиально не используется; отступ от соседнего текста делается через
+ *  `Arrangement.spacedBy` на родительском [Row], а не модификатором самого элемента. */
+@Composable
+private fun NegateToggleChip(selected: Boolean, onClick: () -> Unit) {
+    Text(
+        stringResource(R.string.label_text_pattern_negate),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 @Composable

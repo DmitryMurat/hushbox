@@ -31,9 +31,9 @@ abstract class BaseRuleViewModel(
 
     suspend fun channelsFor(packageName: String): List<String> = repository.getChannelsSeenFor(packageName)
 
-    /** Есть ли уже правило с такими же приложение+канал+текст, отличное от редактируемого (`original`). */
-    suspend fun isDuplicate(original: AppRuleEntity?, packageName: String, channelId: String, textPattern: String?): Boolean =
-        repository.ruleExists(packageName, channelId, textPattern, excludeId = original?.id ?: 0)
+    /** Есть ли уже правило с такими же приложение+канал+текст+инверсия, отличное от редактируемого (`original`). */
+    suspend fun isDuplicate(original: AppRuleEntity?, packageName: String, channelId: String, textPattern: String?, isNegated: Boolean = false): Boolean =
+        repository.ruleExists(packageName, channelId, textPattern, isNegated, excludeId = original?.id ?: 0)
 
     /** Приоритет, который проставляется при сохранении — см. класс-докстринг. */
     protected abstract fun priorityFor(original: AppRuleEntity?): Priority
@@ -44,7 +44,7 @@ abstract class BaseRuleViewModel(
      * приложения/канала/текста у существующего правила — обычный upsert по тому же id, без отдельного
      * удаления старой записи.
      */
-    fun save(original: AppRuleEntity?, packageName: String, channelId: String, textPattern: String? = null) {
+    fun save(original: AppRuleEntity?, packageName: String, channelId: String, textPattern: String? = null, isNegated: Boolean = false) {
         viewModelScope.launch {
             repository.upsertRule(
                 AppRuleEntity(
@@ -56,6 +56,7 @@ abstract class BaseRuleViewModel(
                     enabled = original?.enabled ?: true,
                     createdAt = original?.createdAt ?: System.currentTimeMillis(),
                     textPattern = textPattern,
+                    isNegated = isNegated,
                 ),
             )
         }
