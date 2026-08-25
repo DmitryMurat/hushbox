@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
@@ -60,7 +61,7 @@ class SettingsViewModelTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
+            ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository),
         )
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми

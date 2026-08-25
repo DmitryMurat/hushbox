@@ -10,6 +10,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -44,7 +45,7 @@ class ClassifierFeedbackUseCaseTest {
             .setTransactionExecutor(Runnable::run)
             .build()
         classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
-        useCase = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
+        useCase = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
     }
 
     @After

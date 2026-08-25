@@ -75,7 +75,7 @@ class TodayScreenSnoozeGateTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        val classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
+        val classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),

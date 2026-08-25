@@ -8,6 +8,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.di.SnoozeAlarmScheduler
@@ -61,7 +62,7 @@ class NotificationCardActionsUseCaseTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        val classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
+        val classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),

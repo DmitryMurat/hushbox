@@ -91,7 +91,7 @@ class NotificationFeedViewModelTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
+        classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),

@@ -4,12 +4,11 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationDao
-import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
-import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.NotificationEventRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,6 +23,13 @@ import javax.inject.Singleton
  * ([markReadWithFeedback], [correctPriority], [revertCorrection]) жили в
  * [com.hushbox.app.data.repository.NotificationRepositoryImpl] — обучение классификатора на
  * пользовательской реакции смешивало доступ к данным уведомлений с ML-логикой персонализации.
+ *
+ * [notificationDao] инжектирован напрямую, а не через [com.hushbox.app.data.repository.NotificationRepository]:
+ * `NotificationRepositoryImpl` сам инжектирует этот класс (для [applyForEvent] из `recordEventForKey`),
+ * так что `NotificationRepository -> ClassifierFeedbackUseCase -> NotificationRepository` был бы
+ * циклом зависимостей Dagger ("Found a dependency cycle"), а не просто архитектурной неряшливостью —
+ * проверено эмпирически. [NotificationEventRepository]/[ClassifierDataRepository] в этот цикл не входят
+ * (`NotificationRepositoryImpl` их не требует), поэтому события и признаки идут через них как обычно.
  *
  * `affinityLabel` и `sgdLabel` определяют, какое действие фиксируется в affinity/на каком шаге SGD
  * обучается модель (1 — "открыто", 0 — "скрыто/дизмисс"); для всех сценариев ниже они совпадают.
@@ -67,8 +73,7 @@ data class ClassifierAdjustmentSnapshot(
 @Singleton
 class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationDao: NotificationDao,
-    private val notificationEventDao: NotificationEventDao,
-    private val notificationFeatureDao: NotificationFeatureDao,
+    private val notificationEventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
 ) {
     /**
@@ -170,11 +175,11 @@ class ClassifierFeedbackUseCase @Inject constructor(
             Priority.IMPORTANT -> NotificationEventType.READ_IMPORTANT to 1
             Priority.CRITICAL, Priority.SYSTEM -> return
         }
-        notificationEventDao.insert(
+        notificationEventRepository.recordEvent(
             NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
         )
 
-        val features = notificationFeatureDao.findFor(notificationId) ?: return
+        val features = classifierDataRepository.getFeatures(notificationId) ?: return
         apply(
             notificationId,
             packageName,
@@ -203,14 +208,14 @@ class ClassifierFeedbackUseCase @Inject constructor(
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long): ClassifierAdjustmentSnapshot? {
         notificationDao.updateCorrectedPriority(notificationId, priority)
         val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
-        notificationEventDao.insert(
+        notificationEventRepository.recordEvent(
             NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
         )
 
         // Та же affinity, что и для реальных open/dismiss (см. applyForEvent), но SGD-шаг
         // втрое сильнее — явная коррекция однозначнее implicit-сигнала, см. CORRECTION_WEIGHT_MULTIPLIER.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
-        val features = notificationFeatureDao.findFor(notificationId) ?: return null
+        val features = classifierDataRepository.getFeatures(notificationId) ?: return null
         val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val snapshot = ClassifierAdjustmentSnapshot(
             packageName = packageName,
@@ -253,7 +258,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         } else {
             notificationDao.clearCorrectedPriority(notificationId)
         }
-        notificationEventDao.insert(
+        notificationEventRepository.recordEvent(
             NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
         )
         notificationDao.updateScoreAfter(notificationId, priorScoreAfter)
