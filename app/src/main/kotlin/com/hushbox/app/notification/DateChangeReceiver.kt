@@ -3,10 +3,7 @@ package com.hushbox.app.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.glance.appwidget.updateAll
 import com.hushbox.app.di.NotificationServiceEntryPoint
-import com.hushbox.app.widget.HiddenCountWidget
-import com.hushbox.app.widget.HushboxSummaryWidget
 import kotlinx.coroutines.launch
 
 /**
@@ -19,8 +16,9 @@ import kotlinx.coroutines.launch
  * manifest-декларированному ресиверу в фоне без runtime-регистрации (в отличие от
  * ACTION_TIME_TICK).
  *
- * Виджет и статус-уведомление обновляются здесь же напрямую (push, в рамках окна [goAsync]).
- * Экран «Сегодня» (шторка) построен поверх Room Flow ([NotificationRepository.observeToday]),
+ * Виджет и статус-уведомление обновляются здесь же через [HushboxStatusNotifier.refresh] (push,
+ * в рамках окна [goAsync]). Экран «Сегодня» (шторка) построен поверх Room Flow
+ * ([NotificationRepository.observeToday]),
  * который Room переисполняет только по записи в таблицу notifications, а не по смене системной
  * даты — поэтому для него [DateChangeSignal.notifyDateChanged] эмитит тот же факт смены дня
  * отдельным (pull) каналом, на который подписывается [com.hushbox.app.ui.NotificationFeedViewModel]
@@ -33,13 +31,11 @@ class DateChangeReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         entryPoint.applicationScope().launch {
             try {
-                // refresh() сама запускает обновление виджета тем же fire-and-forget способом,
-                // что и обычный поток уведомлений (см. HushboxStatusNotifier.updateNotification) —
-                // здесь дожидаемся его явно, чтобы pendingResult.finish() не завершил окно
-                // goAsync() раньше, чем виджет реально перерисуется.
+                // refresh() сама обновляет и статус-уведомление, и оба виджета (см.
+                // HushboxStatusNotifier.updateNotification → WidgetUpdater.updateAll) — здесь
+                // дожидаемся её явно, чтобы pendingResult.finish() не завершил окно goAsync()
+                // раньше, чем виджеты реально перерисуются.
                 entryPoint.statusNotifier().refresh()
-                HiddenCountWidget().updateAll(context)
-                HushboxSummaryWidget().updateAll(context)
             } finally {
                 pendingResult.finish()
             }
