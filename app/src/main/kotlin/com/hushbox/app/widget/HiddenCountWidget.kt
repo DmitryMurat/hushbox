@@ -60,6 +60,9 @@ private const val TEXT_RAISE_FRACTION = 0.025f
 private const val UNREAD_DOT_MARKER = "●"
 // Точка теперь рисуется мельче цифры — иначе на 1x1 она выглядела непропорционально крупной.
 private const val UNREAD_DOT_SIZE_DIVISOR = 1.5f
+// Сдвиг точки вверх от середины отрезка [фон-число] — доля этого отрезка. По фидбэку с реального
+// устройства чистая середина визуально садилась на нижний контур щита, слишком низко.
+private const val UNREAD_DOT_UPWARD_SHIFT_FRACTION = 0.3f
 
 /** Виджет 1x1 главного экрана — число сегодняшних «Скрытых» уведомлений на фоне фирменного
  * щита (см. [com.hushbox.app.notification.HushboxStatusNotifier.countHiddenToday]). */
@@ -120,22 +123,30 @@ internal fun computeWidgetShieldSideDp(availableWidthDp: Float, availableHeightD
 internal fun computeWidgetTextBottomPaddingDp(shieldSideDp: Float): Float =
     2f * shieldSideDp * TEXT_RAISE_FRACTION
 
-/** Верхний padding точки "непрочитано", ставящий её по центру воображаемого отрезка между нижней
- * границей квадратного bounding box щита и нижней границей выводимого числа. Оба ориентира
+/** Верхний padding точки "непрочитано". Точка ставится на отрезке между нижней границей
+ * закрашенного фона виджета и нижней границей выводимого числа, но не строго по центру — по
+ * фидбэку чистая середина визуально садилась на нижний контур щита, поэтому точка приподнята от
+ * середины этого отрезка вверх на [UNREAD_DOT_UPWARD_SHIFT_FRACTION] его длины. Оба ориентира
  * считаются как смещение вверх от центра синего прямоугольника (та же точка отсчёта, что и у
  * [computeWidgetTextBottomPaddingDp]):
- *  - нижняя граница щита — щит и число центрированы в одном родительском Box, поэтому это просто
- *    -shieldSideDp/2 (щит занимает квадрат [shieldSideDp] вокруг общего центра);
+ *  - нижняя граница фона — фон и число центрированы в одном родительском Box, поэтому это просто
+ *    -availableHeightDp/2;
  *  - нижняя граница числа — оценивается как центр числа (см. [computeWidgetTextBottomPaddingDp])
  *    минус половина кегля [digitFontSizeSp] (кегль ≈ высота цифры).
- * Середина между ними (отрицательная, то есть ниже центра) переводится в top padding по тому же
- * приёму удвоения сдвига, что и у самой цифры: при Alignment.Center увеличение верхнего отступа
- * элемента на 2*shift сдвигает его центр вниз ровно на shift. */
-internal fun computeUnreadDotTopPaddingDp(shieldSideDp: Float, digitFontSizeSp: Float): Float {
-    val shieldBottomEdgeOffsetDp = -shieldSideDp / 2f
+ * Итоговое положение переводится в top padding по тому же приёму удвоения сдвига, что и у самой
+ * цифры: при Alignment.Center увеличение верхнего отступа элемента на 2*shift сдвигает его центр
+ * вниз ровно на shift. */
+internal fun computeUnreadDotTopPaddingDp(
+    availableHeightDp: Float,
+    shieldSideDp: Float,
+    digitFontSizeSp: Float,
+): Float {
+    val backgroundBottomEdgeOffsetDp = -availableHeightDp / 2f
     val digitBottomEdgeOffsetDp = shieldSideDp * TEXT_RAISE_FRACTION - digitFontSizeSp / 2f
-    val midpointOffsetDp = (shieldBottomEdgeOffsetDp + digitBottomEdgeOffsetDp) / 2f
-    return -2f * midpointOffsetDp
+    val segmentLengthDp = digitBottomEdgeOffsetDp - backgroundBottomEdgeOffsetDp
+    val positionOffsetDp = backgroundBottomEdgeOffsetDp +
+        (0.5f + UNREAD_DOT_UPWARD_SHIFT_FRACTION) * segmentLengthDp
+    return -2f * positionOffsetDp
 }
 
 @Composable
@@ -210,7 +221,7 @@ private fun WidgetContent(summary: WidgetSummary) {
                 ),
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .padding(top = computeUnreadDotTopPaddingDp(shieldSideDp, fontSize.value).dp),
+                    .padding(top = computeUnreadDotTopPaddingDp(availableHeightDp, shieldSideDp, fontSize.value).dp),
             )
         }
     }
