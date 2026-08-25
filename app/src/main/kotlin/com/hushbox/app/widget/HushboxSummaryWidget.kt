@@ -23,6 +23,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -43,9 +44,12 @@ private const val WIDGET_CORNER_RADIUS_DP = 16f
 private const val VALUE_FONT_SIZE_SP = 18f
 private const val LABEL_FONT_SIZE_SP = 10f
 private const val ICON_SIZE_DP = 20f
-// Тот же символ и то же значение "есть непрочитанное скрытое", что и UNREAD_TITLE_MARKER в
-// HushboxStatusNotifier (шторка) — префикс к подписи "Скрыто", пока есть непрочитанные за сегодня.
-private const val UNREAD_LABEL_MARKER = "●"
+// То же значение "есть непрочитанное скрытое", что и UNREAD_TITLE_MARKER в HushboxStatusNotifier
+// (шторка), но точка рисуется отдельной фигурой, а не текстовым символом внутри строки подписи —
+// вписанный в текст глиф "●" на реальных лаунчерах садился на базовую линию шрифта и визуально
+// оказывался ниже середины строки относительно кириллических букв без выносных элементов.
+private const val UNREAD_DOT_SIZE_DP = 5f
+private const val UNREAD_DOT_SPACING_DP = 3f
 internal val CALM_COLOR = Color(0xFF032EFA)
 internal val NOISY_COLOR = Color(0xFFE8590C)
 
@@ -79,11 +83,6 @@ internal fun computeSummaryContentHeightDp(widgetWidthDp: Float, widgetHeightDp:
 /** "′" — общепринятый символ минут в обозначении длительности (как в таймере матча, "90′"), не
  * завязан на язык интерфейса в отличие от текстовой подписи "мин"/"min". */
 internal fun formatMinutesSavedText(timeSavedMs: Long): String = "${(timeSavedMs / 60_000.0).roundToLong()}′"
-
-/** Подпись метрики "Скрыто" с префиксом-точкой (как UNREAD_TITLE_MARKER в шторке), пока есть
- *  хотя бы одно непрочитанное сегодняшнее "Скрытое" уведомление. */
-internal fun formatHiddenLabelText(baseLabel: String, hasUnreadToday: Boolean): String =
-    if (hasUnreadToday) "$UNREAD_LABEL_MARKER $baseLabel" else baseLabel
 
 internal fun formatStreakText(calmStreakDays: Int?): String = calmStreakDays?.toString() ?: "—"
 
@@ -140,8 +139,9 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
             SummarySegment(
                 R.drawable.ic_widget_material_shield,
                 summary.hiddenToday.toString(),
-                formatHiddenLabelText(context.getString(R.string.widget_summary_metric_hidden), summary.hasUnreadToday),
+                context.getString(R.string.widget_summary_metric_hidden),
                 GlanceModifier.defaultWeight(),
+                hasUnreadDot = summary.hasUnreadToday,
             )
             SummarySegment(
                 R.drawable.ic_widget_clock,
@@ -171,7 +171,13 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
  *  вместо равномерного распределения по всей ширине виджета. Под парой — короткая подпись
  *  метрики (одно слово, локализуется через строковый ресурс). */
 @Composable
-private fun SummarySegment(iconRes: Int, value: String, label: String, modifier: GlanceModifier) {
+private fun SummarySegment(
+    iconRes: Int,
+    value: String,
+    label: String,
+    modifier: GlanceModifier,
+    hasUnreadDot: Boolean = false,
+) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,14 +197,28 @@ private fun SummarySegment(iconRes: Int, value: String, label: String, modifier:
                     modifier = GlanceModifier.padding(start = 4.dp),
                 )
             }
-            Text(
-                text = label,
-                style = TextStyle(
-                    color = ColorProvider(Color.White),
-                    fontSize = LABEL_FONT_SIZE_SP.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            )
+            // Точка "непрочитано" — отдельная фигура, а не символ внутри строки label: так её
+            // положение задаётся размером и Alignment.CenterVertically самого Row, а не базовой
+            // линией шрифта подписи (см. комментарий у UNREAD_DOT_SIZE_DP).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (hasUnreadDot) {
+                    Box(
+                        modifier = GlanceModifier
+                            .size(UNREAD_DOT_SIZE_DP.dp)
+                            .cornerRadius((UNREAD_DOT_SIZE_DP / 2f).dp)
+                            .background(Color.White),
+                    ) {}
+                    Spacer(modifier = GlanceModifier.size(UNREAD_DOT_SPACING_DP.dp))
+                }
+                Text(
+                    text = label,
+                    style = TextStyle(
+                        color = ColorProvider(Color.White),
+                        fontSize = LABEL_FONT_SIZE_SP.sp,
+                        textAlign = TextAlign.Center,
+                    ),
+                )
+            }
         }
     }
 }

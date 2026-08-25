@@ -83,13 +83,4 @@ class HushboxSummaryWidgetTest {
         assertEquals(NOISY_COLOR, selectBackgroundColor(isNoisyDay = true))
     }
 
-    @Test
-    fun `hidden label has no marker when there is no unread hidden notification today`() {
-        assertEquals("Скрыто", formatHiddenLabelText("Скрыто", hasUnreadToday = false))
-    }
-
-    @Test
-    fun `hidden label is prefixed with a dot marker when there is an unread hidden notification today`() {
-        assertEquals("● Скрыто", formatHiddenLabelText("Скрыто", hasUnreadToday = true))
-    }
 }
