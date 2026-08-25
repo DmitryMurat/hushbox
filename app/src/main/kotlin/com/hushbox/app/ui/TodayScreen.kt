@@ -152,17 +152,6 @@ fun TodayScreen(
     // началу списка снаружи (см. ScrollToTopOnOpenEffect ниже), не завися от того, скомпонована
     // ли она сейчас.
     val listStates = remember { TABS.associate { it.priority to LazyListState() } }
-    // Открытие приложения именно на вкладке «Скрытые» означает, что там есть новые непрочитанные
-    // уведомления (см. MainActivity.hasUnreadHidden) — список может быть проскроллен вниз с
-    // прошлой сессии (LazyColumn с key-based items не сбрасывает позицию сам, а HorizontalPager
-    // с beyondViewportPageCount = 1 держит страницу скомпонованной между переключениями вкладок).
-    ScrollToTopOnOpenEffect(
-        listState = listStates.getValue(Priority.LOW),
-        openedPriority = initialPriority,
-        openToken = openToken,
-        targetPriority = Priority.LOW,
-        items = { notificationsByPriority[Priority.LOW] },
-    )
     // Счётчик непрочитанных для точки на вкладке — считаем от полного списка, а не от
     // notificationsByPriority, чтобы точка не зависела от переключателя showAll в TopAppBar.
     val unreadCounts by remember {
@@ -247,12 +236,22 @@ fun TodayScreen(
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
+                val pagePriority = TABS[page].priority
+                // Открытие вкладки (при старте экрана или переключением снизу) может застать
+                // список проскролленным вниз с прошлого раза, пока сверху появились новые
+                // непрочитанные — подскрольнуть к ним, но никогда не скроллить вниз, если их нет.
+                ScrollUpToUnreadAboveFocusEffect(
+                    listState = listStates.getValue(pagePriority),
+                    isCurrentPage = pagerState.currentPage == page,
+                    items = { notificationsByPriority[pagePriority] },
+                    isUnread = { item -> !item.notification.isRead },
+                )
                 TabNotificationScreen(
-                    items = notificationsByPriority[TABS[page].priority] ?: emptyList(),
+                    items = notificationsByPriority[pagePriority] ?: emptyList(),
                     showAll = showAll,
                     emptyStateIcon = TABS[page].icon,
                     isLoading = isLoading,
-                    listState = listStates.getValue(TABS[page].priority),
+                    listState = listStates.getValue(pagePriority),
                     snackbarHostState = snackbarHostState,
                     onCardClick = { item -> viewModel.markRead(item) },
                     onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
