@@ -172,6 +172,54 @@ class RulesScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
+    fun `closing the form via the close button discards it without persisting a rule`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.tab_blocklist)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.rules_empty)).assertIsDisplayed()
+        assert(runBlocking { appBlacklistRuleRepository.observeRules().first().isEmpty() })
+    }
+
+    /**
+     * Регрессия на баг, из-за которого форма была на `ModalBottomSheet`: сочетание `clickable` +
+     * `padding` на [TextPatternLabelToggle] детерминированно вешало тест-клок Robolectric именно в
+     * момент закрытия шторки по «Сохранить» (см. комментарий у `TextPatternLabelToggle` в
+     * [RuleFormSheet]). Здесь форма закрывается по-настоящему — `onSave` в `RuleTab` переключает
+     * `showForm = false`, как и было в сценарии, где баг воспроизводился, — в отличие от
+     * [RuleFormSheetTest], где `onDismiss`/скрытие формы не подключены.
+     */
+    @Test
+    fun `selecting the negative text pattern option then saving through a real form dismissal does not hang and persists isNegated`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.tab_blocklist)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText("messages").performClick()
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("промо")
+        composeRule.onNodeWithText(string(R.string.label_text_pattern_negative_word)).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching { composeRule.onNodeWithText(string(R.string.action_save)).assertIsEnabled() }.isSuccess
+        }
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { appBlacklistRuleRepository.observeRules().first().size == 1 }
+        }
+        val saved = runBlocking { appBlacklistRuleRepository.observeRules().first().single() }
+        assert(saved.textPattern == "промо" && saved.isNegated)
+        composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).assertIsDisplayed()
+    }
+
+    @Test
     fun `deleting a rule on the blocklist tab removes it via AppBlacklistRuleRepository`() {
         runBlocking {
             appBlacklistRuleRepository.upsertRule(

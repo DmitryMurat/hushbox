@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -55,6 +56,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         original: AppRuleEntity? = null,
         initial: RulePrefill? = null,
         isCriticalPackage: suspend (String) -> Boolean = { false },
+        onDismiss: () -> Unit = {},
         onSave: (String, String, String?, Boolean) -> Unit = { _, _, _, _ -> },
     ) {
         composeRule.setContent {
@@ -67,7 +69,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
                     channelsFor = { packageName -> viewModel.channelsFor(packageName) },
                     isDuplicate = { packageName, channelId, textPattern, isNegated -> viewModel.isDuplicate(original, packageName, channelId, textPattern, isNegated) },
                     isCriticalPackage = isCriticalPackage,
-                    onDismiss = {},
+                    onDismiss = onDismiss,
                     onSave = onSave,
                 )
             }
@@ -105,6 +107,16 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(string(R.string.rule_form_title_new)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `clicking the close button invokes onDismiss`() {
+        var dismissed = false
+
+        setContent(onDismiss = { dismissed = true })
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        assert(dismissed)
     }
 
     @Test
