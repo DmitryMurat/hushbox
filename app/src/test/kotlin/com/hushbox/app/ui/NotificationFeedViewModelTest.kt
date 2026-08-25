@@ -17,6 +17,7 @@ import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -118,6 +120,7 @@ class NotificationFeedViewModelTest {
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             processingStateStore,
+            DateChangeSignal(),
             context,
         )
     }
@@ -185,6 +188,45 @@ class NotificationFeedViewModelTest {
 
         val list = viewModel.notifications.firstList { it.isNotEmpty() }
         assertEquals(listOf("recent"), list.map { it.notification.notificationKey })
+    }
+
+    /**
+     * Регрессия для бага: после перехода 23:59 → 00:00 главный экран («Сегодня»/шторка) оставался
+     * на вчерашних данных, пока не происходила хоть одна реальная запись в таблицу notifications —
+     * Room переисполняет observeToday() только по InvalidationTracker, а смена системной даты сама
+     * по себе ничего не пишет в БД (см. DateChangeReceiver → DateChangeSignal). Здесь проверяется
+     * именно эта проводка: эмиссия DateChangeSignal без единой записи в БД обязана заново
+     * подписаться на repository.observeToday() (flatMapLatest), а не просто отдать закэшированный
+     * список.
+     */
+    @Test
+    fun `date change signal re-queries today's list without a notifications table write`() = runTest(mainDispatcher) {
+        val countingRepository = CountingTodayRepository(repository)
+        val signal = DateChangeSignal()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dateChangeViewModel = NotificationFeedViewModel(
+            countingRepository,
+            classifierDataRepository,
+            cardActions,
+            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
+            processingStateStore,
+            signal,
+            context,
+        )
+
+        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        dateChangeViewModel.notifications.firstList { it.isNotEmpty() }
+        assertEquals(1, countingRepository.observeTodayCallCount)
+
+        // То же самое, что делает DateChangeReceiver при ACTION_DATE_CHANGED/ACTION_TIME_CHANGED —
+        // никакой записи в notifications рядом нет.
+        signal.notifyDateChanged()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(2, countingRepository.observeTodayCallCount)
+
+        dateChangeViewModel.viewModelScope.cancel()
+        mainDispatcher.scheduler.advanceUntilIdle()
     }
 
     @Test
@@ -695,6 +737,7 @@ class NotificationFeedViewModelTest {
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
             processingStateStore,
+            DateChangeSignal(),
             trackingContext,
         )
 
@@ -771,6 +814,7 @@ class NotificationFeedViewModelTest {
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
             processingStateStore,
+            DateChangeSignal(),
             trackingContext,
         )
     }
@@ -802,5 +846,21 @@ private class ExternalFilesDirTrackingContext(
     override fun getExternalFilesDir(type: String?): java.io.File? {
         getExternalFilesDirCallCount++
         return filesDir
+    }
+}
+
+/** Оборачивает реальный [NotificationRepository], считая только обращения к [observeToday] — так
+ *  тест на [DateChangeSignal] может проверить сам факт переподписки (flatMapLatest пересобрал
+ *  Flow), не завися от конкретных данных в БД, которые смена системной даты сама по себе не
+ *  меняет. */
+private class CountingTodayRepository(
+    private val delegate: NotificationRepository,
+) : NotificationRepository by delegate {
+    var observeTodayCallCount = 0
+        private set
+
+    override fun observeToday(): Flow<List<NotificationEntity>> {
+        observeTodayCallCount++
+        return delegate.observeToday()
     }
 }

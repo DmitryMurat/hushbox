@@ -18,6 +18,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.di.SnoozeAlarmScheduler
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
@@ -96,6 +97,7 @@ class TodayScreenSnoozeGateTest {
             cardActions,
             NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             processingStateStore,
+            DateChangeSignal(),
             context,
         )
 

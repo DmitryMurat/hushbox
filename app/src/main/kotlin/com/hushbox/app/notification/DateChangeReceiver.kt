@@ -18,10 +18,18 @@ import kotlinx.coroutines.launch
  * тестировании) — единственные implicit-broadcast'ы, которые система всё ещё доставляет
  * manifest-декларированному ресиверу в фоне без runtime-регистрации (в отличие от
  * ACTION_TIME_TICK).
+ *
+ * Виджет и статус-уведомление обновляются здесь же напрямую (push, в рамках окна [goAsync]).
+ * Экран «Сегодня» (шторка) построен поверх Room Flow ([NotificationRepository.observeToday]),
+ * который Room переисполняет только по записи в таблицу notifications, а не по смене системной
+ * даты — поэтому для него [DateChangeSignal.notifyDateChanged] эмитит тот же факт смены дня
+ * отдельным (pull) каналом, на который подписывается [com.hushbox.app.ui.NotificationFeedViewModel]
+ * и другие today-зависимые ViewModel.
  */
 class DateChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
+        entryPoint.dateChangeSignal().notifyDateChanged()
         val pendingResult = goAsync()
         entryPoint.applicationScope().launch {
             try {

@@ -10,6 +10,7 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppRuleEffectiveness
+import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.Statistics
 import com.hushbox.app.notification.NotificationEnricher
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 
 private const val STATS_WINDOW_DAYS = 30
@@ -60,6 +62,7 @@ class StatisticsViewModel @Inject constructor(
     private val retentionStore: RetentionStore,
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
+    private val dateChangeSignal: DateChangeSignal,
 ) : ViewModel() {
 
     val stats: StateFlow<LoadState<Statistics>> = combine(
@@ -104,11 +107,16 @@ class StatisticsViewModel @Inject constructor(
         ruleEffectivenessPeriod.value = period
     }
 
+    /** Пересобирается и на [DateChangeSignal.events] (не только на смену правил/периода) —
+     * период «День» ([RuleEffectivenessPeriod.DAY]) считается от полуночи по [periodStartMillis],
+     * а этот `combine` без сигнала не переисполнился бы сам по себе после полуночи: та же
+     * рассинхронизация, что и у [NotificationFeedViewModel.todayWithContext]. */
     val ruleEffectiveness: StateFlow<LoadState<List<AppRuleEffectiveness>>> = combine(
         appWhitelistRuleRepository.observeRules(),
         appBlacklistRuleRepository.observeRules(),
         ruleEffectivenessPeriod,
-    ) { whitelistRules, blacklistRules, period -> RuleInputs(whitelistRules + blacklistRules, period) }
+        dateChangeSignal.events.onStart { emit(Unit) },
+    ) { whitelistRules, blacklistRules, period, _ -> RuleInputs(whitelistRules + blacklistRules, period) }
         .flatMapLatest { inputs ->
             val since = periodStartMillis(inputs.period)
             eventRepository.observeEventCountsByRule(since).map { counts ->

@@ -8,6 +8,7 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
+import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationCardActionsUseCase
@@ -25,7 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,6 +53,7 @@ class NotificationFeedViewModel @Inject constructor(
     private val cardActions: NotificationCardActionsUseCase,
     private val enricher: NotificationEnricher,
     private val processingStateStore: ProcessingStateStore,
+    private val dateChangeSignal: DateChangeSignal,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -89,9 +93,14 @@ class NotificationFeedViewModel @Inject constructor(
 
     /** Уведомления текущих календарных суток вместе с контекстом обогащения и признаками
      * классификатора — источник для главного экрана «Сегодня» ([notifications]), см.
-     * [NotificationRepository.observeToday]. */
+     * [NotificationRepository.observeToday]. Пересобирается через [flatMapLatest] на каждую
+     * эмиссию [DateChangeSignal.events] (плюс сразу при подписке — [onStart]), а не только на
+     * запись в таблицу notifications: сам SQL-запрос пересчитывает границу суток динамически при
+     * каждом выполнении, но Room переисполняет Flow только по InvalidationTracker, который на
+     * смену системной даты не реагирует — без этого после полуночи список молчал бы на
+     * вчерашних данных до первого реального изменения в БД. */
     private val todayWithContext: StateFlow<LoadState<RecentNotificationsContext>> = combine(
-        repository.observeToday(),
+        dateChangeSignal.events.onStart { emit(Unit) }.flatMapLatest { repository.observeToday() },
         enrichmentContext,
     ) { list, ctx ->
         val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }

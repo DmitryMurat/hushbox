@@ -19,6 +19,7 @@ import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
@@ -96,6 +97,7 @@ class StatisticsViewModelTest {
             retentionStore,
             appWhitelistRuleRepository,
             appBlacklistRuleRepository,
+            DateChangeSignal(),
         )
     }
 
