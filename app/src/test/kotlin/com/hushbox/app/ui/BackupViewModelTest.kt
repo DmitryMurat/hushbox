@@ -24,6 +24,7 @@ import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.widget.NoOpWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -104,6 +105,7 @@ class BackupViewModelTest {
             criticalPackageRepository,
             processingStateStore,
             com.hushbox.app.notification.QuietModeStateStore(context),
+            NoOpWidgetUpdater,
             statusNotifierScope,
         )
         backupSettingsStore = BackupSettingsStore(context)

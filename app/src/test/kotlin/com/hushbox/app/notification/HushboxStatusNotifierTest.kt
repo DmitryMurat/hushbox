@@ -19,6 +19,8 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
+import com.hushbox.app.widget.NoOpWidgetUpdater
+import com.hushbox.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -107,6 +109,7 @@ class HushboxStatusNotifierTest {
             criticalPackageRepository,
             processingStateStore,
             quietModeStateStore,
+            NoOpWidgetUpdater,
             notifierScope,
         )
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
@@ -316,6 +319,41 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(entity), enabled = false)
 
         assertNull(activeStatusNotification())
+    }
+
+    @Test
+    fun `updateNotification calls the widget updater exactly once when posting the status notification`() = runTest {
+        var callCount = 0
+        val notifierWithFake = notifierWith(RecordingWidgetUpdater { callCount++ })
+        val entity = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifierWithFake.updateNotification(listOf(entity))
+
+        assertEquals(1, callCount)
+    }
+
+    @Test
+    fun `updateNotification calls the widget updater exactly once when cancelling the status notification`() = runTest {
+        var callCount = 0
+        val notifierWithFake = notifierWith(RecordingWidgetUpdater { callCount++ })
+        val entity = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
+
+        notifierWithFake.updateNotification(listOf(entity), enabled = false)
+
+        assertEquals(1, callCount)
+    }
+
+    @Test
+    fun `widget updater is invoked only after the status notification is already visible in the shade`() = runTest {
+        var shadeVisibleWhenWidgetUpdated: Boolean? = null
+        val notifierWithFake = notifierWith(
+            RecordingWidgetUpdater { shadeVisibleWhenWidgetUpdated = activeStatusNotification() != null },
+        )
+        val entity = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifierWithFake.updateNotification(listOf(entity))
+
+        assertEquals(true, shadeVisibleWhenWidgetUpdated)
     }
 
     @Test
@@ -708,4 +746,22 @@ class HushboxStatusNotifierTest {
         hasSensitiveKeyword = hasSensitiveKeyword,
         hourOfDay = 12,
     )
+
+    // Отдельный экземпляр с подменённым WidgetUpdater — notifier из setUp() всегда на NoOpWidgetUpdater,
+    // а тестам на сам факт/момент вызова нужен наблюдаемый двойник.
+    private fun notifierWith(widgetUpdater: WidgetUpdater) = HushboxStatusNotifier(
+        context,
+        repository,
+        classifierDataRepository,
+        appWhitelistRuleRepository,
+        criticalPackageRepository,
+        processingStateStore,
+        quietModeStateStore,
+        widgetUpdater,
+        notifierScope,
+    )
+}
+
+private class RecordingWidgetUpdater(private val onUpdate: () -> Unit) : WidgetUpdater {
+    override suspend fun updateAll() = onUpdate()
 }

@@ -2,6 +2,8 @@ package com.hushbox.app.di
 
 import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.crash.FirebaseCrashReporter
+import com.hushbox.app.widget.GlanceWidgetUpdater
+import com.hushbox.app.widget.WidgetUpdater
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -19,4 +21,8 @@ abstract class AppBindsModule {
     @Binds
     @Singleton
     abstract fun bindCrashReporter(impl: FirebaseCrashReporter): CrashReporter
+
+    @Binds
+    @Singleton
+    abstract fun bindWidgetUpdater(impl: GlanceWidgetUpdater): WidgetUpdater
 }

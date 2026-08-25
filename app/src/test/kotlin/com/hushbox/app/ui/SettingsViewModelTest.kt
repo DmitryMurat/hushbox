@@ -10,6 +10,7 @@ import com.hushbox.app.notification.DEFAULT_RETENTION_DAYS
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.widget.NoOpWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,6 +82,7 @@ class SettingsViewModelTest {
             criticalPackageRepository,
             processingStateStore,
             quietModeStateStore,
+            NoOpWidgetUpdater,
             statusNotifierScope,
         )
         viewModel = SettingsViewModel(

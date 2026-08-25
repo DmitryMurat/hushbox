@@ -20,8 +20,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
-import com.hushbox.app.widget.HiddenCountWidget
-import com.hushbox.app.widget.HushboxSummaryWidget
+import com.hushbox.app.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
@@ -74,6 +73,7 @@ class HushboxStatusNotifier @Inject constructor(
     private val criticalPackageRepository: CriticalPackageRepository,
     private val processingStateStore: ProcessingStateStore,
     private val quietModeStateStore: QuietModeStateStore,
+    private val widgetUpdater: WidgetUpdater,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
@@ -182,15 +182,17 @@ class HushboxStatusNotifier @Inject constructor(
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(notifications: List<NotificationEntity>, enabled: Boolean = true, quietModeManualEnabled: Boolean = false) {
-        // Best-effort и не suspend-await здесь: GlanceAppWidgetManager внутри уходит на реальный
-        // Dispatchers.IO (не виртуальный тестовый), поэтому await'ing прямо тут ломал бы
-        // advanceUntilIdle() в тестах и — что важнее в проде — мог бы задержать/сорвать публикацию
-        // самого статус-уведомления, если с виджетом что-то пойдёт не так. Виджет читает count
-        // заново через AppEntryPoint при каждом updateAll — здесь достаточно попросить
-        // перерисоваться. No-op, если на главном экране нет ни одного экземпляра виджета.
-        applicationScope.launch { HiddenCountWidget().updateAll(context) }
-        applicationScope.launch { HushboxSummaryWidget().updateAll(context) }
+        postStatusNotification(notifications, enabled, quietModeManualEnabled)
+        // Дожидаемся перерисовки виджетов уже после шторки (см. postStatusNotification выше) —
+        // так их задержка не могла бы отсрочить публикацию самой сводки. WidgetUpdater —
+        // интерфейс, а не прямой вызов Glance: в проде он suspend-ждёт реальную перерисовку (тот
+        // же паттерн, что уже проверен в DateChangeReceiver с его goAsync()), а в тестах
+        // подставляется no-op-реализация, чтобы не вешать advanceUntilIdle()/runTest на реальном
+        // Dispatchers.IO внутри GlanceAppWidgetManager.
+        widgetUpdater.updateAll()
+    }
 
+    private suspend fun postStatusNotification(notifications: List<NotificationEntity>, enabled: Boolean, quietModeManualEnabled: Boolean) {
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
             manager.cancel(STATUS_NOTIFICATION_ID)

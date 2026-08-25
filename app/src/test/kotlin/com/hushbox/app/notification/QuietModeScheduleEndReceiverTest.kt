@@ -14,6 +14,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import com.hushbox.app.widget.NoOpWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -87,6 +88,7 @@ class QuietModeScheduleEndReceiverTest {
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             ProcessingStateStore(context),
             quietModeStateStore,
+            NoOpWidgetUpdater,
             notifierScope,
         )
 

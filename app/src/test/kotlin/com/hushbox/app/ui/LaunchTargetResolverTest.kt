@@ -13,6 +13,7 @@ import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.ui.nav.HushboxDestination
+import com.hushbox.app.widget.NoOpWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -68,6 +69,7 @@ class LaunchTargetResolverTest {
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             ProcessingStateStore(context),
             com.hushbox.app.notification.QuietModeStateStore(context),
+            NoOpWidgetUpdater,
             statusNotifierScope,
         )
         resolver = LaunchTargetResolver(lastScreenStore, statusNotifier)
