@@ -49,14 +49,18 @@ class SettingsViewModelTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        val repository: NotificationRepository = NotificationRepositoryImpl(
-            database.notificationDao(),
-            database.notificationEventDao(),
+        val classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
+        )
+        val repository: NotificationRepository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
         )
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
@@ -66,12 +70,6 @@ class SettingsViewModelTest {
         processingStateStore = ProcessingStateStore(context)
         retentionStore = RetentionStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
-        val classifierDataRepository = com.hushbox.app.data.repository.ClassifierDataRepositoryImpl(
-            database.notificationFeatureDao(),
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-        )
         val appWhitelistRuleRepository = com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository = com.hushbox.app.data.repository.CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val quietModeStateStore = com.hushbox.app.notification.QuietModeStateStore(context)

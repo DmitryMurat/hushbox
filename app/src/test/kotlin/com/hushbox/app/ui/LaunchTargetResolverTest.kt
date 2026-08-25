@@ -51,16 +51,14 @@ class LaunchTargetResolverTest {
             .build()
         lastScreenStore = LastScreenStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
+        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
         val repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
             database.notificationFeatureDao(),
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
+            classifierDataRepository,
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
         )
-        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
         statusNotifier = HushboxStatusNotifier(
             context,
             repository,

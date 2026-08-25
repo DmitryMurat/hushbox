@@ -67,22 +67,20 @@ class StatisticsViewModelTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        repository = NotificationRepositoryImpl(
-            database.notificationDao(),
-            database.notificationEventDao(),
-            database.notificationFeatureDao(),
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
-        )
-        eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
+        )
+        eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         appBlacklistRuleRepository = AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())

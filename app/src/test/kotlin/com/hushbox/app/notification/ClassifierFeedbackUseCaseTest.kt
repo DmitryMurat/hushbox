@@ -31,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 class ClassifierFeedbackUseCaseTest {
 
     private lateinit var database: AppDatabase
+    private lateinit var classifierDataRepository: ClassifierDataRepositoryImpl
     private lateinit var useCase: ClassifierFeedbackUseCase
 
     @Before
@@ -42,7 +43,8 @@ class ClassifierFeedbackUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        useCase = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()))
+        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
+        useCase = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
     }
 
     @After
@@ -236,7 +238,10 @@ class ClassifierFeedbackUseCaseTest {
         useCase.apply(TEST_NOTIFICATION_ID, "com.example.app.tripled", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 3.0)
         val tripledWeights = database.classifierWeightsDao().get()!!
 
-        database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT)
+        // Через classifierDataRepository, а не напрямую через DAO — иначе use case (который читает
+        // веса через тот же репозиторий с in-memory кэшем) не увидел бы этот сброс и продолжил бы
+        // применять шаг SGD поверх уже сдвинутых tripledWeights, а не поверх DEFAULT.
+        classifierDataRepository.saveWeights(ClassifierWeightsEntity.DEFAULT)
         useCase.apply(TEST_NOTIFICATION_ID, "com.example.app.default", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000, weightMultiplier = 1.0)
         val defaultWeights = database.classifierWeightsDao().get()!!
 
@@ -277,7 +282,9 @@ class ClassifierFeedbackUseCaseTest {
         val afterOpened = database.classifierWeightsDao().get()!!
         val openedDelta = afterOpened.wBias - ClassifierWeightsEntity.DEFAULT.wBias
 
-        database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT)
+        // Через classifierDataRepository, а не напрямую через DAO — см. комментарий в
+        // "weightMultiplier scales the SGD step proportionally" выше: applyForEvent уже прогрел кэш.
+        classifierDataRepository.saveWeights(ClassifierWeightsEntity.DEFAULT)
         val correctedId = database.notificationDao().upsert(sampleNotification(key = "corrected-1"))
         database.notificationFeatureDao().upsert(sampleFeatures(notificationId = correctedId, channelId = "messages"))
         useCase.correctPriority(correctedId, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)

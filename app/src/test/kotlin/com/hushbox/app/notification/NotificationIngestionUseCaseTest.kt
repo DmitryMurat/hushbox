@@ -101,22 +101,20 @@ class NotificationIngestionUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        repository = NotificationRepositoryImpl(
-            database.notificationDao(),
-            database.notificationEventDao(),
-            database.notificationFeatureDao(),
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
-        )
-        eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
+        )
+        eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         quietModeStateStore = QuietModeStateStore(context)

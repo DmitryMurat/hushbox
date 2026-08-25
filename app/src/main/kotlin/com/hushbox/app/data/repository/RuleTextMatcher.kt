@@ -1,5 +1,35 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.data.local.AppRuleEntity
+
+/**
+ * Тот же алгоритм выбора правила, что и [com.hushbox.app.data.local.AppRuleDao.findEnabledCandidates]
+ * (канал точнее сентинела "Все каналы", внутри канала правило с textPattern приоритетнее общего) +
+ * [matchesTextPattern], но по уже загруженному в память списку правил одного [com.hushbox.app.data.local.RuleKind]
+ * вместо отдельного suspend-запроса к Room на каждый вызов — источник для кэша в
+ * [BaseAppRuleRepositoryImpl] и для пакетного расчёта в [com.hushbox.app.notification.HushboxStatusNotifier].
+ * [rules] может быть как уже отфильтрован по `enabled == true`, так и нет — фильтрация здесь
+ * идемпотентна.
+ */
+internal fun findMatchingRuleInMemory(
+    rules: List<AppRuleEntity>,
+    packageName: String?,
+    channelId: String?,
+    title: String?,
+    text: String?,
+): AppRuleEntity? {
+    if (packageName == null) return null
+    val effectiveChannelId = channelId ?: AppRuleEntity.ALL_CHANNELS_ID
+    val candidates = rules
+        .asSequence()
+        .filter { it.enabled && it.packageName == packageName && (it.channelId == effectiveChannelId || it.channelId == AppRuleEntity.ALL_CHANNELS_ID) }
+        .sortedWith(
+            compareByDescending<AppRuleEntity> { it.channelId == effectiveChannelId }
+                .thenByDescending { it.textPattern != null },
+        )
+    return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text, it.isNegated) }
+}
+
 /**
  * Общая проверка текстового условия правил (см. `AppRuleEntity.textPattern` — одно поле на оба
  * kind, WHITELIST и BLACKLIST) — регистронезависимое вхождение подстроки в заголовок

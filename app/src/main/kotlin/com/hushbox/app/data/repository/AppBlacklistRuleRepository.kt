@@ -38,10 +38,4 @@ class AppBlacklistRuleRepositoryImpl @Inject constructor(
 
     override suspend fun findEnabledRuleId(packageName: String?, channelId: String?, title: String?, text: String?): Long? =
         findMatchingRule(packageName, channelId, title, text)?.id
-
-    private suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? {
-        if (packageName == null) return null
-        val candidates = appRuleDao.findEnabledCandidates(RuleKind.BLACKLIST, packageName, channelId ?: AppRuleEntity.ALL_CHANNELS_ID)
-        return candidates.firstOrNull { matchesTextPattern(it.textPattern, title, text, it.isNegated) }
-    }
 }

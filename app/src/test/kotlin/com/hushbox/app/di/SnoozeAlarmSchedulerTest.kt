@@ -39,14 +39,18 @@ class SnoozeAlarmSchedulerTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        repository = NotificationRepositoryImpl(
-            database.notificationDao(),
-            database.notificationEventDao(),
+        val classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
+        )
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
         )
         schedulerScope = CoroutineScope(SupervisorJob())
         scheduler = SnoozeAlarmScheduler(context, repository, schedulerScope)

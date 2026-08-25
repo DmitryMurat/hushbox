@@ -1,10 +1,6 @@
 package com.hushbox.app.data.repository
 
 import androidx.paging.PagingSource
-import com.hushbox.app.data.local.AppAffinityDao
-import com.hushbox.app.data.local.ClassifierWeightsDao
-import com.hushbox.app.data.local.ClassifierWeightsEntity
-import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -111,9 +107,7 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationDao: NotificationDao,
     private val notificationEventDao: NotificationEventDao,
     private val notificationFeatureDao: NotificationFeatureDao,
-    private val appAffinityDao: AppAffinityDao,
-    private val classifierWeightsDao: ClassifierWeightsDao,
-    private val classifierWeightsPairDao: ClassifierWeightsPairDao,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val classifierFeedback: ClassifierFeedbackUseCase,
 ) : NotificationRepository {
 
@@ -179,9 +173,7 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationDao.deleteAll()
         notificationFeatureDao.deleteAll()
         notificationEventDao.deleteAll()
-        appAffinityDao.deleteAll()
-        classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
-        classifierWeightsPairDao.deleteAll()
+        classifierDataRepository.clearAll()
         attachmentPaths.forEach { NotificationAttachmentStore.delete(it) }
     }
 

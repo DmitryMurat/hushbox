@@ -55,14 +55,18 @@ class QuietModeScheduleEndReceiverTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        repository = NotificationRepositoryImpl(
-            database.notificationDao(),
-            database.notificationEventDao(),
+        val classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
+        )
+        repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
         )
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         quietModeStateStore = QuietModeStateStore(context)
@@ -71,12 +75,7 @@ class QuietModeScheduleEndReceiverTest {
         statusNotifier = HushboxStatusNotifier(
             context,
             repository,
-            ClassifierDataRepositoryImpl(
-                database.notificationFeatureDao(),
-                database.appAffinityDao(),
-                database.classifierWeightsDao(),
-                database.classifierWeightsPairDao(),
-            ),
+            classifierDataRepository,
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             ProcessingStateStore(context),
