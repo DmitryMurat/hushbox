@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
@@ -45,14 +46,7 @@ class SnoozeAlarmSchedulerTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(
-                database.notificationDao(),
-                database.notificationEventDao(),
-                database.notificationFeatureDao(),
-                database.appAffinityDao(),
-                database.classifierWeightsDao(),
-                database.classifierWeightsPairDao(),
-            ),
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
         )
         schedulerScope = CoroutineScope(SupervisorJob())
         scheduler = SnoozeAlarmScheduler(context, repository, schedulerScope)

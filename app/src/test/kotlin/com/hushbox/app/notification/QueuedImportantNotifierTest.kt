@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import kotlinx.coroutines.CoroutineScope
@@ -54,14 +55,7 @@ class QueuedImportantNotifierTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(
-                database.notificationDao(),
-                database.notificationEventDao(),
-                database.notificationFeatureDao(),
-                database.appAffinityDao(),
-                database.classifierWeightsDao(),
-                database.classifierWeightsPairDao(),
-            ),
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
         )
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         quietModeStateStore = QuietModeStateStore(context)

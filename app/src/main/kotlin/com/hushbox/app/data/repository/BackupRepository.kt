@@ -58,6 +58,9 @@ class BackupRepositoryImpl @Inject constructor(
     private val retentionStore: RetentionStore,
     private val processingStateStore: ProcessingStateStore,
     private val backupSettingsStore: BackupSettingsStore,
+    private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
+    private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     @ApplicationContext private val context: Context,
 ) : BackupRepository {
 
@@ -91,13 +94,13 @@ class BackupRepositoryImpl @Inject constructor(
         // в SharedPreferences (retentionStore и т.д.) намеренно вне транзакции — они пишутся только
         // после успешного применения Room-части, каждая через собственный атомарный commit.
         database.withTransaction {
-            // replaceAll, а не построчный upsert: у правил суррогатный autoIncrement id (см.
-            // AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при повторном
-            // восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
-            appRuleDao.replaceAll(RuleKind.WHITELIST, snapshot.whitelistRules.map { it.toEntity() })
-            appRuleDao.replaceAll(RuleKind.BLACKLIST, snapshot.blacklistRules.map { it.toEntity() })
-            snapshot.classifierWeights?.let { classifierWeightsDao.upsert(it.toEntity()) }
-            snapshot.classifierWeightsPairs.forEach { classifierWeightsPairDao.upsert(it.toEntity()) }
+            // replaceAllRules, а не построчный upsertRule: у правил суррогатный autoIncrement id
+            // (см. AppRuleEntity.id), которого в снапшоте нет, — построчный upsert с id=0 при
+            // повторном восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
+            appWhitelistRuleRepository.replaceAllRules(snapshot.whitelistRules.map { it.toEntity() })
+            appBlacklistRuleRepository.replaceAllRules(snapshot.blacklistRules.map { it.toEntity() })
+            snapshot.classifierWeights?.let { classifierDataRepository.saveWeights(it.toEntity()) }
+            snapshot.classifierWeightsPairs.forEach { classifierDataRepository.savePairWeights(it.toEntity()) }
             snapshot.favorites.forEach { applyFavorite(it) }
         }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)

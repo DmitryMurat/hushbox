@@ -62,14 +62,7 @@ class QuietModeScheduleEndReceiverTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(
-                database.notificationDao(),
-                database.notificationEventDao(),
-                database.notificationFeatureDao(),
-                database.appAffinityDao(),
-                database.classifierWeightsDao(),
-                database.classifierWeightsPairDao(),
-            ),
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())),
         )
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         quietModeStateStore = QuietModeStateStore(context)

@@ -6,8 +6,11 @@ import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.BackupRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +71,9 @@ class BackupSnapshotRunnerTest {
             RetentionStore(context),
             processingStateStore,
             backupSettingsStore,
+            AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
             context,
         )
         runner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))

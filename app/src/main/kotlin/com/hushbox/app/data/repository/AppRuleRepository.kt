@@ -13,6 +13,14 @@ interface AppRuleRepository {
     suspend fun setRuleEnabled(id: Long, enabled: Boolean)
 
     /**
+     * Полная замена списка этого kind целиком (а не построчный [upsertRule]) — используется
+     * восстановлением из бэкапа (см. [com.hushbox.app.data.repository.BackupRepositoryImpl]):
+     * у правил в снапшоте нет суррогатного id, построчный upsert с id=0 при повторном
+     * восстановлении того же бэкапа плодил бы дубликаты вместо идемпотентной замены.
+     */
+    suspend fun replaceAllRules(entities: List<AppRuleEntity>)
+
+    /**
      * Есть ли уже правило с такой же (packageName, channelId, textPattern, isNegated) — сравнение
      * textPattern без учёта регистра/пробелов, как и матчинг ([matchesTextPattern]); `null`/пустой
      * textPattern считается одним и тем же "пустым" условием. Правила с одинаковым текстом, но

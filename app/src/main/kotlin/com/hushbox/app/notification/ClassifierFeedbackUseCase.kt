@@ -1,10 +1,7 @@
 package com.hushbox.app.notification
 
-import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
-import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
@@ -12,6 +9,7 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,8 +17,10 @@ import javax.inject.Singleton
  * Все сценарии обратной связи классификатора: implicit-сигналы (open/dismiss в шторке, прочтение
  * внутри приложения) и explicit-коррекция приоритета пользователем — вместе с низкоуровневым
  * [apply], объединяющим affinity-инкремент и шаг SGD ([OnlineLogisticRegression]) сразу
- * на двух моделях — общей singleton-модели ([ClassifierWeightsDao]) и персонализированной под
- * конкретную пару пакет+канал ([ClassifierWeightsPairDao]). Раньше сценарии верхнего уровня
+ * на двух моделях — общей singleton-модели и персонализированной под конкретную пару пакет+канал
+ * (обе читаются/пишутся через [com.hushbox.app.data.repository.ClassifierDataRepository] — это
+ * единственный класс, который пишет `app_affinity`/`classifier_weights`/`classifier_weights_pair`,
+ * что и делает in-memory кэш этих таблиц в репозитории безопасным). Раньше сценарии верхнего уровня
  * ([markReadWithFeedback], [correctPriority], [revertCorrection]) жили в
  * [com.hushbox.app.data.repository.NotificationRepositoryImpl] — обучение классификатора на
  * пользовательской реакции смешивало доступ к данным уведомлений с ML-логикой персонализации.
@@ -69,9 +69,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationDao: NotificationDao,
     private val notificationEventDao: NotificationEventDao,
     private val notificationFeatureDao: NotificationFeatureDao,
-    private val appAffinityDao: AppAffinityDao,
-    private val classifierWeightsDao: ClassifierWeightsDao,
-    private val classifierWeightsPairDao: ClassifierWeightsPairDao,
+    private val classifierDataRepository: ClassifierDataRepository,
 ) {
     /**
      * После инкремента affinity и (если [updateWeights]) шага SGD всегда пересчитывает и сохраняет
@@ -93,18 +91,18 @@ class ClassifierFeedbackUseCase @Inject constructor(
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         if (affinityLabel == 1) {
-            appAffinityDao.incrementOpen(packageName, channelId, timestamp, magnitude)
+            classifierDataRepository.incrementAffinityOpen(packageName, channelId, timestamp, magnitude)
         } else {
-            appAffinityDao.incrementDismiss(packageName, channelId, timestamp, magnitude)
+            classifierDataRepository.incrementAffinityDismiss(packageName, channelId, timestamp, magnitude)
         }
 
         if (features == null) return
-        val affinity = appAffinityDao.find(packageName, channelId)
+        val affinity = classifierDataRepository.getAffinity(packageName, channelId)
         val opens = affinity?.opens ?: 0.0
         val dismissals = affinity?.dismissals ?: 0.0
 
-        val globalWeights = classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT
-        val pairWeights = classifierWeightsPairDao.get(packageName, channelId)
+        val globalWeights = classifierDataRepository.getWeights()
+        val pairWeights = classifierDataRepository.getPairWeights(packageName, channelId)
             ?: ClassifierWeightsPairEntity.seedFrom(globalWeights, packageName, channelId)
 
         val finalGlobalWeights: ClassifierWeightsEntity
@@ -118,7 +116,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 timestamp,
                 learningRateMultiplier = weightMultiplier * GLOBAL_UPDATE_FRACTION,
             )
-            classifierWeightsDao.upsert(updatedGlobal)
+            classifierDataRepository.saveWeights(updatedGlobal)
 
             val updatedPairModel = OnlineLogisticRegression.update(
                 vector,
@@ -128,7 +126,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 learningRateMultiplier = weightMultiplier,
             )
             val updatedPairEntity = pairWeights.withUpdatedWeights(updatedPairModel, pairWeights.updateCount + 1)
-            classifierWeightsPairDao.upsert(updatedPairEntity)
+            classifierDataRepository.savePairWeights(updatedPairEntity)
 
             finalGlobalWeights = updatedGlobal
             finalPairWeights = updatedPairEntity
@@ -157,8 +155,9 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * Как [com.hushbox.app.data.local.NotificationDao.markRead], но также применяет слабый
      * implicit-сигнал, если [priority] — LOW или IMPORTANT: уведомление прочитано внутри
      * приложения (не через шторку) и оставлено в той же панели — значит, пользователь скорее
-     * согласен с текущей классификацией, чем нет. Двигает только [AppAffinityDao] этой пары
-     * приложение+канал (через [apply] с `updateWeights = false`) — сигнал слишком неоднозначный
+     * согласен с текущей классификацией, чем нет. Двигает только affinity (см.
+     * [com.hushbox.app.data.repository.ClassifierDataRepository]) этой пары приложение+канал
+     * (через [apply] с `updateWeights = false`) — сигнал слишком неоднозначный
      * (может означать и "согласен с фильтром", и "просто проверяю, не пропустил ли что-то"),
      * чтобы двигать общие веса классификатора наравне с явной коррекцией или реальным
      * кликом/свайпом в шторке. Вызывающий должен сам гарантировать, что это первый переход
@@ -192,9 +191,9 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * Ручная коррекция классификации конкретного оповещения (перенос между "важное"/"обычное").
      * В отличие от правила по пакету(+каналу) целиком (см. AppWhitelistRuleRepository), действует
      * только на это оповещение, но также делает один шаг SGD на его признаках — так похожие будущие
-     * оповещения классифицируются иначе. Заодно обновляет affinity связки приложение+канал
-     * ([AppAffinityDao.incrementOpen]/[incrementDismiss]) — тем же путём, что и реальные open/dismiss
-     * (см. [applyForEvent]), так что ручной перенос учится наравне с ними.
+     * оповещения классифицируются иначе. Заодно обновляет affinity связки приложение+канал (через
+     * [apply]) — тем же путём, что и реальные open/dismiss (см. [applyForEvent]), так что ручной
+     * перенос учится наравне с ними.
      *
      * Перед изменением снимает состояние весов и affinity этой пары ([ClassifierAdjustmentSnapshot]) —
      * без него [revertCorrection] не смог бы восстановить их точно, а не компенсирующим шагом SGD в
@@ -216,9 +215,11 @@ class ClassifierFeedbackUseCase @Inject constructor(
         val snapshot = ClassifierAdjustmentSnapshot(
             packageName = packageName,
             channelId = channelId,
-            priorGlobalWeights = classifierWeightsDao.get(),
-            priorPairWeights = classifierWeightsPairDao.get(packageName, channelId),
-            priorAffinity = appAffinityDao.find(packageName, channelId),
+            // getRawWeights(), а не getWeights() — снимок должен различать "строки не было" от
+            // "были дефолтные значения", см. её комментарий.
+            priorGlobalWeights = classifierDataRepository.getRawWeights(),
+            priorPairWeights = classifierDataRepository.getPairWeights(packageName, channelId),
+            priorAffinity = classifierDataRepository.getAffinity(packageName, channelId),
         )
         apply(
             notificationId,
@@ -259,17 +260,17 @@ class ClassifierFeedbackUseCase @Inject constructor(
 
         if (snapshot == null) return
         if (snapshot.priorGlobalWeights != null) {
-            classifierWeightsDao.upsert(snapshot.priorGlobalWeights)
+            classifierDataRepository.saveWeights(snapshot.priorGlobalWeights)
         }
         if (snapshot.priorPairWeights != null) {
-            classifierWeightsPairDao.upsert(snapshot.priorPairWeights)
+            classifierDataRepository.savePairWeights(snapshot.priorPairWeights)
         } else {
-            classifierWeightsPairDao.deleteFor(snapshot.packageName, snapshot.channelId)
+            classifierDataRepository.deletePairWeightsFor(snapshot.packageName, snapshot.channelId)
         }
         if (snapshot.priorAffinity != null) {
-            appAffinityDao.upsert(snapshot.priorAffinity)
+            classifierDataRepository.saveAffinity(snapshot.priorAffinity)
         } else {
-            appAffinityDao.deleteFor(snapshot.packageName, snapshot.channelId)
+            classifierDataRepository.deleteAffinityFor(snapshot.packageName, snapshot.channelId)
         }
     }
 

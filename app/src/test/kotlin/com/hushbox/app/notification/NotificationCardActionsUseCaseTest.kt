@@ -55,14 +55,7 @@ class NotificationCardActionsUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        val classifierFeedback = ClassifierFeedbackUseCase(
-            database.notificationDao(),
-            database.notificationEventDao(),
-            database.notificationFeatureDao(),
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-        )
+        val classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()))
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),

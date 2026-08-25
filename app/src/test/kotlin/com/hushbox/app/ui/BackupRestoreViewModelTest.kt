@@ -14,8 +14,11 @@ import com.hushbox.app.backup.WhitelistRuleSnapshot
 import com.hushbox.app.backup.backupSnapshotFile
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
+import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.BackupRepositoryImpl
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +83,9 @@ class BackupRestoreViewModelTest {
             RetentionStore(context),
             ProcessingStateStore(context),
             backupSettingsStore,
+            AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
             context,
         )
         scope = CoroutineScope(SupervisorJob() + testDispatcher)

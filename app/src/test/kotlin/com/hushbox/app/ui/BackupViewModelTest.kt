@@ -15,6 +15,7 @@ import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.BackupRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
@@ -70,6 +71,12 @@ class BackupViewModelTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
+        val classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
         val repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
@@ -77,9 +84,10 @@ class BackupViewModelTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao()),
+            ClassifierFeedbackUseCase(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository),
         )
         val appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        val appBlacklistRuleRepository = AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
@@ -91,12 +99,6 @@ class BackupViewModelTest {
         processingStateStore = ProcessingStateStore(context)
         val retentionStore = RetentionStore(context)
         statusNotifierScope = CoroutineScope(SupervisorJob())
-        val classifierDataRepository = ClassifierDataRepositoryImpl(
-            database.notificationFeatureDao(),
-            database.appAffinityDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
-        )
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,
@@ -119,6 +121,9 @@ class BackupViewModelTest {
             retentionStore,
             processingStateStore,
             backupSettingsStore,
+            appWhitelistRuleRepository,
+            appBlacklistRuleRepository,
+            classifierDataRepository,
             context,
         )
         val backupSnapshotRunner = BackupSnapshotRunner(backupRepository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))
