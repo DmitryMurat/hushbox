@@ -2,12 +2,20 @@ package com.hushbox.app.data.repository
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppAffinityDao
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class ClassifierDataRepositoryImplTest {
@@ -116,6 +125,109 @@ class ClassifierDataRepositoryImplTest {
 
         assertEquals(1, repository.getPairWeights("com.example.app", "messages")?.updateCount)
         assertEquals(1, repository.observePairWeights().first().size)
+    }
+
+    // Смысл всей сессии кэширования — убрать повторные suspend-запросы к Room с пути к
+    // cancelNotification(). Тесты выше проверяют только корректность значений; эти три проверяют,
+    // что кэш реально экономит DAO-вызовы — иначе можно было бы случайно откатить cache-aside на
+    // прямые обращения к DAO, и ни один тест бы не покраснел.
+
+    @Test
+    fun `getWeights only queries the dao once, second call hits the cache`() = runTest {
+        val countingDao = CountingClassifierWeightsDao(database.classifierWeightsDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), countingDao, database.classifierWeightsPairDao())
+
+        // Ни одной строки classifier_weights ещё нет — первый вызов промахивается мимо кэша,
+        // читает DAO (получает null, откатывается на DEFAULT) и кэширует именно DEFAULT.
+        repo.getWeights()
+        repo.getWeights()
+
+        assertEquals(1, countingDao.getCallCount.get())
+    }
+
+    @Test
+    fun `getPairWeights only queries the dao once for the same pair, including a confirmed absence`() = runTest {
+        val countingDao = CountingClassifierWeightsPairDao(database.classifierWeightsPairDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), countingDao)
+
+        // Пара без строки — самый частый случай (большинство пар редко используемые); подтверждённое
+        // отсутствие тоже должно кэшироваться, а не читаться из БД заново на каждое уведомление.
+        assertNull(repo.getPairWeights("com.example.app", "messages"))
+        assertNull(repo.getPairWeights("com.example.app", "messages"))
+
+        assertEquals(1, countingDao.getCallCount.get())
+    }
+
+    @Test
+    fun `getAffinity only queries the dao once for the same pair, including a confirmed absence`() = runTest {
+        val countingDao = CountingAppAffinityDao(database.appAffinityDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), countingDao, database.classifierWeightsDao(), database.classifierWeightsPairDao())
+
+        assertNull(repo.getAffinity("com.example.app", "messages"))
+        assertNull(repo.getAffinity("com.example.app", "messages"))
+
+        assertEquals(1, countingDao.findCallCount.get())
+    }
+
+    // Регресс: affinityCache/pairWeightsCache раньше были immutable Map за @Volatile-полем,
+    // обновляемым как `map = map + (key to value)` — при двух конкурентных записях (даже в РАЗНЫЕ
+    // ключи) та, что присваивает поле последней, стирала изменение другой (classic lost update).
+    // На ConcurrentHashMap с точечным map[key] = value этой гонки нет — тест бьёт по большому числу
+    // разных пар реально параллельно (Dispatchers.Default, не виртуальное время runTest) и проверяет,
+    // что ни одна запись не потерялась.
+    @Test
+    fun `concurrent saveAffinity calls for different pairs don't lose updates to the cache`() = runBlocking(Dispatchers.Default) {
+        val pairCount = 64
+        val repo = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+        )
+
+        (0 until pairCount).map { i ->
+            async {
+                repo.saveAffinity(
+                    AppAffinityEntity(
+                        packageName = "com.example.app",
+                        channelId = "channel-$i",
+                        opens = i.toDouble(),
+                        dismissals = 0.0,
+                        score = 1.0,
+                        updatedAt = 1_000,
+                    ),
+                )
+            }
+        }.awaitAll()
+
+        (0 until pairCount).forEach { i ->
+            val affinity = repo.getAffinity("com.example.app", "channel-$i")
+            assertEquals("channel-$i lost its cached affinity to a concurrent write", i.toDouble(), affinity?.opens ?: -1.0, 0.0001)
+        }
+    }
+
+    private class CountingClassifierWeightsDao(private val delegate: ClassifierWeightsDao) : ClassifierWeightsDao by delegate {
+        val getCallCount = AtomicInteger(0)
+        override suspend fun get(): ClassifierWeightsEntity? {
+            getCallCount.incrementAndGet()
+            return delegate.get()
+        }
+    }
+
+    private class CountingClassifierWeightsPairDao(private val delegate: ClassifierWeightsPairDao) : ClassifierWeightsPairDao by delegate {
+        val getCallCount = AtomicInteger(0)
+        override suspend fun get(packageName: String, channelId: String): ClassifierWeightsPairEntity? {
+            getCallCount.incrementAndGet()
+            return delegate.get(packageName, channelId)
+        }
+    }
+
+    private class CountingAppAffinityDao(private val delegate: AppAffinityDao) : AppAffinityDao by delegate {
+        val findCallCount = AtomicInteger(0)
+        override suspend fun find(packageName: String, channelId: String): AppAffinityEntity? {
+            findCallCount.incrementAndGet()
+            return delegate.find(packageName, channelId)
+        }
     }
 
     private fun sampleNotification(key: String = "key-1") = NotificationEntity(

@@ -9,6 +9,7 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import kotlinx.coroutines.flow.Flow
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -87,6 +88,12 @@ interface ClassifierDataRepository {
  * affinity/pair-весов) кэшируются как подтверждённое отсутствие ([CacheEntry] вместо голого `null`
  * в мапе) — иначе для новых/редко используемых пар (которых большинство) кэш не давал бы эффекта:
  * каждый промах читался бы из БД заново при каждом уведомлении.
+ *
+ * `affinityCache`/`pairWeightsCache` — [ConcurrentHashMap], а не immutable `Map` за `@Volatile`-полем:
+ * запись отдельного ключа через `map = map + (key to value)` небезопасна при двух конкурентных
+ * записях (даже в РАЗНЫЕ ключи) — обе читают один и тот же старый снимок карты, и та запись, что
+ * присваивает поле последней, стирает изменение другой (classic lost update). Точечный `map[key] =
+ * value` на `ConcurrentHashMap` этой гонки не имеет: каждый ключ обновляется независимо от прочих.
  */
 @Singleton
 class ClassifierDataRepositoryImpl @Inject constructor(
@@ -100,8 +107,8 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private class CacheEntry<T>(val value: T?)
 
     @Volatile private var weightsCache: ClassifierWeightsEntity? = null
-    @Volatile private var affinityCache: Map<AffinityKey, CacheEntry<AppAffinityEntity>> = emptyMap()
-    @Volatile private var pairWeightsCache: Map<AffinityKey, CacheEntry<ClassifierWeightsPairEntity>> = emptyMap()
+    private val affinityCache = ConcurrentHashMap<AffinityKey, CacheEntry<AppAffinityEntity>>()
+    private val pairWeightsCache = ConcurrentHashMap<AffinityKey, CacheEntry<ClassifierWeightsPairEntity>>()
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
 
@@ -115,7 +122,7 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         val key = AffinityKey(packageName, channelId)
         affinityCache[key]?.let { return it.value }
         val fresh = appAffinityDao.find(packageName, channelId)
-        affinityCache = affinityCache + (key to CacheEntry(fresh))
+        affinityCache[key] = CacheEntry(fresh)
         return fresh
     }
 
@@ -136,17 +143,17 @@ class ClassifierDataRepositoryImpl @Inject constructor(
      *  перечитываем свежую строку одним запросом и кладём в кэш. */
     private suspend fun refreshAffinityCache(packageName: String, channelId: String) {
         val key = AffinityKey(packageName, channelId)
-        affinityCache = affinityCache + (key to CacheEntry(appAffinityDao.find(packageName, channelId)))
+        affinityCache[key] = CacheEntry(appAffinityDao.find(packageName, channelId))
     }
 
     override suspend fun saveAffinity(entity: AppAffinityEntity) {
         appAffinityDao.upsert(entity)
-        affinityCache = affinityCache + (AffinityKey(entity.packageName, entity.channelId) to CacheEntry(entity))
+        affinityCache[AffinityKey(entity.packageName, entity.channelId)] = CacheEntry(entity)
     }
 
     override suspend fun deleteAffinityFor(packageName: String, channelId: String) {
         appAffinityDao.deleteFor(packageName, channelId)
-        affinityCache = affinityCache + (AffinityKey(packageName, channelId) to CacheEntry(null))
+        affinityCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
     }
 
     override suspend fun getWeights(): ClassifierWeightsEntity =
@@ -164,18 +171,18 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         val key = AffinityKey(packageName, channelId)
         pairWeightsCache[key]?.let { return it.value }
         val fresh = classifierWeightsPairDao.get(packageName, channelId)
-        pairWeightsCache = pairWeightsCache + (key to CacheEntry(fresh))
+        pairWeightsCache[key] = CacheEntry(fresh)
         return fresh
     }
 
     override suspend fun savePairWeights(entity: ClassifierWeightsPairEntity) {
         classifierWeightsPairDao.upsert(entity)
-        pairWeightsCache = pairWeightsCache + (AffinityKey(entity.packageName, entity.channelId) to CacheEntry(entity))
+        pairWeightsCache[AffinityKey(entity.packageName, entity.channelId)] = CacheEntry(entity)
     }
 
     override suspend fun deletePairWeightsFor(packageName: String, channelId: String) {
         classifierWeightsPairDao.deleteFor(packageName, channelId)
-        pairWeightsCache = pairWeightsCache + (AffinityKey(packageName, channelId) to CacheEntry(null))
+        pairWeightsCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
     }
 
     override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()
@@ -184,8 +191,8 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         appAffinityDao.deleteAll()
         classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
         classifierWeightsPairDao.deleteAll()
-        affinityCache = emptyMap()
+        affinityCache.clear()
         weightsCache = ClassifierWeightsEntity.DEFAULT
-        pairWeightsCache = emptyMap()
+        pairWeightsCache.clear()
     }
 }
