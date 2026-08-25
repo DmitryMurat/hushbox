@@ -78,19 +78,19 @@ class HiddenCountWidgetTest {
     }
 
     @Test
-    fun `unread dot padding centers it between the digit top edge and the shield's top vertex`() {
-        // Вершина щита на shieldSideDp=40: 40 * (0.5 - 2/24) = 16.667 dp от центра.
-        // Верхняя граница цифры при fontSize=12: 40*0.025 + 12/2 = 7 dp от центра.
-        // Середина: (16.667 + 7) / 2 = 11.833 dp, padding = удвоенное значение.
-        val paddingDp = computeUnreadDotBottomPaddingDp(shieldSideDp = 40f, digitFontSizeSp = 12f)
+    fun `unread dot padding centers it between the digit bottom edge and the shield's bottom vertex`() {
+        // Нижний угол щита (зеркало верхней вершины) на shieldSideDp=40: -40 * (0.5 - 2/24) = -16.667 dp от центра.
+        // Нижняя граница цифры при fontSize=12: 40*0.025 - 12/2 = -5 dp от центра.
+        // Середина: (-16.667 + -5) / 2 = -10.833 dp, padding = удвоенное значение с обратным знаком.
+        val paddingDp = computeUnreadDotTopPaddingDp(shieldSideDp = 40f, digitFontSizeSp = 12f)
 
-        assertEquals(23.667f, paddingDp, 0.01f)
+        assertEquals(21.667f, paddingDp, 0.01f)
     }
 
     @Test
     fun `unread dot padding scales up with the shield and font size`() {
-        val smallPaddingDp = computeUnreadDotBottomPaddingDp(shieldSideDp = 40f, digitFontSizeSp = 12f)
-        val largePaddingDp = computeUnreadDotBottomPaddingDp(shieldSideDp = 80f, digitFontSizeSp = 24f)
+        val smallPaddingDp = computeUnreadDotTopPaddingDp(shieldSideDp = 40f, digitFontSizeSp = 12f)
+        val largePaddingDp = computeUnreadDotTopPaddingDp(shieldSideDp = 80f, digitFontSizeSp = 24f)
 
         assertTrue(largePaddingDp > smallPaddingDp)
     }

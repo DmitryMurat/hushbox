@@ -62,6 +62,8 @@ private const val SHIELD_TOP_VERTEX_Y = 2f
 // Точка непрочитанных «Скрытых» рисуется тем же UNREAD_TITLE_MARKER-символом, что и в шторке
 // (см. HushboxStatusNotifier) — общий текстовый маркер для обоих мест.
 private const val UNREAD_DOT_MARKER = "●"
+// Точка теперь рисуется мельче цифры — иначе на 1x1 она выглядела непропорционально крупной.
+private const val UNREAD_DOT_SIZE_DIVISOR = 1.5f
 
 /** Виджет 1x1 главного экрана — число сегодняшних «Скрытых» уведомлений на фоне фирменного
  * щита (см. [com.hushbox.app.notification.HushboxStatusNotifier.countHiddenToday]). */
@@ -124,21 +126,23 @@ internal fun computeWidgetShieldSideDp(availableWidthDp: Float, availableHeightD
 internal fun computeWidgetTextBottomPaddingDp(shieldSideDp: Float): Float =
     2f * shieldSideDp * TEXT_RAISE_FRACTION
 
-/** Нижний padding точки "непрочитано", ставящий её по центру воображаемого отрезка между верхней
- * границей выводимого числа и верхним острым углом щита. Оба ориентира считаются как смещение
- * вверх от центра синего прямоугольника (та же точка отсчёта, что и у [computeWidgetTextBottomPaddingDp]):
- *  - верхний угол щита — вершина контура ic_widget_shield.xml (SHIELD_TOP_VERTEX_Y из 24-юнитного
- *    viewport), масштабированная на реальную сторону щита [shieldSideDp];
- *  - верхняя граница числа — оценивается как центр числа (см. [computeWidgetTextBottomPaddingDp])
- *    плюс половина кегля [digitFontSizeSp] (кегль ≈ высота цифры).
- * Середина между ними переводится в bottom padding по тому же приёму удвоения сдвига, что и у
- * самой цифры: при Alignment.Center увеличение нижнего отступа элемента на 2*shift сдвигает его
- * центр вверх ровно на shift. */
-internal fun computeUnreadDotBottomPaddingDp(shieldSideDp: Float, digitFontSizeSp: Float): Float {
-    val shieldTopVertexOffsetDp = shieldSideDp * (0.5f - SHIELD_TOP_VERTEX_Y / SHIELD_VIEWPORT_SIZE)
-    val digitTopEdgeOffsetDp = shieldSideDp * TEXT_RAISE_FRACTION + digitFontSizeSp / 2f
-    val midpointOffsetDp = (shieldTopVertexOffsetDp + digitTopEdgeOffsetDp) / 2f
-    return 2f * midpointOffsetDp
+/** Верхний padding точки "непрочитано", ставящий её по центру воображаемого отрезка между нижней
+ * границей выводимого числа и нижним углом щита — точка зеркально отражена вниз от прежнего
+ * положения над цифрами. Оба ориентира считаются как смещение вверх от центра синего
+ * прямоугольника (та же точка отсчёта, что и у [computeWidgetTextBottomPaddingDp]):
+ *  - нижний угол щита — зеркальное отражение верхней вершины контура ic_widget_shield.xml
+ *    (SHIELD_TOP_VERTEX_Y из 24-юнитного viewport) относительно центра, масштабированное на
+ *    реальную сторону щита [shieldSideDp];
+ *  - нижняя граница числа — оценивается как центр числа (см. [computeWidgetTextBottomPaddingDp])
+ *    минус половина кегля [digitFontSizeSp] (кегль ≈ высота цифры).
+ * Середина между ними (отрицательная, то есть ниже центра) переводится в top padding по тому же
+ * приёму удвоения сдвига, что и у самой цифры: при Alignment.Center увеличение верхнего отступа
+ * элемента на 2*shift сдвигает его центр вниз ровно на shift. */
+internal fun computeUnreadDotTopPaddingDp(shieldSideDp: Float, digitFontSizeSp: Float): Float {
+    val shieldBottomVertexOffsetDp = -shieldSideDp * (0.5f - SHIELD_TOP_VERTEX_Y / SHIELD_VIEWPORT_SIZE)
+    val digitBottomEdgeOffsetDp = shieldSideDp * TEXT_RAISE_FRACTION - digitFontSizeSp / 2f
+    val midpointOffsetDp = (shieldBottomVertexOffsetDp + digitBottomEdgeOffsetDp) / 2f
+    return -2f * midpointOffsetDp
 }
 
 @Composable
@@ -202,15 +206,16 @@ private fun WidgetContent(count: Int, hasUnread: Boolean) {
                 text = UNREAD_DOT_MARKER,
                 style = TextStyle(
                     color = ColorProvider(Color.White),
-                    // Размер точки берётся из того же шрифта, что и цифра, — так он автоматически
-                    // масштабируется вместе с ней при ресайзе виджета.
-                    fontSize = fontSize,
+                    // Размер точки берётся из того же шрифта, что и цифра (уменьшенный в
+                    // UNREAD_DOT_SIZE_DIVISOR раз), — так он автоматически масштабируется вместе
+                    // с ней при ресайзе виджета.
+                    fontSize = (fontSize.value / UNREAD_DOT_SIZE_DIVISOR).sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 ),
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .padding(bottom = computeUnreadDotBottomPaddingDp(shieldSideDp, fontSize.value).dp),
+                    .padding(top = computeUnreadDotTopPaddingDp(shieldSideDp, fontSize.value).dp),
             )
         }
     }
