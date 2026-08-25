@@ -2,7 +2,6 @@ package com.hushbox.app.data.repository
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.NotificationEntity
@@ -49,14 +48,13 @@ class NotificationRepositoryImplTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            classifierFeedback,
         )
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
     }
 
     @After
@@ -89,96 +87,28 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `recordEventForKey returns the notification's id and package, for the caller to continue without a second lookup`() = runTest {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+
+        val recorded = repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
+
+        assertEquals(RecordedNotificationEvent(id, "com.example.app"), recorded)
+    }
+
+    @Test
     fun `recordEventForKey is a no-op for an unknown notification`() = runTest {
         // Doesn't throw, and doesn't create a dangling event.
-        repository.recordEventForKey("never-posted", NotificationEventType.REMOVED, timestamp = 4_000)
+        val recorded = repository.recordEventForKey("never-posted", NotificationEventType.REMOVED, timestamp = 4_000)
 
+        assertEquals(null, recorded)
         val all = repository.observeAll().first()
         assertTrue(all.isEmpty())
     }
 
-    @Test
-    fun `recordEventForKey OPENED increments app_affinity opens for the notification's package`() = runTest {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-
-        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
-
-        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(1.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, affinity?.dismissals ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `recordEventForKey DISMISSED increments app_affinity dismissals for the notification's package`() = runTest {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-
-        repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 4_000)
-
-        val affinity = database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID)
-        assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
-        assertEquals(1.0, affinity?.dismissals ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `recordEventForKey keeps affinity independent per channel within the same package`() = runTest {
-        val messageId = repository.upsert(sampleNotification(key = "msg-1", packageName = "com.example.app"))
-        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = messageId, channelId = "messages"))
-        val promoId = repository.upsert(sampleNotification(key = "promo-1", packageName = "com.example.app"))
-        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = promoId, channelId = "promo"))
-
-        repository.recordEventForKey("msg-1", NotificationEventType.OPENED, timestamp = 1_000)
-        repository.recordEventForKey("promo-1", NotificationEventType.DISMISSED, timestamp = 2_000)
-
-        val messagesAffinity = classifierDataRepository.getAffinity("com.example.app", "messages")
-        val promoAffinity = classifierDataRepository.getAffinity("com.example.app", "promo")
-        assertEquals(1.0, messagesAffinity?.opens ?: -1.0, 0.0001)
-        assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
-        assertEquals(1.0, messagesAffinity?.score ?: -1.0, 0.0001)
-        assertEquals(0.0, promoAffinity?.opens ?: -1.0, 0.0001)
-        assertEquals(1.0, promoAffinity?.dismissals ?: -1.0, 0.0001)
-        assertEquals(0.0, promoAffinity?.score ?: -1.0, 0.0001)
-    }
-
-    @Test
-    fun `recordEventForKey POSTED does not touch app_affinity`() = runTest {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-
-        repository.recordEventForKey("key-1", NotificationEventType.POSTED, timestamp = 4_000)
-
-        assertEquals(null, database.appAffinityDao().find("com.example.app", AppAffinityEntity.UNKNOWN_CHANNEL_ID))
-    }
-
-    @Test
-    fun `recordEventForKey updates classifier weights when features exist`() = runTest {
-        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        classifierDataRepository.saveFeatures(
-            NotificationFeatureEntity(
-                notificationId = id,
-                appCategory = null,
-                channelId = null,
-                channelImportance = null,
-                hasSensitiveKeyword = false,
-                hourOfDay = 10,
-            ),
-        )
-        val before = classifierDataRepository.getWeights()
-
-        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
-
-        val after = classifierDataRepository.getWeights()
-        assertNotEquals(before.wBias, after.wBias, 0.0)
-        assertEquals(4_000L, after.updatedAt)
-    }
-
-    @Test
-    fun `recordEventForKey leaves weights untouched when no features were saved`() = runTest {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        val before = classifierDataRepository.getWeights()
-
-        repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
-
-        assertEquals(before, classifierDataRepository.getWeights())
-    }
+    // Обучение классификатора на recordEventForKey (open/dismiss увеличивают app_affinity/веса) —
+    // раньше проверялось здесь, пока это было побочным эффектом самого recordEventForKey. Теперь
+    // recordEventForKey — чистый CRUD (см. тесты выше), а обучение оркестрирует
+    // NotificationEventRecorder — см. NotificationEventRecorderTest.
 
     @Test
     fun `getWeights returns DEFAULT before any personalization happened`() = runTest {

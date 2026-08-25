@@ -4,7 +4,6 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import com.hushbox.app.data.local.NotificationEventType
-import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +12,7 @@ import kotlinx.coroutines.launch
 
 class HushboxNotificationListenerService : NotificationListenerService() {
 
-    private lateinit var repository: NotificationRepository
+    private lateinit var notificationEventRecorder: NotificationEventRecorder
     private lateinit var gate: PostedNotificationGate
     private lateinit var ingestionUseCase: NotificationIngestionUseCase
     private lateinit var applicationScope: CoroutineScope
@@ -27,7 +26,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
-        repository = entryPoint.notificationRepository()
+        notificationEventRecorder = entryPoint.notificationEventRecorder()
         gate = entryPoint.postedNotificationGate()
         ingestionUseCase = entryPoint.ingestionUseCase()
         applicationScope = entryPoint.applicationScope()
@@ -175,7 +174,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // dismissed/opened-события уже приходят по каждому child-уведомлению группы отдельно, а
         // summary не должен добавлять ещё одно избыточное событие поверх них.
         applicationScope.launch {
-            repository.recordEventForKey(
+            notificationEventRecorder.recordEventForKey(
                 notificationKey = sbn.key,
                 eventType = removalReasonToEventType(reason),
                 timestamp = timeProvider.nowMillis(),

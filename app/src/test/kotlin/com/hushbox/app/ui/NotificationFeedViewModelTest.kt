@@ -20,6 +20,7 @@ import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
+import com.hushbox.app.notification.NotificationEventRecorder
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.di.SnoozeAlarmScheduler
@@ -61,6 +62,7 @@ class NotificationFeedViewModelTest {
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var classifierFeedback: ClassifierFeedbackUseCase
+    private lateinit var eventRecorder: NotificationEventRecorder
     private lateinit var cardActions: NotificationCardActionsUseCase
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
@@ -91,14 +93,14 @@ class NotificationFeedViewModelTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            classifierFeedback,
         )
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
+        eventRecorder = NotificationEventRecorder(repository, classifierDataRepository, classifierFeedback)
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
@@ -140,9 +142,10 @@ class NotificationFeedViewModelTest {
         val initial = viewModel.notifications.firstList { it.isNotEmpty() }
         assertEquals(null, initial.single().affinityScore)
 
-        // Simulates the dismiss path (recordEventForKey): only app_affinity is written,
-        // the notifications row itself is left untouched.
-        repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
+        // Simulates the dismiss path (NotificationEventRecorder.recordEventForKey, called from
+        // HushboxNotificationListenerService in production): only app_affinity is written, the
+        // notifications row itself is left untouched.
+        eventRecorder.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
 
         val updated = viewModel.notifications.firstList { it.single().affinityScore != null }
         assertEquals(0.0, updated.single().affinityScore)
@@ -153,12 +156,12 @@ class NotificationFeedViewModelTest {
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         viewModel.notifications.firstList { it.isNotEmpty() }
 
-        repository.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
+        eventRecorder.recordEventForKey("key-1", NotificationEventType.DISMISSED, timestamp = 1_000)
         viewModel.notifications.firstList { it.singleOrNull()?.affinityScore == 0.0 }
 
         repository.upsert(sampleNotification(key = "key-2", packageName = "com.example.app"))
         viewModel.notifications.firstList { it.size == 2 }
-        repository.recordEventForKey("key-2", NotificationEventType.OPENED, timestamp = 2_000)
+        eventRecorder.recordEventForKey("key-2", NotificationEventType.OPENED, timestamp = 2_000)
 
         // Ровно 0.5 не гарантировано: opens/dismissals decay-ятся друг относительно друга по
         // прошедшему времени между событиями (см. AffinityDecay), поэтому сравнение с допуском.

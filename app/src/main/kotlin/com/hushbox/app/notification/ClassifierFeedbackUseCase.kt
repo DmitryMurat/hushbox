@@ -3,12 +3,12 @@ package com.hushbox.app.notification
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
-import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
+import com.hushbox.app.data.repository.NotificationRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,12 +24,14 @@ import javax.inject.Singleton
  * [com.hushbox.app.data.repository.NotificationRepositoryImpl] — обучение классификатора на
  * пользовательской реакции смешивало доступ к данным уведомлений с ML-логикой персонализации.
  *
- * [notificationDao] инжектирован напрямую, а не через [com.hushbox.app.data.repository.NotificationRepository]:
- * `NotificationRepositoryImpl` сам инжектирует этот класс (для [applyForEvent] из `recordEventForKey`),
- * так что `NotificationRepository -> ClassifierFeedbackUseCase -> NotificationRepository` был бы
- * циклом зависимостей Dagger ("Found a dependency cycle"), а не просто архитектурной неряшливостью —
- * проверено эмпирически. [NotificationEventRepository]/[ClassifierDataRepository] в этот цикл не входят
- * (`NotificationRepositoryImpl` их не требует), поэтому события и признаки идут через них как обычно.
+ * `NotificationRepositoryImpl` этот класс больше не инжектирует — обучение на системном событии
+ * (open/dismiss из шторки) теперь оркестрирует [NotificationEventRecorder] уровнем выше, комбинируя
+ * этот класс и [com.hushbox.app.data.repository.NotificationRepository] как равноправные зависимости
+ * (раньше `NotificationRepositoryImpl` сам вызывал [applyForEvent] изнутри `recordEventForKey`, что
+ * не позволяло этому классу инжектировать [com.hushbox.app.data.repository.NotificationRepository] в
+ * ответ — вышел бы цикл зависимостей Dagger). Поэтому [apply] и остальные методы ниже безопасно
+ * читают/пишут `notifications` через [com.hushbox.app.data.repository.NotificationRepository], а не
+ * напрямую через DAO.
  *
  * `affinityLabel` и `sgdLabel` определяют, какое действие фиксируется в affinity/на каком шаге SGD
  * обучается модель (1 — "открыто", 0 — "скрыто/дизмисс"); для всех сценариев ниже они совпадают.
@@ -72,7 +74,7 @@ data class ClassifierAdjustmentSnapshot(
 
 @Singleton
 class ClassifierFeedbackUseCase @Inject constructor(
-    private val notificationDao: NotificationDao,
+    private val notificationRepository: NotificationRepository,
     private val notificationEventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
 ) {
@@ -141,7 +143,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         }
 
         val scoreAfter = NotificationClassifier.score(features, finalGlobalWeights, opens, dismissals, finalPairWeights)
-        notificationDao.updateScoreAfter(notificationId, scoreAfter)
+        notificationRepository.updateScoreAfter(notificationId, scoreAfter)
     }
 
     /** Feedback-половина [com.hushbox.app.data.repository.NotificationRepository.recordEventForKey] —
@@ -169,7 +171,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * `isRead: false → true` для уведомления — см. [com.hushbox.app.ui.NotificationFeedViewModel.markRead].
      */
     suspend fun markReadWithFeedback(notificationId: Long, packageName: String, priority: Priority, timestamp: Long) {
-        notificationDao.markRead(notificationId)
+        notificationRepository.markRead(notificationId)
         val (eventType, affinityLabel) = when (priority) {
             Priority.LOW -> NotificationEventType.READ_HIDDEN to 0
             Priority.IMPORTANT -> NotificationEventType.READ_IMPORTANT to 1
@@ -206,7 +208,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * сохранённых признаков уведомления), откатывать нечего.
      */
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long): ClassifierAdjustmentSnapshot? {
-        notificationDao.updateCorrectedPriority(notificationId, priority)
+        notificationRepository.updateCorrectedPriority(notificationId, priority)
         val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
         notificationEventRepository.recordEvent(
             NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
@@ -254,14 +256,14 @@ class ClassifierFeedbackUseCase @Inject constructor(
         timestamp: Long,
     ) {
         if (priorCorrectedPriority != null) {
-            notificationDao.updateCorrectedPriority(notificationId, priorCorrectedPriority)
+            notificationRepository.updateCorrectedPriority(notificationId, priorCorrectedPriority)
         } else {
-            notificationDao.clearCorrectedPriority(notificationId)
+            notificationRepository.clearCorrectedPriority(notificationId)
         }
         notificationEventRepository.recordEvent(
             NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
         )
-        notificationDao.updateScoreAfter(notificationId, priorScoreAfter)
+        notificationRepository.updateScoreAfter(notificationId, priorScoreAfter)
 
         if (snapshot == null) return
         if (snapshot.priorGlobalWeights != null) {

@@ -90,7 +90,6 @@ class HushboxStatusNotifierTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository),
         )
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())

@@ -60,7 +60,6 @@ class QueuedImportantNotifierTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository),
         )
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         quietModeStateStore = QuietModeStateStore(context)

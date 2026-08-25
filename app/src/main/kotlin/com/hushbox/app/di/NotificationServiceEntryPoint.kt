@@ -4,6 +4,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationCancellationBus
+import com.hushbox.app.notification.NotificationEventRecorder
 import com.hushbox.app.notification.NotificationIngestionUseCase
 import com.hushbox.app.notification.PostedNotificationGate
 import com.hushbox.app.notification.ProcessingStateStore
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 @InstallIn(SingletonComponent::class)
 interface NotificationServiceEntryPoint {
     fun notificationRepository(): NotificationRepository
+    fun notificationEventRecorder(): NotificationEventRecorder
     fun postedNotificationGate(): PostedNotificationGate
     fun ingestionUseCase(): NotificationIngestionUseCase
 

@@ -58,7 +58,6 @@ class LaunchTargetResolverTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository),
         )
         statusNotifier = HushboxStatusNotifier(
             context,

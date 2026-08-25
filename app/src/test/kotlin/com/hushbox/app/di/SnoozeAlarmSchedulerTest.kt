@@ -51,7 +51,6 @@ class SnoozeAlarmSchedulerTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository),
         )
         schedulerScope = CoroutineScope(SupervisorJob())
         scheduler = SnoozeAlarmScheduler(context, repository, schedulerScope)

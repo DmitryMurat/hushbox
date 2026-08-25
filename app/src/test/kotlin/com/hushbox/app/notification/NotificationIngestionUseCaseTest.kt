@@ -112,7 +112,6 @@ class NotificationIngestionUseCaseTest {
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository),
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()

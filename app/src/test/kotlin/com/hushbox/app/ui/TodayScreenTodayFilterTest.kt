@@ -71,14 +71,13 @@ class TodayScreenTodayFilterTest {
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
         )
-        val classifierFeedback = ClassifierFeedbackUseCase(database.notificationDao(), NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),
             database.notificationFeatureDao(),
             classifierDataRepository,
-            classifierFeedback,
         )
+        val classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
         val eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         val criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())

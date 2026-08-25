@@ -8,11 +8,16 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationWithFeatures
-import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.NotificationAttachmentStore
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Достаточно данных о только что записанном событии, чтобы вызывающая сторона (см.
+ *  [com.hushbox.app.notification.NotificationEventRecorder]) продолжила обучение классификатора без
+ *  повторного похода в БД за тем же уведомлением по ключу. */
+data class RecordedNotificationEvent(val notificationId: Long, val packageName: String)
 
 /**
  * CRUD-ядро над уведомлениями: список, пейджинг, чтение, удаление, избранное. Прочие доменные
@@ -23,6 +28,14 @@ import javax.inject.Singleton
  * [com.hushbox.app.data.repository.AppWhitelistRuleRepository] (правила приоритета по пакету(+каналу),
  * включая закреплённый пользователем приоритет — см. [AppRuleEntity][com.hushbox.app.data.local.AppRuleEntity])
  * и [com.hushbox.app.data.repository.CriticalPackageRepository] (жёсткий CRITICAL-оверрайд по пакету).
+ *
+ * Намеренно не знает про [com.hushbox.app.notification.ClassifierFeedbackUseCase] (даже там, где
+ * это выглядело бы естественно, как в [recordEventForKey]) — тот сам может нуждаться в этом
+ * репозитории (например, чтобы не дублировать доступ к `notifications` через сырой DAO), а
+ * `NotificationRepositoryImpl -> ClassifierFeedbackUseCase -> NotificationRepository` был бы циклом
+ * зависимостей Dagger. Оркестрацию "записать событие и обучить классификатор" делает
+ * [com.hushbox.app.notification.NotificationEventRecorder] уровнем выше, комбинируя этот репозиторий
+ * и [com.hushbox.app.notification.ClassifierFeedbackUseCase] как равноправные зависимости.
  */
 interface NotificationRepository {
     fun observeAll(): Flow<List<NotificationEntity>>
@@ -45,9 +58,26 @@ interface NotificationRepository {
     /** Сохраняет вес классификатора на момент постановки уведомления (см. [NotificationEntity.score]). */
     suspend fun updateScore(notificationId: Long, score: Double?)
 
-    /** Записывает событие по системному ключу уведомления; не создаёт запись, если она неизвестна.
-     *  Обучение классификатора на open/dismiss — см. [ClassifierFeedbackUseCase.applyForEvent]. */
-    suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null)
+    /** Вес классификатора сразу после реакции пользователя — см. [NotificationEntity.scoreAfter] и
+     *  [com.hushbox.app.notification.ClassifierFeedbackUseCase.apply]. */
+    suspend fun updateScoreAfter(notificationId: Long, scoreAfter: Double?)
+
+    /** Ручная коррекция классификации для этого оповещения — см. [NotificationEntity.correctedPriority]
+     *  и [com.hushbox.app.notification.ClassifierFeedbackUseCase.correctPriority]. */
+    suspend fun updateCorrectedPriority(notificationId: Long, priority: Priority)
+
+    /** Отменяет ручную коррекцию — см. [com.hushbox.app.notification.ClassifierFeedbackUseCase.revertCorrection]. */
+    suspend fun clearCorrectedPriority(notificationId: Long)
+
+    /**
+     * Записывает событие по системному ключу уведомления — чистый CRUD, без обучения классификатора
+     * (для него см. [com.hushbox.app.notification.NotificationEventRecorder], который вызывает этот
+     * метод и поверх его результата обучает [com.hushbox.app.notification.ClassifierFeedbackUseCase]).
+     * `null`, если уведомление с таким ключом неизвестно (запись не создаётся) — иначе id и пакет
+     * записанного уведомления, которых достаточно вызывающей стороне, чтобы продолжить без
+     * повторного похода в БД за тем же уведомлением.
+     */
+    suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null): RecordedNotificationEvent?
 
     suspend fun markRead(notificationId: Long)
     suspend fun markRead(notificationIds: List<Long>)
@@ -108,7 +138,6 @@ class NotificationRepositoryImpl @Inject constructor(
     private val notificationEventDao: NotificationEventDao,
     private val notificationFeatureDao: NotificationFeatureDao,
     private val classifierDataRepository: ClassifierDataRepository,
-    private val classifierFeedback: ClassifierFeedbackUseCase,
 ) : NotificationRepository {
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
@@ -136,8 +165,14 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun updateScore(notificationId: Long, score: Double?) = notificationDao.updateScore(notificationId, score)
 
-    override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?) {
-        val notificationId = notificationDao.findIdByKey(notificationKey) ?: return
+    override suspend fun updateScoreAfter(notificationId: Long, scoreAfter: Double?) = notificationDao.updateScoreAfter(notificationId, scoreAfter)
+
+    override suspend fun updateCorrectedPriority(notificationId: Long, priority: Priority) = notificationDao.updateCorrectedPriority(notificationId, priority)
+
+    override suspend fun clearCorrectedPriority(notificationId: Long) = notificationDao.clearCorrectedPriority(notificationId)
+
+    override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?): RecordedNotificationEvent? {
+        val notificationId = notificationDao.findIdByKey(notificationKey) ?: return null
         notificationEventDao.insert(
             NotificationEventEntity(
                 notificationId = notificationId,
@@ -147,9 +182,8 @@ class NotificationRepositoryImpl @Inject constructor(
             ),
         )
 
-        val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return
-        val features = notificationFeatureDao.findFor(notificationId)
-        classifierFeedback.applyForEvent(notificationId, packageName, features, eventType, timestamp)
+        val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return null
+        return RecordedNotificationEvent(notificationId, packageName)
     }
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
