@@ -78,13 +78,13 @@ class HiddenCountWidgetTest {
     }
 
     @Test
-    fun `unread dot padding centers it between the digit bottom edge and the shield's bottom vertex`() {
-        // Нижний угол щита (зеркало верхней вершины) на shieldSideDp=40: -40 * (0.5 - 2/24) = -16.667 dp от центра.
+    fun `unread dot padding centers it between the digit bottom edge and the shield's bottom edge`() {
+        // Нижняя граница bounding box щита на shieldSideDp=40: -40/2 = -20 dp от центра.
         // Нижняя граница цифры при fontSize=12: 40*0.025 - 12/2 = -5 dp от центра.
-        // Середина: (-16.667 + -5) / 2 = -10.833 dp, padding = удвоенное значение с обратным знаком.
+        // Середина: (-20 + -5) / 2 = -12.5 dp, padding = удвоенное значение с обратным знаком.
         val paddingDp = computeUnreadDotTopPaddingDp(shieldSideDp = 40f, digitFontSizeSp = 12f)
 
-        assertEquals(21.667f, paddingDp, 0.01f)
+        assertEquals(25f, paddingDp, 0.01f)
     }
 
     @Test

@@ -55,11 +55,6 @@ private const val SHIELD_VERTICAL_MARGIN_FRACTION = 0.1f
 // Насколько цифра приподнимается вверх от центра синего прямоугольника — доля его высоты.
 // Было 0.1f, затем 0.05f, по фидбэку сдвинули ещё чуть ниже.
 private const val TEXT_RAISE_FRACTION = 0.025f
-// Координаты верхнего острого угла щита в исходном viewport ic_widget_shield.xml ("M12,2 ..." —
-// верхняя точка контура, 24x24 viewport). Нужны, чтобы посчитать, где этот угол физически
-// оказывается на отрисованном щите стороной shieldSideDp.
-private const val SHIELD_VIEWPORT_SIZE = 24f
-private const val SHIELD_TOP_VERTEX_Y = 2f
 // Точка непрочитанных «Скрытых» рисуется тем же UNREAD_TITLE_MARKER-символом, что и в шторке
 // (см. HushboxStatusNotifier) — общий текстовый маркер для обоих мест.
 private const val UNREAD_DOT_MARKER = "●"
@@ -126,21 +121,20 @@ internal fun computeWidgetTextBottomPaddingDp(shieldSideDp: Float): Float =
     2f * shieldSideDp * TEXT_RAISE_FRACTION
 
 /** Верхний padding точки "непрочитано", ставящий её по центру воображаемого отрезка между нижней
- * границей выводимого числа и нижним углом щита — точка зеркально отражена вниз от прежнего
- * положения над цифрами. Оба ориентира считаются как смещение вверх от центра синего
- * прямоугольника (та же точка отсчёта, что и у [computeWidgetTextBottomPaddingDp]):
- *  - нижний угол щита — зеркальное отражение верхней вершины контура ic_widget_shield.xml
- *    (SHIELD_TOP_VERTEX_Y из 24-юнитного viewport) относительно центра, масштабированное на
- *    реальную сторону щита [shieldSideDp];
+ * границей квадратного bounding box щита и нижней границей выводимого числа. Оба ориентира
+ * считаются как смещение вверх от центра синего прямоугольника (та же точка отсчёта, что и у
+ * [computeWidgetTextBottomPaddingDp]):
+ *  - нижняя граница щита — щит и число центрированы в одном родительском Box, поэтому это просто
+ *    -shieldSideDp/2 (щит занимает квадрат [shieldSideDp] вокруг общего центра);
  *  - нижняя граница числа — оценивается как центр числа (см. [computeWidgetTextBottomPaddingDp])
  *    минус половина кегля [digitFontSizeSp] (кегль ≈ высота цифры).
  * Середина между ними (отрицательная, то есть ниже центра) переводится в top padding по тому же
  * приёму удвоения сдвига, что и у самой цифры: при Alignment.Center увеличение верхнего отступа
  * элемента на 2*shift сдвигает его центр вниз ровно на shift. */
 internal fun computeUnreadDotTopPaddingDp(shieldSideDp: Float, digitFontSizeSp: Float): Float {
-    val shieldBottomVertexOffsetDp = -shieldSideDp * (0.5f - SHIELD_TOP_VERTEX_Y / SHIELD_VIEWPORT_SIZE)
+    val shieldBottomEdgeOffsetDp = -shieldSideDp / 2f
     val digitBottomEdgeOffsetDp = shieldSideDp * TEXT_RAISE_FRACTION - digitFontSizeSp / 2f
-    val midpointOffsetDp = (shieldBottomVertexOffsetDp + digitBottomEdgeOffsetDp) / 2f
+    val midpointOffsetDp = (shieldBottomEdgeOffsetDp + digitBottomEdgeOffsetDp) / 2f
     return -2f * midpointOffsetDp
 }
 
