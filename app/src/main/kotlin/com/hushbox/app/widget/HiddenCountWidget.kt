@@ -32,6 +32,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.hushbox.app.R
 import com.hushbox.app.di.AppEntryPoint
+import com.hushbox.app.notification.WidgetSummary
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
 
@@ -74,11 +75,9 @@ class HiddenCountWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val statusNotifier = AppEntryPoint.resolve(context).statusNotifier()
-        val count = statusNotifier.countHiddenToday()
-        val hasUnread = statusNotifier.hasUnreadHidden()
+        val summary = AppEntryPoint.resolve(context).statusNotifier().widgetSummary()
         provideContent {
-            WidgetContent(count, hasUnread)
+            WidgetContent(summary)
         }
     }
 }
@@ -146,7 +145,9 @@ internal fun computeUnreadDotTopPaddingDp(shieldSideDp: Float, digitFontSizeSp: 
 }
 
 @Composable
-private fun WidgetContent(count: Int, hasUnread: Boolean) {
+private fun WidgetContent(summary: WidgetSummary) {
+    val count = summary.hiddenToday
+    val hasUnread = summary.hasUnreadToday
     val context = LocalContext.current
     // Тот же Intent, что и у тапа по статус-уведомлению (HushboxStatusNotifier.updateNotification) —
     // FLAG_ACTIVITY_NEW_TASK обязателен здесь: клик по виджету стартует Activity не из контекста
@@ -182,7 +183,7 @@ private fun WidgetContent(count: Int, hasUnread: Boolean) {
             modifier = GlanceModifier
                 .size(availableWidthDp.dp, availableHeightDp.dp)
                 .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
-                .background(Color(0xFF032EFA)),
+                .background(selectBackgroundColor(summary.isNoisyDay)),
         ) {}
         Image(
             provider = ImageProvider(R.drawable.ic_widget_shield),
