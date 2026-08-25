@@ -354,7 +354,7 @@ internal fun NotificationCard(
                             Icon(
                                 Icons.Filled.Adjust,
                                 contentDescription = stringResource(R.string.cd_whitelisted_notification),
-                                tint = Color(0xFF2E7D32),
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.align(Alignment.CenterVertically).padding(end = 32.dp).size(16.dp / 1.5f),
                             )
                         } else if (blacklisted) {
