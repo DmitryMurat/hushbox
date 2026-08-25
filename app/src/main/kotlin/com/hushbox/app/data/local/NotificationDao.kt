@@ -169,6 +169,28 @@ interface NotificationDao {
     )
     fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
 
+    /**
+     * Как [observeRecent], но порог — не скользящее окно, а начало текущих календарных суток по
+     * локальной таймзоне устройства (для экрана «Сегодня»: уведомления с полуночи, а не за
+     * последние 24 часа). `strftime('%s','now','localtime','start of day')` возвращает начало
+     * локальных суток, но промаркированное как UTC — поэтому вычитаем `strftime('%s','now','localtime')`
+     * и прибавляем `strftime('%s','now')`, чтобы получить настоящий epoch-порог с учётом смещения
+     * таймзоны. Как и в [observeRecent], всё вычисляется прямо в SQLite при каждом переисполнении
+     * запроса, а не передаётся из Kotlin, — иначе граница суток не пересчитывалась бы после полуночи.
+     */
+    @Query(
+        """
+        SELECT * FROM notifications
+        WHERE postedAt >= (
+            CAST(strftime('%s', 'now', 'localtime', 'start of day') AS INTEGER)
+            - CAST(strftime('%s', 'now', 'localtime') AS INTEGER)
+            + CAST(strftime('%s', 'now') AS INTEGER)
+        ) * 1000
+        ORDER BY postedAt DESC
+        """,
+    )
+    fun observeToday(): Flow<List<NotificationEntity>>
+
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
 

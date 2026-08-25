@@ -34,6 +34,9 @@ interface NotificationRepository {
     /** Скользящее окно `[now - windowMs, now]` — см. [com.hushbox.app.data.local.NotificationDao.observeRecent]. */
     fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
 
+    /** Текущие календарные сутки по локальной таймзоне — см. [com.hushbox.app.data.local.NotificationDao.observeToday]. */
+    fun observeToday(): Flow<List<NotificationEntity>>
+
     /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
     fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures>
 
@@ -117,6 +120,8 @@ class NotificationRepositoryImpl @Inject constructor(
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
 
     override fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>> = notificationDao.observeRecent(windowMs)
+
+    override fun observeToday(): Flow<List<NotificationEntity>> = notificationDao.observeToday()
 
     override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures> =
         notificationDao.pagingSource(packageName, query, showRuleNotifications)

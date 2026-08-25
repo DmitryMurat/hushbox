@@ -30,13 +30,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Экран «Уведомления» (Screen.MAIN) показывает только свежие уведомления — за последние сутки. */
+/** Экран «Отладка» показывает только свежие уведомления — за последние сутки (скользящее окно). */
 private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 
 /**
- * Главный экран и экран «Отладка» — делят один и тот же запрос к БД и признакам классификатора
- * ([recentWithContext]), поэтому держатся в одном ViewModel; сама сборка [NotificationListItem] у
- * каждого своя (см. [notifications]/[debugNotifications]). Постраничная история и избранное — в [HistoryViewModel] и
+ * Главный экран («Сегодня») и экран «Отладка» держатся в одном ViewModel и делят действия над
+ * карточкой, но источники списков у них разные: главный экран — [todayWithContext] (текущие
+ * календарные сутки, см. [NotificationRepository.observeToday]), «Отладка» — [recentWithContext]
+ * (скользящее окно 24 часа, как раньше). Сама сборка [NotificationListItem] у каждого своя (см.
+ * [notifications]/[debugNotifications]). Постраничная история и избранное — в [HistoryViewModel] и
  * [FavoritesViewModel], действия над карточкой (прочитать/удалить/коррекция/избранное) — общие для
  * всех трёх, см. [NotificationCardActionsUseCase]. Настройки перехвата — в [SettingsViewModel]. Само
  * обогащение сущности до [NotificationListItem] — в [NotificationEnricher].
@@ -85,10 +87,23 @@ class NotificationFeedViewModel @Inject constructor(
         _historyExportState.value = AsyncOpState.IDLE
     }
 
-    /** Свежие уведомления (за последние сутки, см. [RECENT_WINDOW_MS]) вместе с контекстом обогащения
-     * и признаками классификатора — общая для [notifications] и [debugNotifications] часть работы
-     * (запрос к БД и фичи), но сама сборка [NotificationListItem] (в частности дорогие debug-only
-     * поля, см. [NotificationEnricher.toListItem]) считается в каждом из них отдельно. */
+    /** Уведомления текущих календарных суток вместе с контекстом обогащения и признаками
+     * классификатора — источник для главного экрана «Сегодня» ([notifications]), см.
+     * [NotificationRepository.observeToday]. */
+    private val todayWithContext: StateFlow<LoadState<RecentNotificationsContext>> = combine(
+        repository.observeToday(),
+        enrichmentContext,
+    ) { list, ctx ->
+        val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
+        val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
+        RecentNotificationsContext(filtered, ctx, featuresById)
+    }
+        .stateInLoadable(viewModelScope)
+
+    /** Свежие уведомления (скользящее окно 24 часа, см. [RECENT_WINDOW_MS]) вместе с контекстом
+     * обогащения и признаками классификатора — источник для экрана «Отладка»
+     * ([debugNotifications]); в отличие от [todayWithContext] окно не привязано к календарным
+     * суткам, чтобы поведение отладочного экрана не менялось вместе с главным. */
     private val recentWithContext: StateFlow<LoadState<RecentNotificationsContext>> = combine(
         repository.observeRecent(RECENT_WINDOW_MS),
         enrichmentContext,
@@ -99,13 +114,13 @@ class NotificationFeedViewModel @Inject constructor(
     }
         .stateInLoadable(viewModelScope)
 
-    /** Главный экран — как [recentWithContext], но всегда (независимо от тумблера «Обработка
-     * правил») скрывает уведомления от приложений из белого и чёрного списков (см.
-     * [com.hushbox.app.data.local.NotificationEntity.isWhitelisted]/[com.hushbox.app.data.local.NotificationEntity.isBlacklisted]):
+    /** Главный экран — уведомления сегодняшнего дня ([todayWithContext]), всегда (независимо от
+     * тумблера «Обработка правил») скрывает уведомления от приложений из белого и чёрного списков
+     * (см. [com.hushbox.app.data.local.NotificationEntity.isWhitelisted]/[com.hushbox.app.data.local.NotificationEntity.isBlacklisted]):
      * они всё равно сохранены в БД и видны в «Истории», просто не показаны здесь.
      * `includeDebugFields = false` — currentScore/affinityConfidence/reasons здесь не показываются
      * (см. [DebugScreen]), поэтому не считаются на самом частом экране приложения. */
-    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = recentWithContext
+    val notifications: StateFlow<LoadState<List<NotificationListItem>>> = todayWithContext
         .map { state ->
             state.map { (items, ctx, featuresById) ->
                 items.filterNot { it.isWhitelisted || it.isBlacklisted }
@@ -114,11 +129,12 @@ class NotificationFeedViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
-    /** Экран «Отладка» показывает тот же список, что и главный экран, но без фильтра по правилам
-     * (такие уведомления здесь видны всегда, независимо от тумблера «Обработка правил») и с
-     * `includeDebugFields = true` — единственное место, где реально нужны currentScore/reasons/
-     * affinityConfidence. Отдельный `StateFlow` с `WhileSubscribed`: пока вкладка «Отладка» не
-     * открыта, эта — самая дорогая — часть обогащения не считается вовсе. */
+    /** Экран «Отладка» показывает [recentWithContext] (скользящее окно 24 часа, не привязанное к
+     * календарным суткам), без фильтра по правилам (такие уведомления здесь видны всегда,
+     * независимо от тумблера «Обработка правил») и с `includeDebugFields = true` — единственное
+     * место, где реально нужны currentScore/reasons/affinityConfidence. Отдельный `StateFlow` с
+     * `WhileSubscribed`: пока вкладка «Отладка» не открыта, эта — самая дорогая — часть обогащения
+     * не считается вовсе. */
     val debugNotifications: StateFlow<LoadState<List<NotificationListItem>>> = recentWithContext
         .map { state ->
             state.map { (items, ctx, featuresById) ->

@@ -74,6 +74,18 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `observeToday returns notifications posted today but not ones posted yesterday`() = runTest {
+        val zoneId = java.time.ZoneId.systemDefault()
+        val startOfToday = java.time.LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        repository.upsert(sampleNotification(key = "today").copy(postedAt = startOfToday + 1_000))
+        repository.upsert(sampleNotification(key = "yesterday").copy(postedAt = startOfToday - 1_000))
+
+        val today = repository.observeToday().first()
+
+        assertEquals(listOf("today"), today.map { it.notificationKey })
+    }
+
+    @Test
     fun `recordEventForKey appends an event for a known notification`() = runTest {
         val id = repository.upsert(sampleNotification(key = "key-1"))
 

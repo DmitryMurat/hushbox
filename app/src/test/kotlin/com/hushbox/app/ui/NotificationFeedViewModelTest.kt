@@ -178,7 +178,7 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
-    fun `notifications older than 24 hours are filtered out of the main list`() = runTest(mainDispatcher) {
+    fun `notifications from a previous calendar day are filtered out of the main list`() = runTest(mainDispatcher) {
         val now = System.currentTimeMillis()
         repository.upsert(sampleNotification(key = "recent", packageName = "com.example.app", postedAt = now))
         repository.upsert(
@@ -191,6 +191,26 @@ class NotificationFeedViewModelTest {
 
         val list = viewModel.notifications.firstList { it.isNotEmpty() }
         assertEquals(listOf("recent"), list.map { it.notification.notificationKey })
+    }
+
+    @Test
+    fun `debugNotifications keeps the rolling 24-hour window even when the main list is limited to today`() = runTest(mainDispatcher) {
+        // Регрессия: главный экран («Сегодня») и «Отладка» раньше делили один и тот же источник
+        // (recentWithContext, скользящее окно 24ч) — переход главного экрана на календарные сутки
+        // не должен был задеть «Отладку» (см. todayWithContext vs recentWithContext).
+        // Момент чуть раньше полуночи — попадает в 24-часовое окно «Отладки», но заведомо не
+        // сегодня по календарю.
+        val zoneId = java.time.ZoneId.systemDefault()
+        val yesterdayEnd = java.time.LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli() - 1
+        repository.upsert(
+            sampleNotification(key = "yesterday-late", packageName = "com.example.app", postedAt = yesterdayEnd),
+        )
+
+        val debugList = viewModel.debugNotifications.firstList { it.isNotEmpty() }
+        assertEquals(listOf("yesterday-late"), debugList.map { it.notification.notificationKey })
+
+        val mainList = viewModel.notifications.firstList { true }
+        assertEquals(emptyList<String>(), mainList.map { it.notification.notificationKey })
     }
 
     @Test
