@@ -118,7 +118,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isSystemPackage = isSystemPackage,
             )
 
-            val shouldHide = ingestionUseCase.ingest(
+            // decide() — только классификация (чтения весов/affinity/правил, без записи в БД),
+            // persist() — запись истории/признаков/статистики (более медленные INSERT/UPDATE).
+            // cancelNotification() вызывается МЕЖДУ ними, сразу по готовности решения, а не после
+            // более медленного persist() — это и есть весь смысл разделения на два шага в
+            // NotificationIngestionUseCase: раньше запись в БД успевала пройти до отмены, и звук/
+            // вибрация системы успевали сработать до того, как шторка вообще получала команду скрыть.
+            val decision = ingestionUseCase.decide(
                 notificationKey = sbn.key,
                 packageName = sbn.packageName,
                 channelId = channelId,
@@ -142,9 +148,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
             // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
             // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
-            if (shouldHide) {
+            if (decision.shouldHide) {
                 cancelNotification(sbn.key)
             }
+            ingestionUseCase.persist(decision)
         }
     }
 

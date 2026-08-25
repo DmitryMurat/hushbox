@@ -33,7 +33,55 @@ import java.util.concurrent.atomic.AtomicInteger
  * [HushboxNotificationListenerService] в [NotificationIngestionUseCase] — раньше проверялся только
  * косвенно, через отдельные чистые функции (гейтинг, [NotificationClassifier]); здесь — сквозной
  * прогон с реальной (in-memory) БД, без системных `StatusBarNotification`/`RankingMap`.
+ *
+ * Большинство тестов зовут [ingest] — тестовый хелпер ниже с тем же интерфейсом, что был у старого
+ * `NotificationIngestionUseCase.ingest()` до его разделения на [NotificationIngestionUseCase.decide]/
+ * [NotificationIngestionUseCase.persist] (см. эти функции): вызывает оба шага подряд и возвращает
+ * `shouldHide`, чтобы не переписывать все сценарии под новый двухшаговый API. Отдельные тесты в конце
+ * файла ("decide does not touch the database"/"persist writes what decide computed") проверяют уже
+ * само разделение.
  */
+/** См. комментарий класса — совместимость со старым однопроходным API поверх [NotificationIngestionUseCase.decide]/[NotificationIngestionUseCase.persist]. */
+private suspend fun NotificationIngestionUseCase.ingest(
+    notificationKey: String,
+    packageName: String,
+    channelId: String?,
+    postedAt: Long,
+    title: String?,
+    text: String?,
+    isSystemNotification: Boolean,
+    channelImportance: Int?,
+    rawRulePriority: Priority?,
+    isCriticalPackage: Boolean,
+    isCallOrAlarmCategory: Boolean = false,
+    notificationCategory: String? = null,
+    isEmergencyPackage: Boolean = false,
+    isBlacklisted: Boolean = false,
+    attachmentPath: String? = null,
+    ruleId: Long? = null,
+): Boolean {
+    val decision = decide(
+        notificationKey = notificationKey,
+        packageName = packageName,
+        channelId = channelId,
+        postedAt = postedAt,
+        title = title,
+        text = text,
+        isSystemNotification = isSystemNotification,
+        channelImportance = channelImportance,
+        rawRulePriority = rawRulePriority,
+        isCriticalPackage = isCriticalPackage,
+        isCallOrAlarmCategory = isCallOrAlarmCategory,
+        notificationCategory = notificationCategory,
+        isEmergencyPackage = isEmergencyPackage,
+        isBlacklisted = isBlacklisted,
+        attachmentPath = attachmentPath,
+        ruleId = ruleId,
+    )
+    persist(decision)
+    return decision.shouldHide
+}
+
 @RunWith(RobolectricTestRunner::class)
 class NotificationIngestionUseCaseTest {
 
@@ -728,4 +776,46 @@ class NotificationIngestionUseCaseTest {
             }
         }
     }
+
+    @Test
+    fun `decide does not write anything to the database`() = runTest {
+        useCase.decide(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertTrue(repository.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun `persist writes what decide computed, including the shouldHide-driving score`() = runTest {
+        val decision = useCase.decide(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        assertTrue(decision.shouldHide)
+
+        useCase.persist(decision)
+
+        val stored = repository.observeAll().first().single()
+        assertEquals(decision.score, stored.score)
+        assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
+    }
+
 }
