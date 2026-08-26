@@ -13,6 +13,7 @@ import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
+import com.hushbox.app.data.repository.findEnabledRulePriorityInMemory
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.ui.NotificationListItem
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,12 +38,27 @@ data class EnrichmentContext(
      * проверить раньше даже `correctedPriority`. */
     val emergencyPackages: Set<String>,
     val lastReasonByNotificationId: Map<Long, Int?>,
-    /** Приоритет из включённого правила «Все каналы» (см. [AppRuleEntity.ALL_CHANNELS_ID]) — уже
-     * гейтится тумблером `processRuleNotifications` для IMPORTANT (см. [gateRulePriority]). */
-    val allChannelsRulePriority: Map<String, Priority>,
-    /** Приоритет из включённого правила на конкретный канал — специфичнее, чем «Все каналы». */
-    val channelRulePriority: Map<Pair<String, String>, Priority>,
+    /** Только `enabled`-правила, без гейтинга и без выбора подходящего — сопоставление конкретному
+     *  уведомлению (пакет/канал/текстовое условие правила) и гейтинг тумблером `processRuleNotifications`
+     *  делает [resolveRulePriority] той же функцией сопоставления ([findEnabledRulePriorityInMemory]),
+     *  что и [HushboxStatusNotifier.classifyLow] — раньше здесь были готовые карты `(пакет, канал) ->
+     *  Priority`, которые строились без учёта текстового условия правила (`AppRuleEntity.textPattern`)
+     *  и поэтому могли посчитать приоритет иначе, чем счётчик "непрочитано" у виджета/статус-уведомления
+     *  для одного и того же уведомления с правилом по ключевому слову. */
+    val enabledRules: List<AppRuleEntity>,
+    val processRuleNotifications: Boolean,
 )
+
+/** Приоритет от подходящего правила для этого конкретного уведомления — см. комментарий у
+ *  [EnrichmentContext.enabledRules]. Порядок важен: сначала выбирается самое специфичное совпавшее
+ *  правило ([findEnabledRulePriorityInMemory]), и только потом её результат гейтится тумблером
+ *  (а не наоборот — иначе гейтнутое более специфичное правило могло бы уступить менее специфичному,
+ *  но негейтнутому совпадению, вместо того чтобы просто не сработать вовсе). */
+private fun resolveRulePriority(ctx: EnrichmentContext, packageName: String, channelId: String?, title: String?, text: String?): Priority? =
+    gateRulePriority(
+        findEnabledRulePriorityInMemory(ctx.enabledRules, packageName, channelId, title, text),
+        ctx.processRuleNotifications,
+    )
 
 /**
  * Превращает [NotificationEntity] + [EnrichmentContext] в [NotificationListItem] для UI —
@@ -84,12 +100,6 @@ class NotificationEnricher @Inject constructor(
         val rules = values[4] as List<AppRuleEntity>
         val processRuleNotifications = values[5] as Boolean
 
-        // Приоритет каждого включённого правила гейтится тумблером (только IMPORTANT — LOW всегда
-        // активен, см. gateRulePriority); правило без совпавшего (гейтом обнулённого) приоритета
-        // отбрасывается целиком, как будто его не было.
-        val gatedRules = rules
-            .filter { it.enabled }
-            .mapNotNull { rule -> gateRulePriority(rule.priority, processRuleNotifications)?.let { rule to it } }
         EnrichmentContext(
             weights = classifierDataRepository.getWeights(),
             pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
@@ -97,12 +107,8 @@ class NotificationEnricher @Inject constructor(
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
             emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
             lastReasonByNotificationId = lastReasons.associate { it.notificationId to it.reasonCode },
-            allChannelsRulePriority = gatedRules
-                .filter { (rule, _) -> rule.channelId == AppRuleEntity.ALL_CHANNELS_ID }
-                .associate { (rule, priority) -> rule.packageName to priority },
-            channelRulePriority = gatedRules
-                .filter { (rule, _) -> rule.channelId != AppRuleEntity.ALL_CHANNELS_ID }
-                .associate { (rule, priority) -> (rule.packageName to rule.channelId) to priority },
+            enabledRules = rules.filter { it.enabled },
+            processRuleNotifications = processRuleNotifications,
         )
     }
 
@@ -147,7 +153,7 @@ class NotificationEnricher @Inject constructor(
         }
 
         if (features == null) {
-            val rulePriority = ctx.allChannelsRulePriority[packageName]
+            val rulePriority = resolveRulePriority(ctx, packageName, null, title, text)
             return NotificationListItem(
                 notification = this,
                 priority = correctedPriority ?: rulePriority ?: Priority.IMPORTANT,
@@ -168,7 +174,7 @@ class NotificationEnricher @Inject constructor(
         // у других уже показанных уведомлений, включая уведомления других приложений.
         val isCriticalPackage = packageName in ctx.criticalPackages
         val isEmergencyPackage = packageName in ctx.emergencyPackages
-        val rulePriority = ctx.channelRulePriority[packageName to channelId] ?: ctx.allChannelsRulePriority[packageName]
+        val rulePriority = resolveRulePriority(ctx, packageName, features.channelId, title, text)
         val matchesRule = rulePriority != null
         val priority = NotificationClassifier.classifyFromScore(
             features,

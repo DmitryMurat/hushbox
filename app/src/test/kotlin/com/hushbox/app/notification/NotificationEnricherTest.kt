@@ -6,10 +6,12 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
@@ -117,8 +119,8 @@ class NotificationEnricherTest {
         criticalPackages: Set<String> = emptySet(),
         emergencyPackages: Set<String> = emptySet(),
         lastReasonByNotificationId: Map<Long, Int?> = emptyMap(),
-        allChannelsRulePriority: Map<String, Priority> = emptyMap(),
-        channelRulePriority: Map<Pair<String, String>, Priority> = emptyMap(),
+        enabledRules: List<AppRuleEntity> = emptyList(),
+        processRuleNotifications: Boolean = true,
     ) = EnrichmentContext(
         weights = weights,
         pairWeightsByKey = pairWeightsByKey,
@@ -126,8 +128,29 @@ class NotificationEnricherTest {
         criticalPackages = criticalPackages,
         emergencyPackages = emergencyPackages,
         lastReasonByNotificationId = lastReasonByNotificationId,
-        allChannelsRulePriority = allChannelsRulePriority,
-        channelRulePriority = channelRulePriority,
+        enabledRules = enabledRules,
+        processRuleNotifications = processRuleNotifications,
+    )
+
+    /** «Все каналы» — [AppRuleEntity.channelId] = [AppRuleEntity.ALL_CHANNELS_ID]. */
+    private fun allChannelsRule(packageName: String, priority: Priority, id: Long = 1L) = AppRuleEntity(
+        id = id,
+        kind = RuleKind.WHITELIST,
+        packageName = packageName,
+        channelId = AppRuleEntity.ALL_CHANNELS_ID,
+        priority = priority,
+        enabled = true,
+        createdAt = 0L,
+    )
+
+    private fun channelRule(packageName: String, channelId: String, priority: Priority, id: Long = 1L) = AppRuleEntity(
+        id = id,
+        kind = RuleKind.WHITELIST,
+        packageName = packageName,
+        channelId = channelId,
+        priority = priority,
+        enabled = true,
+        createdAt = 0L,
     )
 
     private fun affinity(packageName: String, channelId: String, opens: Double, dismissals: Double, score: Double) =
@@ -144,7 +167,7 @@ class NotificationEnricherTest {
     fun `isSystem returns Priority SYSTEM, no reasons, not pinned, ignoring everything else`() {
         val entity = notification(isSystem = true, correctedPriority = Priority.CRITICAL)
 
-        val result = enricher.toListItem(entity, ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW)), features())
+        val result = enricher.toListItem(entity, ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.LOW))), features())
 
         assertEquals(Priority.SYSTEM, result.priority)
         assertTrue(result.reasons.isEmpty())
@@ -178,7 +201,7 @@ class NotificationEnricherTest {
 
         val result = enricher.toListItem(
             entity,
-            ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.IMPORTANT)),
+            ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.IMPORTANT))),
             features = null,
         )
 
@@ -195,8 +218,10 @@ class NotificationEnricherTest {
         val result = enricher.toListItem(
             entity,
             ctx(
-                allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW),
-                channelRulePriority = mapOf(("com.example.app" to "channel-1") to Priority.IMPORTANT),
+                enabledRules = listOf(
+                    allChannelsRule("com.example.app", Priority.LOW, id = 1L),
+                    channelRule("com.example.app", "channel-1", Priority.IMPORTANT, id = 2L),
+                ),
             ),
             featureEntity,
         )
@@ -206,13 +231,40 @@ class NotificationEnricherTest {
     }
 
     @Test
+    fun `rule with a text pattern only applies when title or text contains it`() {
+        // Регресс: раньше EnrichmentContext собирал готовые карты (pkg, channel) -> Priority без
+        // учёта AppRuleEntity.textPattern, поэтому правило по ключевому слову применялось ко всем
+        // уведомлениям пакета/канала без разбора — в отличие от HushboxStatusNotifier.classifyLow,
+        // который использует findMatchingRuleInMemory и честно проверяет текстовое условие. Из-за
+        // этого вкладка могла показать уведомление под одним приоритетом, а счётчик "непрочитано"
+        // у виджета/статус-уведомления — под другим.
+        val rule = allChannelsRule("com.example.app", Priority.LOW).copy(textPattern = "реклама")
+        val featureEntity = features(channelId = "channel-1")
+
+        val matching = enricher.toListItem(
+            notification(packageName = "com.example.app").copy(title = "реклама", text = "Text"),
+            ctx(enabledRules = listOf(rule)),
+            featureEntity,
+        )
+        val notMatching = enricher.toListItem(
+            notification(packageName = "com.example.app"),
+            ctx(enabledRules = listOf(rule)),
+            featureEntity,
+        )
+
+        assertEquals(Priority.LOW, matching.priority)
+        assertTrue(matching.matchesRule)
+        assertFalse(notMatching.matchesRule)
+    }
+
+    @Test
     fun `reasons are empty when rule priority is IMPORTANT (already shown via classification)`() {
         val entity = notification(score = 0.9)
         val featureEntity = features()
 
         val result = enricher.toListItem(
             entity,
-            ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.IMPORTANT)),
+            ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.IMPORTANT))),
             featureEntity,
             includeDebugFields = true,
         )
@@ -227,7 +279,7 @@ class NotificationEnricherTest {
 
         val result = enricher.toListItem(
             entity,
-            ctx(allChannelsRulePriority = mapOf("com.example.app" to Priority.LOW)),
+            ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.LOW))),
             featureEntity,
             includeDebugFields = true,
         )
@@ -313,7 +365,7 @@ class NotificationEnricherTest {
             entity,
             ctx(
                 emergencyPackages = setOf("com.android.cellbroadcastreceiver"),
-                allChannelsRulePriority = mapOf("com.android.cellbroadcastreceiver" to Priority.LOW),
+                enabledRules = listOf(allChannelsRule("com.android.cellbroadcastreceiver", Priority.LOW)),
             ),
             featureEntity,
             includeDebugFields = true,
