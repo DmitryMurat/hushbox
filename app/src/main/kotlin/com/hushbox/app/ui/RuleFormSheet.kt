@@ -2,7 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -112,7 +113,6 @@ fun RuleFormSheet(
     when (step) {
         RuleFormStep.App -> AppDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.label_naming), style = MaterialTheme.typography.headlineSmall) },
             buttons = {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.action_cancel))
@@ -123,6 +123,7 @@ fun RuleFormSheet(
                 apps = availableApps,
                 query = appQuery,
                 onQueryChange = { appQuery = it },
+                selectedPackage = selectedPackage,
                 onSelect = { packageName ->
                     selectedPackage = packageName
                     selectedChannel = null
@@ -159,13 +160,13 @@ fun RuleFormSheet(
                         SelectedRow(
                             packageName = currentPackage,
                             onChangeClick = {
-                                selectedPackage = null
                                 selectedChannel = null
                                 step = RuleFormStep.App
                             },
                         )
 
-                        Text(stringResource(R.string.label_channel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
                         val currentChannel = selectedChannel
                         if (currentChannel == null) {
                             ChannelPicker(
@@ -182,23 +183,16 @@ fun RuleFormSheet(
                             }
                         }
 
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
                         if (currentChannel != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                val onSelectPositive = remember { { isNegated = false } }
-                                val onSelectNegative = remember { { isNegated = true } }
-                                TextPatternLabelToggle(
-                                    isNegated = isNegated,
-                                    onSelectPositive = onSelectPositive,
-                                    onSelectNegative = onSelectNegative,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(stringResource(R.string.label_optional), style = MaterialTheme.typography.labelLarge)
-                            }
+                            TextPatternLabelToggle(
+                                isNegated = isNegated,
+                                onSelectPositive = remember { { isNegated = false } },
+                                onSelectNegative = remember { { isNegated = true } },
+                            )
                             val textPatternInteractionSource = remember { MutableInteractionSource() }
+                            val isTextPatternFocused by textPatternInteractionSource.collectIsFocusedAsState()
                             BasicTextField(
                                 value = textPattern,
                                 onValueChange = { textPattern = it },
@@ -215,6 +209,14 @@ fun RuleFormSheet(
                                         singleLine = true,
                                         visualTransformation = VisualTransformation.None,
                                         interactionSource = textPatternInteractionSource,
+                                        // Placeholder виден только пока поле пустое и не в фокусе — как только туда
+                                        // помещают курсор, текст-подсказка прячется (даже если ничего не введено),
+                                        // и возвращается обратно, если пользователь ушёл из поля, ничего не введя.
+                                        placeholder = if (!isTextPatternFocused && textPattern.isEmpty()) {
+                                            { Text(stringResource(R.string.label_optional)) }
+                                        } else {
+                                            null
+                                        },
                                         contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
                                         container = {
                                             OutlinedTextFieldDefaults.Container(

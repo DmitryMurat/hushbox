@@ -103,7 +103,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
     fun `new rule opens directly on the app picker dialog`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.search_app_placeholder)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
     }
 
@@ -148,7 +148,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         // среди двух одноимённых (вторая — у уже выбранного канала).
         composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
 
-        composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.search_app_placeholder)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
     }
 
@@ -170,7 +170,7 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
 
         composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
-        composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.search_app_placeholder)).assertIsDisplayed()
 
         composeRule.onNodeWithText("com.example.app").performClick()
         composeRule.onNodeWithText("messages").performClick()
