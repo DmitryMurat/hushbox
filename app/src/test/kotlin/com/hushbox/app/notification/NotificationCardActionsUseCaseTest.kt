@@ -13,6 +13,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.di.SnoozeAlarmScheduler
 import com.hushbox.app.ui.NotificationListItem
+import com.hushbox.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -46,6 +47,7 @@ class NotificationCardActionsUseCaseTest {
     private lateinit var cancellationBus: NotificationCancellationBus
     private lateinit var schedulerScope: CoroutineScope
     private lateinit var useCase: NotificationCardActionsUseCase
+    private lateinit var widgetUpdater: CountingWidgetUpdater
 
     @Before
     fun setUp() {
@@ -72,7 +74,8 @@ class NotificationCardActionsUseCaseTest {
         cancellationBus = NotificationCancellationBus()
         schedulerScope = CoroutineScope(SupervisorJob())
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)
-        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler)
+        widgetUpdater = CountingWidgetUpdater()
+        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, widgetUpdater)
     }
 
     @After
@@ -101,6 +104,24 @@ class NotificationCardActionsUseCaseTest {
 
         val affinity = database.appAffinityDao().find("com.example.app", "messages")
         assertEquals(0.3, affinity?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markRead triggers a widget redraw`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markRead(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
+
+        assertEquals(1, widgetUpdater.updateCount)
+    }
+
+    @Test
+    fun `markAllRead triggers a widget redraw`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markAllRead(listOf(sampleItem(id, isRead = false, priority = Priority.IMPORTANT)), Priority.IMPORTANT)
+
+        assertEquals(1, widgetUpdater.updateCount)
     }
 
     @Test
@@ -315,4 +336,16 @@ class NotificationCardActionsUseCaseTest {
         removalReasonLabel = null,
         channelId = "messages",
     )
+}
+
+/** Тестовый двойник [WidgetUpdater], считающий число вызовов — фиксирует сам факт, что
+ *  [NotificationCardActionsUseCase.markRead]/[NotificationCardActionsUseCase.markAllRead]
+ *  перерисовывают виджеты явно, а не полагаются только на реактивную Room-подписку. */
+private class CountingWidgetUpdater : WidgetUpdater {
+    var updateCount = 0
+        private set
+
+    override suspend fun updateAll() {
+        updateCount++
+    }
 }

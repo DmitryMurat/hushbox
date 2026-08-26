@@ -6,6 +6,7 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.SnoozeAlarmScheduler
 import com.hushbox.app.ui.NotificationListItem
+import com.hushbox.app.widget.WidgetUpdater
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,6 +43,7 @@ class NotificationCardActionsUseCase @Inject constructor(
     private val classifierFeedback: ClassifierFeedbackUseCase,
     private val cancellationBus: NotificationCancellationBus,
     private val snoozeAlarmScheduler: SnoozeAlarmScheduler,
+    private val widgetUpdater: WidgetUpdater,
 ) {
     /**
      * На первом прочтении LOW/IMPORTANT-уведомления внутри приложения (не через клик в шторке —
@@ -49,6 +51,11 @@ class NotificationCardActionsUseCase @Inject constructor(
      * применяет слабый implicit-сигнал — см. [ClassifierFeedbackUseCase.markReadWithFeedback]. Гейт
      * по `!item.notification.isRead` не даёт повторному прочтению одной и той же карточки снова
      * и снова давить на affinity.
+     *
+     * Явно перерисовывает виджеты сразу после записи — точка "непрочитано" на них иначе зависела
+     * бы только от неявной, задебаунсенной на 300мс фоновой Room-подписки в
+     * [HushboxStatusNotifier.start], которая гоняет обновление виджета через отдельный путь
+     * (system-уведомление), а не через тот же Compose+Flow, что мгновенно обновляет шторку.
      */
     suspend fun markRead(item: NotificationListItem) {
         val priority = item.priority
@@ -57,6 +64,7 @@ class NotificationCardActionsUseCase @Inject constructor(
         } else {
             repository.markRead(item.notification.id)
         }
+        widgetUpdater.updateAll()
     }
 
     /**
@@ -64,12 +72,15 @@ class NotificationCardActionsUseCase @Inject constructor(
      * implicit-сигнал через [ClassifierFeedbackUseCase.markReadWithFeedback] — считаем, что пользователь,
      * нажимая "Пометить все как прочитанные", подтверждает выбор приложения по каждому из них, так же
      * как и при ручном клике в отдельное уведомление.
+     *
+     * Виджеты перерисовываются один раз после всего цикла — см. комментарий в [markRead].
      */
     suspend fun markAllRead(items: List<NotificationListItem>, priority: Priority) {
         val timestamp = System.currentTimeMillis()
         items.forEach { item ->
             classifierFeedback.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, timestamp)
         }
+        widgetUpdater.updateAll()
     }
 
     /** Захватывает признаки классификатора ДО удаления — они каскадно стираются вместе со строкой
