@@ -34,10 +34,12 @@ internal val DIALOG_HORIZONTAL_PADDING = 24.dp
  * диалог выбора времени в [SettingsQuietModeScreen] обходится без заголовка, тогда верхний отступ
  * применяется прямо к [content].
  *
- * Не подходит для [SnoozeDialog] — там ширина диалога и ряд кнопок вручную подгоняются под
- * DatePicker/TimePicker собственным [androidx.compose.ui.layout.Layout], несовместимым с этой
- * (платформенной) моделью ширины окна; тот диалог сохраняет свою обвязку, но использует те же
- * значения отступов ([DIALOG_TOP_GAP]/[DIALOG_BOTTOM_GAP]) для визуального единообразия.
+ * Не подходит для шагов выбора даты/времени в [SnoozeDialog] — там ширина диалога и ряд кнопок
+ * вручную подгоняются под DatePicker/TimePicker собственным [androidx.compose.ui.layout.Layout],
+ * несовместимым с этой (платформенной) моделью ширины окна; те шаги сохраняют свою обвязку, но
+ * используют те же значения отступов ([DIALOG_TOP_GAP]/[DIALOG_BOTTOM_GAP]) для визуального
+ * единообразия. Ветка "уже отложено" того же диалога (без DatePicker/TimePicker) уже построена на
+ * [AppDialog].
  */
 @Composable
 fun AppDialog(

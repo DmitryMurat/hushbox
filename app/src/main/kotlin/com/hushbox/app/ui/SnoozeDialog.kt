@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -116,29 +115,31 @@ fun SnoozeDialog(
     onCancelSnooze: () -> Unit,
 ) {
     if (existingSnoozedUntil != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.snooze_dialog_already_snoozed_title)) },
-            text = {
-                // Короткие время/дата в формате текущей локали (например, dd.MM.yyyy для ru,
-                // M/d/yyyy для en-US) — а не единый DateFormat.getDateTimeInstance, чтобы текст
-                // читался как "появится в <время> <дата>", а не единой строкой с датой первой.
-                val (time, date) = remember(existingSnoozedUntil) {
-                    val instant = Date(existingSnoozedUntil)
-                    DateFormat.getTimeInstance(DateFormat.SHORT).format(instant) to
-                        DateFormat.getDateInstance(DateFormat.SHORT).format(instant)
-                }
-                Text(stringResource(R.string.snooze_dialog_already_snoozed_message, time, date))
+            title = {
+                Text(
+                    stringResource(R.string.snooze_dialog_already_snoozed_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
             },
-            confirmButton = {
+            buttons = {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
                 TextButton(onClick = onCancelSnooze) {
                     Text(stringResource(R.string.snooze_dialog_cancel_snooze))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
+        ) {
+            // Короткие время/дата в формате текущей локали (например, dd.MM.yyyy для ru,
+            // M/d/yyyy для en-US) — а не единый DateFormat.getDateTimeInstance, чтобы текст
+            // читался как "появится в <время> <дата>", а не единой строкой с датой первой.
+            val (time, date) = remember(existingSnoozedUntil) {
+                val instant = Date(existingSnoozedUntil)
+                DateFormat.getTimeInstance(DateFormat.SHORT).format(instant) to
+                    DateFormat.getDateInstance(DateFormat.SHORT).format(instant)
+            }
+            Text(stringResource(R.string.snooze_dialog_already_snoozed_message, time, date))
+        }
         return
     }
 

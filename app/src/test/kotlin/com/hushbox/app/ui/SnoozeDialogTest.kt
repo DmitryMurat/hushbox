@@ -72,6 +72,25 @@ class SnoozeDialogTest {
     }
 
     @Test
+    fun `already snoozed dialog shows Cancel before the cancel-snooze action, matching the app dialog convention`() {
+        // AppDialog располагает кнопки слева направо в порядке передачи (см. AppDialog.kt) —
+        // конвенция других диалогов приложения: "отмена" слева, действие справа. Явная проверка
+        // порядка в дереве семантики защищает эту конвенцию при будущих правках.
+        composeRule.setContent {
+            SnoozeDialog(
+                existingSnoozedUntil = 4_102_444_800_000L,
+                onDismiss = {},
+                onConfirm = {},
+                onCancelSnooze = {},
+            )
+        }
+
+        val cancelX = composeRule.onNodeWithText("Cancel").fetchSemanticsNode().positionInRoot.x
+        val deleteX = composeRule.onNodeWithText("Delete").fetchSemanticsNode().positionInRoot.x
+        assertTrue("Cancel must be laid out to the left of Delete", cancelX < deleteX)
+    }
+
+    @Test
     fun `a new snooze starts on the date picker`() {
         composeRule.setContent {
             SnoozeDialog(existingSnoozedUntil = null, onDismiss = {}, onConfirm = {}, onCancelSnooze = {})
