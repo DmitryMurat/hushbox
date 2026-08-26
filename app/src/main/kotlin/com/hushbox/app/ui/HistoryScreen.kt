@@ -94,7 +94,9 @@ fun HistoryScreen(
             onConfirm = { until ->
                 viewModel.snooze(item, until)
                 snoozeDialogItem = null
-                coroutineScope.showTimedSnackbar(snackbarHostState, context, snoozeSetMessage)
+                coroutineScope.showUndoSnackbar(snackbarHostState, context, snoozeSetMessage, undoLabel) {
+                    viewModel.cancelSnooze(item)
+                }
             },
             onCancelSnooze = {
                 val until = item.notification.snoozedUntil

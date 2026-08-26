@@ -187,4 +187,28 @@ class TodayScreenSnoozeGateTest {
 
         assertEquals(4_102_444_800_000L, repository.findById(notificationId)?.snoozedUntil)
     }
+
+    @Config(sdk = [android.os.Build.VERSION_CODES.S])
+    @Test
+    fun `setting a reminder shows an undo snackbar that cancels it when tapped`() = runBlocking {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+
+        setContentAndOpenSnoozeDialog()
+
+        // Дата по умолчанию (сегодня) уже выбрана — сразу переходим к шагу выбора времени и подтверждаем.
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Set").performClick()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        assertEquals(true, repository.findById(notificationId)?.snoozedUntil != null)
+        composeRule.onNodeWithText("Reminder set").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Undo").performClick()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        assertEquals(null, repository.findById(notificationId)?.snoozedUntil)
+    }
 }
