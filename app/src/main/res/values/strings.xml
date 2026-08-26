@@ -192,14 +192,14 @@
     <string name="action_enable_rule">Enable rule</string>
     <string name="action_delete_rule">Delete rule</string>
     <string name="all_channels">All channels</string>
-    <string name="rule_form_title_edit">Edit rule</string>
-    <string name="rule_form_title_new">New rule</string>
+    <string name="rule_form_title_edit">Editing a rule</string>
+    <string name="rule_form_title_new">Creating a rule</string>
     <string name="rule_duplicate_error">This rule already exists</string>
     <string name="label_naming">Application</string>
     <string name="label_channel">Channel</string>
     <string name="label_text_pattern_positive_word">Contains</string>
     <string name="label_text_pattern_negative_word">Not contains</string>
-    <string name="label_optional">(optional)</string>
+    <string name="label_optional">optional</string>
     <string name="rule_form_critical_warning">This app is treated as critical (calls, codes, banking). This rule can hide its notifications from the shade even so.</string>
     <string name="rule_row_text_pattern_prefix">Contains: %1$s</string>
     <string name="rule_row_text_pattern_negated_prefix">Doesn\'t contain: %1$s</string>

@@ -22,7 +22,7 @@ internal val DIALOG_TOP_GAP = 24.dp
 
 /** Отступ "контент -> кнопки" и "кнопки -> низ окна" (обе стороны единого padding вокруг ряда
  *  кнопок) — единый для всех диалогов приложения, вдвое меньше [DIALOG_TOP_GAP]. */
-internal val DIALOG_BOTTOM_GAP = 8.dp
+internal val DIALOG_BOTTOM_GAP = 12.dp
 
 /** Горизонтальный отступ заголовка и контента от боковых границ окна. */
 internal val DIALOG_HORIZONTAL_PADDING = 24.dp

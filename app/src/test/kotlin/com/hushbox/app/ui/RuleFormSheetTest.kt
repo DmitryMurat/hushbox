@@ -152,10 +152,82 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
     }
 
+    @Test
+    fun `next button is not shown on the app picker dialog when creating a new rule`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.action_next)).assertDoesNotExist()
+    }
+
     /**
-     * "Изменить приложение" сбрасывает только selectedPackage/selectedChannel (см. `onChangeClick`
-     * у `SelectedRow` в [RuleFormSheet]) — текстовое условие и его отрицание сознательно переживают
-     * возврат на диалог выбора приложения. Фиксируем это тестом, чтобы не сломать по неосторожности.
+     * "Далее" появляется только когда на App-диалог вернулись через "Изменить" во время
+     * редактирования (см. `selectedPackage != null` в `buttons` App-шага [RuleFormSheet]) и просто
+     * возвращает на диалог канала, не трогая ни выбранное приложение, ни канал.
+     */
+    @Test
+    fun `next on the app picker dialog after change-app returns to the channel dialog keeping the same app and channel`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        val rule = AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
+        var saved: Pair<String, String>? = null
+
+        setContent(original = rule, initial = RulePrefill("com.example.app", "messages"), onSave = { packageName, channelId, _, _ -> saved = packageName to channelId })
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
+        composeRule.onNodeWithText(string(R.string.action_next)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_next)).performClick()
+
+        // "Далее" не трогало выбор — канал уже выставлен, поэтому "Сохранить" включается без
+        // дополнительных действий (без повторного выбора приложения/канала).
+        waitForSaveEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
+        assert(saved == ("com.example.app" to "messages"))
+    }
+
+    @Test
+    fun `re-selecting the same app in the app picker keeps the previously selected channel`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        val rule = AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
+        var saved: Pair<String, String>? = null
+
+        setContent(original = rule, initial = RulePrefill("com.example.app", "messages"), onSave = { packageName, channelId, _, _ -> saved = packageName to channelId })
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
+        composeRule.onNodeWithText("com.example.app").performClick()
+
+        waitForSaveEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { saved != null }
+        assert(saved == ("com.example.app" to "messages"))
+    }
+
+    @Test
+    fun `selecting a different app in the app picker clears the previously selected channel`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        seedNotificationWithChannel("com.other.app", "promo")
+        val rule = AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
+
+        setContent(original = rule, initial = RulePrefill("com.example.app", "messages"))
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
+        composeRule.onNodeWithText("com.other.app").performClick()
+
+        // Канал должен быть сброшен — форма показывает выбор канала заново, а не уже выставленную
+        // "messages" (которая для нового приложения не имеет смысла), и "Сохранить" недоступно.
+        composeRule.onNodeWithText(string(R.string.all_channels)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    /**
+     * "Изменить приложение" сама по себе не трогает ни выбор, ни текстовое условие — состояние
+     * сбрасывается только если в App-диалоге реально выбрали ДРУГОЕ приложение (см. `onSelect` у
+     * App-шага [RuleFormSheet]). Текстовое условие и его отрицание в любом случае переживают возврат
+     * на диалог выбора приложения. Фиксируем это тестом, чтобы не сломать по неосторожности.
      */
     @Test
     fun `changing the app keeps the typed text pattern and passes it through on save`() {

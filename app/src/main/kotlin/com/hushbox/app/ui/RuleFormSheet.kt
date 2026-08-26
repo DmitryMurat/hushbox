@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -113,9 +113,25 @@ fun RuleFormSheet(
     when (step) {
         RuleFormStep.App -> AppDialog(
             onDismissRequest = onDismiss,
+            title = {
+                Text(
+                    text = if (isEditing) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
             buttons = {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.action_cancel))
+                }
+                // «Далее» — только когда сюда вернулись через «Изменить» на диалоге канала (значит,
+                // приложение уже было выбрано): позволяет уйти обратно на диалог канала, не трогая
+                // выбор, если пользователь передумал его менять. Для нового правила selectedPackage
+                // тут всегда null — кнопки нет, единственный способ продвинуться дальше — выбрать
+                // приложение из списка.
+                if (selectedPackage != null) {
+                    TextButton(onClick = { step = RuleFormStep.Channel }) {
+                        Text(stringResource(R.string.action_next))
+                    }
                 }
             },
         ) {
@@ -125,8 +141,13 @@ fun RuleFormSheet(
                 onQueryChange = { appQuery = it },
                 selectedPackage = selectedPackage,
                 onSelect = { packageName ->
+                    // Канал сбрасывается, только если приложение реально изменилось — если выбрали то
+                    // же самое (или просто подтвердили его повторным тапом), ранее выбранный канал
+                    // остаётся в силе.
+                    if (packageName != selectedPackage) {
+                        selectedChannel = null
+                    }
                     selectedPackage = packageName
-                    selectedChannel = null
                     appQuery = ""
                     step = RuleFormStep.Channel
                 },
@@ -148,7 +169,7 @@ fun RuleFormSheet(
                         TextButton(onClick = onDismiss) {
                             Text(stringResource(R.string.action_cancel))
                         }
-                        Button(
+                        TextButton(
                             onClick = { onSave(currentPackage, selectedChannel!!, textPattern.trim().ifBlank { null }, isNegated) },
                             enabled = selectedChannel != null && !isDuplicateState,
                         ) {
@@ -159,10 +180,7 @@ fun RuleFormSheet(
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         SelectedRow(
                             packageName = currentPackage,
-                            onChangeClick = {
-                                selectedChannel = null
-                                step = RuleFormStep.App
-                            },
+                            onChangeClick = { step = RuleFormStep.App },
                         )
 
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
@@ -179,7 +197,9 @@ fun RuleFormSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(channelDisplayLabel(currentChannel), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { selectedChannel = null }) { Text(stringResource(R.string.action_change)) }
+                                TextButton(onClick = { selectedChannel = null }, contentPadding = TextButtonEndFlushContentPadding) {
+                                    Text(stringResource(R.string.action_change))
+                                }
                             }
                         }
 
@@ -190,13 +210,19 @@ fun RuleFormSheet(
                                 isNegated = isNegated,
                                 onSelectPositive = remember { { isNegated = false } },
                                 onSelectNegative = remember { { isNegated = true } },
+                                modifier = Modifier.padding(top = 12.dp),
                             )
                             val textPatternInteractionSource = remember { MutableInteractionSource() }
                             val isTextPatternFocused by textPatternInteractionSource.collectIsFocusedAsState()
                             BasicTextField(
                                 value = textPattern,
                                 onValueChange = { textPattern = it },
-                                modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 8.dp).testTag(TextPatternFieldTestTag),
+                                // padding — до height(): иначе паддинг съедает внутреннюю высоту фиксированного
+                                // 40dp-бокса вместо того, чтобы добавлять внешний отступ вокруг него. Без
+                                // нижнего отступа — иначе он складывается с DIALOG_BOTTOM_GAP из AppDialog,
+                                // и итоговый зазор до кнопок получается заметно больше, чем в остальных
+                                // диалогах приложения.
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(40.dp).testTag(TextPatternFieldTestTag),
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
                                 singleLine = true,
                                 interactionSource = textPatternInteractionSource,
@@ -212,8 +238,12 @@ fun RuleFormSheet(
                                         // Placeholder виден только пока поле пустое и не в фокусе — как только туда
                                         // помещают курсор, текст-подсказка прячется (даже если ничего не введено),
                                         // и возвращается обратно, если пользователь ушёл из поля, ничего не введя.
+                                        // onSurfaceVariant — это и есть дефолтный цвет плейсхолдера у
+                                        // OutlinedTextFieldDefaults, визуально неотличим от него; берём приглушённый
+                                        // alpha поверх LocalContentColor — тот же приём, что и disabledColor в
+                                        // SettingsComponents.kt.
                                         placeholder = if (!isTextPatternFocused && textPattern.isEmpty()) {
-                                            { Text(stringResource(R.string.label_optional)) }
+                                            { Text(stringResource(R.string.label_optional), color = LocalContentColor.current.copy(alpha = 0.38f)) }
                                         } else {
                                             null
                                         },
@@ -295,15 +325,23 @@ private fun TextPatternLabelToggle(
 @Composable
 private fun SelectedRow(packageName: String, onChangeClick: () -> Unit) {
     val (iconBitmap, resolvedLabel) = rememberAppIcon(packageName)
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.size(24.dp)) {
             AppIconImage(icon = iconBitmap, size = 24.dp)
         }
         Spacer(modifier = Modifier.width(12.dp))
         Text(resolvedLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        TextButton(onClick = onChangeClick) { Text(stringResource(R.string.action_change)) }
+        TextButton(onClick = onChangeClick, contentPadding = TextButtonEndFlushContentPadding) {
+            Text(stringResource(R.string.action_change))
+        }
     }
 }
+
+/** Обычный [ButtonDefaults.TextButtonContentPadding] без правого инсета — чтобы видимый край
+ *  текста кнопки «Изменить» совпадал с правым краем текстового поля/остального контента диалога
+ *  (у которых нет собственного правого паддинга), а не был сдвинут внутрь на стандартный отступ
+ *  кнопки. */
+private val TextButtonEndFlushContentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 0.dp, bottom = 8.dp)
 
 @Composable
 private fun ChannelPicker(channels: List<String>, onSelect: (String) -> Unit) {
