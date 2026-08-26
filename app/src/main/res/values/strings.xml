@@ -41,9 +41,8 @@
 
     <!-- About screen -->
     <string name="about_title">Hushbox</string>
-    <string name="about_body_1">The app helps you stay focused when it\'s easy to lose concentration under a flood of notifications.</string>
-    <string name="about_body_2">Notifications are automatically sorted by importance, hiding ads and low-value noise while keeping messages, calls, and other truly important events in view.</string>
-    <string name="about_body_3">You decide which app categories matter and which can wait, so your phone stops pulling your attention away from what you\'re doing.</string>
+    <string name="about_body_1">Hushbox sorts your notifications by importance. Ads and low-value noise are moved out of the way so they don\'t distract you. Calls, texts, calendar events, and bank messages always stay in view. Over time the app adapts to your habits: notification importance changes based on how you react to them.</string>
+    <string name="about_body_2">We care about your privacy: all data is processed and stored right on your device, never on a server. Your data storage and any backups you create are securely encrypted.</string>
     <string name="action_feedback">Leave feedback</string>
     <string name="screen_feedback">Feedback</string>
     <string name="feedback_hint">Tell us what could be better</string>

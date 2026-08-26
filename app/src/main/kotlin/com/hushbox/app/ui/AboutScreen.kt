@@ -82,12 +82,6 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Justify,
             )
-            Text(
-                text = stringResource(R.string.about_body_3),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Justify,
-            )
         }
         Button(
             onClick = onFeedbackClick,
