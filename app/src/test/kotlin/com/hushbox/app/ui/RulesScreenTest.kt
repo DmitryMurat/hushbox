@@ -139,7 +139,7 @@ class RulesScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).performClick()
         composeRule.waitForIdle()
         // "com.example.app"/"All channels" встречаются и в уже существующей строке списка правил
-        // под шторкой, и в самой форме — см. clickLastNodeWithText.
+        // позади открытого диалога формы, и в самом диалоге — см. clickLastNodeWithText.
         clickLastNodeWithText("com.example.app")
         clickLastNodeWithText(string(R.string.all_channels))
         composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("промо")
@@ -172,14 +172,14 @@ class RulesScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `closing the form via the close button discards it without persisting a rule`() {
+    fun `cancelling the app picker dialog discards the form without persisting a rule`() {
         seedNotificationWithChannel("com.example.app", "messages")
         setContent()
 
         composeRule.onNodeWithText(string(R.string.tab_blocklist)).performClick()
         composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
 
         composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.rules_empty)).assertIsDisplayed()
@@ -192,7 +192,9 @@ class RulesScreenTest : HiltComposeScreenTest() {
      * момент закрытия шторки по «Сохранить» (см. комментарий у `TextPatternLabelToggle` в
      * [RuleFormSheet]). Здесь форма закрывается по-настоящему — `onSave` в `RuleTab` переключает
      * `showForm = false`, как и было в сценарии, где баг воспроизводился, — в отличие от
-     * [RuleFormSheetTest], где `onDismiss`/скрытие формы не подключены.
+     * [RuleFormSheetTest], где `onDismiss`/скрытие формы не подключены. Заодно проходит и через
+     * переключение между двумя диалогами (выбор приложения → диалог канала), а не только через
+     * финальное закрытие по «Сохранить».
      */
     @Test
     fun `selecting the negative text pattern option then saving through a real form dismissal does not hang and persists isNegated`() {
@@ -217,6 +219,43 @@ class RulesScreenTest : HiltComposeScreenTest() {
         val saved = runBlocking { appBlacklistRuleRepository.observeRules().first().single() }
         assert(saved.textPattern == "промо" && saved.isNegated)
         composeRule.onNodeWithContentDescription(string(R.string.cd_add_rule)).assertIsDisplayed()
+    }
+
+    /**
+     * В отличие от [RuleFormSheetTest], где `initial` передаётся напрямую в пропсы формы, здесь
+     * `RulePrefill` доходит до [RuleFormSheet] по реальному пути — через `RuleTab.onEdit` в
+     * [RulesScreen] ([RulesScreen.kt] строка с `formInitial = RulePrefill(rule.packageName, ...)`).
+     * Проверяет, что этот путь действительно открывает форму сразу на диалоге канала и что
+     * сохранение обновляет существующую запись, а не создаёт дубликат.
+     */
+    @Test
+    fun `editing an existing rule via the row menu opens the channel dialog prefilled and updates it in place`() {
+        runBlocking {
+            appBlacklistRuleRepository.upsertRule(
+                AppRuleEntity(kind = RuleKind.BLACKLIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000),
+            )
+        }
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.tab_blocklist)).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("com.example.app").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.cd_rule_actions)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_edit_rule)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.rule_form_title_edit)).assertIsDisplayed()
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("промо")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching { composeRule.onNodeWithText(string(R.string.action_save)).assertIsEnabled() }.isSuccess
+        }
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { appBlacklistRuleRepository.observeRules().first().size == 1 }
+        }
+        val saved = runBlocking { appBlacklistRuleRepository.observeRules().first().single() }
+        assert(saved.packageName == "com.example.app" && saved.channelId == "messages" && saved.textPattern == "промо")
     }
 
     @Test

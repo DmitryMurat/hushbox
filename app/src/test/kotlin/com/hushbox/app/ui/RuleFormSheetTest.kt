@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -101,31 +100,85 @@ class RuleFormSheetTest : HiltComposeScreenTest() {
     }
 
 @Test
-    fun `new rule shows the app picker and the save button disabled`() {
+    fun `new rule opens directly on the app picker dialog`() {
         setContent()
 
-        composeRule.onNodeWithText(string(R.string.rule_form_title_new)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
     }
 
     @Test
-    fun `clicking the close button invokes onDismiss`() {
+    fun `clicking cancel on the app picker dialog invokes onDismiss`() {
         var dismissed = false
 
         setContent(onDismiss = { dismissed = true })
 
-        composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
         assert(dismissed)
     }
 
     @Test
-    fun `editing an existing rule shows the edit title`() {
+    fun `editing an existing rule opens directly on the channel dialog with the edit title`() {
         val rule = AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
 
         setContent(original = rule, initial = RulePrefill("com.example.app", "messages"))
 
         composeRule.onNodeWithText(string(R.string.rule_form_title_edit)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `clicking cancel on the channel dialog invokes onDismiss`() {
+        var dismissed = false
+        val rule = AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000)
+
+        setContent(original = rule, initial = RulePrefill("com.example.app", "messages"), onDismiss = { dismissed = true })
+
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        assert(dismissed)
+    }
+
+    @Test
+    fun `changing the app from the channel dialog returns to the app picker dialog`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+
+        setContent(initial = RulePrefill(packageName = "com.example.app", channelId = "messages"))
+        composeRule.waitForIdle()
+
+        // Строка приложения рендерится раньше строки канала, поэтому её кнопка "Изменить" — первая
+        // среди двух одноимённых (вторая — у уже выбранного канала).
+        composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
+
+        composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_save)).assertDoesNotExist()
+    }
+
+    /**
+     * "Изменить приложение" сбрасывает только selectedPackage/selectedChannel (см. `onChangeClick`
+     * у `SelectedRow` в [RuleFormSheet]) — текстовое условие и его отрицание сознательно переживают
+     * возврат на диалог выбора приложения. Фиксируем это тестом, чтобы не сломать по неосторожности.
+     */
+    @Test
+    fun `changing the app keeps the typed text pattern and passes it through on save`() {
+        seedNotificationWithChannel("com.example.app", "messages")
+        var savedPattern: String? = null
+
+        setContent(onSave = { _, _, textPattern, _ -> savedPattern = textPattern })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText("messages").performClick()
+        composeRule.onNodeWithTag(TextPatternFieldTestTag).performTextInput("код")
+
+        composeRule.onAllNodesWithText(string(R.string.action_change))[0].performClick()
+        composeRule.onNodeWithText(string(R.string.label_naming)).assertIsDisplayed()
+
+        composeRule.onNodeWithText("com.example.app").performClick()
+        composeRule.onNodeWithText("messages").performClick()
+        waitForSaveEnabled()
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { savedPattern != null }
+        assert(savedPattern == "код")
     }
 
     @Test

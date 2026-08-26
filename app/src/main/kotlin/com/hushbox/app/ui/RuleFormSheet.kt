@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,16 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,8 +38,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.hushbox.app.R
 
 /** «Все каналы» этого пакета — тот же сентинел, что [com.hushbox.app.data.local.AppRuleEntity.ALL_CHANNELS_ID]
@@ -55,6 +46,11 @@ private const val ALL_CHANNELS_ID = ""
 
 /** Тег для поиска поля текстового условия в UI-тестах (плейсхолдера в поле больше нет). */
 const val TextPatternFieldTestTag = "rule_form_text_pattern_field"
+
+/** Шаг формы — выбор приложения открывается отдельным диалогом от диалога с каналом/текстовым
+ *  условием/сохранением (см. [RuleFormSheet]), чтобы каждый диалог оставался компактным и решал
+ *  одну задачу, по образцу [SingleChoiceDialog]/[AppDialog], а не разрастался в один большой экран. */
+private enum class RuleFormStep { App, Channel }
 
 /**
  * Форма добавления/редактирования правила — общая и для белого, и для чёрного списка (оба
@@ -65,13 +61,17 @@ const val TextPatternFieldTestTag = "rule_form_text_pattern_field"
  * ViewModel — [RulesViewModel] или [BlacklistRulesViewModel]), чтобы сама форма не знала, какой
  * именно список правил редактируется.
  *
+ * Состоит из двух диалогов на базе [AppDialog] ([RuleFormStep]): выбор приложения — отдельным
+ * диалогом (там же поиск и список), канал+текстовое условие+сохранение — вторым, компактным.
+ * Для нового правила форма стартует с выбора приложения; при редактировании (`initial != null`)
+ * приложение и канал уже известны, поэтому форма сразу открывается на втором диалоге.
+ *
  * `textPattern` в [onSave] — необязательное доп. условие: правило применяется, только если
  * заголовок или текст уведомления содержат эту подстроку (см.
  * [com.hushbox.app.data.local.AppRuleEntity.textPattern]). `isCriticalPackage` (по умолчанию всегда `false`)
  * используется только вкладкой «Чёрный список» — показывает предупреждение, что правило сможет
  * скрыть уведомления критичного источника (звонки/коды/банк), даже без текстового условия.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RuleFormSheet(
     isEditing: Boolean,
@@ -91,6 +91,7 @@ fun RuleFormSheet(
     var appQuery by remember { mutableStateOf("") }
     var isDuplicateState by remember { mutableStateOf(false) }
     var isCriticalState by remember { mutableStateOf(false) }
+    var step by remember { mutableStateOf(if (initial != null) RuleFormStep.Channel else RuleFormStep.App) }
 
     LaunchedEffect(selectedPackage) {
         val packageName = selectedPackage
@@ -108,138 +109,144 @@ fun RuleFormSheet(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (isEditing) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
-                    }
+    when (step) {
+        RuleFormStep.App -> AppDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.label_naming), style = MaterialTheme.typography.headlineSmall) },
+            buttons = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_cancel))
                 }
+            },
+        ) {
+            AppPicker(
+                apps = availableApps,
+                query = appQuery,
+                onQueryChange = { appQuery = it },
+                onSelect = { packageName ->
+                    selectedPackage = packageName
+                    selectedChannel = null
+                    appQuery = ""
+                    step = RuleFormStep.Channel
+                },
+            )
+        }
 
-                Text(stringResource(R.string.label_naming), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-                val currentPackage = selectedPackage
-                if (currentPackage == null) {
-                    AppPicker(
-                        apps = availableApps,
-                        query = appQuery,
-                        onQueryChange = { appQuery = it },
-                        onSelect = { packageName ->
-                            selectedPackage = packageName
-                            selectedChannel = null
-                            appQuery = ""
-                        },
-                    )
-                } else {
-                    SelectedRow(
-                        packageName = currentPackage,
-                        onChangeClick = {
-                            selectedPackage = null
-                            selectedChannel = null
-                        },
-                    )
-                }
-
-                if (currentPackage != null) {
-                    Text(stringResource(R.string.label_channel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
-                    val currentChannel = selectedChannel
-                    if (currentChannel == null) {
-                        ChannelPicker(
-                            channels = seenChannels,
-                            onSelect = { channelId -> selectedChannel = channelId },
+        RuleFormStep.Channel -> {
+            val currentPackage = selectedPackage
+            if (currentPackage != null) {
+                AppDialog(
+                    onDismissRequest = onDismiss,
+                    title = {
+                        Text(
+                            text = if (isEditing) stringResource(R.string.rule_form_title_edit) else stringResource(R.string.rule_form_title_new),
+                            style = MaterialTheme.typography.headlineSmall,
                         )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(channelDisplayLabel(currentChannel), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { selectedChannel = null }) { Text(stringResource(R.string.action_change)) }
+                    },
+                    buttons = {
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.action_cancel))
                         }
-                    }
-                }
-
-                if (currentPackage != null && selectedChannel != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val onSelectPositive = remember { { isNegated = false } }
-                        val onSelectNegative = remember { { isNegated = true } }
-                        TextPatternLabelToggle(
-                            isNegated = isNegated,
-                            onSelectPositive = onSelectPositive,
-                            onSelectNegative = onSelectNegative,
-                            modifier = Modifier.weight(1f),
+                        Button(
+                            onClick = { onSave(currentPackage, selectedChannel!!, textPattern.trim().ifBlank { null }, isNegated) },
+                            enabled = selectedChannel != null && !isDuplicateState,
+                        ) {
+                            Text(stringResource(R.string.action_save))
+                        }
+                    },
+                ) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        SelectedRow(
+                            packageName = currentPackage,
+                            onChangeClick = {
+                                selectedPackage = null
+                                selectedChannel = null
+                                step = RuleFormStep.App
+                            },
                         )
-                        Text(stringResource(R.string.label_optional), style = MaterialTheme.typography.labelLarge)
-                    }
-                    val textPatternInteractionSource = remember { MutableInteractionSource() }
-                    BasicTextField(
-                        value = textPattern,
-                        onValueChange = { textPattern = it },
-                        modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 8.dp).testTag(TextPatternFieldTestTag),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
-                        singleLine = true,
-                        interactionSource = textPatternInteractionSource,
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        decorationBox = { innerTextField ->
-                            OutlinedTextFieldDefaults.DecorationBox(
+
+                        Text(stringResource(R.string.label_channel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+                        val currentChannel = selectedChannel
+                        if (currentChannel == null) {
+                            ChannelPicker(
+                                channels = seenChannels,
+                                onSelect = { channelId -> selectedChannel = channelId },
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(channelDisplayLabel(currentChannel), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { selectedChannel = null }) { Text(stringResource(R.string.action_change)) }
+                            }
+                        }
+
+                        if (currentChannel != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val onSelectPositive = remember { { isNegated = false } }
+                                val onSelectNegative = remember { { isNegated = true } }
+                                TextPatternLabelToggle(
+                                    isNegated = isNegated,
+                                    onSelectPositive = onSelectPositive,
+                                    onSelectNegative = onSelectNegative,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(stringResource(R.string.label_optional), style = MaterialTheme.typography.labelLarge)
+                            }
+                            val textPatternInteractionSource = remember { MutableInteractionSource() }
+                            BasicTextField(
                                 value = textPattern,
-                                innerTextField = innerTextField,
-                                enabled = true,
+                                onValueChange = { textPattern = it },
+                                modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 8.dp).testTag(TextPatternFieldTestTag),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current),
                                 singleLine = true,
-                                visualTransformation = VisualTransformation.None,
                                 interactionSource = textPatternInteractionSource,
-                                contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
-                                container = {
-                                    OutlinedTextFieldDefaults.Container(
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { innerTextField ->
+                                    OutlinedTextFieldDefaults.DecorationBox(
+                                        value = textPattern,
+                                        innerTextField = innerTextField,
                                         enabled = true,
-                                        isError = false,
+                                        singleLine = true,
+                                        visualTransformation = VisualTransformation.None,
                                         interactionSource = textPatternInteractionSource,
-                                        colors = OutlinedTextFieldDefaults.colors(),
+                                        contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 0.dp, bottom = 0.dp),
+                                        container = {
+                                            OutlinedTextFieldDefaults.Container(
+                                                enabled = true,
+                                                isError = false,
+                                                interactionSource = textPatternInteractionSource,
+                                                colors = OutlinedTextFieldDefaults.colors(),
+                                            )
+                                        },
                                     )
                                 },
                             )
-                        },
-                    )
-                }
+                        }
 
-                if (isCriticalState) {
-                    Text(
-                        text = stringResource(R.string.rule_form_critical_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
+                        if (isCriticalState) {
+                            Text(
+                                text = stringResource(R.string.rule_form_critical_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                        }
 
-                if (isDuplicateState) {
-                    Text(
-                        text = stringResource(R.string.rule_duplicate_error),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-
-                Button(
-                    onClick = { onSave(selectedPackage!!, selectedChannel!!, textPattern.trim().ifBlank { null }, isNegated) },
-                    enabled = selectedPackage != null && selectedChannel != null && !isDuplicateState,
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
-                ) {
-                    Text(stringResource(R.string.action_save))
+                        if (isDuplicateState) {
+                            Text(
+                                text = stringResource(R.string.rule_duplicate_error),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -255,8 +262,8 @@ fun RuleFormSheet(
  *  [RuleFormSheetTest]/[RulesScreenTest]), что сочетание таких модификаторов с `Modifier.clickable`
  *  именно в этом месте детерминированно вешало тест-клок Robolectric в момент закрытия формы
  *  по «Сохранить» (клик происходит, но колбэк уже не долетает), пока форма была реализована через
- *  `ModalBottomSheet`. После перехода на [Dialog] ограничение не перепроверялось — виджет
- *  оставлен как есть, чтобы не рисковать регрессией теста без подтверждения. */
+ *  `ModalBottomSheet`. После перехода на диалоги на базе [AppDialog] ограничение не перепроверялось
+ *  — виджет оставлен как есть, чтобы не рисковать регрессией теста без подтверждения. */
 @Composable
 private fun TextPatternLabelToggle(
     isNegated: Boolean,
