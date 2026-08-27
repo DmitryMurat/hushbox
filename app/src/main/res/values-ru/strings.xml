@@ -242,8 +242,8 @@
     <string name="msg_snooze_removed">Напоминание удалено</string>
     <string name="msg_snooze_set">Напоминание установлено</string>
     <string name="snooze_dialog_confirm">Поставить</string>
-    <string name="snooze_dialog_pick_date_title">Выберите дату</string>
-    <string name="snooze_dialog_pick_time_title">Выберите время</string>
+    <string name="snooze_dialog_pick_date_title">Дата напоминания</string>
+    <string name="snooze_dialog_pick_time_title">Время напоминания</string>
     <string name="snooze_dialog_time_in_past">Выберите время в будущем</string>
     <string name="snooze_dialog_date_in_past">Выберите дату в будущем</string>
     <string name="exact_alarm_permission_title">Нужно разрешение</string>

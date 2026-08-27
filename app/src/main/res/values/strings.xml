@@ -236,8 +236,8 @@
     <string name="msg_snooze_removed">Reminder removed</string>
     <string name="msg_snooze_set">Reminder set</string>
     <string name="snooze_dialog_confirm">Set</string>
-    <string name="snooze_dialog_pick_date_title">Select date</string>
-    <string name="snooze_dialog_pick_time_title">Pick a time</string>
+    <string name="snooze_dialog_pick_date_title">Reminder date</string>
+    <string name="snooze_dialog_pick_time_title">Reminder time</string>
     <string name="snooze_dialog_time_in_past">Pick a time in the future</string>
     <string name="snooze_dialog_date_in_past">Pick a date in the future</string>
     <string name="exact_alarm_permission_title">Permission needed</string>

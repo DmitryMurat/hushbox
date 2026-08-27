@@ -1,16 +1,14 @@
 package com.hushbox.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -35,7 +33,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hushbox.app.R
 import java.text.DateFormat
@@ -99,6 +96,25 @@ internal fun utcMidnightOfLocalDay(calendar: Calendar): Long =
 // известен заранее, без измерения (см. ShrinkDatePickerLayout).
 private val DATE_PICKER_NATURAL_WIDTH = 360.dp
 private val DATE_PICKER_WIDTH = 288.dp
+
+// Полная ширина диалога обоих шагов (даты и времени) — одна и та же для обоих, чтобы окно не
+// "прыгало" в размере при переходе между шагами. Ширина отмасштабированного DatePicker плюс
+// горизонтальный паддинг AppDialog с обеих сторон: при такой ширине Surface контенту (DatePicker)
+// в content-слоте AppDialog достаётся ровно DATE_PICKER_WIDTH, без дополнительного сжатия или
+// лишнего места. TimePicker уже помещается в эту же ширину без сжатия (натуральная ширина 256dp
+// в 24-часовом формате и 280dp в 12-часовом — измерено эмпирически, оба варианта меньше
+// DATE_PICKER_WIDTH), поэтому отдельного трюка со сжатием для него не требуется.
+private val SNOOZE_DIALOG_WIDTH = DATE_PICKER_WIDTH + DIALOG_HORIZONTAL_PADDING * 2
+
+// Минимальная высота содержимого (picker + опциональный текст ошибки) на обоих шагах — чтобы окно
+// не менялось по высоте при переходе между шагами. Измерено эмпирически: отмасштабированный
+// DatePicker для типичного месяца (5 недель в сетке) — около 356dp, обрезанный TrimBottom
+// TimePicker — константные ~372dp (не зависит от месяца/данных). TimePicker уже задаёт нужный
+// минимум сам по себе; DatePicker дотягивается до него через heightIn(min = ...) ниже. Для месяцев
+// с 6 неделями в сетке (сетка на ~1 ряд выше) DatePicker всё равно может встать выше этого
+// минимума — это не баг, а неизбежное свойство календаря с переменным числом строк, тот же эффект
+// уже есть при обычной прокрутке между месяцами внутри самого шага даты.
+private val SNOOZE_DIALOG_CONTENT_MIN_HEIGHT = 372.dp
 
 /**
  * Диалог "Отложить уведомление" — вызывается из пункта меню карточки (см.
@@ -184,208 +200,113 @@ fun SnoozeDialog(
     // разрешён (время суток проверяется на следующем шаге), запрещены только прошедшие дни.
     val isDateValid by remember { derivedStateOf { isSnoozeDateValid(datePickerState.selectedDateMillis) } }
 
+    // usePlatformDefaultWidth = false — платформенная тема навязывает минимальную ширину окна
+    // диалога, которая шире SNOOZE_DIALOG_WIDTH; без этого флага AppDialog не смог бы стать уже
+    // неё. Общий для обоих шагов набор properties/modifier — гарантирует одинаковый размер окна
+    // при переходе между шагами (см. SNOOZE_DIALOG_WIDTH).
+    val dialogProperties = remember { DialogProperties(usePlatformDefaultWidth = false) }
+    val dialogWidthModifier = Modifier.width(SNOOZE_DIALOG_WIDTH)
+
+    // Собственный (немодифицированный) набор цветов DatePicker — его containerColor передаётся
+    // ниже в AppDialog как color, чтобы фон Surface совпадал с фоном DatePicker пиксель-в-пиксель
+    // (а не наоборот: если бы вместо этого подменять цвет самого DatePicker, под подмену попал бы
+    // и фон внутреннего выбора года — тот должен визуально отличаться от основного фона пикера).
+    val datePickerColors = DatePickerDefaults.colors()
+
     when (step) {
-        // Встроенный DatePickerDialog даже с explicit modifier на самом себе продолжал
-        // растягиваться на всю ширину экрана (см. обсуждение с пользователем) — собственный
-        // Dialog + Surface + Column с фиксированной шириной даёт полный контроль. tonalElevation —
-        // как у стандартных DatePickerDialog/TimePicker (DatePickerDefaults.TonalElevation), иначе
-        // фон под кнопками получается светлее самих пикеров (у них тональная заливка своя, встроенная).
-        // usePlatformDefaultWidth = false — иначе окно Dialog само сжимается платформенным
-        // ограничением ширины ДО того, как в него попадёт наш Column, и Android обрезает контент по
-        // границе более узкого окна. Но при false Dialog уже не центрирует контент сам — оборачиваем
-        // в Box(fillMaxSize, Alignment.Center), иначе диалог прижимается к левому верхнему углу экрана
-        // (ровно то, что было видно на скриншоте — и заголовок, и вся карточка сдвинуты влево/вверх).
-        SnoozeDialogStep.DATE -> Dialog(
+        SnoozeDialogStep.DATE -> AppDialog(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            properties = dialogProperties,
+            modifier = dialogWidthModifier,
+            // color = containerColor самого DatePicker, tonalElevation = 0.dp — Surface из
+            // AppDialog по умолчанию тонально приподнят на 6dp, что даёт другой оттенок фона, чем
+            // непрозрачный containerColor DatePicker (виден шов на границе пикера); ноль убирает
+            // эту тональную добавку, оставляя чистый containerColor без изменений.
+            color = datePickerColors.containerColor,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = stringResource(R.string.snooze_dialog_pick_date_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            buttons = {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { step = SnoozeDialogStep.TIME }, enabled = isDateValid) {
+                    Text(stringResource(R.string.action_next))
+                }
+            },
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-                    // Ширина берётся от отмасштабированного DatePicker (см. ShrinkToFit ниже) —
-                    // заголовок и кнопки принудительно подгоняются под ту же ширину, тот же приём,
-                    // что и в TimeContentWithMatchedButtons для шага времени.
-                    DateContentWithMatchedWidth(
-                        title = {
-                            // Заголовок — свой Text снаружи DatePicker, тем же приёмом, что и у
-                            // шага времени ниже, а не встроенный title-слот DatePicker: тот
-                            // рассчитан на собственную внутреннюю раскладку пикера и без неё
-                            // "уезжал" в сторону при любой попытке переопределить его стиль.
-                            Text(
-                                text = stringResource(R.string.snooze_dialog_pick_date_title),
-                                style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.padding(
-                                    start = DIALOG_HORIZONTAL_PADDING,
-                                    end = DIALOG_HORIZONTAL_PADDING,
-                                    top = DIALOG_TOP_GAP,
-                                    bottom = DIALOG_TOP_GAP,
-                                ),
-                            )
-                        },
-                        picker = {
-                            ShrinkDatePickerLayout {
-                                // showModeToggle = false — сетку/ввод больше не нужно переключать
-                                // (сетка всегда доступна), убирает лишнюю кнопку-переключатель.
-                                // title = null — заголовок теперь наш, выше.
-                                DatePicker(state = datePickerState, showModeToggle = false, title = null)
-                            }
-                        },
-                        message = {
-                            // Box — всегда ровно один layout-узел, даже когда isDateValid == true и
-                            // внутренний if ничего не рендерит. DateContentWithMatchedWidth ждёт
-                            // РОВНО 4 измеримых элемента (title/picker/message/buttons) в плоском
-                            // списке Layout(content = {...}) — если message условно не создаёт узел
-                            // вообще, список схлопывается до 3 элементов и measurables[3] падает
-                            // с IndexOutOfBoundsException (было и упало именно так на устройстве).
-                            Box {
-                                // Под пикером, сразу над кнопками — тот же приём, что и у ошибки на
-                                // шаге времени. Слот измеряется с шириной, уже равной ширине
-                                // DatePicker (см. DateContentWithMatchedWidth), поэтому fillMaxWidth()
-                                // здесь не раздвигает диалог.
-                                if (!isDateValid) {
-                                    Text(
-                                        text = stringResource(R.string.snooze_dialog_date_in_past),
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                                    )
-                                }
-                            }
-                        },
-                        buttons = {
-                            Row(
-                                modifier = Modifier.padding(DIALOG_BOTTOM_GAP),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                                TextButton(onClick = { step = SnoozeDialogStep.TIME }, enabled = isDateValid) {
-                                    Text(stringResource(R.string.action_next))
-                                }
-                            }
-                        },
+            Column(modifier = Modifier.heightIn(min = SNOOZE_DIALOG_CONTENT_MIN_HEIGHT)) {
+                ShrinkDatePickerLayout {
+                    // showModeToggle = false — сетку/ввод больше не нужно переключать (сетка
+                    // всегда доступна), убирает лишнюю кнопку-переключатель. title = null —
+                    // заголовок теперь в title-слоте AppDialog выше.
+                    DatePicker(
+                        state = datePickerState,
+                        showModeToggle = false,
+                        title = null,
+                        colors = datePickerColors,
+                    )
+                }
+                if (!isDateValid) {
+                    Text(
+                        text = stringResource(R.string.snooze_dialog_date_in_past),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                     )
                 }
             }
         }
 
-        // M3 не поставляет готовый TimePickerDialog (в отличие от DatePickerDialog) — свой Dialog
-        // вместо AlertDialog, т.к. у AlertDialog отступы рассчитаны на текстовый контент и между
-        // циферблатом и кнопками получался неоправданно большой зазор. Обычные (дефолтные)
-        // DialogProperties — эта форма и так помещается на экран корректно без usePlatformDefaultWidth.
-        SnoozeDialogStep.TIME -> Dialog(onDismissRequest = onDismiss) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-                // Ширина всей карточки берётся от контента (циферблат + отступы 24dp с каждой
-                // стороны), а не задаётся фиксированной 360dp — иначе ряд кнопок (fillMaxWidth
-                // + Arrangement.End) растягивался на полные 360dp, а сам циферблат оставался
-                // Start-выровненным в этой же ширине, из-за чего отступ справа выглядел вдвое
-                // больше отступа слева. TimeContentWithMatchedButtons измеряет верхний блок,
-                // затем принудительно даёт ряду кнопок ровно ту же ширину.
-                TimeContentWithMatchedButtons(
-                    content = {
-                        // Все вертикальные отступы — 8dp, как и у ряда кнопок ниже (единственный
-                        // не поддающийся контролю разрыв — между цифровым временем и циферблатом
-                        // внутри самого TimePicker, у него нет отдельного публичного слота между
-                        // ними, чтобы задать его так же).
-                        Column(
-                            modifier = Modifier.padding(
-                                start = DIALOG_HORIZONTAL_PADDING,
-                                end = DIALOG_HORIZONTAL_PADDING,
-                                top = DIALOG_TOP_GAP,
-                            ),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.snooze_dialog_pick_time_title),
-                                style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.padding(bottom = DIALOG_TOP_GAP),
-                            )
-                            // TimePicker несёт собственный запас пустого места снизу (часть его
-                            // layout, недоступна для настройки через публичный API) — TrimBottom
-                            // обрезает этот хвост пустоты почти целиком, не затрагивая сам
-                            // циферблат, оставляя видимый отступ до кнопок равным паддингу
-                            // самого ряда кнопок (8dp) ниже.
-                            TrimBottom(trim = 24.dp) {
-                                TimePicker(state = timePickerState)
-                            }
-                            if (!isTimeInFuture) {
-                                // align(CenterHorizontally), а не fillMaxWidth() — content-Column
-                                // здесь измеряется без верхнего предела по ширине (см.
-                                // TimeContentWithMatchedButtons), fillMaxWidth() потребовал бы всю
-                                // доступную (фактически — экрана) ширину и раздвигал бы весь диалог
-                                // при появлении текста. align центрирует в уже сложившейся ширине
-                                // (задана циферблатом), не влияя на неё.
-                                Text(
-                                    text = stringResource(R.string.snooze_dialog_time_in_past),
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
-                                )
-                            }
-                        }
-                    },
-                    buttons = {
-                        // Отдельный узкий отступ вокруг самого ряда кнопок (не наследует верхний
-                        // паддинг контента) — эталонные 8dp, под которые подгоняются остальные
-                        // вертикальные отступы выше.
-                        Row(
-                            modifier = Modifier.padding(DIALOG_BOTTOM_GAP),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(onClick = { step = SnoozeDialogStep.DATE }) {
-                                Text(stringResource(R.string.action_back))
-                            }
-                            TextButton(onClick = { onConfirm(targetMillis()) }, enabled = isTimeInFuture) {
-                                Text(stringResource(R.string.snooze_dialog_confirm))
-                            }
-                        }
-                    },
+        SnoozeDialogStep.TIME -> AppDialog(
+            onDismissRequest = onDismiss,
+            properties = dialogProperties,
+            modifier = dialogWidthModifier,
+            title = {
+                Text(
+                    text = stringResource(R.string.snooze_dialog_pick_time_title),
+                    style = MaterialTheme.typography.headlineSmall,
                 )
+            },
+            buttons = {
+                TextButton(onClick = { step = SnoozeDialogStep.DATE }) {
+                    Text(stringResource(R.string.action_back))
+                }
+                TextButton(onClick = { onConfirm(targetMillis()) }, enabled = isTimeInFuture) {
+                    Text(stringResource(R.string.snooze_dialog_confirm))
+                }
+            },
+        ) {
+            // fillMaxWidth() — без него Column сжимается до натуральной ширины TimePicker (256dp
+            // в 24-часовом формате, 280dp в 12-часовом — измерено эмпирически), которая меньше
+            // ширины, выделенной content-слоту AppDialog (см. SNOOZE_DIALOG_WIDTH); тогда более
+            // узкая Column прижимается к левому краю (Box контента в AppDialog не центрирует
+            // содержимое сам). fillMaxWidth() растягивает Column на всю доступную ширину, и уже
+            // внутри неё horizontalAlignment = CenterHorizontally центрирует сам (более узкий)
+            // TimePicker.
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = SNOOZE_DIALOG_CONTENT_MIN_HEIGHT),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // TimePicker несёт собственный запас пустого места снизу (часть его layout,
+                // недоступна для настройки через публичный API) — TrimBottom обрезает этот хвост
+                // пустоты почти целиком, не затрагивая сам циферблат.
+                TrimBottom(trim = 24.dp) {
+                    TimePicker(state = timePickerState)
+                }
+                if (!isTimeInFuture) {
+                    Text(
+                        text = stringResource(R.string.snooze_dialog_time_in_past),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
-        }
-    }
-}
-
-/** Кладёт [content] сверху и [buttons] снизу друг под другом, принудительно давая [buttons] ровно
- *  ту же ширину, что фактически занял [content] — а не ширину всего диалога, если та шире контента
- *  (см. использование выше: ряд кнопок должен заканчиваться там же, где заканчивается циферблат). */
-@Composable
-private fun TimeContentWithMatchedButtons(
-    content: @Composable () -> Unit,
-    buttons: @Composable () -> Unit,
-) {
-    Layout(content = { content(); buttons() }) { measurables, constraints ->
-        val contentPlaceable = measurables[0].measure(constraints.copy(minWidth = 0))
-        val width = contentPlaceable.width
-        val buttonsPlaceable = measurables[1].measure(constraints.copy(minWidth = width, maxWidth = width))
-        layout(width, contentPlaceable.height + buttonsPlaceable.height) {
-            contentPlaceable.placeRelative(0, 0)
-            buttonsPlaceable.placeRelative(0, contentPlaceable.height)
-        }
-    }
-}
-
-/** Ставит [title] сверху, затем [picker] (уже отмасштабированный до целевой ширины — см.
- *  [ShrinkToFit]), затем [buttons] — ширина всей колонки берётся от [picker], а [buttons]
- *  принудительно подгоняется под неё же (аналогично [TimeContentWithMatchedButtons]). */
-@Composable
-private fun DateContentWithMatchedWidth(
-    title: @Composable () -> Unit,
-    picker: @Composable () -> Unit,
-    message: @Composable () -> Unit,
-    buttons: @Composable () -> Unit,
-) {
-    Layout(content = { title(); picker(); message(); buttons() }) { measurables, constraints ->
-        val pickerPlaceable = measurables[1].measure(constraints.copy(minWidth = 0))
-        val width = pickerPlaceable.width
-        val titlePlaceable = measurables[0].measure(constraints.copy(minWidth = 0, maxWidth = width))
-        val messagePlaceable = measurables[2].measure(constraints.copy(minWidth = width, maxWidth = width))
-        val buttonsPlaceable = measurables[3].measure(constraints.copy(minWidth = width, maxWidth = width))
-        val height = titlePlaceable.height + pickerPlaceable.height + messagePlaceable.height + buttonsPlaceable.height
-        layout(width, height) {
-            titlePlaceable.placeRelative(0, 0)
-            pickerPlaceable.placeRelative(0, titlePlaceable.height)
-            messagePlaceable.placeRelative(0, titlePlaceable.height + pickerPlaceable.height)
-            buttonsPlaceable.placeRelative(0, titlePlaceable.height + pickerPlaceable.height + messagePlaceable.height)
         }
     }
 }

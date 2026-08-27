@@ -49,7 +49,12 @@ import org.robolectric.shadows.ShadowAlarmManager
  * принимает и viewModel, и список уведомлений параметрами, без `hiltViewModel()`/пейджинга,
  * поэтому не требует ни Hilt-графа, ни обхода известной флейковости `LazyPagingItems` под
  * Robolectric (см. комментарий в HistoryScreenTest).
+ *
+ * qualifiers = "w360dp-h800dp" — Robolectric-дефолт экрана (320x470dp) слишком мал для шага
+ * времени SnoozeDialog (TimePicker в натуральную величину, без сжатия), кнопки обрезаются по
+ * границе Surface и клик по ним не срабатывает (см. аналогичный @Config в SnoozeDialogTest).
  */
+@Config(qualifiers = "w360dp-h800dp")
 @RunWith(RobolectricTestRunner::class)
 class TodayScreenSnoozeGateTest {
 
