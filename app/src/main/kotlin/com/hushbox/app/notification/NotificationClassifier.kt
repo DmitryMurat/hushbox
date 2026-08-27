@@ -57,6 +57,14 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
 object NotificationClassifier {
 
     /**
+     * Порог модельного скора: `score >= LOW_SCORE_THRESHOLD` → IMPORTANT, иначе LOW (см. [classify] /
+     * [classifyFromScore]). Вынесен в константу, чтобы SQL-агрегат «Скрытые за день»
+     * ([com.hushbox.app.data.local.NotificationDao.observeHiddenLowCountsByDay]) не хардкодил это
+     * число отдельно и не расходился с классификатором при его изменении.
+     */
+    const val LOW_SCORE_THRESHOLD = 0.5
+
+    /**
      * Используется только в момент постановки уведомления ([HushboxNotificationListenerService]) —
      * тогда веса берутся "живыми", потому что для этого уведомления модельный скор ещё нигде не
      * сохранён. Результат ([score]) сохраняется в [NotificationEntity.score] и дальше для
@@ -84,7 +92,7 @@ object NotificationClassifier {
         if (isCriticalPackage) return Priority.CRITICAL
 
         val score = score(features, weights, opens, dismissals, pairWeights)
-        return if (score >= 0.5) Priority.IMPORTANT else Priority.LOW
+        return if (score >= LOW_SCORE_THRESHOLD) Priority.IMPORTANT else Priority.LOW
     }
 
     /**
@@ -121,7 +129,7 @@ object NotificationClassifier {
         // score == null — переходное состояние сразу после upsert/saveFeatures, до того как
         // decidePostedNotification успел посчитать и сохранить скор; IMPORTANT — тот же
         // безопасный дефолт, что и при полностью отсутствующих features (см. NotificationFeedViewModel.toListItem).
-        return if ((score ?: 1.0) >= 0.5) Priority.IMPORTANT else Priority.LOW
+        return if ((score ?: 1.0) >= LOW_SCORE_THRESHOLD) Priority.IMPORTANT else Priority.LOW
     }
 
     /**

@@ -220,10 +220,21 @@ interface NotificationDao {
     fun observeTopPackageCounts(windowMs: Long, limit: Int): Flow<List<PackageCountRow>>
 
     /**
-     * Число «скрытых» (LOW) по календарным дням (`YYYY-MM-DD` в локальной таймзоне).
-     * Эвристика совпадает с [NotificationClassifier.classifyFromScore] без учёта whitelist-правил
-     * (редкий оверрайд): system/whitelist/blacklist исключены; LOW = correctedPriority = LOW либо
-     * (нет коррекции и score < 0.5).
+     * Число «скрытых» (LOW) по календарным дням (`YYYY-MM-DD` в локальной таймзоне) — приближение
+     * [NotificationClassifier.classifyFromScore] в SQL, только для графика «Скрытые за день» на
+     * экране «Статистика». [lowScoreThreshold] приходит из
+     * [NotificationClassifier.LOW_SCORE_THRESHOLD], чтобы порог не хардкодился отдельно от классификатора.
+     *
+     * Считает LOW как: не `isSystem`, не `isWhitelisted`, не `isBlacklisted` (persisted-флаги строки),
+     * и `correctedPriority = 'LOW'` либо (нет коррекции и `score < lowScoreThreshold`).
+     *
+     * Сознательно НЕ повторяет жёсткие оверрайды `classifyFromScore`, т.к. их нет в колонках
+     * `notifications`: приоритет из whitelist-правила (`AppRuleEntity.textPattern` мог форсировать
+     * IMPORTANT/LOW), `isEmergencyPackage`, `features.hasSensitiveKeyword`,
+     * `features.isCallOrAlarmCategory`, `isCriticalPackage` (все → CRITICAL). Поэтому число на графике
+     * может отличаться от счётчика в шторке / ленты для тех же суток, когда в игре ключевое правило
+     * или критичный источник. Точный путь — [NotificationEnricher.toListItem]; здесь — быстрая оценка
+     * тренда без загрузки тысяч сущностей.
      */
     @Query(
         """
@@ -238,12 +249,12 @@ interface NotificationDao {
           AND isBlacklisted = 0
           AND (
             correctedPriority = 'LOW'
-            OR (correctedPriority IS NULL AND score IS NOT NULL AND score < 0.5)
+            OR (correctedPriority IS NULL AND score IS NOT NULL AND score < :lowScoreThreshold)
           )
         GROUP BY day
         """,
     )
-    fun observeHiddenLowCountsByDay(windowMs: Long): Flow<List<DayCountRow>>
+    fun observeHiddenLowCountsByDay(windowMs: Long, lowScoreThreshold: Double): Flow<List<DayCountRow>>
 
     /** MIN(postedAt) в окне — для обрезки пустых дней в начале графика «Скрытые». */
     @Query(
