@@ -182,7 +182,22 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override fun observeHasFavorites(): Flow<Boolean> = notificationDao.observeHasFavorites()
 
-    override suspend fun upsert(entity: NotificationEntity): Long = notificationDao.upsert(entity)
+    override suspend fun upsert(entity: NotificationEntity): Long {
+        val id = notificationDao.upsert(entity)
+        // dao.upsert при merge в существующую строку не трогает attachmentPath — только что
+        // извлечённый экстрактором файл иначе остаётся без ссылки. Если пришла новая непустая
+        // картинка и она отличается от той, что уже в строке (для чистой вставки они совпадают —
+        // no-op), переставляем колонку и удаляем вытесненный старый файл тем же путём, что [delete].
+        val newPath = entity.attachmentPath
+        if (newPath != null) {
+            val currentPath = notificationDao.findAttachmentPathById(id)
+            if (currentPath != newPath) {
+                notificationDao.updateAttachmentPath(id, newPath)
+                currentPath?.let { NotificationAttachmentStore.delete(it) }
+            }
+        }
+        return id
+    }
 
     override suspend fun updateScore(notificationId: Long, score: Double?) = notificationDao.updateScore(notificationId, score)
 

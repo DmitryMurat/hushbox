@@ -103,6 +103,12 @@ interface NotificationDao {
     @Query("UPDATE notifications SET title = :title, text = :text, postedAt = :postedAt WHERE id = :id")
     suspend fun updateContent(id: Long, title: String?, text: String?, postedAt: Long)
 
+    @Query("SELECT attachmentPath FROM notifications WHERE id = :id")
+    suspend fun findAttachmentPathById(id: Long): String?
+
+    @Query("UPDATE notifications SET attachmentPath = :attachmentPath WHERE id = :id")
+    suspend fun updateAttachmentPath(id: Long, attachmentPath: String)
+
     /**
      * Вставляет новое уведомление, либо, если по [NotificationEntity.notificationKey] уже есть
      * самая свежая строка с точно таким же заголовком/текстом, обновляет у неё только `postedAt` —
@@ -123,6 +129,10 @@ interface NotificationDao {
      * Если по notificationKey совпадения нет вовсе — прежде чем вставлять новую строку, проверяем
      * [findRecentDuplicateByContent]: то же самое уведомление могло прийти под другим key (см. его
      * комментарий) — иначе получаем в списке дубль, отличающийся только набором action-кнопок.
+     *
+     * `attachmentPath` при merge эта функция не трогает (в отличие от `postedAt`/содержимого) —
+     * перестановку колонки и удаление вытесненного файла делает
+     * [com.hushbox.app.data.repository.NotificationRepositoryImpl.upsert] поверх результата.
      */
     @Transaction
     suspend fun upsert(entity: NotificationEntity): Long {

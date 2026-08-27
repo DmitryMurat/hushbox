@@ -228,6 +228,32 @@ class NotificationRepositoryImplTest {
         assertFalse(File(pathB).exists())
     }
 
+    @Test
+    fun `upsert merging into an existing row moves the attachment column to the new file and deletes the old one`() = runTest {
+        val pathA = writeAttachmentFile("a.jpg")
+        val id = repository.upsert(sampleNotification(key = "key-1").copy(postedAt = 1_000, attachmentPath = pathA))
+
+        // Тот же key и то же содержимое -> ветка updatePostedAt (merge), с новой картинкой.
+        val pathB = writeAttachmentFile("b.jpg")
+        val mergedId = repository.upsert(sampleNotification(key = "key-1").copy(postedAt = 2_000, attachmentPath = pathB))
+
+        assertEquals(id, mergedId)
+        assertEquals(pathB, repository.findById(id)?.attachmentPath)
+        assertFalse("вытесненный старый файл вложения должен быть удалён", File(pathA).exists())
+        assertTrue("новый файл вложения остаётся", File(pathB).exists())
+    }
+
+    @Test
+    fun `upsert merging into an existing row keeps the current attachment when no new picture is extracted`() = runTest {
+        val pathA = writeAttachmentFile("a.jpg")
+        val id = repository.upsert(sampleNotification(key = "key-1").copy(postedAt = 1_000, attachmentPath = pathA))
+
+        repository.upsert(sampleNotification(key = "key-1").copy(postedAt = 2_000, attachmentPath = null))
+
+        assertEquals(pathA, repository.findById(id)?.attachmentPath)
+        assertTrue("существующее вложение не трогаем, если экстрактор ничего не дал", File(pathA).exists())
+    }
+
     /** Записывает файл-заглушку в каталог вложений приложения (см. [NotificationAttachmentStore])
      *  и возвращает его абсолютный путь — для этих тестов важно только само существование файла на
      *  диске, не его реальное содержимое. */
