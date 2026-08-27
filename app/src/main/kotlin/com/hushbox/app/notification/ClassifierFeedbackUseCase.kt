@@ -244,35 +244,53 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * сохранённых признаков уведомления), откатывать нечего.
      */
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long): ClassifierAdjustmentSnapshot? {
-        notificationRepository.updateCorrectedPriority(notificationId, priority)
-        val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
-        notificationEventRepository.recordEvent(
-            NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
-        )
-
         // Та же affinity, что и для реальных open/dismiss (см. applyForEvent), но SGD-шаг
         // втрое сильнее — явная коррекция однозначнее implicit-сигнала, см. CORRECTION_WEIGHT_MULTIPLIER.
         val label = if (priority == Priority.IMPORTANT) 1 else 0
-        val features = classifierDataRepository.getFeatures(notificationId) ?: return null
-        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        val snapshot = ClassifierAdjustmentSnapshot(
-            packageName = packageName,
-            channelId = channelId,
-            // getRawWeights(), а не getWeights() — снимок должен различать "строки не было" от
-            // "были дефолтные значения", см. её комментарий.
-            priorGlobalWeights = classifierDataRepository.getRawWeights(),
-            priorPairWeights = classifierDataRepository.getPairWeights(packageName, channelId),
-            priorAffinity = classifierDataRepository.getAffinity(packageName, channelId),
-        )
-        apply(
-            notificationId,
-            packageName,
-            features,
-            affinityLabel = label,
-            sgdLabel = label,
-            timestamp = timestamp,
-            weightMultiplier = CORRECTION_WEIGHT_MULTIPLIER,
-        )
+        // Признаков может не быть (системное уведомление) — тогда приоритет и событие всё равно
+        // пишутся, а SGD/affinity пропускаются и снимок откатывать нечему (возврат null).
+        val features = classifierDataRepository.getFeatures(notificationId)
+        val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        // Снимок — до любой записи, чтобы priorWeights/priorAffinity были состоянием ДО SGD-шага.
+        val snapshot = features?.let {
+            ClassifierAdjustmentSnapshot(
+                packageName = packageName,
+                channelId = channelId,
+                // getRawWeights(), а не getWeights() — снимок должен различать "строки не было" от
+                // "были дефолтные значения", см. её комментарий.
+                priorGlobalWeights = classifierDataRepository.getRawWeights(),
+                priorPairWeights = classifierDataRepository.getPairWeights(packageName, channelId),
+                priorAffinity = classifierDataRepository.getAffinity(packageName, channelId),
+            )
+        }
+        val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
+        // Приоритет, событие и SGD-шаг — одной транзакцией: крэш посередине не должен оставить
+        // строку с новым correctedPriority, но со старыми весами (или наоборот). Тот же приём и
+        // тот же откат кэша при сбое, что в [apply].
+        try {
+            database.withTransaction {
+                notificationRepository.updateCorrectedPriority(notificationId, priority)
+                notificationEventRepository.recordEvent(
+                    NotificationEventEntity(notificationId = notificationId, eventType = eventType, timestamp = timestamp),
+                )
+                if (features != null) {
+                    applyInTransaction(
+                        notificationId,
+                        packageName,
+                        features,
+                        affinityLabel = label,
+                        sgdLabel = label,
+                        timestamp = timestamp,
+                        magnitude = 1.0,
+                        updateWeights = true,
+                        weightMultiplier = CORRECTION_WEIGHT_MULTIPLIER,
+                    )
+                }
+            }
+        } catch (t: Throwable) {
+            classifierDataRepository.invalidateCaches()
+            throw t
+        }
         return snapshot
     }
 
@@ -291,29 +309,42 @@ class ClassifierFeedbackUseCase @Inject constructor(
         snapshot: ClassifierAdjustmentSnapshot?,
         timestamp: Long,
     ) {
-        if (priorCorrectedPriority != null) {
-            notificationRepository.updateCorrectedPriority(notificationId, priorCorrectedPriority)
-        } else {
-            notificationRepository.clearCorrectedPriority(notificationId)
-        }
-        notificationEventRepository.recordEvent(
-            NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
-        )
-        notificationRepository.updateScoreAfter(notificationId, priorScoreAfter)
+        // Приоритет, событие, score, веса и affinity откатываются одной транзакцией — крэш
+        // посередине не должен оставить приоритет откаченным, а веса нет (или наоборот). Тот же
+        // приём и тот же откат кэша при сбое, что в [apply].
+        try {
+            database.withTransaction {
+                if (priorCorrectedPriority != null) {
+                    notificationRepository.updateCorrectedPriority(notificationId, priorCorrectedPriority)
+                } else {
+                    notificationRepository.clearCorrectedPriority(notificationId)
+                }
+                notificationEventRepository.recordEvent(
+                    NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
+                )
+                notificationRepository.updateScoreAfter(notificationId, priorScoreAfter)
 
-        if (snapshot == null) return
-        if (snapshot.priorGlobalWeights != null) {
-            classifierDataRepository.saveWeights(snapshot.priorGlobalWeights)
-        }
-        if (snapshot.priorPairWeights != null) {
-            classifierDataRepository.savePairWeights(snapshot.priorPairWeights)
-        } else {
-            classifierDataRepository.deletePairWeightsFor(snapshot.packageName, snapshot.channelId)
-        }
-        if (snapshot.priorAffinity != null) {
-            classifierDataRepository.saveAffinity(snapshot.priorAffinity)
-        } else {
-            classifierDataRepository.deleteAffinityFor(snapshot.packageName, snapshot.channelId)
+                // snapshot == null — коррекция не трогала классификатор (см. [correctPriority]),
+                // тогда восстанавливается только приоритет/score/событие выше.
+                if (snapshot != null) {
+                    if (snapshot.priorGlobalWeights != null) {
+                        classifierDataRepository.saveWeights(snapshot.priorGlobalWeights)
+                    }
+                    if (snapshot.priorPairWeights != null) {
+                        classifierDataRepository.savePairWeights(snapshot.priorPairWeights)
+                    } else {
+                        classifierDataRepository.deletePairWeightsFor(snapshot.packageName, snapshot.channelId)
+                    }
+                    if (snapshot.priorAffinity != null) {
+                        classifierDataRepository.saveAffinity(snapshot.priorAffinity)
+                    } else {
+                        classifierDataRepository.deleteAffinityFor(snapshot.packageName, snapshot.channelId)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            classifierDataRepository.invalidateCaches()
+            throw t
         }
     }
 

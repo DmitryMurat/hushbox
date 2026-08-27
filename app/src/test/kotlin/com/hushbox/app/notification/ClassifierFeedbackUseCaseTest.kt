@@ -734,6 +734,77 @@ class ClassifierFeedbackUseCaseTest {
         assertEquals(null, throwing.getAffinity("com.example.app", "messages"))
     }
 
+    @Test
+    fun `correctPriority rolls back the corrected priority and event when the SGD step fails`() = runTest {
+        val throwing = object : ClassifierDataRepository by classifierDataRepository {
+            override suspend fun saveWeights(entity: ClassifierWeightsEntity) {
+                throw IllegalStateException("boom")
+            }
+        }
+        val repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            throwing,
+        )
+        val failing = ClassifierFeedbackUseCase(
+            repository,
+            NotificationEventRepositoryImpl(database.notificationEventDao()),
+            throwing,
+            database,
+        )
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+
+        try {
+            failing.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+            fail("expected saveWeights to abort correctPriority")
+        } catch (e: IllegalStateException) {
+            assertEquals("boom", e.message)
+        }
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+        assertTrue(database.notificationEventDao().observeFor(id).first().none { it.eventType == NotificationEventType.MARKED_IMPORTANT })
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `revertCorrection rolls back the restored priority and event when a snapshot write fails`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(notificationId = id, channelId = "messages"))
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+
+        // Пара пакет+канал до коррекции не обучалась -> revert пойдёт по ветке deletePairWeightsFor.
+        val throwing = object : ClassifierDataRepository by classifierDataRepository {
+            override suspend fun deletePairWeightsFor(packageName: String, channelId: String) {
+                throw IllegalStateException("boom")
+            }
+        }
+        val failing = ClassifierFeedbackUseCase(
+            NotificationRepositoryImpl(
+                database.notificationDao(),
+                database.notificationEventDao(),
+                database.notificationFeatureDao(),
+                throwing,
+            ),
+            NotificationEventRepositoryImpl(database.notificationEventDao()),
+            throwing,
+            database,
+        )
+
+        try {
+            failing.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+            fail("expected deletePairWeightsFor to abort revertCorrection")
+        } catch (e: IllegalStateException) {
+            assertEquals("boom", e.message)
+        }
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(Priority.LOW, notification.correctedPriority)
+        assertTrue(database.notificationEventDao().observeFor(id).first().none { it.eventType == NotificationEventType.CORRECTION_REVERTED })
+    }
+
     private fun sampleNotification(key: String) = NotificationEntity(
         notificationKey = key,
         packageName = "com.example.app",
