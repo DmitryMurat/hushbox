@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.notification.NotificationAccessChecker
@@ -106,9 +107,13 @@ class MainActivity : FragmentActivity() {
         // раньше после системного сплэша пользователь на кадр видел ещё и наш ручной пустой Surface.
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        // Приложение показывает содержимое приватных уведомлений — запрещаем скриншоты, screen
-        // recording и превью в карточке Recents на всё время жизни активности.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // Приложение показывает содержимое приватных уведомлений — в релизной сборке запрещаем
+        // скриншоты, screen recording и превью в карточке Recents на всё время жизни активности.
+        // В debug-сборке флаг не ставим, чтобы не мешать разработке (снятие скриншотов, запись
+        // экрана для отладки и т.п.).
+        if (!BuildConfig.DEBUG) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        }
         splashScreen.setKeepOnScreenCondition { isResolvingLaunchTarget }
         isOnboardingCompleted = processingStateStore.onboardingCompleted.value
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
