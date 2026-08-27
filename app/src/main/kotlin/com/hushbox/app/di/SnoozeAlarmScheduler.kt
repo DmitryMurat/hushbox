@@ -8,6 +8,7 @@ import androidx.core.content.getSystemService
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.EXTRA_SNOOZE_NOTIFICATION_ID
 import com.hushbox.app.notification.SnoozeAlarmReceiver
+import com.hushbox.app.notification.showSnoozeReminder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -45,10 +46,20 @@ class SnoozeAlarmScheduler @Inject constructor(
     }
 
     // internal, а не private — юнит-тест прогоняет её напрямую с уже наполненной БД, без гонки со start().
-    internal suspend fun rescheduleAllPending() {
+    // now параметром — тот же тест подставляет фиксированное время.
+    internal suspend fun rescheduleAllPending(now: Long = System.currentTimeMillis()) {
         for (notification in repository.getAllSnoozed()) {
             val until = notification.snoozedUntil ?: continue
-            schedule(notification.id, until)
+            if (until <= now) {
+                // Время напоминания прошло, пока устройство было выключено. Alarm «в прошлое»
+                // на части прошивок выстреливает дублем, на части теряется — вместо этого
+                // показываем напоминание сразу и снимаем отложенность (тот же путь, что и
+                // SnoozeAlarmReceiver на срабатывании).
+                showSnoozeReminder(context, notification)
+                repository.setSnoozedUntil(notification.id, null)
+            } else {
+                schedule(notification.id, until)
+            }
         }
     }
 

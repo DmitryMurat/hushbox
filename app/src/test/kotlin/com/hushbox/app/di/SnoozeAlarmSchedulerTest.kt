@@ -1,6 +1,7 @@
 package com.hushbox.app.di
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -16,6 +17,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -54,6 +56,9 @@ class SnoozeAlarmSchedulerTest {
         )
         schedulerScope = CoroutineScope(SupervisorJob())
         scheduler = SnoozeAlarmScheduler(context, repository, schedulerScope)
+        shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(true)
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @After
@@ -90,17 +95,35 @@ class SnoozeAlarmSchedulerTest {
     }
 
     @Test
-    fun `rescheduleAllPending schedules an alarm for every still-snoozed notification`() = runTest {
+    fun `rescheduleAllPending schedules an alarm for every still-future snoozed notification`() = runTest {
         val id1 = repository.upsert(sampleNotification(key = "key-1"))
         repository.setSnoozedUntil(id1, 10_000)
         val id2 = repository.upsert(sampleNotification(key = "key-2"))
         repository.setSnoozedUntil(id2, 20_000)
         repository.upsert(sampleNotification(key = "key-3"))
 
-        scheduler.rescheduleAllPending()
+        scheduler.rescheduleAllPending(now = 5_000L)
 
         val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
         assertEquals(setOf(10_000L, 20_000L), alarms.map { it.triggerAtTime }.toSet())
+    }
+
+    @Test
+    fun `rescheduleAllPending shows the reminder and clears the snooze for an already-expired notification`() = runTest {
+        val expiredId = repository.upsert(sampleNotification(key = "expired"))
+        repository.setSnoozedUntil(expiredId, 1_000)
+        val futureId = repository.upsert(sampleNotification(key = "future"))
+        repository.setSnoozedUntil(futureId, 100_000)
+
+        scheduler.rescheduleAllPending(now = 50_000L)
+
+        // Просроченное: напоминание показано сразу, отложенность снята, alarm «в прошлое» не ставится.
+        val shadowNm = shadowOf(context.getSystemService(NotificationManager::class.java))
+        assertNotNull(shadowNm.getNotification(SNOOZE_REMINDER_NOTIFICATION_ID_OFFSET + expiredId.toInt()))
+        assertNull(repository.findById(expiredId)?.snoozedUntil)
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        assertEquals(setOf(100_000L), alarms.map { it.triggerAtTime }.toSet())
+        assertNotNull(repository.findById(futureId)?.snoozedUntil)
     }
 
     private fun sampleNotification(key: String) = NotificationEntity(
@@ -110,4 +133,9 @@ class SnoozeAlarmSchedulerTest {
         text = "Text",
         postedAt = 1_000,
     )
+
+    private companion object {
+        // Дублирует private-константу из SnoozeAlarmReceiver.kt (тот же приём, что в SnoozeAlarmReceiverTest).
+        const val SNOOZE_REMINDER_NOTIFICATION_ID_OFFSET = 100_000
+    }
 }
