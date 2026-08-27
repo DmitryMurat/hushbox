@@ -51,8 +51,9 @@ class QuietModeScheduleEndSchedulerTest {
 
         scheduler.reschedule()
 
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
-        assertTrue(alarm.isAllowWhileIdle)
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        assertTrue(alarms.size == 2)
+        assertTrue(alarms.all { it.isAllowWhileIdle })
     }
 
     @Test
@@ -63,6 +64,6 @@ class QuietModeScheduleEndSchedulerTest {
         scheduler.reschedule()
         scheduler.reschedule()
 
-        assertTrue(shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.size == 1)
+        assertTrue(shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.size == 2)
     }
 }

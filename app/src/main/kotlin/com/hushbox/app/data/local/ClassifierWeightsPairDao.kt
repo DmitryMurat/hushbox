@@ -26,4 +26,8 @@ interface ClassifierWeightsPairDao {
      *  отсутствие строки (пара ещё не обучена), а не только что засеянную от общей модели. */
     @Query("DELETE FROM classifier_weights_pair WHERE packageName = :packageName AND channelId = :channelId")
     suspend fun deleteFor(packageName: String, channelId: String)
+
+    /** Ретеншн (см. [com.hushbox.app.notification.NotificationRetentionRunner]). */
+    @Query("DELETE FROM classifier_weights_pair WHERE updatedAt < :threshold")
+    suspend fun deleteOlderThan(threshold: Long): Int
 }

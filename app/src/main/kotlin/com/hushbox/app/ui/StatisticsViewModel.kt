@@ -10,14 +10,15 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.AppRuleEffectiveness
+import com.hushbox.app.notification.AppCount
 import com.hushbox.app.notification.DateChangeSignal
-import com.hushbox.app.notification.EnrichmentContext
+import com.hushbox.app.notification.STATISTICS_TOP_APPS_LIMIT
 import com.hushbox.app.notification.Statistics
-import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.notification.aggregateRuleEffectiveness
-import com.hushbox.app.notification.aggregateStatistics
+import com.hushbox.app.notification.aggregateStatisticsFromAggregates
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,18 +48,14 @@ private fun periodStartMillis(period: RuleEffectivenessPeriod): Long =
 
 /**
  * Экран «Статистика по событиям» (Screen.STATISTICS) — частота уведомлений по приложениям за
- * последние 30 дней, но не больше горизонта хранения из [RetentionStore]: если пользователь
- * выставил ретеншен короче 30 дней (см. [com.hushbox.app.notification.NotificationRetentionRunner]),
- * данных за весь 30-дневный период физически не существует — окно ужимается, чтобы не считать
- * статистику "за 30 дней" на деле по меньшему числу дней. Переиспользует уже накопленные
- * `notifications`/[NotificationEnricher] — без сбора новой телеметрии.
+ * последние 30 дней, но не больше горизонта хранения из [RetentionStore]. Агрегаты считаются
+ * SQL COUNT/GROUP BY (как [aggregateRuleEffectiveness]), без загрузки тысяч сущностей в память.
  */
 @HiltViewModel
 class StatisticsViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val classifierDataRepository: ClassifierDataRepository,
     private val eventRepository: NotificationEventRepository,
-    private val enricher: NotificationEnricher,
     private val retentionStore: RetentionStore,
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
@@ -66,31 +63,53 @@ class StatisticsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val stats: StateFlow<LoadState<Statistics>> = combine(
-        enricher.enrichmentContext,
         retentionStore.retentionDays,
         classifierDataRepository.observeAffinities(),
         eventRepository.observeAvgTimeToClickByPackage(),
-    ) { ctx, retentionDays, affinities, avgTimeToClickRows ->
-        StatsInputs(ctx, retentionDays, affinities, avgTimeToClickRows.associate { it.packageName to it.avgTimeToClickMs.toLong() })
+    ) { retentionDays, affinities, avgTimeToClickRows ->
+        StatsInputs(
+            retentionDays,
+            affinities,
+            avgTimeToClickRows.associate { it.packageName to it.avgTimeToClickMs.toLong() },
+        )
     }
         .flatMapLatest { inputs ->
             val windowDays = minOf(STATS_WINDOW_DAYS, inputs.retentionDays)
-            repository.observeRecent(windowDays * DAY_MS).map { list ->
-                val filtered = list.filter { !it.notification.title.isNullOrBlank() || !it.notification.text.isNullOrBlank() }
-                val items = filtered.map { enricher.toListItem(it.notification, inputs.ctx, it.features) }
-                aggregateStatistics(
-                    items,
-                    windowDays,
+            val windowMs = windowDays * DAY_MS
+            combine(
+                repository.observeTopPackageCounts(windowMs, STATISTICS_TOP_APPS_LIMIT),
+                repository.observeHiddenLowCountsByDay(windowMs),
+                repository.observeEarliestPostedAt(windowMs),
+                repository.observePackageCriticalShares(windowMs),
+            ) { topPackages, hiddenDays, earliestPostedAt, criticalShares ->
+                val zoneId = ZoneId.systemDefault()
+                val hiddenByDay = hiddenDays.associate { LocalDate.parse(it.day) to it.count }
+                val earliestItemDay = earliestPostedAt?.let {
+                    Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()
+                }
+                val criticalShareByPackage = criticalShares.associate { row ->
+                    row.packageName to if (row.totalCount == 0) {
+                        0.0
+                    } else {
+                        row.importantCount.toDouble() / row.totalCount
+                    }
+                }
+                aggregateStatisticsFromAggregates(
+                    topApps = topPackages.map { AppCount(it.packageName, it.count) },
+                    windowDays = windowDays,
                     affinities = inputs.affinities,
                     avgTimeToClickByPackage = inputs.avgTimeToClickByPackage,
+                    hiddenByDay = hiddenByDay,
+                    earliestItemDay = earliestItemDay,
+                    criticalShareByPackage = criticalShareByPackage,
                     now = System.currentTimeMillis(),
+                    zoneId = zoneId,
                 )
             }
         }
         .stateInLoadable(viewModelScope)
 
     private data class StatsInputs(
-        val ctx: EnrichmentContext,
         val retentionDays: Int,
         val affinities: List<AppAffinityEntity>,
         val avgTimeToClickByPackage: Map<String, Long>,
@@ -98,18 +117,12 @@ class StatisticsViewModel @Inject constructor(
 
     private val ruleEffectivenessPeriod = MutableStateFlow(RuleEffectivenessPeriod.DAY)
 
-    /** Текущий выбор переключателя периода на вкладке «Правила» — читается UI для подсветки
-     *  выбранного [SegmentedButton][androidx.compose.material3.SegmentedButton]. */
     val currentRuleEffectivenessPeriod: StateFlow<RuleEffectivenessPeriod> = ruleEffectivenessPeriod
 
     fun setRuleEffectivenessPeriod(period: RuleEffectivenessPeriod) {
         ruleEffectivenessPeriod.value = period
     }
 
-    /** Пересобирается и на [DateChangeSignal.events] (не только на смену правил/периода) —
-     * период «День» ([RuleEffectivenessPeriod.DAY]) считается от полуночи по [periodStartMillis],
-     * а этот `combine` без сигнала не переисполнился бы сам по себе после полуночи: та же
-     * рассинхронизация, что и у [NotificationFeedViewModel.todayWithContext]. */
     val ruleEffectiveness: StateFlow<LoadState<List<AppRuleEffectiveness>>> = combine(
         appWhitelistRuleRepository.observeRules(),
         appBlacklistRuleRepository.observeRules(),
@@ -117,8 +130,7 @@ class StatisticsViewModel @Inject constructor(
         dateChangeSignal.events.onStart { emit(Unit) },
     ) { whitelistRules, blacklistRules, period, _ -> RuleInputs(whitelistRules + blacklistRules, period) }
         .flatMapLatest { inputs ->
-            val since = periodStartMillis(inputs.period)
-            eventRepository.observeEventCountsByRule(since).map { counts ->
+            eventRepository.observeEventCountsByRule(periodStartMillis(inputs.period)).map { counts ->
                 aggregateRuleEffectiveness(inputs.rules, counts)
             }
         }

@@ -9,6 +9,7 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +54,9 @@ interface ClassifierDataRepository {
     suspend fun getRawWeights(): ClassifierWeightsEntity?
     suspend fun saveWeights(entity: ClassifierWeightsEntity)
 
+    /** Наблюдение за общими весами — см. [NotificationEnricher.enrichmentContext]. */
+    fun observeWeights(): Flow<ClassifierWeightsEntity>
+
     /** Персонализированные веса конкретной пары пакет+канал (см. [ClassifierWeightsPairEntity]) —
      *  `null`, если пара ещё не участвовала в обучении (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]). */
     suspend fun getPairWeights(packageName: String, channelId: String): ClassifierWeightsPairEntity?
@@ -68,6 +72,12 @@ interface ClassifierDataRepository {
      * [clearAll], который сбрасывает персонализацию целиком.
      */
     suspend fun clearPairWeights()
+
+    /**
+     * Ретеншн персонализации: удаляет affinity и pair-веса с [AppAffinityEntity.updatedAt] /
+     * [ClassifierWeightsPairEntity.updatedAt] старше [thresholdMillis]. Не трогает избранное.
+     */
+    suspend fun prunePersonalizationOlderThan(thresholdMillis: Long)
 
     /** Все пары сразу — для обогащения списка уведомлений, по аналогии с [observeAffinities]. */
     fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>>
@@ -181,6 +191,11 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         weightsCache = entity
     }
 
+    override fun observeWeights(): Flow<ClassifierWeightsEntity> =
+        classifierWeightsDao.observe().map { entity ->
+            (entity ?: ClassifierWeightsEntity.DEFAULT).also { weightsCache = it }
+        }
+
     override suspend fun getPairWeights(packageName: String, channelId: String): ClassifierWeightsPairEntity? {
         val key = AffinityKey(packageName, channelId)
         pairWeightsCache[key]?.let { return it.value }
@@ -201,6 +216,13 @@ class ClassifierDataRepositoryImpl @Inject constructor(
 
     override suspend fun clearPairWeights() {
         classifierWeightsPairDao.deleteAll()
+        pairWeightsCache.clear()
+    }
+
+    override suspend fun prunePersonalizationOlderThan(thresholdMillis: Long) {
+        appAffinityDao.deleteOlderThan(thresholdMillis)
+        classifierWeightsPairDao.deleteOlderThan(thresholdMillis)
+        affinityCache.clear()
         pairWeightsCache.clear()
     }
 

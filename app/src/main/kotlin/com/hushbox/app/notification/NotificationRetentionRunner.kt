@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
@@ -14,14 +15,16 @@ private const val DAY_MS = 24 * 60 * 60 * 1000L
 private const val PRUNE_INTERVAL_MS = DAY_MS
 
 /**
- * Ретеншн-политика для `notifications`/`notification_events` (см. [RetentionStore]): без неё
- * обе таблицы растут неограниченно — единственным способом почистить их была ручная кнопка
- * «Очистить все данные» на экране «Настройки». Запускается раз за старт приложения
- * (см. [com.hushbox.app.HushboxApp.onCreate]), но реально удаляет данные не чаще раза в сутки.
+ * Ретеншн-политика для `notifications`/`notification_events` и персонализации классификатора
+ * (`app_affinity` / `classifier_weights_pair`, см. [RetentionStore]): без неё таблицы растут
+ * неограниченно — единственным способом почистить их была ручная кнопка «Очистить все данные».
+ * Избранное (`isFavorite = 1`) не трогается. Запускается раз за старт приложения, реально
+ * удаляет данные не чаще раза в сутки.
  */
 @Singleton
 class NotificationRetentionRunner @Inject constructor(
     private val repository: NotificationRepository,
+    private val classifierDataRepository: ClassifierDataRepository,
     private val retentionStore: RetentionStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
@@ -34,6 +37,7 @@ class NotificationRetentionRunner @Inject constructor(
         if (now - retentionStore.lastPruneAt < PRUNE_INTERVAL_MS) return
         val threshold = now - retentionStore.retentionDays.value * DAY_MS
         repository.pruneOlderThan(threshold)
+        classifierDataRepository.prunePersonalizationOlderThan(threshold)
         retentionStore.lastPruneAt = now
     }
 }

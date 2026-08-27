@@ -12,16 +12,12 @@ import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
-import com.hushbox.app.data.repository.CriticalPackageRepository
-import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.DateChangeSignal
-import com.hushbox.app.notification.NotificationEnricher
-import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -47,10 +43,8 @@ class StatisticsViewModelTest {
     private lateinit var repository: NotificationRepository
     private lateinit var eventRepository: NotificationEventRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
-    private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
     private lateinit var appBlacklistRuleRepository: AppBlacklistRuleRepository
-    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var retentionStore: RetentionStore
     private lateinit var viewModel: StatisticsViewModel
 
@@ -81,19 +75,15 @@ class StatisticsViewModelTest {
             classifierDataRepository,
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
-        criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         appBlacklistRuleRepository = AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        processingStateStore = ProcessingStateStore(context)
         retentionStore = RetentionStore(context)
         viewModel = StatisticsViewModel(
             repository,
             classifierDataRepository,
             eventRepository,
-            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             retentionStore,
             appWhitelistRuleRepository,
             appBlacklistRuleRepository,

@@ -7,40 +7,57 @@ import com.hushbox.app.di.NotificationServiceEntryPoint
 import kotlinx.coroutines.launch
 
 /**
- * Принимает ежедневный `AlarmManager`-будильник от [com.hushbox.app.di.QuietModeScheduleEndScheduler],
- * взведённый на время конца расписания тихого режима ([QuietModeStateStore.scheduleEndMinute]).
- * Если к моменту срабатывания тихий режим действительно закончился (а не продлён ручным включением
- * поверх расписания), показывает накопленные важные уведомления — тот же путь, что и у ручного
- * выключения, но без общего события [QuietModeStateStore.manualQuietModeEnded], которое отражает
- * только ручной режим.
+ * Принимает ежедневные `AlarmManager`-будильники от [com.hushbox.app.di.QuietModeScheduleEndScheduler]
+ * на начало и конец окна расписания тихого режима.
+ *
+ * Конец ([BOUNDARY_END]): если тихий режим действительно закончился — показать накопленные важные
+ * и пересобрать заголовок шторки.
+ * Начало ([BOUNDARY_START]): если окно реально активно — только [HushboxStatusNotifier.refresh],
+ * чтобы заголовок «тихий режим» не ждал следующего уведомления.
  */
 class QuietModeScheduleEndReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         val pendingResult = goAsync()
+        val boundary = intent.getStringExtra(EXTRA_BOUNDARY) ?: BOUNDARY_END
         entryPoint.applicationScope().launch {
             try {
-                handleScheduleEnd(
-                    entryPoint.quietModeStateStore(),
-                    entryPoint.queuedImportantNotifier(),
-                    entryPoint.statusNotifier(),
-                )
+                when (boundary) {
+                    BOUNDARY_START -> handleScheduleStart(
+                        entryPoint.quietModeStateStore(),
+                        entryPoint.statusNotifier(),
+                    )
+                    else -> handleScheduleEnd(
+                        entryPoint.quietModeStateStore(),
+                        entryPoint.queuedImportantNotifier(),
+                        entryPoint.statusNotifier(),
+                    )
+                }
             } finally {
                 pendingResult.finish()
             }
         }
         entryPoint.quietModeScheduleEndScheduler().reschedule()
     }
+
+    companion object {
+        const val EXTRA_BOUNDARY = "boundary"
+        const val BOUNDARY_START = "start"
+        const val BOUNDARY_END = "end"
+    }
 }
 
-/** Тело обработчика будильника, вынесенное в отдельную функцию ради юнит-теста (сам receiver
- *  резолвит зависимости через Hilt-EntryPoint, недоступный под Robolectric — см. прецедент
- *  [showSnoozeReminder] в SnoozeAlarmReceiver.kt). Показывает накопленные важные уведомления и
- *  пересчитывает заголовок шторки, только если тихий режим к моменту срабатывания действительно
- *  закончился, а не продлён ручным включением поверх истёкшего расписания. Без явного [refresh]
- *  заголовок шторки остался бы "…в тихом режиме" до следующего случайного триггера (новое
- *  уведомление, смена языка и т.п.) — см. HushboxStatusNotifier.start(), где пересборка привязана
- *  только к manualEnabled, а не к фактическому isActiveNow(). */
+/** Начало окна расписания — только refresh шторки, если `isActiveNow()` уже true. */
+internal suspend fun handleScheduleStart(
+    quietModeStateStore: QuietModeStateStore,
+    statusNotifier: HushboxStatusNotifier,
+) {
+    if (quietModeStateStore.isActiveNow()) {
+        statusNotifier.refresh()
+    }
+}
+
+/** Тело обработчика конца окна — см. прецедент [showSnoozeReminder] в SnoozeAlarmReceiver.kt. */
 internal suspend fun handleScheduleEnd(
     quietModeStateStore: QuietModeStateStore,
     queuedImportantNotifier: QueuedImportantNotifier,

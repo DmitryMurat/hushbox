@@ -2,9 +2,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /feedback/{feedbackId} {
-      allow create: if request.resource.data.text is string
-                    && request.resource.data.text.size() < 5000
-                    && request.resource.data.timestamp == request.time;
+      // Allowlist совпадает с полями FeedbackRepositoryImpl.submitFeedback /
+      // collectDeviceStats — любые лишние ключи отклоняются.
+      allow create: if request.resource.data.keys().hasOnly([
+                       'text', 'timestamp',
+                       'appVersionName', 'appVersionCode',
+                       'androidSdkInt', 'androidRelease',
+                       'deviceManufacturer', 'deviceModel',
+                       'appLanguage', 'appTheme',
+                       'screenWidthPx', 'screenHeightPx', 'screenDensityDpi',
+                       'processingEnabled', 'processRuleNotifications',
+                       'autostartEnabled', 'showReadNotifications',
+                       'retentionDays',
+                       'lockEnabled', 'biometricEnabled', 'lockTimeoutMinutes',
+                       'backupIntervalHours'
+                     ])
+                     && request.resource.data.text is string
+                     && request.resource.data.text.size() > 0
+                     && request.resource.data.text.size() < 5000
+                     && request.resource.data.timestamp == request.time;
       allow read, update, delete: if false;
     }
   }

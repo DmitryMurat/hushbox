@@ -54,7 +54,7 @@ class NotificationRetentionRunnerTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         retentionStore = RetentionStore(context)
-        runner = NotificationRetentionRunner(repository, retentionStore, CoroutineScope(SupervisorJob()))
+        runner = NotificationRetentionRunner(repository, classifierDataRepository, retentionStore, CoroutineScope(SupervisorJob()))
     }
 
     @After
@@ -97,6 +97,66 @@ class NotificationRetentionRunnerTest {
         runner.pruneIfDue(now)
 
         assertTrue(repository.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun `pruneIfDue deletes affinity and pair weights older than retentionDays`() = runTest {
+        val now = 100 * DAY_MS
+        database.appAffinityDao().upsert(
+            com.hushbox.app.data.local.AppAffinityEntity(
+                packageName = "com.old",
+                channelId = "ch",
+                opens = 1.0,
+                dismissals = 0.0,
+                score = 1.0,
+                updatedAt = now - 31 * DAY_MS,
+            ),
+        )
+        database.appAffinityDao().upsert(
+            com.hushbox.app.data.local.AppAffinityEntity(
+                packageName = "com.recent",
+                channelId = "ch",
+                opens = 1.0,
+                dismissals = 0.0,
+                score = 1.0,
+                updatedAt = now - 1 * DAY_MS,
+            ),
+        )
+        database.classifierWeightsPairDao().upsert(
+            com.hushbox.app.data.local.ClassifierWeightsPairEntity(
+                packageName = "com.old",
+                channelId = "ch",
+                wBias = 0.1,
+                wChannelImportance = 0.1,
+                wCategoryPrior = 0.1,
+                wAffinity = 0.1,
+                updateCount = 1,
+                updatedAt = now - 31 * DAY_MS,
+            ),
+        )
+        retentionStore.setRetentionDays(30)
+        retentionStore.lastPruneAt = 0L
+
+        runner.pruneIfDue(now)
+
+        val affinities = database.appAffinityDao().observeAll().first()
+        assertEquals(listOf("com.recent"), affinities.map { it.packageName })
+        assertTrue(database.classifierWeightsPairDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun `pruneIfDue keeps favorite notifications even when older than retentionDays`() = runTest {
+        val now = 100 * DAY_MS
+        val oldFavoriteId = database.notificationDao().upsert(
+            sampleNotification(key = "old-favorite", postedAt = now - 31 * DAY_MS),
+        )
+        database.notificationDao().setFavorite(oldFavoriteId, true)
+        database.notificationDao().upsert(sampleNotification(key = "old", postedAt = now - 31 * DAY_MS))
+        retentionStore.setRetentionDays(30)
+
+        runner.pruneIfDue(now)
+
+        assertEquals(listOf("old-favorite"), repository.observeAll().first().map { it.notificationKey })
     }
 
     private fun sampleNotification(key: String, postedAt: Long) = NotificationEntity(

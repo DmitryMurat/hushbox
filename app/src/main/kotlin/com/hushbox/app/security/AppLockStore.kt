@@ -54,6 +54,12 @@ const val DEFAULT_LOCK_TIMEOUT_MINUTES = 60
  * passphrase БД (см. [com.hushbox.app.data.local.DatabaseKeyProvider]) не требует обёртки
  * Android Keystore — конфиденциальность самого PIN не зависит от того, что файл настроек
  * теоретически читаем.
+ *
+ * Модель угроз (осознанно): лок — от случайного взгляда / чужого телефона в руках, не от
+ * forensic на рутованном устройстве. `MODE_PRIVATE` prefs с 4-значным PIN (полный перебор
+ * 10 000 значений) читаются при root; Keystore-bound PIN ломал бы фоновый
+ * NotificationListenerService (запись в БД без биометрии). Если модель изменится — UI уже
+ * принимает `pinLength`, бэкап-код — 8 цифр через тот же SetupPinScreen.
  */
 @Singleton
 class AppLockStore @Inject constructor(@ApplicationContext private val context: Context) {

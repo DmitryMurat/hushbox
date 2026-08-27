@@ -78,7 +78,8 @@ private const val MIN_DISMISSALS = 5.0
 
 /** Чистая функция агрегации для экрана «Статистика по событиям» — уже обогащённые [items]
  * (приоритет вычислен [NotificationEnricher]), сортировка/группировка без обращения к БД.
- * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel], не связан с [items]. */
+ * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel], не связан с [items].
+ * Для горячего пути UI см. [aggregateStatisticsFromAggregates] (SQL COUNT/GROUP BY). */
 fun aggregateStatistics(
     items: List<NotificationListItem>,
     windowDays: Int = DEFAULT_RETENTION_DAYS,
@@ -98,6 +99,49 @@ fun aggregateStatistics(
         .take(topAppsLimit)
         .map { AppCount(it.key, it.value) }
 
+    val earliestItemDay = items.minOfOrNull { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
+    val hiddenByDay = items
+        .filter { it.priority == Priority.LOW }
+        .groupingBy { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
+        .eachCount()
+    val criticalShareByPackage = items
+        .groupBy { it.notification.packageName }
+        .mapValues { (_, packageItems) ->
+            packageItems.count { it.notification.correctedPriority == Priority.IMPORTANT }.toDouble() / packageItems.size
+        }
+
+    return aggregateStatisticsFromAggregates(
+        topApps = topApps,
+        windowDays = windowDays,
+        affinities = affinities,
+        topDismissedChannelsLimit = topDismissedChannelsLimit,
+        minDismissals = minDismissals,
+        avgTimeToClickByPackage = avgTimeToClickByPackage,
+        hiddenByDay = hiddenByDay,
+        earliestItemDay = earliestItemDay,
+        criticalShareByPackage = criticalShareByPackage,
+        now = now,
+        zoneId = zoneId,
+    )
+}
+
+/**
+ * Агрегация из уже посчитанных SQL-строк (см. [NotificationDao.observeTopPackageCounts] и соседние
+ * запросы) — без тысяч [NotificationListItem] в памяти на каждый тик InvalidationTracker.
+ */
+fun aggregateStatisticsFromAggregates(
+    topApps: List<AppCount>,
+    windowDays: Int = DEFAULT_RETENTION_DAYS,
+    affinities: List<AppAffinityEntity> = emptyList(),
+    topDismissedChannelsLimit: Int = TOP_DISMISSED_CHANNELS_LIMIT,
+    minDismissals: Double = MIN_DISMISSALS,
+    avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
+    hiddenByDay: Map<LocalDate, Int> = emptyMap(),
+    earliestItemDay: LocalDate? = null,
+    criticalShareByPackage: Map<String, Double> = emptyMap(),
+    now: Long = System.currentTimeMillis(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): Statistics {
     val topDismissedChannels = affinities
         .filter { it.dismissals >= minDismissals }
         .map { DismissedChannel(it.packageName, it.channelId, it.opens, it.dismissals) }
@@ -108,21 +152,17 @@ fun aggregateStatistics(
     val windowStart = today.minusDays((windowDays.coerceAtLeast(1) - 1).toLong())
     val hiddenChartDays = minOf(HIDDEN_CHART_WINDOW_DAYS, windowDays.coerceAtLeast(1))
     val hiddenChartWindowStart = maxOf(windowStart, today.minusDays((hiddenChartDays - 1).toLong()))
-    // Не показываем дни до первого уведомления в БД (в пределах окна) — иначе если приложение
-    // стоит меньше windowDays, в начале графика были бы пустые дни, когда сбора данных ещё не
-    // было, что выглядело бы как "0 скрытых", а не "данных нет".
-    val earliestItemDay = items.minOfOrNull { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
     val firstDay = earliestItemDay?.let { maxOf(it, hiddenChartWindowStart) } ?: hiddenChartWindowStart
-    val hiddenByDay = items
-        .filter { it.priority == Priority.LOW }
-        .groupingBy { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
-        .eachCount()
     val hiddenPerDay = generateSequence(firstDay) { it.plusDays(1) }
         .takeWhile { !it.isAfter(today) }
         .map { date -> DailyHiddenCount(date, hiddenByDay[date] ?: 0) }
         .toList()
 
-    val appUsefulness = aggregateAppUsefulness(items, affinities, avgTimeToClickByPackage)
+    val appUsefulness = aggregateAppUsefulness(
+        affinities = affinities,
+        criticalShareByPackage = criticalShareByPackage,
+        avgTimeToClickByPackage = avgTimeToClickByPackage,
+    )
 
     return Statistics(topApps, topDismissedChannels, windowDays, hiddenPerDay, appUsefulness)
 }
@@ -142,8 +182,8 @@ fun aggregateStatistics(
  * `null` для пакета означает отсутствие открытий вовсе.
  */
 fun aggregateAppUsefulness(
-    items: List<NotificationListItem>,
     affinities: List<AppAffinityEntity>,
+    criticalShareByPackage: Map<String, Double>,
     avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
     minEvents: Double = MIN_USEFULNESS_EVENTS,
 ): List<AppUsefulness> {
@@ -153,12 +193,6 @@ fun aggregateAppUsefulness(
             channelAffinities.sumOf { it.opens } to channelAffinities.sumOf { it.dismissals }
         }
 
-    val criticalShareByPackage = items
-        .groupBy { it.notification.packageName }
-        .mapValues { (_, packageItems) ->
-            packageItems.count { it.notification.correctedPriority == Priority.IMPORTANT }.toDouble() / packageItems.size
-        }
-
     return engagementByPackage
         .filterValues { (opens, dismissals) -> opens + dismissals >= minEvents }
         .map { (packageName, engagement) ->
@@ -166,8 +200,6 @@ fun aggregateAppUsefulness(
             val ctr = opens / (opens + dismissals)
             val dismissRate = dismissals / (opens + dismissals)
             val avgTimeToClickMs = avgTimeToClickByPackage[packageName]
-            // Нет открытий вовсе — нечего усреднять, приравниваем к максимально медленному, чтобы
-            // компонент скора не давал бонус приложению, за которым нет ни одного клика.
             val normalizedTimeToClick = avgTimeToClickMs
                 ?.let { (it.toDouble() / MAX_TIME_TO_CLICK_MS).coerceIn(0.0, 1.0) }
                 ?: 1.0
@@ -189,3 +221,20 @@ fun aggregateAppUsefulness(
         }
         .sortedByDescending { it.score }
 }
+
+/** Обратная совместимость для тестов, которые передают полный список items. */
+fun aggregateAppUsefulness(
+    items: List<NotificationListItem>,
+    affinities: List<AppAffinityEntity>,
+    avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
+    minEvents: Double = MIN_USEFULNESS_EVENTS,
+): List<AppUsefulness> {
+    val criticalShareByPackage = items
+        .groupBy { it.notification.packageName }
+        .mapValues { (_, packageItems) ->
+            packageItems.count { it.notification.correctedPriority == Priority.IMPORTANT }.toDouble() / packageItems.size
+        }
+    return aggregateAppUsefulness(affinities, criticalShareByPackage, avgTimeToClickByPackage, minEvents)
+}
+
+internal const val STATISTICS_TOP_APPS_LIMIT = TOP_APPS_LIMIT

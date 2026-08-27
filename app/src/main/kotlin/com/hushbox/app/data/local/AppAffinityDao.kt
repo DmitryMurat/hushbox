@@ -28,6 +28,11 @@ interface AppAffinityDao {
     @Query("DELETE FROM app_affinity WHERE packageName = :packageName AND channelId = :channelId")
     suspend fun deleteFor(packageName: String, channelId: String)
 
+    /** Ретеншн (см. [com.hushbox.app.notification.NotificationRetentionRunner]) — пары без событий
+     *  дольше горизонта хранения. */
+    @Query("DELETE FROM app_affinity WHERE updatedAt < :threshold")
+    suspend fun deleteOlderThan(threshold: Long): Int
+
     /** [magnitude] — величина инкремента, по умолчанию полноценное событие (`1.0`). Используется
      *  меньшим значением для слабых implicit-сигналов (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]). */
     @Transaction

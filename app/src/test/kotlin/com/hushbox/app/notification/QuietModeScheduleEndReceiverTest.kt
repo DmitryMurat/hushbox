@@ -129,6 +129,18 @@ class QuietModeScheduleEndReceiverTest {
     }
 
     @Test
+    fun `handleScheduleStart refreshes the status title when quiet mode is active now`() = runTest {
+        statusNotifier.updateNotification(emptyList(), quietModeManualEnabled = false)
+        assertEquals("Глушилка", statusNotificationTitle())
+
+        quietModeStateStore.enableManual()
+
+        handleScheduleStart(quietModeStateStore, statusNotifier)
+
+        assertEquals("Глушилка в тихом режиме", statusNotificationTitle())
+    }
+
+    @Test
     fun `title reverts to normal once schedule-driven quiet mode actually ends`() = runTest {
         // Тихий режим был активен (например, включён расписанием), заголовок шторки это отражал.
         quietModeStateStore.enableManual()

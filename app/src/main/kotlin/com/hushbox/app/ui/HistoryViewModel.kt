@@ -77,7 +77,7 @@ class HistoryViewModel @Inject constructor(
         },
     )
 
-    val availableHistoryPackages = observeDistinctPackages(SharingStarted.Eagerly)
+    val availableHistoryPackages = observeDistinctPackages(SharingStarted.WhileSubscribed(5_000))
 
     fun setHistoryQuery(query: String) = setQuery(query)
 

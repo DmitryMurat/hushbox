@@ -16,23 +16,20 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
-// Единственный будильник (не по одному на уведомление, как у SnoozeAlarmScheduler) — request code
-// произвольный, но фиксированный, чтобы FLAG_UPDATE_CURRENT переиспользовал тот же PendingIntent.
 private const val SCHEDULE_END_REQUEST_CODE = 1
+private const val SCHEDULE_START_REQUEST_CODE = 2
 
 /**
- * Планирует ежедневный `AlarmManager`-будильник на время конца расписания тихого режима
- * ([QuietModeStateStore.scheduleEndMinute]) — момент, когда нужно проверить, не пора ли показать
- * накопленные важные уведомления (см. [com.hushbox.app.notification.QueuedImportantNotifier]),
- * если тихий режим закончился именно по расписанию, а не вручную (для ручного режима есть
- * [QuietModeStateStore.manualQuietModeEnded], у расписания такого edge-триггера не было вовсе).
+ * Планирует ежедневные `AlarmManager`-будильники на **начало** и **конец** окна расписания тихого
+ * режима ([QuietModeStateStore.scheduleStartMinute] / [scheduleEndMinute]).
  *
- * Сознательно не учитывает [QuietModeStateStore.scheduleDaysMask] при планировании — будильник
- * ежедневный, а сама проверка "действительно ли тихий режим только что закончился"
- * ([QuietModeStateStore.isActiveNow]) выполняется уже в [QuietModeScheduleEndReceiver] на срабатывании.
- * Так проще, чем пересчитывать день недели следующего срабатывания, и не менее корректно: холостое
- * срабатывание в дни вне маски — просто no-op, т.к. [QuietModeStateStore.isActiveNow] в это время и
- * так уже `false`, а очередь важных пуста.
+ * Конец — показать накопленные важные ([QueuedImportantNotifier]), если окно реально закрылось.
+ * Начало — пересобрать заголовок шторки ([HushboxStatusNotifier.refresh]): `isActiveNow()` сам по
+ * себе не эмитит Flow, без будильника заголовок «тихий режим» мог отстать до следующего
+ * уведомления.
+ *
+ * [QuietModeStateStore.scheduleDaysMask] при планировании не учитывается — проверка
+ * [QuietModeStateStore.isActiveNow] в ресивере; холостой день — no-op.
  */
 @Singleton
 class QuietModeScheduleEndScheduler @Inject constructor(
@@ -40,42 +37,46 @@ class QuietModeScheduleEndScheduler @Inject constructor(
     private val quietModeStateStore: QuietModeStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
-    /** Взводит будильник на текущих настройках и дальше пересчитывает его при каждом изменении
-     *  расписания — вызывается на каждом старте процесса (см. [AppEntryPoint.startBackgroundWork]),
-     *  т.к. система сбрасывает все AlarmManager-будильники при перезагрузке устройства. */
     fun start() {
         applicationScope.launch {
             combine(
                 quietModeStateStore.scheduleEnabled,
+                quietModeStateStore.scheduleStartMinute,
                 quietModeStateStore.scheduleEndMinute,
-            ) { enabled, endMinute -> enabled to endMinute }.collect { reschedule() }
+            ) { enabled, startMinute, endMinute -> Triple(enabled, startMinute, endMinute) }
+                .collect { reschedule() }
         }
     }
 
-    /** Пересчитывает и переставляет будильник на ближайшее наступление [QuietModeStateStore.scheduleEndMinute] —
-     *  вызывается и из [start], и из [QuietModeScheduleEndReceiver] после каждого срабатывания
-     *  (взвести на завтра). internal — юнит-тест вызывает напрямую. */
+    /** Пересчитывает оба будильника — из [start] и из [QuietModeScheduleEndReceiver] после срабатывания. */
     internal fun reschedule() {
         cancel()
         if (!quietModeStateStore.scheduleEnabled.value) return
-        val endMinute = quietModeStateStore.scheduleEndMinute.value
+        scheduleNext(quietModeStateStore.scheduleStartMinute.value, SCHEDULE_START_REQUEST_CODE, QuietModeScheduleEndReceiver.BOUNDARY_START)
+        scheduleNext(quietModeStateStore.scheduleEndMinute.value, SCHEDULE_END_REQUEST_CODE, QuietModeScheduleEndReceiver.BOUNDARY_END)
+    }
+
+    private fun scheduleNext(minuteOfDay: Int, requestCode: Int, boundary: String) {
         val now = LocalDateTime.now()
-        var next = now.withHour(endMinute / 60).withMinute(endMinute % 60).withSecond(0).withNano(0)
+        var next = now.withHour(minuteOfDay / 60).withMinute(minuteOfDay % 60).withSecond(0).withNano(0)
         if (!next.isAfter(now)) next = next.plusDays(1)
         val triggerAt = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent())
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent(requestCode, boundary))
     }
 
     private fun cancel() {
-        context.getSystemService<AlarmManager>()?.cancel(pendingIntent())
+        val alarmManager = context.getSystemService<AlarmManager>() ?: return
+        alarmManager.cancel(pendingIntent(SCHEDULE_START_REQUEST_CODE, QuietModeScheduleEndReceiver.BOUNDARY_START))
+        alarmManager.cancel(pendingIntent(SCHEDULE_END_REQUEST_CODE, QuietModeScheduleEndReceiver.BOUNDARY_END))
     }
 
-    private fun pendingIntent(): PendingIntent {
+    private fun pendingIntent(requestCode: Int, boundary: String): PendingIntent {
         val intent = Intent(context, QuietModeScheduleEndReceiver::class.java)
+            .putExtra(QuietModeScheduleEndReceiver.EXTRA_BOUNDARY, boundary)
         return PendingIntent.getBroadcast(
             context,
-            SCHEDULE_END_REQUEST_CODE,
+            requestCode,
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

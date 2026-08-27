@@ -1,6 +1,7 @@
 package com.hushbox.app.data.repository
 
 import androidx.paging.PagingSource
+import com.hushbox.app.data.local.DayCountRow
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -8,6 +9,8 @@ import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationWithFeatures
+import com.hushbox.app.data.local.PackageCountRow
+import com.hushbox.app.data.local.PackageCriticalShareRow
 import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +48,11 @@ interface NotificationRepository {
 
     /** Текущие календарные сутки по локальной таймзоне — см. [com.hushbox.app.data.local.NotificationDao.observeToday]. */
     fun observeToday(): Flow<List<NotificationWithFeatures>>
+
+    fun observeTopPackageCounts(windowMs: Long, limit: Int): Flow<List<PackageCountRow>>
+    fun observeHiddenLowCountsByDay(windowMs: Long): Flow<List<DayCountRow>>
+    fun observeEarliestPostedAt(windowMs: Long): Flow<Long?>
+    fun observePackageCriticalShares(windowMs: Long): Flow<List<PackageCriticalShareRow>>
 
     /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
     fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures>
@@ -145,6 +153,18 @@ class NotificationRepositoryImpl @Inject constructor(
     override fun observeRecent(windowMs: Long): Flow<List<NotificationWithFeatures>> = notificationDao.observeRecent(windowMs)
 
     override fun observeToday(): Flow<List<NotificationWithFeatures>> = notificationDao.observeToday()
+
+    override fun observeTopPackageCounts(windowMs: Long, limit: Int): Flow<List<PackageCountRow>> =
+        notificationDao.observeTopPackageCounts(windowMs, limit)
+
+    override fun observeHiddenLowCountsByDay(windowMs: Long): Flow<List<DayCountRow>> =
+        notificationDao.observeHiddenLowCountsByDay(windowMs)
+
+    override fun observeEarliestPostedAt(windowMs: Long): Flow<Long?> =
+        notificationDao.observeEarliestPostedAt(windowMs)
+
+    override fun observePackageCriticalShares(windowMs: Long): Flow<List<PackageCriticalShareRow>> =
+        notificationDao.observePackageCriticalShares(windowMs)
 
     override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures> =
         notificationDao.pagingSource(packageName, query, showRuleNotifications)

@@ -77,14 +77,23 @@ class NotificationEnricher @Inject constructor(
      * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel.
      * Last-reason не входит: см. [EnrichmentContext]; debug-экран комбинирует его сам. */
     val enrichmentContext: Flow<EnrichmentContext> = combine(
-        classifierDataRepository.observeAffinities(),
-        classifierDataRepository.observePairWeights(),
-        criticalPackageRepository.observeCriticalPackages(),
-        appWhitelistRuleRepository.observeRules(),
-        processingStateStore.processRuleNotifications,
-    ) { affinities, pairWeights, criticalPackages, rules, processRuleNotifications ->
+        combine(
+            classifierDataRepository.observeAffinities(),
+            classifierDataRepository.observePairWeights(),
+            classifierDataRepository.observeWeights(),
+        ) { affinities, pairWeights, weights ->
+            Triple(affinities, pairWeights, weights)
+        },
+        combine(
+            criticalPackageRepository.observeCriticalPackages(),
+            appWhitelistRuleRepository.observeRules(),
+            processingStateStore.processRuleNotifications,
+        ) { criticalPackages, rules, processRuleNotifications ->
+            Triple(criticalPackages, rules, processRuleNotifications)
+        },
+    ) { (affinities, pairWeights, weights), (criticalPackages, rules, processRuleNotifications) ->
         EnrichmentContext(
-            weights = classifierDataRepository.getWeights(),
+            weights = weights,
             pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),

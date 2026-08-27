@@ -21,6 +21,15 @@ data class NotificationWithFeatures(
     @Embedded val features: NotificationFeatureEntity?,
 )
 
+/** Строка [observeTopPackageCounts] — топ приложений для экрана «Статистика». */
+data class PackageCountRow(val packageName: String, val count: Int)
+
+/** Строка [observeHiddenLowCountsByDay] — число «скрытых» за календарный день (`YYYY-MM-DD` local). */
+data class DayCountRow(val day: String, val count: Int)
+
+/** Строка [observePackageCriticalShares] — доля вручную помеченных IMPORTANT для рейтинга полезности. */
+data class PackageCriticalShareRow(val packageName: String, val totalCount: Int, val importantCount: Int)
+
 /** Насколько близко по времени два поста с одинаковым содержимым, но разным notificationKey,
  * ещё считаются одним и тем же уведомлением (см. [NotificationDao.upsert]), а не совпадением
  * текста двух разных сообщений. */
@@ -193,6 +202,76 @@ interface NotificationDao {
         """,
     )
     fun observeToday(): Flow<List<NotificationWithFeatures>>
+
+    /**
+     * Топ пакетов по числу уведомлений в скользящем окне — SQL-агрегат для «Статистики»
+     * (без загрузки тысяч [NotificationEntity] в память).
+     */
+    @Query(
+        """
+        SELECT packageName AS packageName, COUNT(*) AS count FROM notifications
+        WHERE postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
+          AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+        GROUP BY packageName
+        ORDER BY count DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeTopPackageCounts(windowMs: Long, limit: Int): Flow<List<PackageCountRow>>
+
+    /**
+     * Число «скрытых» (LOW) по календарным дням (`YYYY-MM-DD` в локальной таймзоне).
+     * Эвристика совпадает с [NotificationClassifier.classifyFromScore] без учёта whitelist-правил
+     * (редкий оверрайд): system/whitelist/blacklist исключены; LOW = correctedPriority = LOW либо
+     * (нет коррекции и score < 0.5).
+     */
+    @Query(
+        """
+        SELECT
+          strftime('%Y-%m-%d', postedAt / 1000, 'unixepoch', 'localtime') AS day,
+          COUNT(*) AS count
+        FROM notifications
+        WHERE postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
+          AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+          AND isSystem = 0
+          AND isWhitelisted = 0
+          AND isBlacklisted = 0
+          AND (
+            correctedPriority = 'LOW'
+            OR (correctedPriority IS NULL AND score IS NOT NULL AND score < 0.5)
+          )
+        GROUP BY day
+        """,
+    )
+    fun observeHiddenLowCountsByDay(windowMs: Long): Flow<List<DayCountRow>>
+
+    /** MIN(postedAt) в окне — для обрезки пустых дней в начале графика «Скрытые». */
+    @Query(
+        """
+        SELECT MIN(postedAt) FROM notifications
+        WHERE postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
+          AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+        """,
+    )
+    fun observeEarliestPostedAt(windowMs: Long): Flow<Long?>
+
+    /**
+     * Доля уведомлений с ручной коррекцией IMPORTANT по пакету — компонент рейтинга полезности
+     * без полного списка сущностей.
+     */
+    @Query(
+        """
+        SELECT
+          packageName AS packageName,
+          COUNT(*) AS totalCount,
+          SUM(CASE WHEN correctedPriority = 'IMPORTANT' THEN 1 ELSE 0 END) AS importantCount
+        FROM notifications
+        WHERE postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
+          AND ((title IS NOT NULL AND TRIM(title) != '') OR (text IS NOT NULL AND TRIM(text) != ''))
+        GROUP BY packageName
+        """,
+    )
+    fun observePackageCriticalShares(windowMs: Long): Flow<List<PackageCriticalShareRow>>
 
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)

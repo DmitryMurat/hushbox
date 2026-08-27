@@ -70,6 +70,10 @@ fun HistoryScreen(
             showListStatusIcon = true,
             showUnreadIndicator = false,
             snackbarHostState = snackbarHostState,
+            // Скоуп экрана, а не внутренний у списка — как в FavoritesScreen: иначе при удалении
+            // последнего элемента список уходит в empty-state, внутренний scope уничтожается и
+            // снэкбар «Отменить» обрывается.
+            scope = coroutineScope,
             onCardClick = { viewModel.markRead(it) },
             onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
             onRevertCorrection = { viewModel.revertCorrection(it) },

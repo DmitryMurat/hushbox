@@ -208,6 +208,61 @@ class ClassifierDataRepositoryImplTest {
     }
 
     @Test
+    fun `observeWeights emits DEFAULT before any weights were saved`() = runTest {
+        assertEquals(ClassifierWeightsEntity.DEFAULT.copy(updatedAt = 0L), repository.observeWeights().first().copy(updatedAt = 0L))
+    }
+
+    @Test
+    fun `observeWeights emits saved weights`() = runTest {
+        val custom = ClassifierWeightsEntity.DEFAULT.copy(wBias = -2.5, updatedAt = 5_000)
+        repository.saveWeights(custom)
+
+        assertEquals(custom, repository.observeWeights().first())
+    }
+
+    @Test
+    fun `prunePersonalizationOlderThan removes stale affinity and pair weights but keeps recent rows`() = runTest {
+        val threshold = 10_000L
+        database.appAffinityDao().upsert(
+            AppAffinityEntity(
+                packageName = "com.old",
+                channelId = "ch",
+                opens = 1.0,
+                dismissals = 0.0,
+                score = 1.0,
+                updatedAt = threshold - 1,
+            ),
+        )
+        database.appAffinityDao().upsert(
+            AppAffinityEntity(
+                packageName = "com.recent",
+                channelId = "ch",
+                opens = 1.0,
+                dismissals = 0.0,
+                score = 1.0,
+                updatedAt = threshold + 1,
+            ),
+        )
+        database.classifierWeightsPairDao().upsert(
+            ClassifierWeightsPairEntity(
+                packageName = "com.old",
+                channelId = "ch",
+                wBias = ClassifierWeightsEntity.DEFAULT.wBias,
+                wChannelImportance = ClassifierWeightsEntity.DEFAULT.wChannelImportance,
+                wCategoryPrior = ClassifierWeightsEntity.DEFAULT.wCategoryPrior,
+                wAffinity = ClassifierWeightsEntity.DEFAULT.wAffinity,
+                updateCount = 1,
+                updatedAt = threshold - 1,
+            ),
+        )
+
+        repository.prunePersonalizationOlderThan(threshold)
+
+        assertEquals(listOf("com.recent"), repository.observeAffinities().first().map { it.packageName })
+        assertTrue(repository.observePairWeights().first().isEmpty())
+    }
+
+    @Test
     fun `clearPairWeights removes all pair weights from the database and cache`() = runTest {
         database.classifierWeightsPairDao().upsert(
             ClassifierWeightsPairEntity(
