@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 
 /** Экран "О приложении": иконка, версия, краткое описание ценности приложения и вход в
@@ -54,7 +55,8 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
             )
         }
         Text(
-            text = stringResource(R.string.about_title),
+            // Название приложения + текущая версия из настроек сборки (versionName), напр. "Hushbox v1.2"
+            text = "${stringResource(R.string.about_title)} v${BuildConfig.VERSION_NAME}",
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp),
