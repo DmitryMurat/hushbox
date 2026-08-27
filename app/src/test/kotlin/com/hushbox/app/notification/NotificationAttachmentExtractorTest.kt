@@ -106,6 +106,88 @@ class NotificationAttachmentExtractorTest {
         assertEquals(1, NotificationAttachmentStore.dir(context).listFiles()?.size)
     }
 
+    @Test
+    fun `sampleSizeFor stays 1 when the image already fits the cap`() {
+        assertEquals(1, sampleSizeFor(width = 512, height = 256, maxDimensionPx = 1024))
+        assertEquals(1, sampleSizeFor(width = 1024, height = 1024, maxDimensionPx = 1024))
+    }
+
+    @Test
+    fun `sampleSizeFor doubles until the longest side would fit the cap`() {
+        assertEquals(2, sampleSizeFor(width = 2048, height = 1024, maxDimensionPx = 1024))
+        assertEquals(4, sampleSizeFor(width = 4096, height = 100, maxDimensionPx = 1024))
+    }
+
+    @Test
+    fun `readCapped returns the bytes when they fit the limit`() {
+        val data = ByteArray(16) { it.toByte() }
+        val result = readCapped(ByteArrayInputStream(data), maxBytes = 16)
+        assertTrue(result.contentEquals(data))
+    }
+
+    @Test
+    fun `readCapped returns null when the stream exceeds the byte cap`() {
+        val data = ByteArray(32) { 1 }
+        assertNull(readCapped(ByteArrayInputStream(data), maxBytes = 16))
+    }
+
+    @Test
+    fun `decodeBoundedBitmap returns null for an oversized stream without decoding it`() {
+        val oversized = ByteArray(MAX_ATTACHMENT_BYTES + 1) { 0xFF.toByte() }
+        assertNull(decodeBoundedBitmap(ByteArrayInputStream(oversized)))
+    }
+
+    @Test
+    fun `decodeBoundedBitmap subsamples a large PNG so the longest side fits the cap`() {
+        val png = pngBytes(2048, 1536)
+        val bitmap = decodeBoundedBitmap(ByteArrayInputStream(png), maxDimensionPx = 1024)
+        assertNotNull(bitmap)
+        assertTrue(
+            "decoded longest side should be <= 1024, was ${bitmap!!.width}x${bitmap.height}",
+            maxOf(bitmap.width, bitmap.height) <= 1024,
+        )
+    }
+
+    @Test
+    fun `bitmapFromDrawableBounded caps a drawable whose intrinsic size exceeds the limit`() {
+        val drawable = android.graphics.drawable.ColorDrawable(android.graphics.Color.RED).apply {
+            setBounds(0, 0, 4000, 2000)
+        }
+        // ColorDrawable reports -1 intrinsic size — the bounded helper must still allocate
+        // at most maxDimensionPx, not a 4000px canvas.
+        val bitmap = bitmapFromDrawableBounded(drawable, maxDimensionPx = 128)
+        assertEquals(128, bitmap.width)
+        assertEquals(128, bitmap.height)
+    }
+
+    @Test
+    fun `bitmapFromDrawableBounded scales a BitmapDrawable with a real intrinsic size`() {
+        val drawable = android.graphics.drawable.BitmapDrawable(context.resources, solidBitmap(400, 200))
+        val bitmap = bitmapFromDrawableBounded(drawable, maxDimensionPx = 100)
+        assertEquals(100, bitmap.width)
+        assertEquals(50, bitmap.height)
+    }
+
+    @Test
+    fun `extract still saves a MessagingStyle image after bounded decode`() = runTest {
+        val imageUri = Uri.parse("content://com.example.chat/image/bounded")
+        shadowOf(context.contentResolver).registerInputStream(imageUri, ByteArrayInputStream(pngBytes(32, 24)))
+        val person = Person.Builder().setName("Alice").build()
+        val message = Notification.MessagingStyle.Message("photo", System.currentTimeMillis(), person)
+            .setData("image/png", imageUri)
+        val notification = Notification.Builder(context, "channel")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setStyle(Notification.MessagingStyle(person).addMessage(message))
+            .build()
+
+        val path = NotificationAttachmentExtractor.extract(context, notification, notificationKey = "key-bounded")
+
+        assertNotNull(path)
+        val decoded = BitmapFactory.decodeFile(path)
+        assertNotNull(decoded)
+        assertTrue(maxOf(decoded!!.width, decoded.height) <= MAX_ATTACHMENT_DIMENSION_PX)
+    }
+
     private fun solidBitmap(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 
     private fun pngBytes(width: Int, height: Int): ByteArray =
