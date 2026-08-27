@@ -11,6 +11,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.ui.nav.HushboxDestination
@@ -59,13 +60,20 @@ class LaunchTargetResolverTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
+        val processingStateStore = ProcessingStateStore(context)
         statusNotifier = HushboxStatusNotifier(
             context,
             repository,
             classifierDataRepository,
-            AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
-            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
-            ProcessingStateStore(context),
+            NotificationEnricher(
+                NotificationEventRepositoryImpl(database.notificationEventDao()),
+                classifierDataRepository,
+                CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+                AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+                processingStateStore,
+                context,
+            ),
+            processingStateStore,
             com.hushbox.app.notification.QuietModeStateStore(context),
             NoOpWidgetUpdater,
             statusNotifierScope,

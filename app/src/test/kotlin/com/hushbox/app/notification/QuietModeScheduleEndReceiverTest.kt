@@ -72,13 +72,20 @@ class QuietModeScheduleEndReceiverTest {
         quietModeStateStore = QuietModeStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
         notifier = QueuedImportantNotifier(context, repository, quietModeStateStore, notifierScope)
+        val processingStateStore = ProcessingStateStore(context)
         statusNotifier = HushboxStatusNotifier(
             context,
             repository,
             classifierDataRepository,
-            AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
-            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
-            ProcessingStateStore(context),
+            NotificationEnricher(
+                NotificationEventRepositoryImpl(database.notificationEventDao()),
+                classifierDataRepository,
+                CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+                AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+                processingStateStore,
+                context,
+            ),
+            processingStateStore,
             quietModeStateStore,
             NoOpWidgetUpdater,
             notifierScope,

@@ -1,6 +1,8 @@
 package com.hushbox.app.notification
 
+import androidx.room.withTransaction
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEventEntity
@@ -77,6 +79,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationRepository: NotificationRepository,
     private val notificationEventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
+    private val database: AppDatabase,
 ) {
     /**
      * После инкремента affinity и (если [updateWeights]) шага SGD всегда пересчитывает и сохраняет
@@ -95,6 +98,39 @@ class ClassifierFeedbackUseCase @Inject constructor(
         magnitude: Double = 1.0,
         updateWeights: Boolean = true,
         weightMultiplier: Double = 1.0,
+    ) {
+        try {
+            database.withTransaction {
+                applyInTransaction(
+                    notificationId,
+                    packageName,
+                    features,
+                    affinityLabel,
+                    sgdLabel,
+                    timestamp,
+                    magnitude,
+                    updateWeights,
+                    weightMultiplier,
+                )
+            }
+        } catch (t: Throwable) {
+            // Write-through кэша уже мог принять промежуточные значения внутри откатившейся
+            // транзакции — следующее чтение должно пойти в БД, а не в грязный кэш.
+            classifierDataRepository.invalidateCaches()
+            throw t
+        }
+    }
+
+    private suspend fun applyInTransaction(
+        notificationId: Long,
+        packageName: String,
+        features: NotificationFeatureEntity?,
+        affinityLabel: Int,
+        sgdLabel: Int,
+        timestamp: Long,
+        magnitude: Double,
+        updateWeights: Boolean,
+        weightMultiplier: Double,
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         if (affinityLabel == 1) {

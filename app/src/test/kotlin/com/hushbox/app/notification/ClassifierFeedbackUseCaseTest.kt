@@ -9,6 +9,7 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
@@ -18,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +49,7 @@ class ClassifierFeedbackUseCaseTest {
             .build()
         classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
         val repository = NotificationRepositoryImpl(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
-        useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
+        useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
     }
 
     @After
@@ -697,6 +699,39 @@ class ClassifierFeedbackUseCaseTest {
 
         val notification = database.notificationDao().observeAll().first().single()
         assertNotEquals(null, notification.scoreAfter)
+    }
+
+    @Test
+    fun `apply rolls back affinity when a later weight write fails`() = runTest {
+        val throwing = object : ClassifierDataRepository by classifierDataRepository {
+            override suspend fun saveWeights(entity: ClassifierWeightsEntity) {
+                throw IllegalStateException("boom")
+            }
+        }
+        val repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            throwing,
+        )
+        val failing = ClassifierFeedbackUseCase(
+            repository,
+            NotificationEventRepositoryImpl(database.notificationEventDao()),
+            throwing,
+            database,
+        )
+        val features = sampleFeatures(notificationId = TEST_NOTIFICATION_ID, channelId = "messages")
+
+        try {
+            failing.apply(TEST_NOTIFICATION_ID, "com.example.app", features, affinityLabel = 1, sgdLabel = 1, timestamp = 1_000)
+            fail("expected saveWeights to abort apply")
+        } catch (e: IllegalStateException) {
+            assertEquals("boom", e.message)
+        }
+
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "messages"))
+        assertEquals(ClassifierWeightsEntity.DEFAULT, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
+        assertEquals(null, throwing.getAffinity("com.example.app", "messages"))
     }
 
     private fun sampleNotification(key: String) = NotificationEntity(

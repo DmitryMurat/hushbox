@@ -101,7 +101,7 @@ class NotificationFeedViewModelTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
         eventRecorder = NotificationEventRecorder(repository, classifierDataRepository, classifierFeedback)
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())

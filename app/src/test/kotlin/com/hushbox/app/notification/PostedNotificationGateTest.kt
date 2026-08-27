@@ -9,6 +9,7 @@ import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -190,6 +191,8 @@ class PostedNotificationGateTest {
         )
 
         assertEquals(Priority.IMPORTANT, result.rawRulePriority)
+        val storedId = database.appRuleDao().observeAll(RuleKind.WHITELIST).first().single().id
+        assertEquals(storedId, result.matchedRuleId)
     }
 
     @Test
@@ -239,5 +242,7 @@ class PostedNotificationGateTest {
         )
 
         assertTrue(result.isBlacklisted)
+        val storedId = database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().id
+        assertEquals(storedId, result.matchedRuleId)
     }
 }

@@ -34,4 +34,11 @@ interface AppRuleRepository {
 
     /** Уникальные каналы данного пакета, уже встречавшиеся в истории оповещений — источник для выбора канала в форме правила. */
     suspend fun getChannelsSeenFor(packageName: String): List<String>
+
+    /**
+     * Включённое правило, совпавшее с (packageName, channelId, title, text) — один проход
+     * [findMatchingRuleInMemory]. Потребители читают с него `.priority` / `.id` / `!= null`
+     * вместо повторных сканирований того же кэша (см. [com.hushbox.app.notification.PostedNotificationGate]).
+     */
+    suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String? = null, text: String? = null): AppRuleEntity?
 }

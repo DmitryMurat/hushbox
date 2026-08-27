@@ -70,7 +70,7 @@ class NotificationCardActionsUseCaseTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        val classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository)
+        val classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
         cancellationBus = NotificationCancellationBus()
         schedulerScope = CoroutineScope(SupervisorJob())
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)

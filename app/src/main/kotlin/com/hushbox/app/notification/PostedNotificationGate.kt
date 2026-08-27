@@ -65,19 +65,17 @@ class PostedNotificationGate @Inject constructor(
             isCriticalPackage,
         )
 
-        val rawRulePriority = appWhitelistRuleRepository.findEnabledRulePriority(packageName, channelId, title, text)
-        val whitelistRuleId = appWhitelistRuleRepository.findEnabledRuleId(packageName, channelId, title, text)
-        val isBlacklisted = appBlacklistRuleRepository.isRuleEnabled(packageName, channelId, title, text)
-        val blacklistRuleId = appBlacklistRuleRepository.findEnabledRuleId(packageName, channelId, title, text)
+        val whitelistRule = appWhitelistRuleRepository.findMatchingRule(packageName, channelId, title, text)
+        val blacklistRule = appBlacklistRuleRepository.findMatchingRule(packageName, channelId, title, text)
 
         return PostedNotificationGateResult(
             isSystemNotification = isSystemNotification,
             isCriticalPackage = isCriticalPackage,
             isEmergencyPackage = isEmergencyPackage,
             isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory),
-            rawRulePriority = rawRulePriority,
-            isBlacklisted = isBlacklisted,
-            matchedRuleId = whitelistRuleId ?: blacklistRuleId,
+            rawRulePriority = whitelistRule?.priority,
+            isBlacklisted = blacklistRule != null,
+            matchedRuleId = whitelistRule?.id ?: blacklistRule?.id,
         )
     }
 }

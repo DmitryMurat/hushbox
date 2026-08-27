@@ -61,6 +61,7 @@ class NotificationEventRecorderTest {
             repository,
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
+            database,
         )
         recorder = NotificationEventRecorder(repository, classifierDataRepository, classifierFeedback)
     }

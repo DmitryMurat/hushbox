@@ -1,7 +1,9 @@
 package com.hushbox.app.notification
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -25,8 +27,10 @@ import javax.inject.Singleton
  * Теперь разделён на два шага:
  *  - [decide] — только классификация (пары suspend-чтений через [ClassifierDataRepository]), без
  *    единой записи в БД,
- *  - [persist] — запись решения в БД, вызывается ПОСЛЕ того, как вызывающая сторона уже вызвала
- *    `cancelNotification()` по результату [decide], если [Decision.shouldHide].
+ *  - [persist] — сначала upsert строки (чтобы уведомление уже было в Hushbox), затем колбэк
+ *    вызывающей стороны (там `cancelNotification()`, если [Decision.shouldHide]), затем остальные
+ *    записи одной транзакцией. Так скрытие шторки не ждёт features/score, но крэш после cancel
+ *    больше не теряет уведомление, а `onNotificationRemoved` уже находит строку.
  *
  * Гейтинг (own-notification, критичные приложения, allowlist) остаётся в вызывающей стороне
  * ([PostedNotificationGate]): он решает, нужно ли вообще обрабатывать уведомление, тогда как этот
@@ -38,6 +42,7 @@ class NotificationIngestionUseCase @Inject constructor(
     private val eventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
     private val quietModeStateStore: QuietModeStateStore,
+    private val database: AppDatabase,
     @ApplicationContext private val context: Context,
 ) {
     /** Мьютекс на пакет — сериализует [persist] для уведомлений одного приложения. Без этого два
@@ -53,8 +58,8 @@ class NotificationIngestionUseCase @Inject constructor(
         ingestMutexes.computeIfAbsent(packageName) { Mutex() }
 
     /**
-     * Итог [decide] — всё, что нужно [persist] для записи в БД, плюс [shouldHide] для немедленного
-     * вызова `cancelNotification()` вызывающей стороной ДО того, как [persist] вообще начнётся.
+     * Итог [decide] — всё, что нужно [persist] для записи в БД, плюс [shouldHide] для колбэка
+     * `cancelNotification()` вызывающей стороны сразу после upsert строки, до остальных записей.
      */
     data class Decision(
         val notificationKey: String,
@@ -183,14 +188,16 @@ class NotificationIngestionUseCase @Inject constructor(
     }
 
     /**
-     * Запись уже готового [decision] (см. [decide]) в БД — строка уведомления, событие POSTED,
-     * признаки для классификатора, скор, постановка в очередь тихого режима. Вызывается вызывающей
-     * стороной ПОСЛЕ того, как она (если [Decision.shouldHide]) уже скрыла уведомление из шторки —
-     * порядок важен, см. [HushboxNotificationListenerService.onNotificationPosted]: именно эта
-     * функция несёт на себе все suspend-запросы к Room, которые раньше стояли между постановкой
-     * уведомления и `cancelNotification()`.
+     * Запись уже готового [decision] (см. [decide]) в БД. Порядок важен, см.
+     * [HushboxNotificationListenerService.onNotificationPosted]:
+     *  1. upsert строки — коммитится сразу, чтобы уведомление не пропало из Hushbox, если дальше
+     *     упадёт запись, и чтобы `onNotificationRemoved` уже нашёл строку;
+     *  2. [afterRowWritten] — туда вызывающая сторона кладёт `cancelNotification()`, если
+     *     [Decision.shouldHide]: скрытие шторки по-прежнему не ждёт features/score;
+     *  3. POSTED-событие, признаки, скор и очередь тихого режима — одной [AppDatabase.withTransaction],
+     *     чтобы крэш посередине не оставлял «строка есть, features/score нет» вперемешку.
      */
-    suspend fun persist(decision: Decision) {
+    suspend fun persist(decision: Decision, afterRowWritten: suspend () -> Unit = {}) {
         mutexFor(decision.packageName).withLock {
             val id = repository.upsert(
                 NotificationEntity(
@@ -210,23 +217,26 @@ class NotificationIngestionUseCase @Inject constructor(
                     isRead = decision.isWhitelisted || decision.isBlacklisted,
                 ),
             )
-            eventRepository.recordEvent(
-                NotificationEventEntity(
-                    notificationId = id,
-                    eventType = NotificationEventType.POSTED,
-                    timestamp = decision.postedAt,
-                    ruleId = decision.ruleId,
-                ),
-            )
+            afterRowWritten()
+            database.withTransaction {
+                eventRepository.recordEvent(
+                    NotificationEventEntity(
+                        notificationId = id,
+                        eventType = NotificationEventType.POSTED,
+                        timestamp = decision.postedAt,
+                        ruleId = decision.ruleId,
+                    ),
+                )
 
-            val features = decision.features ?: return@withLock
-            classifierDataRepository.saveFeatures(features.copy(notificationId = id))
-            repository.updateScore(id, decision.score)
-            // Настройка «Важные уведомления» (см. QuietModeStateStore.queueImportantEnabled): важное
-            // уведомление, приглушённое тихим режимом, не пропадает безвозвратно — помечается для
-            // повторного показа по завершении тихого режима (см. QueuedImportantNotifier).
-            if (decision.quietModeMuted && decision.priority == Priority.IMPORTANT && quietModeStateStore.queueImportantEnabled.value) {
-                repository.setQueuedForQuietMode(id)
+                val features = decision.features ?: return@withTransaction
+                classifierDataRepository.saveFeatures(features.copy(notificationId = id))
+                repository.updateScore(id, decision.score)
+                // Настройка «Важные уведомления» (см. QuietModeStateStore.queueImportantEnabled): важное
+                // уведомление, приглушённое тихим режимом, не пропадает безвозвратно — помечается для
+                // повторного показа по завершении тихого режима (см. QueuedImportantNotifier).
+                if (decision.quietModeMuted && decision.priority == Priority.IMPORTANT && quietModeStateStore.queueImportantEnabled.value) {
+                    repository.setQueuedForQuietMode(id)
+                }
             }
         }
     }

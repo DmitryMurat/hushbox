@@ -99,17 +99,7 @@ class HushboxStatusNotifierTest {
         processingStateStore = ProcessingStateStore(context)
         quietModeStateStore = QuietModeStateStore(context)
         notifierScope = CoroutineScope(SupervisorJob())
-        notifier = HushboxStatusNotifier(
-            context,
-            repository,
-            classifierDataRepository,
-            appWhitelistRuleRepository,
-            criticalPackageRepository,
-            processingStateStore,
-            quietModeStateStore,
-            NoOpWidgetUpdater,
-            notifierScope,
-        )
+        notifier = createNotifier(NoOpWidgetUpdater)
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
@@ -747,12 +737,20 @@ class HushboxStatusNotifierTest {
 
     // Отдельный экземпляр с подменённым WidgetUpdater — notifier из setUp() всегда на NoOpWidgetUpdater,
     // а тестам на сам факт/момент вызова нужен наблюдаемый двойник.
-    private fun notifierWith(widgetUpdater: WidgetUpdater) = HushboxStatusNotifier(
+    private fun notifierWith(widgetUpdater: WidgetUpdater) = createNotifier(widgetUpdater)
+
+    private fun createNotifier(widgetUpdater: WidgetUpdater) = HushboxStatusNotifier(
         context,
         repository,
         classifierDataRepository,
-        appWhitelistRuleRepository,
-        criticalPackageRepository,
+        NotificationEnricher(
+            NotificationEventRepositoryImpl(database.notificationEventDao()),
+            classifierDataRepository,
+            criticalPackageRepository,
+            appWhitelistRuleRepository,
+            processingStateStore,
+            context,
+        ),
         processingStateStore,
         quietModeStateStore,
         widgetUpdater,

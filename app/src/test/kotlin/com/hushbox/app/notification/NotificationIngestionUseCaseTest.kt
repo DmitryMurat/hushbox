@@ -22,6 +22,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,6 +123,7 @@ class NotificationIngestionUseCaseTest {
             eventRepository,
             classifierDataRepository,
             quietModeStateStore,
+            database,
             context,
         )
     }
@@ -659,6 +661,7 @@ class NotificationIngestionUseCaseTest {
             eventRepository,
             classifierDataRepository,
             QuietModeStateStore(ApplicationProvider.getApplicationContext()),
+            database,
             ApplicationProvider.getApplicationContext(),
         )
 
@@ -713,6 +716,7 @@ class NotificationIngestionUseCaseTest {
             eventRepository,
             classifierDataRepository,
             QuietModeStateStore(ApplicationProvider.getApplicationContext()),
+            database,
             ApplicationProvider.getApplicationContext(),
         )
 
@@ -813,6 +817,77 @@ class NotificationIngestionUseCaseTest {
         val stored = repository.observeAll().first().single()
         assertEquals(decision.score, stored.score)
         assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
+    }
+
+    @Test
+    fun `persist invokes afterRowWritten after the notification row exists and before features are saved`() = runTest {
+        val decision = useCase.decide(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        var rowExistedInCallback = false
+        var featuresExistedInCallback = false
+        useCase.persist(decision) {
+            val stored = repository.observeAll().first()
+            rowExistedInCallback = stored.isNotEmpty()
+            featuresExistedInCallback = stored.firstOrNull()?.let { classifierDataRepository.getFeatures(it.id) } != null
+        }
+
+        assertTrue(rowExistedInCallback)
+        assertFalse(featuresExistedInCallback)
+        val stored = repository.observeAll().first().single()
+        assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
+    }
+
+    @Test
+    fun `persist keeps the notification row and rolls back later writes when features fail`() = runTest {
+        val throwing = object : ClassifierDataRepository by classifierDataRepository {
+            override suspend fun saveFeatures(entity: com.hushbox.app.data.local.NotificationFeatureEntity) {
+                throw IllegalStateException("boom")
+            }
+        }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val failing = NotificationIngestionUseCase(
+            repository,
+            eventRepository,
+            throwing,
+            quietModeStateStore,
+            database,
+            context,
+        )
+        val decision = failing.decide(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 1_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        try {
+            failing.persist(decision)
+            fail("expected saveFeatures to abort persist")
+        } catch (e: IllegalStateException) {
+            assertEquals("boom", e.message)
+        }
+
+        val stored = repository.observeAll().first().single()
+        assertEquals(null, classifierDataRepository.getFeatures(stored.id))
+        assertEquals(null, stored.score)
+        assertEquals(emptyList<NotificationEventType>(), database.notificationEventDao().observeFor(stored.id).first().map { it.eventType })
     }
 
 }

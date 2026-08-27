@@ -66,6 +66,13 @@ interface ClassifierDataRepository {
     fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>>
 
     /**
+     * Сбрасывает in-memory write-through кэш, чтобы следующее чтение пошло в БД. Нужно после
+     * отката транзакции, внутри которой уже успел отработать write-through (см.
+     * [com.hushbox.app.notification.ClassifierFeedbackUseCase.apply]).
+     */
+    fun invalidateCaches()
+
+    /**
      * Полный сброс персонализации (см. [com.hushbox.app.data.repository.NotificationRepository.clearAllData]) —
      * удаляет всю affinity и все pair-веса, общие веса возвращает к [ClassifierWeightsEntity.DEFAULT].
      * Отдельный метод, а не построчный [deleteAffinityFor]/[deletePairWeightsFor] по каждой известной
@@ -186,6 +193,12 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     }
 
     override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()
+
+    override fun invalidateCaches() {
+        weightsCache = null
+        affinityCache.clear()
+        pairWeightsCache.clear()
+    }
 
     override suspend fun clearAll() {
         appAffinityDao.deleteAll()

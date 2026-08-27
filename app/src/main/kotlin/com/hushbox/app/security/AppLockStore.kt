@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Файл SharedPreferences исключён из Android Auto Backup ([app/src/main/res/xml/data_extraction_rules.xml],
+ *  [app/src/main/res/xml/backup_rules.xml]) — иначе hash+salt 4-значного PIN и метка последней
+ *  блокировки уезжают на другое устройство вместе с облачным/OEM-переносом. */
 private const val PREFS_NAME = "hushbox_app_lock"
 private const val KEY_LOCK_ENABLED = "lock_enabled"
 private const val KEY_PIN_HASH = "pin_hash"

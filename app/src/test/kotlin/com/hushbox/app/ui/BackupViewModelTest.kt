@@ -24,6 +24,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.widget.NoOpWidgetUpdater
@@ -101,8 +102,14 @@ class BackupViewModelTest {
             context,
             repository,
             classifierDataRepository,
-            appWhitelistRuleRepository,
-            criticalPackageRepository,
+            NotificationEnricher(
+                NotificationEventRepositoryImpl(database.notificationEventDao()),
+                classifierDataRepository,
+                criticalPackageRepository,
+                appWhitelistRuleRepository,
+                processingStateStore,
+                context,
+            ),
             processingStateStore,
             com.hushbox.app.notification.QuietModeStateStore(context),
             NoOpWidgetUpdater,

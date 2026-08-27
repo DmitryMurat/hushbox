@@ -117,12 +117,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isSystemPackage = isSystemPackage,
             )
 
-            // decide() — только классификация (чтения весов/affinity/правил, без записи в БД),
-            // persist() — запись истории/признаков/статистики (более медленные INSERT/UPDATE).
-            // cancelNotification() вызывается МЕЖДУ ними, сразу по готовности решения, а не после
-            // более медленного persist() — это и есть весь смысл разделения на два шага в
-            // NotificationIngestionUseCase: раньше запись в БД успевала пройти до отмены, и звук/
-            // вибрация системы успевали сработать до того, как шторка вообще получала команду скрыть.
+            // decide() — только классификация (чтения весов/affinity/правил, без записи в БД).
+            // persist() сначала коммитит upsert строки, затем зовёт колбэк (здесь cancelNotification),
+            // затем пишет POSTED/features/score одной транзакцией. Раньше cancel шёл ДО любой записи:
+            // если persist падал, уведомление уже было снято из шторки и пропадало из Hushbox, а
+            // onNotificationRemoved(REASON_LISTENER_CANCEL) не находил строку. Скрытие по-прежнему
+            // не ждёт features/score — только один INSERT строки.
             val decision = ingestionUseCase.decide(
                 notificationKey = sbn.key,
                 packageName = sbn.packageName,
@@ -147,10 +147,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
             // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
             // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
-            if (decision.shouldHide) {
-                cancelNotification(sbn.key)
+            ingestionUseCase.persist(decision) {
+                if (decision.shouldHide) {
+                    cancelNotification(sbn.key)
+                }
             }
-            ingestionUseCase.persist(decision)
         }
     }
 

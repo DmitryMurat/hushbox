@@ -11,11 +11,16 @@
   снапшота настроек, см. BackupCodeStore) — он install-bound и бесполезен на другом устройстве;
   сам зашифрованный снапшот (backup/snapshot.json) при этом бэкапится как обычно и расшифровывается
   на новом устройстве повторным вводом кода резервного копирования, см. BackupCrypto.
+
+  hushbox_app_lock.xml — PIN-хэш (PBKDF2, 4 цифры) и last_backgrounded_at_millis. Без исключения
+  Google Backup / OEM-перенос отдают hash+salt на другое устройство: полный перебор 10 000 значений
+  на GPU — минуты, а восстановленная метка фона позволяет обойти таймаут повторной блокировки.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
         <exclude domain="sharedpref" path="hushbox_backup_code_store.xml" />
+        <exclude domain="sharedpref" path="hushbox_app_lock.xml" />
         <exclude domain="database" path="hushbox.db" />
         <exclude domain="database" path="hushbox.db-wal" />
         <exclude domain="database" path="hushbox.db-shm" />
@@ -23,6 +28,7 @@
     <device-transfer>
         <exclude domain="sharedpref" path="hushbox_db_key_store.xml" />
         <exclude domain="sharedpref" path="hushbox_backup_code_store.xml" />
+        <exclude domain="sharedpref" path="hushbox_app_lock.xml" />
         <exclude domain="database" path="hushbox.db" />
         <exclude domain="database" path="hushbox.db-wal" />
         <exclude domain="database" path="hushbox.db-shm" />

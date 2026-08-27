@@ -62,7 +62,7 @@ abstract class BaseAppRuleRepositoryImpl(
      * Общий поиск совпавшего правила для [AppWhitelistRuleRepositoryImpl]/[AppBlacklistRuleRepositoryImpl] —
      * по [rulesCache] (лениво прогревается на первое обращение), матчинг — [findMatchingRuleInMemory].
      */
-    protected suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? {
+    override suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? {
         val cached = rulesCache ?: appRuleDao.observeAll(kind).first().also { rulesCache = it }
         return findMatchingRuleInMemory(cached, packageName, channelId, title, text)
     }
