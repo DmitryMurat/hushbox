@@ -124,6 +124,7 @@ class QueuedImportantNotifierTest {
         val notification = shadowNotificationManager.getNotification(QUEUED_NOTIFICATION_ID_OFFSET + 1)
         assertEquals("Original title", notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals("Original text", notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(Notification.VISIBILITY_SECRET, notification.visibility)
     }
 
     private fun sampleNotification(key: String, title: String? = "Title") = NotificationEntity(

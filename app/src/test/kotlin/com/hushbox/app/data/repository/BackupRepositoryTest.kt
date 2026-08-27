@@ -13,6 +13,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.backup.WeightsPairSnapshot
 import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -59,8 +60,6 @@ class BackupRepositoryTest {
         backupSettingsStore = BackupSettingsStore(context)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
             database.notificationDao(),
             database,
             retentionStore,
@@ -266,6 +265,32 @@ class BackupRepositoryTest {
         val snapshot = repository.buildSnapshot(now = 999L)
 
         assertNull(snapshot.favorites.single().attachmentBase64)
+    }
+
+    @Test
+    fun `applySnapshot clears pair weights not present in the snapshot`() = runTest {
+        database.classifierWeightsPairDao().upsert(sampleWeightsPair())
+        database.classifierWeightsPairDao().upsert(
+            sampleWeightsPair().copy(packageName = "com.other.app", channelId = "other"),
+        )
+        val snapshot = repository.buildSnapshot(now = 999L).copy(
+            classifierWeightsPairs = listOf(
+                WeightsPairSnapshot(
+                    packageName = "com.example.app",
+                    channelId = "messages",
+                    wBias = -0.5,
+                    wChannelImportance = 1.8,
+                    wCategoryPrior = 0.9,
+                    wAffinity = 0.1,
+                    updateCount = 3,
+                    updatedAt = 3000L,
+                ),
+            ),
+        )
+
+        repository.applySnapshot(snapshot)
+
+        assertEquals(listOf(sampleWeightsPair()), database.classifierWeightsPairDao().observeAll().first())
     }
 
     private fun sampleWhitelistRule() = AppRuleEntity(

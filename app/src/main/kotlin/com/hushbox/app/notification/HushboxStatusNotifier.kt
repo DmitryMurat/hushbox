@@ -10,7 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
@@ -58,7 +58,6 @@ private const val NOISY_DAY_THRESHOLD_MULTIPLIER = 1.2
 class HushboxStatusNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
-    private val classifierDataRepository: ClassifierDataRepository,
     private val enricher: NotificationEnricher,
     private val processingStateStore: ProcessingStateStore,
     private val quietModeStateStore: QuietModeStateStore,
@@ -132,14 +131,14 @@ class HushboxStatusNotifier @Inject constructor(
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
     // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
     internal suspend fun updateNotification(
-        notifications: List<NotificationEntity>,
+        notifications: List<NotificationWithFeatures>,
         enabled: Boolean = true,
         quietModeManualEnabled: Boolean = false,
         ctx: EnrichmentContext? = null,
     ) {
         val enrichment = ctx ?: enricher.enrichmentContext.first()
         val lowNotifications = hiddenLow(notifications, enrichment)
-        val summary = buildWidgetSummary(notifications, lowNotifications)
+        val summary = buildWidgetSummary(notifications.map { it.notification }, lowNotifications)
         cachedWidgetSummary = summary
         val startOfDayMillis = LocalDate.now(ZoneId.systemDefault())
             .atStartOfDay(ZoneId.systemDefault())
@@ -259,9 +258,9 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     private suspend fun computeWidgetSummary(
-        notifications: List<NotificationEntity>,
+        rows: List<NotificationWithFeatures>,
         ctx: EnrichmentContext,
-    ): WidgetSummary = buildWidgetSummary(notifications, hiddenLow(notifications, ctx))
+    ): WidgetSummary = buildWidgetSummary(rows.map { it.notification }, hiddenLow(rows, ctx))
 
     private fun buildWidgetSummary(
         notifications: List<NotificationEntity>,
@@ -318,24 +317,27 @@ class HushboxStatusNotifier @Inject constructor(
         return WidgetSummary(hiddenToday, timeSavedMs, changeVsYesterdayPercent, isNoisyDay, calmStreakDays, hasUnreadToday)
     }
 
-    /** Уведомления из [notifications], классифицированные как "Скрытые" (приоритет [Priority.LOW]) —
+    /** Уведомления из [rows], классифицированные как "Скрытые" (приоритет [Priority.LOW]) —
      *  тот же [NotificationEnricher.toListItem], что лента/история, плюс те же фильтры сводки
-     *  (пустой текст, system, whitelist/blacklist). */
-    private suspend fun hiddenLow(
-        notifications: List<NotificationEntity>,
+     *  (пустой текст, system, whitelist/blacklist). Features уже в JOIN строки. */
+    private fun hiddenLow(
+        rows: List<NotificationWithFeatures>,
         ctx: EnrichmentContext,
-    ): List<NotificationEntity> {
-        val featuresById = classifierDataRepository.getFeatures(notifications.map { it.id })
-        return notifications.filter { notification ->
-            if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) return@filter false
-            if (notification.isSystem) return@filter false
-            if (notification.isWhitelisted || notification.isBlacklisted) return@filter false
-            enricher.toListItem(notification, ctx, featuresById[notification.id]).priority == Priority.LOW
+    ): List<NotificationEntity> =
+        rows.mapNotNull { row ->
+            val notification = row.notification
+            if (notification.title.isNullOrBlank() && notification.text.isNullOrBlank()) return@mapNotNull null
+            if (notification.isSystem) return@mapNotNull null
+            if (notification.isWhitelisted || notification.isBlacklisted) return@mapNotNull null
+            if (enricher.toListItem(notification, ctx, row.features).priority == Priority.LOW) {
+                notification
+            } else {
+                null
+            }
         }
-    }
 
     private data class StatusTick(
-        val notifications: List<NotificationEntity>,
+        val notifications: List<NotificationWithFeatures>,
         val ctx: EnrichmentContext,
         val enabled: Boolean,
         val quietModeManualEnabled: Boolean,

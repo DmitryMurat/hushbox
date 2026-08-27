@@ -80,7 +80,7 @@ class HistoryViewModelTest {
         val processingStateStore = ProcessingStateStore(context)
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater)
-        val enricher = NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context)
+        val enricher = NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context)
         viewModel = HistoryViewModel(repository, cardActions, enricher, processingStateStore)
     }
 

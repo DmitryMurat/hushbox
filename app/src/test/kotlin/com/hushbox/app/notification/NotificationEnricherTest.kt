@@ -53,7 +53,6 @@ class NotificationEnricherTest {
             .setTransactionExecutor(Runnable::run)
             .build()
         enricher = NotificationEnricher(
-            eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository = ClassifierDataRepositoryImpl(
                 notificationFeatureDao = database.notificationFeatureDao(),
                 appAffinityDao = database.appAffinityDao(),
@@ -118,7 +117,6 @@ class NotificationEnricherTest {
         affinityByKey: Map<Pair<String, String>, AppAffinityEntity> = emptyMap(),
         criticalPackages: Set<String> = emptySet(),
         emergencyPackages: Set<String> = emptySet(),
-        lastReasonByNotificationId: Map<Long, Int?> = emptyMap(),
         enabledRules: List<AppRuleEntity> = emptyList(),
         processRuleNotifications: Boolean = true,
     ) = EnrichmentContext(
@@ -127,7 +125,6 @@ class NotificationEnricherTest {
         affinityByKey = affinityByKey,
         criticalPackages = criticalPackages,
         emergencyPackages = emergencyPackages,
-        lastReasonByNotificationId = lastReasonByNotificationId,
         enabledRules = enabledRules,
         processRuleNotifications = processRuleNotifications,
     )

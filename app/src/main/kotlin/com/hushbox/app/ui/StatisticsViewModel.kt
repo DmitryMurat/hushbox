@@ -76,9 +76,8 @@ class StatisticsViewModel @Inject constructor(
         .flatMapLatest { inputs ->
             val windowDays = minOf(STATS_WINDOW_DAYS, inputs.retentionDays)
             repository.observeRecent(windowDays * DAY_MS).map { list ->
-                val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
-                val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
-                val items = filtered.map { enricher.toListItem(it, inputs.ctx, featuresById[it.id]) }
+                val filtered = list.filter { !it.notification.title.isNullOrBlank() || !it.notification.text.isNullOrBlank() }
+                val items = filtered.map { enricher.toListItem(it.notification, inputs.ctx, it.features) }
                 aggregateStatistics(
                     items,
                     windowDays,

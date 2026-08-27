@@ -93,7 +93,7 @@ class StatisticsViewModelTest {
             repository,
             classifierDataRepository,
             eventRepository,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             retentionStore,
             appWhitelistRuleRepository,
             appBlacklistRuleRepository,

@@ -8,4 +8,5 @@
     <exclude domain="database" path="hushbox.db" />
     <exclude domain="database" path="hushbox.db-wal" />
     <exclude domain="database" path="hushbox.db-shm" />
+    <exclude domain="file" path="attachments/" />
 </full-backup-content>

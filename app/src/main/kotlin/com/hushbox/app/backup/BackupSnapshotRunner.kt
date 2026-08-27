@@ -87,29 +87,25 @@ class BackupSnapshotRunner @Inject constructor(
         }
     }
 
-    /** Читает и по возможности расшифровывает найденный на диске снапшот — конверт [BackupCrypto]
-     *  расшифровывается кэшированным локальным ключом [BackupCodeStore.cachedKeyOrNull], который
-     *  install-bound (см. класс) и почти никогда не переживает сценарий, ради которого эта функция
-     *  вообще вызывается (переустановка). Если ключа в кэше нет, восстановление не пропускается
-     *  молча — байты конверта откладываются в [needsRestoreCode], и UI просит пользователя ввести
-     *  код (см. [verifyRestoreCode]/[skipRestoreCode]). Старый нешифрованный JSON (до этой версии)
-     *  читается как есть, без запроса кода. */
+    /** Читает и по возможности расшифровывает найденный на диске снапшот — только конверт
+     *  [BackupCrypto]. Ключ из [BackupCodeStore.cachedKeyOrNull] install-bound и почти никогда не
+     *  переживает сценарий, ради которого эта функция вызывается (переустановка). Если ключа в
+     *  кэше нет, байты конверта откладываются в [needsRestoreCode], и UI просит пользователя
+     *  ввести код (см. [verifyRestoreCode]/[skipRestoreCode]). Нешифрованный JSON больше не
+     *  принимается. */
     internal suspend fun restoreIfNeeded() {
         if (backupRepository.hasAnyUserData()) return
         val file = backupSnapshotFile(context)
         if (!file.exists()) return
         val bytes = file.readBytes()
-        if (BackupCrypto.isEnvelope(bytes)) {
-            val key = backupCodeStore.cachedKeyOrNull()
-            if (key == null) {
-                _needsRestoreCode.value = bytes
-                return
-            }
-            val json = runCatching { BackupCrypto.decrypt(bytes, key) }.getOrNull() ?: return
-            applyPlaintextSnapshot(json)
-        } else {
-            applyPlaintextSnapshot(bytes)
+        if (!BackupCrypto.isEnvelope(bytes)) return
+        val key = backupCodeStore.cachedKeyOrNull()
+        if (key == null) {
+            _needsRestoreCode.value = bytes
+            return
         }
+        val json = runCatching { BackupCrypto.decrypt(bytes, key) }.getOrNull() ?: return
+        applyPlaintextSnapshot(json)
     }
 
     /** Пытается расшифровать байты из [needsRestoreCode] введённым [code] — при успехе применяет

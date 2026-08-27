@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
@@ -117,8 +118,9 @@ class NotificationFeedViewModelTest {
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            eventRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             processingStateStore,
             DateChangeSignal(),
             context,
@@ -207,8 +209,9 @@ class NotificationFeedViewModelTest {
         val dateChangeViewModel = NotificationFeedViewModel(
             countingRepository,
             classifierDataRepository,
+            eventRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             processingStateStore,
             signal,
             context,
@@ -734,8 +737,9 @@ class NotificationFeedViewModelTest {
         val exportViewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            eventRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
             processingStateStore,
             DateChangeSignal(),
             trackingContext,
@@ -811,8 +815,9 @@ class NotificationFeedViewModelTest {
         return NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            eventRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext),
             processingStateStore,
             DateChangeSignal(),
             trackingContext,
@@ -859,7 +864,7 @@ private class CountingTodayRepository(
     var observeTodayCallCount = 0
         private set
 
-    override fun observeToday(): Flow<List<NotificationEntity>> {
+    override fun observeToday(): Flow<List<NotificationWithFeatures>> {
         observeTodayCallCount++
         return delegate.observeToday()
     }

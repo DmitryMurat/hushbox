@@ -5,14 +5,11 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
-import com.hushbox.app.data.local.CriticalPackageEntity
-import com.hushbox.app.data.local.LastReasonRow
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
-import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.findEnabledRulePriorityInMemory
 import com.hushbox.app.data.repository.gateRulePriority
 import com.hushbox.app.ui.NotificationListItem
@@ -23,9 +20,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Общий контекст обогащения (приоритет/explainability), собранный из ограниченных по размеру
- * таблиц (веса, affinity, правила, события) — в отличие от самих уведомлений, не растёт
+ * таблиц (веса, affinity, правила) — в отличие от самих уведомлений, не растёт
  * бесконечно, поэтому безопасно держать целиком в памяти и переиспользовать как для обычного
- * списка, так и для постраничной истории (см. [NotificationEnricher]). */
+ * списка, так и для постраничной истории (см. [NotificationEnricher]).
+ *
+ * Last-reason по событиям сюда намеренно не входит: единственный UI-потребитель —
+ * [com.hushbox.app.ui.DebugScreen], а подписка на append-only `notification_events` иначе
+ * пересобирала бы ленту/историю/избранное/статистику на каждое POSTED/OPENED/DISMISSED. */
 data class EnrichmentContext(
     val weights: ClassifierWeightsEntity,
     /** Персонализированные веса по паре пакет+канал (см. [ClassifierWeightsPairEntity]) — блендятся
@@ -37,11 +38,10 @@ data class EnrichmentContext(
      * т.к. это единственный оверрайд, который [NotificationClassifier.classifyFromScore] обязан
      * проверить раньше даже `correctedPriority`. */
     val emergencyPackages: Set<String>,
-    val lastReasonByNotificationId: Map<Long, Int?>,
     /** Только `enabled`-правила, без гейтинга и без выбора подходящего — сопоставление конкретному
      *  уведомлению (пакет/канал/текстовое условие правила) и гейтинг тумблером `processRuleNotifications`
      *  делает [resolveRulePriority] той же функцией сопоставления ([findEnabledRulePriorityInMemory]),
-     *  что и [HushboxStatusNotifier.classifyLow] — раньше здесь были готовые карты `(пакет, канал) ->
+     *  что и [HushboxStatusNotifier] — раньше здесь были готовые карты `(пакет, канал) ->
      *  Priority`, которые строились без учёта текстового условия правила (`AppRuleEntity.textPattern`)
      *  и поэтому могли посчитать приоритет иначе, чем счётчик "непрочитано" у виджета/статус-уведомления
      *  для одного и того же уведомления с правилом по ключевому слову. */
@@ -67,7 +67,6 @@ private fun resolveRulePriority(ctx: EnrichmentContext, packageName: String, cha
  */
 @Singleton
 class NotificationEnricher @Inject constructor(
-    private val eventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
@@ -75,62 +74,52 @@ class NotificationEnricher @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     /** [EnrichmentContext], собираемый из тех же источников для любого потребителя (лента, история,
-     * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel. */
+     * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel.
+     * Last-reason не входит: см. [EnrichmentContext]; debug-экран комбинирует его сам. */
     val enrichmentContext: Flow<EnrichmentContext> = combine(
         classifierDataRepository.observeAffinities(),
         classifierDataRepository.observePairWeights(),
-        eventRepository.observeLastReasons(),
         criticalPackageRepository.observeCriticalPackages(),
         appWhitelistRuleRepository.observeRules(),
         processingStateStore.processRuleNotifications,
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val affinities = values[0] as List<AppAffinityEntity>
-
-        @Suppress("UNCHECKED_CAST")
-        val pairWeights = values[1] as List<ClassifierWeightsPairEntity>
-
-        @Suppress("UNCHECKED_CAST")
-        val lastReasons = values[2] as List<LastReasonRow>
-
-        @Suppress("UNCHECKED_CAST")
-        val criticalPackages = values[3] as List<CriticalPackageEntity>
-
-        @Suppress("UNCHECKED_CAST")
-        val rules = values[4] as List<AppRuleEntity>
-        val processRuleNotifications = values[5] as Boolean
-
+    ) { affinities, pairWeights, criticalPackages, rules, processRuleNotifications ->
         EnrichmentContext(
             weights = classifierDataRepository.getWeights(),
             pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
             emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
-            lastReasonByNotificationId = lastReasons.associate { it.notificationId to it.reasonCode },
             enabledRules = rules.filter { it.enabled },
             processRuleNotifications = processRuleNotifications,
         )
     }
 
     /**
-     * [includeDebugFields] считает `currentScore`/`affinityConfidence`/`reasons` — используются
-     * только на [com.hushbox.app.ui.DebugScreen] (см. [NotificationListItem]), но без этого флага
-     * пришлось бы считать их для каждого элемента любого списка (Лента/История/Избранное), включая
-     * повторный прогон [NotificationClassifier.score] и построение [Explainability.topReasons] —
-     * заметная лишняя работа на каждую сборку контекста/страницу пагинации, если ничего из этого
-     * нигде не показывается. По умолчанию выключено; включает только
-     * [com.hushbox.app.ui.NotificationFeedViewModel] — там общий расчёт делят между собой главный
-     * экран и экран отладки, поэтому эти поля не могут быть выключены персонально для одного лишь
-     * главного экрана.
+     * [includeDebugFields] считает `currentScore`/`affinityConfidence`/`reasons` и
+     * `removalReasonLabel` — используются только на [com.hushbox.app.ui.DebugScreen]
+     * (см. [NotificationListItem]), но без этого флага пришлось бы считать их для каждого
+     * элемента любого списка (Лента/История/Избранное), включая повторный прогон
+     * [NotificationClassifier.score] и построение [Explainability.topReasons] — заметная лишняя
+     * работа на каждую сборку контекста/страницу пагинации, если ничего из этого нигде не
+     * показывается. По умолчанию выключено; включает только
+     * [com.hushbox.app.ui.NotificationFeedViewModel] для экрана отладки.
+     *
+     * [lastReasonByNotificationId] передаётся только debug-путём (не часть [EnrichmentContext]),
+     * чтобы лента не пересобиралась на каждое событие.
      */
     fun toListItem(
         entity: NotificationEntity,
         ctx: EnrichmentContext,
         features: NotificationFeatureEntity?,
         includeDebugFields: Boolean = false,
+        lastReasonByNotificationId: Map<Long, Int?> = emptyMap(),
     ): NotificationListItem = with(entity) {
         val weights = ctx.weights
-        val removalReasonLabel = removalReasonName(ctx.lastReasonByNotificationId[id])
+        val removalReasonLabel = if (includeDebugFields) {
+            removalReasonName(lastReasonByNotificationId[id])
+        } else {
+            null
+        }
         val appCategory = AppCategoryResolver.resolve(context, packageName)
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val affinity = ctx.affinityByKey[packageName to channelId]

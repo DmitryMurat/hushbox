@@ -101,9 +101,7 @@ class BackupViewModelTest {
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,
-            classifierDataRepository,
             NotificationEnricher(
-                NotificationEventRepositoryImpl(database.notificationEventDao()),
                 classifierDataRepository,
                 criticalPackageRepository,
                 appWhitelistRuleRepository,
@@ -119,8 +117,6 @@ class BackupViewModelTest {
         backupCodeStore = FakeBackupCodeStore(context)
         backupRepository = BackupRepositoryImpl(
             database.appRuleDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
             database.notificationDao(),
             database,
             retentionStore,
@@ -337,7 +333,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `beginImport of a legacy plaintext file applies it directly without asking for a code`() = runTest(mainDispatcher) {
+    fun `beginImport of a legacy plaintext file returns ERROR and does not apply the snapshot`() = runTest(mainDispatcher) {
         val snapshot = BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             createdAt = 1L,
@@ -373,9 +369,24 @@ class BackupViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(BackupImportStep.None, viewModel.importStep.first())
-        val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
-        assertEquals(listOf("com.example.legacy"), rules.map { it.packageName })
-        assertEquals(AsyncOpState.SUCCESS, viewModel.importState.first())
+        assertFalse(backupRepository.hasAnyUserData())
+        assertEquals(AsyncOpState.ERROR, viewModel.importState.first())
+    }
+
+    @Test
+    fun `setBackupEnabled false deletes the local snapshot file after enabling wrote one`() = runTest(mainDispatcher) {
+        backupCodeStore.setCode("12345678")
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val snapshotFile = com.hushbox.app.backup.backupSnapshotFile(context)
+
+        viewModel.setBackupEnabled(true)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(snapshotFile.exists())
+
+        viewModel.setBackupEnabled(false)
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(snapshotFile.exists())
     }
 
     @Test

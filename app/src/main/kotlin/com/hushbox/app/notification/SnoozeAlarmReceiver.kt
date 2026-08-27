@@ -80,6 +80,7 @@ internal fun showSnoozeReminder(context: Context, notification: NotificationEnti
         .setContentTitle(notification.title ?: context.getString(R.string.notification_no_title))
         .setContentText(notification.text ?: context.getString(R.string.notification_no_text))
         .setStyle(NotificationCompat.BigTextStyle().bigText(notification.text))
+        .setVisibility(NotificationCompat.VISIBILITY_SECRET)
         .setAutoCancel(true)
         .setContentIntent(contentIntent)
     if (largeIcon != null) builder.setLargeIcon(largeIcon)

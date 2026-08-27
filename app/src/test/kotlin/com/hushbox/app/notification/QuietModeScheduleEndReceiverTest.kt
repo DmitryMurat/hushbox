@@ -76,9 +76,7 @@ class QuietModeScheduleEndReceiverTest {
         statusNotifier = HushboxStatusNotifier(
             context,
             repository,
-            classifierDataRepository,
             NotificationEnricher(
-                NotificationEventRepositoryImpl(database.notificationEventDao()),
                 classifierDataRepository,
                 CriticalPackageRepositoryImpl(database.criticalPackageDao()),
                 AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),

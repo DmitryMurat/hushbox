@@ -14,9 +14,7 @@ import com.hushbox.app.backup.WhitelistRuleSnapshot
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.AppRuleEntity
-import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
-import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
@@ -51,8 +49,6 @@ interface BackupRepository {
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
     private val appRuleDao: AppRuleDao,
-    private val classifierWeightsDao: ClassifierWeightsDao,
-    private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val notificationDao: NotificationDao,
     private val database: AppDatabase,
     private val retentionStore: RetentionStore,
@@ -65,14 +61,16 @@ class BackupRepositoryImpl @Inject constructor(
 ) : BackupRepository {
 
     override suspend fun buildSnapshot(now: Long): BackupSnapshot {
-        val weights = classifierWeightsDao.get()
+        // Веса — через ClassifierDataRepository (in-memory кэш), а не сырой DAO: после restore
+        // в том же процессе классификатор уже читает из кэша, и повторный export должен совпасть.
+        val weights = classifierDataRepository.getRawWeights()
         return BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             createdAt = now,
             whitelistRules = appRuleDao.observeAll(RuleKind.WHITELIST).first().map { it.toWhitelistSnapshot() },
             blacklistRules = appRuleDao.observeAll(RuleKind.BLACKLIST).first().map { it.toBlacklistSnapshot() },
             classifierWeights = weights?.toSnapshot(),
-            classifierWeightsPairs = classifierWeightsPairDao.observeAll().first().map { it.toSnapshot() },
+            classifierWeightsPairs = classifierDataRepository.observePairWeights().first().map { it.toSnapshot() },
             settings = SettingsSnapshot(
                 retentionDays = retentionStore.retentionDays.value,
                 processRuleNotifications = processingStateStore.processRuleNotifications.value,
@@ -100,6 +98,9 @@ class BackupRepositoryImpl @Inject constructor(
             appWhitelistRuleRepository.replaceAllRules(snapshot.whitelistRules.map { it.toEntity() })
             appBlacklistRuleRepository.replaceAllRules(snapshot.blacklistRules.map { it.toEntity() })
             snapshot.classifierWeights?.let { classifierDataRepository.saveWeights(it.toEntity()) }
+            // Как replaceAllRules: сначала очищаем все пары, иначе восстановление более старого
+            // бэкапа оставляло бы лишние персонализированные веса от более нового прогона.
+            classifierDataRepository.clearPairWeights()
             snapshot.classifierWeightsPairs.forEach { classifierDataRepository.savePairWeights(it.toEntity()) }
             snapshot.favorites.forEach { applyFavorite(it) }
         }
@@ -141,7 +142,7 @@ class BackupRepositoryImpl @Inject constructor(
     override suspend fun hasAnyUserData(): Boolean =
         appRuleDao.observeAll(RuleKind.WHITELIST).first().isNotEmpty() ||
             appRuleDao.observeAll(RuleKind.BLACKLIST).first().isNotEmpty() ||
-            classifierWeightsPairDao.observeAll().first().isNotEmpty()
+            classifierDataRepository.observePairWeights().first().isNotEmpty()
 }
 
 private fun AppRuleEntity.toWhitelistSnapshot() = WhitelistRuleSnapshot(

@@ -10,6 +10,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
@@ -141,7 +142,8 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `read low notifications are counted in the total but not in the unread suffix`() = runTest {
-        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .withEntity { it.copy(isRead = true) }
 
         notifier.updateNotification(listOf(readLow))
 
@@ -151,7 +153,8 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `unread suffix shows only when some of today's low notifications are unread`() = runTest {
-        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .withEntity { it.copy(isRead = true) }
         val unreadLow1 = insertNotification(key = "unread-low-1", channelImportance = NotificationManager.IMPORTANCE_LOW)
         val unreadLow2 = insertNotification(key = "unread-low-2", channelImportance = NotificationManager.IMPORTANCE_MIN)
 
@@ -180,7 +183,7 @@ class HushboxStatusNotifierTest {
     fun `notifications without saved features default to important, matching the in-app list`() = runTest {
         val withFeatures = insertNotification(key = "with-features", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         val withoutFeaturesId = repository.upsert(sampleNotification(key = "no-features"))
-        val withoutFeatures = sampleNotification(key = "no-features").copy(id = withoutFeaturesId)
+        val withoutFeatures = row(sampleNotification(key = "no-features").copy(id = withoutFeaturesId), features = null)
 
         notifier.updateNotification(listOf(withFeatures, withoutFeatures))
 
@@ -193,7 +196,7 @@ class HushboxStatusNotifierTest {
         // никогда не гейтится тумблером processRuleNotifications (оставлен включённым по умолчанию).
         val pinnedToLow = insertNotification(key = "pinned-low", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appWhitelistRuleRepository.upsertRule(
-            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = pinnedToLow.packageName, channelId = AppRuleEntity.ALL_CHANNELS_ID, priority = Priority.LOW, enabled = true, createdAt = 2_000),
+            AppRuleEntity(kind = RuleKind.WHITELIST, packageName = pinnedToLow.notification.packageName, channelId = AppRuleEntity.ALL_CHANNELS_ID, priority = Priority.LOW, enabled = true, createdAt = 2_000),
         )
 
         notifier.updateNotification(listOf(pinnedToLow))
@@ -210,7 +213,7 @@ class HushboxStatusNotifierTest {
         val nonMatching = insertNotification(key = "обычное", channelImportance = NotificationManager.IMPORTANCE_HIGH)
         appWhitelistRuleRepository.upsertRule(
             AppRuleEntity(kind = RuleKind.WHITELIST, 
-                packageName = matching.packageName,
+                packageName = matching.notification.packageName,
                 channelId = AppRuleEntity.ALL_CHANNELS_ID,
                 priority = Priority.LOW,
                 enabled = true,
@@ -229,7 +232,7 @@ class HushboxStatusNotifierTest {
         // Вкладки всегда прячут whitelisted-уведомления независимо от тумблера processRuleNotifications
         // (см. NotificationFeedViewModel.notifications) — счётчик сводки должен вести себя так же.
         val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
-            .copy(isWhitelisted = true)
+            .withEntity { it.copy(isWhitelisted = true) }
 
         notifier.updateNotification(listOf(whitelistedLow))
 
@@ -244,7 +247,7 @@ class HushboxStatusNotifierTest {
         // «Историей» — счётчик сводки должен вести себя так же независимо от состояния тумблера.
         processingStateStore.setProcessRuleNotifications(false)
         val whitelistedLow = insertNotification(key = "whitelisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
-            .copy(isWhitelisted = true)
+            .withEntity { it.copy(isWhitelisted = true) }
 
         notifier.updateNotification(listOf(whitelistedLow))
 
@@ -257,7 +260,7 @@ class HushboxStatusNotifierTest {
         // Зеркало whitelisted-теста выше — чёрный список тоже безусловно скрыт со вкладок
         // (см. NotificationFeedViewModel.notifications), счётчик сводки должен вести себя так же.
         val blacklistedLow = insertNotification(key = "blacklisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
-            .copy(isBlacklisted = true)
+            .withEntity { it.copy(isBlacklisted = true) }
 
         notifier.updateNotification(listOf(blacklistedLow))
 
@@ -269,7 +272,7 @@ class HushboxStatusNotifierTest {
     fun `a low-scored blacklisted notification stays uncounted even when the rule-processing toggle is off, matching the tabs`() = runTest {
         processingStateStore.setProcessRuleNotifications(false)
         val blacklistedLow = insertNotification(key = "blacklisted-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
-            .copy(isBlacklisted = true)
+            .withEntity { it.copy(isBlacklisted = true) }
 
         notifier.updateNotification(listOf(blacklistedLow))
 
@@ -281,8 +284,9 @@ class HushboxStatusNotifierTest {
     fun `notifications without title or text are excluded, matching the in-app list`() = runTest {
         val blankEntity = sampleNotification(key = "blank").copy(title = null, text = " ")
         val blankId = repository.upsert(blankEntity)
-        classifierDataRepository.saveFeatures(sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_LOW))
-        val blank = blankEntity.copy(id = blankId)
+        val blankFeatures = sampleFeatures(notificationId = blankId, channelImportance = NotificationManager.IMPORTANCE_LOW)
+        classifierDataRepository.saveFeatures(blankFeatures)
+        val blank = row(blankEntity.copy(id = blankId), blankFeatures)
 
         notifier.updateNotification(listOf(blank))
 
@@ -367,7 +371,7 @@ class HushboxStatusNotifierTest {
         assertFalse(notifier.hasUnreadHidden())
 
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
-        repository.markRead(readLow.id)
+        repository.markRead(readLow.notification.id)
         assertFalse(notifier.hasUnreadHidden())
 
         insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
@@ -383,7 +387,7 @@ class HushboxStatusNotifierTest {
     fun `countHiddenToday counts today's low notifications regardless of read state`() = runTest {
         val unreadLow = insertNotification(key = "unread-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
         val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_MIN)
-        repository.markRead(readLow.id)
+        repository.markRead(readLow.notification.id)
 
         assertEquals(2, notifier.countHiddenToday())
     }
@@ -553,7 +557,8 @@ class HushboxStatusNotifierTest {
 
     @Test
     fun `title gets a bold-dot prefix while unread low notifications exist, and loses it once all are read`() = runTest {
-        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW).copy(isRead = true)
+        val readLow = insertNotification(key = "read-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+            .withEntity { it.copy(isRead = true) }
 
         notifier.updateNotification(listOf(readLow))
         assertEquals("Глушилка", statusNotificationTitle())
@@ -562,7 +567,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(readLow, unreadLow))
         assertEquals("● Глушилка", statusNotificationTitle())
 
-        notifier.updateNotification(listOf(readLow, unreadLow.copy(isRead = true)))
+        notifier.updateNotification(listOf(readLow, unreadLow.withEntity { it.copy(isRead = true) }))
         assertEquals("Глушилка", statusNotificationTitle())
     }
 
@@ -696,7 +701,7 @@ class HushboxStatusNotifierTest {
         postedAt: Long = todayMillis,
         isWhitelisted: Boolean = false,
         isBlacklisted: Boolean = false,
-    ): NotificationEntity {
+    ): NotificationWithFeatures {
         val entity = sampleNotification(key = key, postedAt = postedAt)
             .copy(isWhitelisted = isWhitelisted, isBlacklisted = isBlacklisted)
         val id = repository.upsert(entity)
@@ -708,8 +713,14 @@ class HushboxStatusNotifierTest {
         classifierDataRepository.saveFeatures(features)
         val score = NotificationClassifier.score(features, classifierDataRepository.getWeights(), opens = 0.0, dismissals = 0.0)
         repository.updateScore(id, score)
-        return entity.copy(id = id, score = score)
+        return row(entity.copy(id = id, score = score), features)
     }
+
+    private fun row(entity: NotificationEntity, features: NotificationFeatureEntity? = null) =
+        NotificationWithFeatures(entity, features)
+
+    private fun NotificationWithFeatures.withEntity(transform: (NotificationEntity) -> NotificationEntity) =
+        row(transform(notification), features)
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
@@ -742,9 +753,7 @@ class HushboxStatusNotifierTest {
     private fun createNotifier(widgetUpdater: WidgetUpdater) = HushboxStatusNotifier(
         context,
         repository,
-        classifierDataRepository,
         NotificationEnricher(
-            NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
             criticalPackageRepository,
             appWhitelistRuleRepository,

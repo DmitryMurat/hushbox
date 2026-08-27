@@ -9,6 +9,7 @@ import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.backup.BackupSnapshotSerializer
 import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
+import com.hushbox.app.backup.backupSnapshotFile
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
@@ -28,8 +29,7 @@ import javax.inject.Inject
  * смешан там с глобальными переключателями перехвата, хотя логически с ними не связан.
  *
  * Снапшот на диске и файл ручного экспорта всегда зашифрованы кодом резервного копирования (см.
- * [BackupCodeStore]/[BackupCrypto]) — plaintext JSON поддерживается только на чтении, для старых
- * файлов, сделанных до этой версии.
+ * [BackupCodeStore]/[BackupCrypto]) — plaintext JSON на чтении больше не принимается.
  */
 @HiltViewModel
 class BackupViewModel @Inject constructor(
@@ -54,8 +54,8 @@ class BackupViewModel @Inject constructor(
 
     /** Включение тумблера сразу форсирует свежий снапшот текущим состоянием (не дожидаясь
      *  интервала) — иначе пользователь включил бы копирование и увидел «Последняя копия: никогда»
-     *  до первого срабатывания. Выключение просто останавливает периодическую запись
-     *  ([BackupSnapshotRunner]), старый локальный снапшот не трогает. */
+     *  до первого срабатывания. Выключение останавливает периодическую запись и удаляет локальный
+     *  снапшот с диска (офлайн-перебор 8-значного кода не должен цепляться к лежащему файлу). */
     fun setBackupEnabled(enabled: Boolean) {
         if (enabled && backupSettingsStore.intervalHours.value <= 0) {
             backupSettingsStore.setIntervalHours(DEFAULT_BACKUP_INTERVAL_HOURS)
@@ -63,6 +63,8 @@ class BackupViewModel @Inject constructor(
         backupSettingsStore.setBackupEnabled(enabled)
         if (enabled) {
             viewModelScope.launch { backupSnapshotRunner.writeSnapshotNow() }
+        } else {
+            backupSnapshotFile(context).delete()
         }
     }
 
@@ -127,9 +129,8 @@ class BackupViewModel @Inject constructor(
      *  [BackupImportStep.NeedsCode] (файл зашифрован, см. [BackupCrypto.isEnvelope]). */
     val importStep: StateFlow<BackupImportStep> = _importStep.asStateFlow()
 
-    /** Читает выбранный файл и, если он не зашифрован (старый JSON до этой версии), применяет
-     *  сразу; если зашифрован — переводит [importStep] в [BackupImportStep.NeedsCode], дальше см.
-     *  [verifyAndImport]. */
+    /** Читает выбранный файл: только зашифрованный конверт [BackupCrypto] — иначе ошибка импорта.
+     *  При успехе переводит [importStep] в [BackupImportStep.NeedsCode], дальше см. [verifyAndImport]. */
     fun beginImport(uri: Uri) {
         viewModelScope.launch {
             val bytes = try {
@@ -145,7 +146,7 @@ class BackupViewModel @Inject constructor(
             if (BackupCrypto.isEnvelope(bytes)) {
                 _importStep.value = BackupImportStep.NeedsCode(bytes)
             } else {
-                applyImportedJson(bytes)
+                _importState.value = AsyncOpState.ERROR
             }
         }
     }

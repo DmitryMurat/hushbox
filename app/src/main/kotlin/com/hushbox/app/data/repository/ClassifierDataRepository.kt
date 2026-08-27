@@ -62,6 +62,13 @@ interface ClassifierDataRepository {
      *  пары, которая до коррекции ещё не обучалась отдельно от общей модели. */
     suspend fun deletePairWeightsFor(packageName: String, channelId: String)
 
+    /**
+     * Полная замена таблицы pair-весов (см. [com.hushbox.app.data.repository.BackupRepository.applySnapshot]) —
+     * удаляет все пары и чистит in-memory кэш. Не трогает affinity и общие веса — в отличие от
+     * [clearAll], который сбрасывает персонализацию целиком.
+     */
+    suspend fun clearPairWeights()
+
     /** Все пары сразу — для обогащения списка уведомлений, по аналогии с [observeAffinities]. */
     fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>>
 
@@ -190,6 +197,11 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun deletePairWeightsFor(packageName: String, channelId: String) {
         classifierWeightsPairDao.deleteFor(packageName, channelId)
         pairWeightsCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
+    }
+
+    override suspend fun clearPairWeights() {
+        classifierWeightsPairDao.deleteAll()
+        pairWeightsCache.clear()
     }
 
     override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()

@@ -33,12 +33,15 @@ interface NotificationEventDao {
      */
     @Query(
         """
-        SELECT notificationId, reasonCode FROM notification_events e
-        WHERE reasonCode IS NOT NULL
-          AND timestamp = (
-            SELECT MAX(timestamp) FROM notification_events e2
-            WHERE e2.notificationId = e.notificationId AND e2.reasonCode IS NOT NULL
-          )
+        SELECT e.notificationId AS notificationId, e.reasonCode AS reasonCode
+        FROM notification_events e
+        INNER JOIN (
+            SELECT notificationId, MAX(timestamp) AS maxTimestamp
+            FROM notification_events
+            WHERE reasonCode IS NOT NULL
+            GROUP BY notificationId
+        ) latest ON e.notificationId = latest.notificationId AND e.timestamp = latest.maxTimestamp
+        WHERE e.reasonCode IS NOT NULL
         """,
     )
     fun observeLastReasonByNotificationId(): Flow<List<LastReasonRow>>

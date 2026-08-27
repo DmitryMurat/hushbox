@@ -76,8 +76,6 @@ class BackupRestoreViewModelTest {
         backupCodeStore = FakeBackupCodeStore(context)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
             database.notificationDao(),
             database,
             RetentionStore(context),

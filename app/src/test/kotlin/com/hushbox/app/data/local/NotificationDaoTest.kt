@@ -209,7 +209,7 @@ class NotificationDaoTest {
 
         val recent = dao.observeRecent(windowMs = 60_000).first()
 
-        assertEquals(listOf("key-new", "key-old"), recent.map { it.notificationKey })
+        assertEquals(listOf("key-new", "key-old"), recent.map { it.notification.notificationKey })
     }
 
     @Test
@@ -217,13 +217,13 @@ class NotificationDaoTest {
         val now = System.currentTimeMillis()
         dao.upsert(sampleNotification(key = "key-aging", title = "Aging", postedAt = now - 59_000))
 
-        assertEquals(listOf("key-aging"), dao.observeRecent(windowMs = 60_000).first().map { it.notificationKey })
+        assertEquals(listOf("key-aging"), dao.observeRecent(windowMs = 60_000).first().map { it.notification.notificationKey })
 
         // Имитирует «постарение» строки без нового now(): двигаем postedAt в прошлое напрямую и
         // проверяем, что окно, пересчитанное SQLite заново при повторном запросе, больше не берёт эту строку.
         dao.updatePostedAt(dao.findIdByKey("key-aging")!!, now - 61_000)
 
-        assertEquals(emptyList<String>(), dao.observeRecent(windowMs = 60_000).first().map { it.notificationKey })
+        assertEquals(emptyList<String>(), dao.observeRecent(windowMs = 60_000).first().map { it.notification.notificationKey })
     }
 
     @Test

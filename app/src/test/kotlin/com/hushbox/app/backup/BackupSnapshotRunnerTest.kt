@@ -64,8 +64,6 @@ class BackupSnapshotRunnerTest {
         processingStateStore = ProcessingStateStore(context)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
-            database.classifierWeightsDao(),
-            database.classifierWeightsPairDao(),
             database.notificationDao(),
             database,
             RetentionStore(context),
@@ -334,7 +332,7 @@ class BackupSnapshotRunnerTest {
     }
 
     @Test
-    fun `restoreIfNeeded imports a legacy plaintext snapshot found on disk`() = runTest {
+    fun `restoreIfNeeded ignores a legacy plaintext snapshot found on disk`() = runTest {
         val snapshot = testSnapshot(otherPackage = "com.example.legacy")
         val file = backupSnapshotFile(context)
         file.parentFile?.mkdirs()
@@ -342,8 +340,7 @@ class BackupSnapshotRunnerTest {
 
         runner.restoreIfNeeded()
 
-        val rules = database.appRuleDao().observeAll(RuleKind.WHITELIST).first()
-        assertEquals(listOf("com.example.legacy"), rules.map { it.packageName })
+        assertFalse(repository.hasAnyUserData())
     }
 
     private fun testSnapshot(otherPackage: String) = BackupSnapshot(

@@ -99,8 +99,9 @@ class TodayScreenSnoozeGateTest {
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,
+            eventRepository,
             cardActions,
-            NotificationEnricher(eventRepository, classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
             processingStateStore,
             DateChangeSignal(),
             context,

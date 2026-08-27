@@ -43,6 +43,7 @@ class SnoozeAlarmReceiverTest {
         assertEquals("Original title", notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals("Original text", notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertEquals("Original text", notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+        assertEquals(Notification.VISIBILITY_SECRET, notification.visibility)
     }
 
     @Test

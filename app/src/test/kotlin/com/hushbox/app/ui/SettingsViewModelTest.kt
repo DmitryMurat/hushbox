@@ -76,9 +76,7 @@ class SettingsViewModelTest {
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,
-            classifierDataRepository,
             com.hushbox.app.notification.NotificationEnricher(
-                NotificationEventRepositoryImpl(database.notificationEventDao()),
                 classifierDataRepository,
                 criticalPackageRepository,
                 appWhitelistRuleRepository,

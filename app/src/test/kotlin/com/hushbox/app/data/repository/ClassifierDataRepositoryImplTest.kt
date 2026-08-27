@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -204,6 +205,28 @@ class ClassifierDataRepositoryImplTest {
             val affinity = repo.getAffinity("com.example.app", "channel-$i")
             assertEquals("channel-$i lost its cached affinity to a concurrent write", i.toDouble(), affinity?.opens ?: -1.0, 0.0001)
         }
+    }
+
+    @Test
+    fun `clearPairWeights removes all pair weights from the database and cache`() = runTest {
+        database.classifierWeightsPairDao().upsert(
+            ClassifierWeightsPairEntity(
+                packageName = "com.example.app",
+                channelId = "messages",
+                wBias = ClassifierWeightsEntity.DEFAULT.wBias,
+                wChannelImportance = ClassifierWeightsEntity.DEFAULT.wChannelImportance,
+                wCategoryPrior = ClassifierWeightsEntity.DEFAULT.wCategoryPrior,
+                wAffinity = ClassifierWeightsEntity.DEFAULT.wAffinity,
+                updateCount = 1,
+                updatedAt = 1_000,
+            ),
+        )
+        assertEquals(1, repository.getPairWeights("com.example.app", "messages")?.updateCount)
+
+        repository.clearPairWeights()
+
+        assertNull(repository.getPairWeights("com.example.app", "messages"))
+        assertTrue(repository.observePairWeights().first().isEmpty())
     }
 
     private class CountingClassifierWeightsDao(private val delegate: ClassifierWeightsDao) : ClassifierWeightsDao by delegate {

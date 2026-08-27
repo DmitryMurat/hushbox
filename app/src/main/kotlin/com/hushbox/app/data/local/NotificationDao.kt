@@ -154,7 +154,8 @@ interface NotificationDao {
     /**
      * Как [observeAll], но ограничена скользящим окном `[now - windowMs, now]` — история копится
      * бесконечно, а экранам вроде «Уведомления»/«Статистика»/статус-сводке в шторке нужны только
-     * последние часы/дни. Порог "now" вычисляется прямо в SQLite (`strftime('%s','now')`, UTC —
+     * последние часы/дни. Features — одним LEFT JOIN (как [pagingSource]), без отдельного
+     * batch-`getFeatures`. Порог "now" вычисляется прямо в SQLite (`strftime('%s','now')`, UTC —
      * тот же эпох-миллис, что и [NotificationEntity.postedAt]), а не передаётся из Kotlin, чтобы
      * при каждом переисполнении запроса (любая запись в таблицу инвалидирует Flow) окно пересчитывалось
      * от актуального "сейчас", а не от момента подписки — иначе постаревшие уведомления оставались
@@ -162,12 +163,13 @@ interface NotificationDao {
      */
     @Query(
         """
-        SELECT * FROM notifications
-        WHERE postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
-        ORDER BY postedAt DESC
+        SELECT notifications.*, notification_features.* FROM notifications
+        LEFT JOIN notification_features ON notification_features.notificationId = notifications.id
+        WHERE notifications.postedAt >= (CAST(strftime('%s', 'now') AS INTEGER) * 1000) - :windowMs
+        ORDER BY notifications.postedAt DESC
         """,
     )
-    fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
+    fun observeRecent(windowMs: Long): Flow<List<NotificationWithFeatures>>
 
     /**
      * Как [observeRecent], но порог — не скользящее окно, а начало текущих календарных суток по
@@ -180,16 +182,17 @@ interface NotificationDao {
      */
     @Query(
         """
-        SELECT * FROM notifications
-        WHERE postedAt >= (
+        SELECT notifications.*, notification_features.* FROM notifications
+        LEFT JOIN notification_features ON notification_features.notificationId = notifications.id
+        WHERE notifications.postedAt >= (
             CAST(strftime('%s', 'now', 'localtime', 'start of day') AS INTEGER)
             - CAST(strftime('%s', 'now', 'localtime') AS INTEGER)
             + CAST(strftime('%s', 'now') AS INTEGER)
         ) * 1000
-        ORDER BY postedAt DESC
+        ORDER BY notifications.postedAt DESC
         """,
     )
-    fun observeToday(): Flow<List<NotificationEntity>>
+    fun observeToday(): Flow<List<NotificationWithFeatures>>
 
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)

@@ -71,7 +71,7 @@ class NotificationRepositoryImplTest {
 
         val today = repository.observeToday().first()
 
-        assertEquals(listOf("today"), today.map { it.notificationKey })
+        assertEquals(listOf("today"), today.map { it.notification.notificationKey })
     }
 
     @Test

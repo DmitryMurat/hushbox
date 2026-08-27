@@ -3,9 +3,9 @@ package com.hushbox.app.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.hushbox.app.data.local.NotificationEntity
-import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.DateChangeSignal
@@ -50,6 +50,7 @@ private const val RECENT_WINDOW_MS = 24 * 60 * 60 * 1000L
 class NotificationFeedViewModel @Inject constructor(
     private val repository: NotificationRepository,
     private val classifierDataRepository: ClassifierDataRepository,
+    private val eventRepository: NotificationEventRepository,
     private val cardActions: NotificationCardActionsUseCase,
     private val enricher: NotificationEnricher,
     private val processingStateStore: ProcessingStateStore,
@@ -92,20 +93,21 @@ class NotificationFeedViewModel @Inject constructor(
     }
 
     /** Уведомления текущих календарных суток вместе с контекстом обогащения и признаками
-     * классификатора — источник для главного экрана «Сегодня» ([notifications]), см.
-     * [NotificationRepository.observeToday]. Пересобирается через [flatMapLatest] на каждую
-     * эмиссию [DateChangeSignal.events] (плюс сразу при подписке — [onStart]), а не только на
-     * запись в таблицу notifications: сам SQL-запрос пересчитывает границу суток динамически при
-     * каждом выполнении, но Room переисполняет Flow только по InvalidationTracker, который на
-     * смену системной даты не реагирует — без этого после полуночи список молчал бы на
-     * вчерашних данных до первого реального изменения в БД. */
+     * классификатора (JOIN в [NotificationRepository.observeToday]) — источник для главного экрана
+     * «Сегодня» ([notifications]). Пересобирается через [flatMapLatest] на каждую эмиссию
+     * [DateChangeSignal.events] (плюс сразу при подписке — [onStart]), а не только на запись в
+     * таблицу notifications: сам SQL-запрос пересчитывает границу суток динамически при каждом
+     * выполнении, но Room переисполняет Flow только по InvalidationTracker, который на смену
+     * системной даты не реагирует — без этого после полуночи список молчал бы на вчерашних
+     * данных до первого реального изменения в БД. */
     private val todayWithContext: StateFlow<LoadState<RecentNotificationsContext>> = combine(
         dateChangeSignal.events.onStart { emit(Unit) }.flatMapLatest { repository.observeToday() },
         enrichmentContext,
     ) { list, ctx ->
-        val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
-        val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
-        RecentNotificationsContext(filtered, ctx, featuresById)
+        RecentNotificationsContext(
+            rows = list.filter { !it.notification.title.isNullOrBlank() || !it.notification.text.isNullOrBlank() },
+            ctx = ctx,
+        )
     }
         .stateInLoadable(viewModelScope)
 
@@ -117,9 +119,10 @@ class NotificationFeedViewModel @Inject constructor(
         repository.observeRecent(RECENT_WINDOW_MS),
         enrichmentContext,
     ) { list, ctx ->
-        val filtered = list.filter { !it.title.isNullOrBlank() || !it.text.isNullOrBlank() }
-        val featuresById = classifierDataRepository.getFeatures(filtered.map { it.id })
-        RecentNotificationsContext(filtered, ctx, featuresById)
+        RecentNotificationsContext(
+            rows = list.filter { !it.notification.title.isNullOrBlank() || !it.notification.text.isNullOrBlank() },
+            ctx = ctx,
+        )
     }
         .stateInLoadable(viewModelScope)
 
@@ -131,9 +134,9 @@ class NotificationFeedViewModel @Inject constructor(
      * (см. [DebugScreen]), поэтому не считаются на самом частом экране приложения. */
     val notifications: StateFlow<LoadState<List<NotificationListItem>>> = todayWithContext
         .map { state ->
-            state.map { (items, ctx, featuresById) ->
-                items.filterNot { it.isWhitelisted || it.isBlacklisted }
-                    .map { enricher.toListItem(it, ctx, featuresById[it.id], includeDebugFields = false) }
+            state.map { (rows, ctx) ->
+                rows.filterNot { it.notification.isWhitelisted || it.notification.isBlacklisted }
+                    .map { enricher.toListItem(it.notification, ctx, it.features, includeDebugFields = false) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
@@ -141,15 +144,27 @@ class NotificationFeedViewModel @Inject constructor(
     /** Экран «Отладка» показывает [recentWithContext] (скользящее окно 24 часа, не привязанное к
      * календарным суткам), без фильтра по правилам (такие уведомления здесь видны всегда,
      * независимо от тумблера «Обработка правил») и с `includeDebugFields = true` — единственное
-     * место, где реально нужны currentScore/reasons/affinityConfidence. Отдельный `StateFlow` с
-     * `WhileSubscribed`: пока вкладка «Отладка» не открыта, эта — самая дорогая — часть обогащения
-     * не считается вовсе. */
-    val debugNotifications: StateFlow<LoadState<List<NotificationListItem>>> = recentWithContext
-        .map { state ->
-            state.map { (items, ctx, featuresById) ->
-                items.map { enricher.toListItem(it, ctx, featuresById[it.id], includeDebugFields = true) }
+     * место, где реально нужны currentScore/reasons/affinityConfidence/removalReasonLabel.
+     * Last-reason комбинируется здесь, а не в общем [EnrichmentContext], чтобы лента/история не
+     * пересобирались на каждое POSTED/OPENED/DISMISSED. Отдельный `StateFlow` с `WhileSubscribed`:
+     * пока вкладка «Отладка» не открыта, эта — самая дорогая — часть обогащения не считается вовсе. */
+    val debugNotifications: StateFlow<LoadState<List<NotificationListItem>>> = combine(
+        recentWithContext,
+        eventRepository.observeLastReasons(),
+    ) { state, lastReasons ->
+        val lastReasonById = lastReasons.associate { it.notificationId to it.reasonCode }
+        state.map { (rows, ctx) ->
+            rows.map {
+                enricher.toListItem(
+                    it.notification,
+                    ctx,
+                    it.features,
+                    includeDebugFields = true,
+                    lastReasonByNotificationId = lastReasonById,
+                )
             }
         }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     val availableHistoryPackages: StateFlow<List<String>> = repository.observeDistinctPackages()
@@ -186,13 +201,12 @@ class NotificationFeedViewModel @Inject constructor(
 
     fun cancelSnooze(item: NotificationListItem) = cardActionsDelegate.cancelSnooze(item)
 
-    /** Промежуточный результат [recentWithContext] — сырые сущности ещё не превращены в
-     *  [NotificationListItem], чтобы [notifications] и [debugNotifications] могли сделать это
-     *  каждый со своим [NotificationEnricher.toListItem]`(includeDebugFields = ...)`. */
+    /** Промежуточный результат [todayWithContext]/[recentWithContext] — строки с JOIN features
+     *  ещё не превращены в [NotificationListItem], чтобы [notifications] и [debugNotifications]
+     *  могли сделать это каждый со своим [NotificationEnricher.toListItem]`(includeDebugFields = ...)`. */
     private data class RecentNotificationsContext(
-        val items: List<NotificationEntity>,
+        val rows: List<NotificationWithFeatures>,
         val ctx: EnrichmentContext,
-        val featuresById: Map<Long, NotificationFeatureEntity>,
     )
 
     companion object {

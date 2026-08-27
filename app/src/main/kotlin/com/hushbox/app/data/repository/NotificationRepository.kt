@@ -41,10 +41,10 @@ interface NotificationRepository {
     fun observeAll(): Flow<List<NotificationEntity>>
 
     /** Скользящее окно `[now - windowMs, now]` — см. [com.hushbox.app.data.local.NotificationDao.observeRecent]. */
-    fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>>
+    fun observeRecent(windowMs: Long): Flow<List<NotificationWithFeatures>>
 
     /** Текущие календарные сутки по локальной таймзоне — см. [com.hushbox.app.data.local.NotificationDao.observeToday]. */
-    fun observeToday(): Flow<List<NotificationEntity>>
+    fun observeToday(): Flow<List<NotificationWithFeatures>>
 
     /** Постраничный источник для «Истории оповещений» — см. [com.hushbox.app.data.local.NotificationDao.pagingSource]. */
     fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures>
@@ -142,9 +142,9 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
 
-    override fun observeRecent(windowMs: Long): Flow<List<NotificationEntity>> = notificationDao.observeRecent(windowMs)
+    override fun observeRecent(windowMs: Long): Flow<List<NotificationWithFeatures>> = notificationDao.observeRecent(windowMs)
 
-    override fun observeToday(): Flow<List<NotificationEntity>> = notificationDao.observeToday()
+    override fun observeToday(): Flow<List<NotificationWithFeatures>> = notificationDao.observeToday()
 
     override fun pagingSource(packageName: String?, query: String?, showRuleNotifications: Boolean): PagingSource<Int, NotificationWithFeatures> =
         notificationDao.pagingSource(packageName, query, showRuleNotifications)
