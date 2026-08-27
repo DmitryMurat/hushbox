@@ -32,23 +32,25 @@ class GlanceWidgetUpdater @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : WidgetUpdater {
     /**
-     * Сначала — быстрый прямой путь ([refreshNow]), в обход `WorkManager`-сессии Glance: на
-     * некоторых прошивках (замечено на ColorOS) стандартный `GlanceAppWidget.updateAll()` ставит
-     * перерисовку в очередь `WorkManager`-джобы (`SessionWorker`), которую ОС может придержать на
-     * десятки секунд, даже если процесс приложения жив и сам вызов [updateAll] возвращается мгновенно.
-     * [refreshNow] намеренно не блокирует штатный `updateAll()` ниже — он не поддерживает
-     * ресайз/lambda-actions/list views при разовом вызове, это по-прежнему закрывает полноценный
-     * `updateAll()`; неудача fast-пути (например, нет ни одного закреплённого инстанса) не должна
-     * мешать обычному обновлению.
+     * Быстрый прямой путь ([refreshNow]), в обход `WorkManager`-сессии Glance: на некоторых
+     * прошивках (замечено на ColorOS) стандартный `GlanceAppWidget.updateAll()` ставит перерисовку
+     * в очередь `WorkManager`-джобы (`SessionWorker`), которую ОС может придержать на десятки
+     * секунд, даже если процесс приложения жив и сам вызов [updateAll] возвращается мгновенно.
+     * Штатный `updateAll()` вызывается ТОЛЬКО если [refreshNow] упал — иначе он почти сразу следом
+     * пушит второй, полностью самостоятельный RemoteViews на тот же инстанс, и лаунчер дважды
+     * переинфлейтит вьюху подряд — на реальном устройстве это заметно мигает (см. лог: пары
+     * updateAppWidget с разницей 20-60мс на один и тот же appWidgetId). [refreshNow] не поддерживает
+     * ресайз/lambda-actions/list views при разовом вызове, но это уже закрыто отдельным механизмом
+     * Glance (onAppWidgetOptionsChanged в receiver'е), не завязанным на наши вызовы [updateAll].
      */
     override suspend fun updateAll() {
         try {
             refreshNow()
         } catch (e: Exception) {
             Log.e(LOG_TAG, "refreshNow failed, falling back to the regular updateAll()", e)
+            HiddenCountWidget().updateAll(context)
+            HushboxSummaryWidget().updateAll(context)
         }
-        HiddenCountWidget().updateAll(context)
-        HushboxSummaryWidget().updateAll(context)
     }
 
     /** Прогоняет composition каждого закреплённого инстанса виджета через
