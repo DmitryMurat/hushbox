@@ -2,7 +2,7 @@
 
 Дата: 2026-08-27. Фокусы: **стабильность**, **безопасность**, **скорость**, **переиспользование** уже построенных механизмов. Этот раунд закрыт; следующий набор — [OPTIMIZATION_PROPOSALS_3.md](OPTIMIZATION_PROPOSALS_3.md).
 
-Предыдущий раунд ([OPTIMIZATION_IMPLEMENTATION.md](OPTIMIZATION_IMPLEMENTATION.md)) закрыт: FLAG_SECURE, cooldown PIN, атомарный/валидируемый бэкап, разделение debug-проекции ленты, индекс `isFavorite`, батч в сводке статус-бара, декомпозиция экранов, `AppStartupCoordinator`. Ниже — только то, что **ещё осталось** в текущем коде (схема БД v38, версия приложения 1.2). Не повторяем закрытые пункты и сознательно отложенные (Keystore `setUserAuthenticationRequired`, Gradle-модули, FTS).
+Предыдущий раунд ([OPTIMIZATION_PROPOSALS_1.md](OPTIMIZATION_PROPOSALS_1.md)) закрыт: FLAG_SECURE, cooldown PIN, атомарный/валидируемый бэкап, разделение debug-проекции ленты, индекс `isFavorite`, батч в сводке статус-бара, декомпозиция экранов, `AppStartupCoordinator`. Ниже — только то, что **ещё осталось** в текущем коде (схема БД v38, версия приложения 1.2). Не повторяем закрытые пункты и сознательно отложенные (Keystore `setUserAuthenticationRequired`, Gradle-модули, FTS).
 
 ## Что уже хорошо — не трогать без новой причины
 

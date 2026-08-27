@@ -5,7 +5,7 @@
 реализации каждого пункта.
 
 Этот раунд закрыт (кроме сознательно отложенных пунктов приоритета 3). Следующие наборы:
-[OPTIMIZATION_PROPOSALS.md](OPTIMIZATION_PROPOSALS.md) (раунд 2, закрыт),
+[OPTIMIZATION_PROPOSALS_2.md](OPTIMIZATION_PROPOSALS_2.md) (раунд 2, закрыт),
 [OPTIMIZATION_PROPOSALS_3.md](OPTIMIZATION_PROPOSALS_3.md) (раунд 3, открыт).
 
 ## Приоритет 1 — сделать в первую очередь (высокая ценность, низкий риск)

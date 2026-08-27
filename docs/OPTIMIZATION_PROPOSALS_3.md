@@ -4,8 +4,8 @@
 
 Два предыдущих раунда закрыты:
 
-- Первый ([OPTIMIZATION_IMPLEMENTATION.md](OPTIMIZATION_IMPLEMENTATION.md)): FLAG_SECURE, cooldown PIN, атомарный/валидируемый бэкап, debug-проекция, индекс `isFavorite`, батч в сводке, декомпозиция экранов, `AppStartupCoordinator`.
-- Второй ([OPTIMIZATION_PROPOSALS.md](OPTIMIZATION_PROPOSALS.md)): транзакции persist/SGD, PIN и вложения вне Auto Backup, один матч в гейте, общая сводка Enricher, last-reason вне контекста, JOIN features, бэкап через кэш, общий paged VM, идемпотентный restore, boot без Activity, `VISIBILITY_SECRET`, permission на receiver, Firestore allowlist, SQL-статистика, будильник старта тихого режима, typed `combine`, undo History/Favorites, ретеншн affinity.
+- Первый ([OPTIMIZATION_PROPOSALS_1.md](OPTIMIZATION_PROPOSALS_1.md)): FLAG_SECURE, cooldown PIN, атомарный/валидируемый бэкап, debug-проекция, индекс `isFavorite`, батч в сводке, декомпозиция экранов, `AppStartupCoordinator`.
+- Второй ([OPTIMIZATION_PROPOSALS_2.md](OPTIMIZATION_PROPOSALS_2.md)): транзакции persist/SGD, PIN и вложения вне Auto Backup, один матч в гейте, общая сводка Enricher, last-reason вне контекста, JOIN features, бэкап через кэш, общий paged VM, идемпотентный restore, boot без Activity, `VISIBILITY_SECRET`, permission на receiver, Firestore allowlist, SQL-статистика, будильник старта тихого режима, typed `combine`, undo History/Favorites, ретеншн affinity.
 
 Ниже — только то, что **ещё видно в текущем коде** после этих двух волн. Не повторяем закрытое и сознательно отложенное (Keystore `setUserAuthenticationRequired`, Gradle-модули, FTS, LRU без профайлера, Macrobenchmark холодного старта вслепую, App Check «пока нет спама»).
 
