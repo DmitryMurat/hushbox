@@ -29,6 +29,9 @@ class NotificationEventRecorder @Inject constructor(
 ) {
     suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null) {
         val recorded = repository.recordEventForKey(notificationKey, eventType, timestamp, reasonCode) ?: return
+        // Не-обучающие события (POSTED, REMOVED, timeout, REASON_LISTENER_CANCEL) — самый частый
+        // путь снятия уведомления; для них getFeatures/applyForEvent всё равно ничего не делают.
+        if (!isClassifierTrainingEvent(eventType)) return
         val features = classifierDataRepository.getFeatures(recorded.notificationId)
         classifierFeedback.applyForEvent(recorded.notificationId, recorded.packageName, features, eventType, timestamp)
     }

@@ -74,6 +74,15 @@ data class ClassifierAdjustmentSnapshot(
     val priorAffinity: AppAffinityEntity?,
 )
 
+/**
+ * Только эти типы событий несут сигнал о намерении пользователя и обучают классификатор — единая
+ * точка правды для [ClassifierFeedbackUseCase.applyForEvent] и для вызывающего его
+ * [NotificationEventRecorder], чтобы тот не грузил `features` из БД впустую на
+ * POSTED/REMOVED/timeout/REASON_LISTENER_CANCEL.
+ */
+internal fun isClassifierTrainingEvent(eventType: NotificationEventType): Boolean =
+    eventType == NotificationEventType.OPENED || eventType == NotificationEventType.DISMISSED
+
 @Singleton
 class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationRepository: NotificationRepository,
@@ -186,11 +195,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
      *  событие уже записано вызывающей стороной, здесь только обучение на open/dismiss. Другие
      *  типы событий (POSTED, REMOVED и т.д.) не несут сигнала о намерении пользователя. */
     suspend fun applyForEvent(notificationId: Long, packageName: String, features: NotificationFeatureEntity?, eventType: NotificationEventType, timestamp: Long) {
-        val label = when (eventType) {
-            NotificationEventType.OPENED -> 1
-            NotificationEventType.DISMISSED -> 0
-            else -> return
-        }
+        if (!isClassifierTrainingEvent(eventType)) return
+        val label = if (eventType == NotificationEventType.OPENED) 1 else 0
         apply(notificationId, packageName, features, affinityLabel = label, sgdLabel = label, timestamp = timestamp)
     }
 

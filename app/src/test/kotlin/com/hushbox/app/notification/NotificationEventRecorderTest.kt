@@ -155,6 +155,35 @@ class NotificationEventRecorderTest {
     }
 
     @Test
+    fun `recordEventForKey does not read features for a non-training event`() = runTest {
+        var featureReads = 0
+        val counting = object : ClassifierDataRepository by classifierDataRepository {
+            override suspend fun getFeatures(notificationId: Long): NotificationFeatureEntity? {
+                featureReads++
+                return classifierDataRepository.getFeatures(notificationId)
+            }
+        }
+        val recorderWithCounter = NotificationEventRecorder(
+            repository,
+            counting,
+            ClassifierFeedbackUseCase(
+                repository,
+                NotificationEventRepositoryImpl(database.notificationEventDao()),
+                counting,
+                database,
+            ),
+        )
+        repository.upsert(sampleNotification(key = "key-1"))
+
+        recorderWithCounter.recordEventForKey("key-1", NotificationEventType.POSTED, timestamp = 1_000)
+        recorderWithCounter.recordEventForKey("key-1", NotificationEventType.REMOVED, timestamp = 1_500)
+        assertEquals(0, featureReads)
+
+        recorderWithCounter.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 2_000)
+        assertEquals(1, featureReads)
+    }
+
+    @Test
     fun `recordEventForKey is a no-op for an unknown notification`() = runTest {
         // Не бросает исключение и не трогает affinity — notificationId == null внутри repository.recordEventForKey.
         recorder.recordEventForKey("never-posted", NotificationEventType.OPENED, timestamp = 4_000)
