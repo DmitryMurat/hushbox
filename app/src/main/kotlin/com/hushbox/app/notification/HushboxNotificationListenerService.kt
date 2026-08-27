@@ -105,7 +105,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             }
 
             val notificationCategory = sbn.notification.category
-            val attachmentPath = NotificationAttachmentExtractor.extract(applicationContext, sbn.notification, sbn.key)
 
             val gateResult = gate.resolve(
                 packageName = sbn.packageName,
@@ -116,6 +115,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isUnhideableNotification = isUnhideableNotification,
                 isSystemPackage = isSystemPackage,
             )
+
+            // Декод JPEG/URI — после гейта: системным уведомлениям превью не нужно, а redact'нутый
+            // текст (OTP) не должен оставлять картинку на диске. publicVersion выше мог вернуть
+            // нескрытый заголовок — тогда isHidden уже false и превью извлекаем как обычно.
+            val attachmentPath = if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
+                NotificationAttachmentExtractor.extract(applicationContext, sbn.notification, sbn.key)
+            } else {
+                null
+            }
 
             // decide() — только классификация (чтения весов/affinity/правил, без записи в БД).
             // persist() сначала коммитит upsert строки, затем зовёт колбэк (здесь cancelNotification),
@@ -310,11 +318,6 @@ internal fun isSystemNotification(
 ): Boolean = !isEmergencyPackage && !isRingingClockAlarm && !isCriticalPackage &&
     (isUnhideableNotification || isClockPackage || isSystemPackage)
 
-/**
- * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],
- * не завязанный на конкретный пакет (в отличие от [com.hushbox.app.data.local.CriticalPackageEntity]).
- * Ловит сторонние VoIP-звонки (мессенджеры) и будильники не из seed-списка PHONE/CLOCK.
- */
 /** Системный "Не беспокоить" считается включённым при любом Interruption Filter, кроме "разрешать
  *  всё" — см. [HushboxNotificationListenerService.onInterruptionFilterChanged]/[QuietModeStateStore.syncSystemDnd]. */
 internal fun isSystemDndOn(interruptionFilter: Int): Boolean =
@@ -327,6 +330,19 @@ internal fun applySystemDndSync(quietModeStateStore: QuietModeStateStore, interr
     if (isSystemDndOn(interruptionFilter)) quietModeStateStore.enableManual() else quietModeStateStore.disableManual()
 }
 
+/**
+ * Картинка из extras не извлекается для системных уведомлений (им не нужна карточка с превью)
+ * и когда Android скрыл title/text как sensitive — иначе OTP/скрин чата осядет в
+ * `files/attachments/`, хотя текст уже стёрт.
+ */
+internal fun shouldExtractAttachment(isSystemNotification: Boolean, title: String?, text: String?): Boolean =
+    !isSystemNotification && !NotificationRedaction.isHidden(title, text)
+
+/**
+ * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],
+ * не завязанный на конкретный пакет (в отличие от [com.hushbox.app.data.local.CriticalPackageEntity]).
+ * Ловит сторонние VoIP-звонки (мессенджеры) и будильники не из seed-списка PHONE/CLOCK.
+ */
 internal fun isCallOrAlarmCategory(category: String?): Boolean =
     category == android.app.Notification.CATEGORY_CALL || category == android.app.Notification.CATEGORY_ALARM
 

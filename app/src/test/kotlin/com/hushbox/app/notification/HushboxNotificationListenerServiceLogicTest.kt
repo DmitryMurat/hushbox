@@ -180,6 +180,33 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `attachments are extracted only for non-system notifications whose text is not redacted`() {
+        assertTrue(shouldExtractAttachment(isSystemNotification = false, title = "Hello", text = "World"))
+        assertFalse(shouldExtractAttachment(isSystemNotification = true, title = "Hello", text = "World"))
+        assertFalse(
+            shouldExtractAttachment(
+                isSystemNotification = false,
+                title = "Sensitive notification content hidden",
+                text = "123456",
+            ),
+        )
+        assertFalse(
+            shouldExtractAttachment(
+                isSystemNotification = false,
+                title = "Bank",
+                text = "Sensitive notification content hidden",
+            ),
+        )
+        assertFalse(
+            shouldExtractAttachment(
+                isSystemNotification = true,
+                title = "Sensitive notification content hidden",
+                text = null,
+            ),
+        )
+    }
+
+    @Test
     fun `a group summary notification is recognized, a plain notification is not`() {
         assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY))
         assertTrue(isGroupSummary(Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT))
