@@ -16,10 +16,12 @@ import com.hushbox.app.notification.HushboxStatusNotifier
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 
@@ -48,7 +50,7 @@ class BackupViewModel @Inject constructor(
 
     /** Задаёт/меняет код резервного копирования — старый код для этого вводить не нужно,
      *  пользователь уже авторизован в приложении (см. [SetupPinScreen] на экране «Настройки»). */
-    fun setBackupCode(code: String) {
+    suspend fun setBackupCode(code: String) {
         backupCodeStore.setCode(code)
     }
 
@@ -157,10 +159,11 @@ class BackupViewModel @Inject constructor(
 
     /** `verifyPin` для [VerifyPinScreen] на шаге [BackupImportStep.NeedsCode] — сама попытка
      *  расшифровки [bytes] введённым [code] и есть проверка кода: при успехе снапшот сразу
-     *  применяется и [importStep] возвращается в [BackupImportStep.None]. */
-    fun verifyAndImport(bytes: ByteArray, code: String): Boolean {
+     *  применяется и [importStep] возвращается в [BackupImportStep.None]. PBKDF2 — на
+     *  [Dispatchers.Default]. */
+    suspend fun verifyAndImport(bytes: ByteArray, code: String): Boolean {
         val plaintext = try {
-            BackupCrypto.decrypt(bytes, code)
+            withContext(Dispatchers.Default) { BackupCrypto.decrypt(bytes, code) }
         } catch (e: Exception) {
             return false
         }

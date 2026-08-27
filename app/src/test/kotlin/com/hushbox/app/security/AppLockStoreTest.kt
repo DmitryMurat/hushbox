@@ -1,8 +1,13 @@
 package com.hushbox.app.security
 
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,33 +44,48 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `verifyPin returns true for the correct PIN`() {
+    fun `verifyPin returns true for the correct PIN`() = runTest {
         store.setPin("1234")
 
         assertTrue(store.verifyPin("1234"))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `verifyPin returns false for a wrong PIN`() {
+    fun `setPin and verifyPin complete without pumping Dispatchers Main`() = kotlinx.coroutines.runBlocking {
+        // Если PBKDF2 шёл бы на Main, этот тест повис бы: pausedMain никогда не крутится.
+        val pausedMain = StandardTestDispatcher()
+        Dispatchers.setMain(pausedMain)
+        try {
+            store.setPin("1234")
+            assertTrue(store.isPinSet())
+            assertTrue(store.verifyPin("1234"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `verifyPin returns false for a wrong PIN`() = runTest {
         store.setPin("1234")
 
         assertFalse(store.verifyPin("0000"))
     }
 
     @Test
-    fun `verifyPin returns false when no PIN was ever set`() {
+    fun `verifyPin returns false when no PIN was ever set`() = runTest {
         assertFalse(store.verifyPin("1234"))
     }
 
     @Test
-    fun `cooldownRemainingMillis is 0 before any failed attempt`() {
+    fun `cooldownRemainingMillis is 0 before any failed attempt`() = runTest {
         store.setPin("1234")
 
         assertEquals(0L, store.cooldownRemainingMillis())
     }
 
     @Test
-    fun `the first PIN_COOLDOWN_ATTEMPT_THRESHOLD failed attempts do not trigger a cooldown`() {
+    fun `the first PIN_COOLDOWN_ATTEMPT_THRESHOLD failed attempts do not trigger a cooldown`() = runTest {
         store.setPin("1234")
 
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD) {
@@ -76,7 +96,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `the failed attempt right after the threshold still goes through immediately but starts a cooldown for the next one`() {
+    fun `the failed attempt right after the threshold still goes through immediately but starts a cooldown for the next one`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD) { store.verifyPin("0000", now = 1_000L) }
 
@@ -86,7 +106,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `an attempt made while the cooldown is active is rejected even with the correct PIN, without a real check`() {
+    fun `an attempt made while the cooldown is active is rejected even with the correct PIN, without a real check`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
 
@@ -94,7 +114,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `verifyPin succeeds again once the cooldown has elapsed`() {
+    fun `verifyPin succeeds again once the cooldown has elapsed`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
 
@@ -102,7 +122,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `a successful verifyPin resets the failed-attempt counter and any pending cooldown`() {
+    fun `a successful verifyPin resets the failed-attempt counter and any pending cooldown`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
 
@@ -117,7 +137,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `each subsequent failed attempt past the threshold reapplies the same fixed pause, not an exponential one`() {
+    fun `each subsequent failed attempt past the threshold reapplies the same fixed pause, not an exponential one`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
         // Пауза истекла — следующая (тоже неудачная) попытка снова доходит до реальной проверки
@@ -128,7 +148,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `disableLock clears any pending cooldown`() {
+    fun `disableLock clears any pending cooldown`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
 
@@ -138,7 +158,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `setPin twice invalidates the previous PIN`() {
+    fun `setPin twice invalidates the previous PIN`() = runTest {
         store.setPin("1234")
         store.setPin("5678")
 
@@ -147,7 +167,7 @@ class AppLockStoreTest {
     }
 
     @Test
-    fun `setPin clears any pending cooldown from the previous PIN`() {
+    fun `setPin clears any pending cooldown from the previous PIN`() = runTest {
         store.setPin("1234")
         repeat(PIN_COOLDOWN_ATTEMPT_THRESHOLD + 1) { store.verifyPin("0000", now = 1_000L) }
 

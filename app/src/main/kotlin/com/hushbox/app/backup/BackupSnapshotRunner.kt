@@ -7,12 +7,14 @@ import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -113,10 +115,10 @@ class BackupSnapshotRunner @Inject constructor(
      *  ждёт завершения применения, как и [com.hushbox.app.ui.BackupViewModel.verifyAndImport]).
      *  false при неверном коде или повреждённых данных — [needsRestoreCode] в этом случае не
      *  меняется, экран остаётся открытым для повторной попытки. */
-    fun verifyRestoreCode(code: String): Boolean {
+    suspend fun verifyRestoreCode(code: String): Boolean {
         val bytes = _needsRestoreCode.value ?: return false
         val plaintext = try {
-            BackupCrypto.decrypt(bytes, code)
+            withContext(Dispatchers.Default) { BackupCrypto.decrypt(bytes, code) }
         } catch (e: GeneralSecurityException) {
             return false
         } catch (e: IllegalArgumentException) {

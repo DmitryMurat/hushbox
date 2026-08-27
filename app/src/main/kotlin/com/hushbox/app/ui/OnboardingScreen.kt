@@ -63,7 +63,7 @@ fun OnboardingScreen(
     onOpenBatteryOptimizationSettings: () -> Unit,
     manufacturerAutostartTarget: ManufacturerAutostartTarget?,
     onOpenManufacturerAutostart: (Intent) -> Unit,
-    onSetPin: (String) -> Unit,
+    onSetPin: suspend (String) -> Unit,
     isPinAlreadySet: Boolean,
     isBiometricAvailable: Boolean,
     onEnableBiometric: () -> Unit,

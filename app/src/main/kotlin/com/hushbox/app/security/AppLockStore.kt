@@ -10,9 +10,11 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /** Файл SharedPreferences исключён из Android Auto Backup ([app/src/main/res/xml/data_extraction_rules.xml],
  *  [app/src/main/res/xml/backup_rules.xml]) — иначе hash+salt 4-значного PIN и метка последней
@@ -77,18 +79,21 @@ class AppLockStore @Inject constructor(@ApplicationContext private val context: 
     fun isPinSet(): Boolean = prefs.contains(KEY_PIN_HASH)
 
     /** Устанавливает новый PIN (первичная настройка или смена) и включает блокировку. Сбрасывает
-     *  счётчик неудачных попыток — смена PIN не должна наследовать паузу от старого. */
-    fun setPin(pin: String) {
-        val salt = ByteArray(SALT_BYTE_LENGTH).also { SecureRandom().nextBytes(it) }
-        val hash = hashPin(pin, salt)
-        prefs.edit {
-            putString(KEY_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
-            putString(KEY_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
-            putBoolean(KEY_LOCK_ENABLED, true)
-            remove(KEY_FAILED_ATTEMPTS)
-            remove(KEY_LOCKOUT_UNTIL_MILLIS)
+     *  счётчик неудачных попыток — смена PIN не должна наследовать паузу от старого.
+     *  PBKDF2 считается на [Dispatchers.Default], чтобы не фризить UI. */
+    suspend fun setPin(pin: String) {
+        withContext(Dispatchers.Default) {
+            val salt = ByteArray(SALT_BYTE_LENGTH).also { SecureRandom().nextBytes(it) }
+            val hash = hashPin(pin, salt)
+            prefs.edit {
+                putString(KEY_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+                putString(KEY_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+                putBoolean(KEY_LOCK_ENABLED, true)
+                remove(KEY_FAILED_ATTEMPTS)
+                remove(KEY_LOCKOUT_UNTIL_MILLIS)
+            }
+            _lockEnabled.value = true
         }
-        _lockEnabled.value = true
     }
 
     /** Сколько миллисекунд ещё нужно подождать перед следующей попыткой ввода PIN — 0, если можно
@@ -101,31 +106,33 @@ class AppLockStore @Inject constructor(@ApplicationContext private val context: 
     /** Сверяет введённый PIN с сохранённым хэшем через constant-time сравнение (см.
      *  [MessageDigest.isEqual]). false, если PIN ещё не задан или ещё действует пауза после серии
      *  неудачных попыток ([cooldownRemainingMillis]) — в этом случае попытка не расходуется и не
-     *  доходит до PBKDF2. Успешная проверка сбрасывает счётчик неудачных попыток. */
-    fun verifyPin(pin: String, now: Long = System.currentTimeMillis()): Boolean {
-        if (cooldownRemainingMillis(now) > 0) return false
-        val saltBase64 = prefs.getString(KEY_PIN_SALT, null) ?: return false
-        val expectedHashBase64 = prefs.getString(KEY_PIN_HASH, null) ?: return false
-        val salt = Base64.decode(saltBase64, Base64.NO_WRAP)
-        val actualHash = hashPin(pin, salt)
-        val expectedHash = Base64.decode(expectedHashBase64, Base64.NO_WRAP)
-        val isCorrect = MessageDigest.isEqual(actualHash, expectedHash)
-        if (isCorrect) {
-            prefs.edit {
-                remove(KEY_FAILED_ATTEMPTS)
-                remove(KEY_LOCKOUT_UNTIL_MILLIS)
-            }
-        } else {
-            val attempts = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
-            prefs.edit {
-                putInt(KEY_FAILED_ATTEMPTS, attempts)
-                if (attempts > PIN_COOLDOWN_ATTEMPT_THRESHOLD) {
-                    putLong(KEY_LOCKOUT_UNTIL_MILLIS, now + PIN_COOLDOWN_MILLIS)
+     *  доходит до PBKDF2. Успешная проверка сбрасывает счётчик неудачных попыток.
+     *  PBKDF2 считается на [Dispatchers.Default], чтобы не фризить UI. */
+    suspend fun verifyPin(pin: String, now: Long = System.currentTimeMillis()): Boolean =
+        withContext(Dispatchers.Default) {
+            if (cooldownRemainingMillis(now) > 0) return@withContext false
+            val saltBase64 = prefs.getString(KEY_PIN_SALT, null) ?: return@withContext false
+            val expectedHashBase64 = prefs.getString(KEY_PIN_HASH, null) ?: return@withContext false
+            val salt = Base64.decode(saltBase64, Base64.NO_WRAP)
+            val actualHash = hashPin(pin, salt)
+            val expectedHash = Base64.decode(expectedHashBase64, Base64.NO_WRAP)
+            val isCorrect = MessageDigest.isEqual(actualHash, expectedHash)
+            if (isCorrect) {
+                prefs.edit {
+                    remove(KEY_FAILED_ATTEMPTS)
+                    remove(KEY_LOCKOUT_UNTIL_MILLIS)
+                }
+            } else {
+                val attempts = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
+                prefs.edit {
+                    putInt(KEY_FAILED_ATTEMPTS, attempts)
+                    if (attempts > PIN_COOLDOWN_ATTEMPT_THRESHOLD) {
+                        putLong(KEY_LOCKOUT_UNTIL_MILLIS, now + PIN_COOLDOWN_MILLIS)
+                    }
                 }
             }
+            isCorrect
         }
-        return isCorrect
-    }
 
     /** Выключает блокировку и стирает PIN/биометрию — обратно к состоянию "лок не настроен". */
     fun disableLock() {

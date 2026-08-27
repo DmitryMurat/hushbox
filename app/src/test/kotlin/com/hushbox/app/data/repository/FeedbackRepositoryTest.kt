@@ -33,7 +33,7 @@ class FeedbackRepositoryTest {
     }
 
     @Test
-    fun `collectDeviceStats includes every user-facing setting`() {
+    fun `collectDeviceStats includes every user-facing setting`() = kotlinx.coroutines.test.runTest {
         processingStateStore.setEnabled(false)
         processingStateStore.setProcessRuleNotifications(true)
         processingStateStore.setAutostartEnabled(true)

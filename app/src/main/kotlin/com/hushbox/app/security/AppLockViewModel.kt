@@ -51,8 +51,8 @@ class AppLockViewModel @Inject constructor(
 
     /** Сверяет PIN и при совпадении переводит сессию в разблокированное состояние. false без
      *  расходования попытки, пока действует пауза после серии неудачных попыток — см.
-     *  [cooldownRemainingMillis]. */
-    fun verifyPin(pin: String): Boolean {
+     *  [cooldownRemainingMillis]. PBKDF2 не на главном потоке, см. [AppLockStore.verifyPin]. */
+    suspend fun verifyPin(pin: String): Boolean {
         val isCorrect = appLockStore.verifyPin(pin)
         if (isCorrect) _isUnlocked.value = true
         return isCorrect
@@ -69,7 +69,7 @@ class AppLockViewModel @Inject constructor(
 
     /** Устанавливает новый PIN (онбординг или смена в «Настройках») и сразу считает сессию
      * разблокированной — пользователь только что сам его ввёл, повторный ввод не нужен. */
-    fun setPin(pin: String) {
+    suspend fun setPin(pin: String) {
         appLockStore.setPin(pin)
         _isUnlocked.value = true
     }

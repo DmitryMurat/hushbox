@@ -151,7 +151,7 @@ class BackupRestoreViewModelTest {
     }
 
     @Test
-    fun `verifyCode with the right code applies the snapshot and clears needsRestoreCode`() = runTest(testDispatcher) {
+    fun `verifyCode with the right code applies the snapshot and clears needsRestoreCode`() = runTest {
         writeEncryptedSnapshotFileWithoutCachingKey()
         runner.restoreIfNeeded()
 
@@ -164,7 +164,7 @@ class BackupRestoreViewModelTest {
     }
 
     @Test
-    fun `verifyCode with the wrong code returns false and keeps needsRestoreCode`() = runTest(testDispatcher) {
+    fun `verifyCode with the wrong code returns false and keeps needsRestoreCode`() = runTest {
         writeEncryptedSnapshotFileWithoutCachingKey()
         runner.restoreIfNeeded()
 

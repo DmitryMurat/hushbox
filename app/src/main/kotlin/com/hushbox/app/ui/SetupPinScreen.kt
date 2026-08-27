@@ -35,7 +35,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun SetupPinScreen(
-    onPinConfirmed: (String) -> Unit,
+    onPinConfirmed: suspend (String) -> Unit,
     modifier: Modifier = Modifier,
     onCancel: (() -> Unit)? = null,
     pinLength: Int = PIN_LENGTH,
@@ -47,8 +47,10 @@ fun SetupPinScreen(
     var currentInput by remember { mutableStateOf("") }
     var showMismatchError by remember { mutableStateOf(false) }
     var shakeTrigger by remember { mutableStateOf(0) }
+    var isConfirming by remember { mutableStateOf(false) }
 
     fun onDigit(digit: Int) {
+        if (isConfirming) return
         if (currentInput.length >= pinLength) return
         currentInput += digit.toString()
     }
@@ -66,7 +68,12 @@ fun SetupPinScreen(
             currentInput = ""
             showMismatchError = false
         } else if (currentInput == pendingFirstPin) {
-            onPinConfirmed(pendingFirstPin)
+            isConfirming = true
+            try {
+                onPinConfirmed(pendingFirstPin)
+            } finally {
+                isConfirming = false
+            }
         } else {
             firstPin = null
             currentInput = ""
@@ -97,7 +104,7 @@ fun SetupPinScreen(
             Spacer(modifier = Modifier.height(24.dp))
             PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
             Spacer(modifier = Modifier.height(32.dp))
-            PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
+            PinKeypad(onDigit = ::onDigit, onBackspace = { if (!isConfirming) currentInput = currentInput.dropLast(1) })
             if (onCancel != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {

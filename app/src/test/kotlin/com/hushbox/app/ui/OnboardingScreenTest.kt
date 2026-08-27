@@ -28,7 +28,7 @@ class OnboardingScreenTest : HiltComposeScreenTest() {
         isPostNotificationsGranted: Boolean = false,
         manufacturerAutostartTarget: ManufacturerAutostartTarget? = null,
         onOpenManufacturerAutostart: (android.content.Intent) -> Unit = {},
-        onSetPin: (String) -> Unit = {},
+        onSetPin: suspend (String) -> Unit = {},
         isBiometricAvailable: Boolean = false,
         onEnableBiometric: () -> Unit = {},
         initialIsPinAlreadySet: Boolean = false,

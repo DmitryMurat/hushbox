@@ -35,7 +35,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun VerifyPinScreen(
     title: String,
-    verifyPin: (String) -> Boolean,
+    verifyPin: suspend (String) -> Boolean,
     onVerified: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
@@ -47,8 +47,10 @@ fun VerifyPinScreen(
     var currentInput by remember { mutableStateOf("") }
     var showWrongPinError by remember { mutableStateOf(false) }
     var shakeTrigger by remember { mutableStateOf(0) }
+    var isVerifying by remember { mutableStateOf(false) }
 
     fun onDigit(digit: Int) {
+        if (isVerifying) return
         if (currentInput.length >= pinLength) return
         showWrongPinError = false
         currentInput += digit.toString()
@@ -60,12 +62,17 @@ fun VerifyPinScreen(
         if (currentInput.length != pinLength) return@LaunchedEffect
         delay(150)
 
-        if (verifyPin(currentInput)) {
-            onVerified()
-        } else {
-            showWrongPinError = true
-            shakeTrigger++
-            currentInput = ""
+        isVerifying = true
+        try {
+            if (verifyPin(currentInput)) {
+                onVerified()
+            } else {
+                showWrongPinError = true
+                shakeTrigger++
+                currentInput = ""
+            }
+        } finally {
+            isVerifying = false
         }
     }
 
@@ -95,7 +102,10 @@ fun VerifyPinScreen(
             Spacer(modifier = Modifier.height(24.dp))
             PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
             Spacer(modifier = Modifier.height(32.dp))
-            PinKeypad(onDigit = ::onDigit, onBackspace = { currentInput = currentInput.dropLast(1) })
+            PinKeypad(
+                onDigit = ::onDigit,
+                onBackspace = { if (!isVerifying) currentInput = currentInput.dropLast(1) },
+            )
             Spacer(modifier = Modifier.height(16.dp))
             TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
                 Text(cancelText)

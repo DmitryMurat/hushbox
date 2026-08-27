@@ -32,7 +32,7 @@ class AppLockScreenTest : HiltComposeScreenTest() {
 
     private fun setContent(
         onUnlocked: () -> Unit = {},
-        verifyPin: (String) -> Boolean = { it == "1234" },
+        verifyPin: suspend (String) -> Boolean = { it == "1234" },
         biometricEnabled: Boolean = false,
         onBiometricRequested: () -> Unit = {},
         cooldownRemainingMillis: () -> Long = { 0L },

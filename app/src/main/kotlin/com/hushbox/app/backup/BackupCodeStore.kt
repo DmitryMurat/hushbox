@@ -7,6 +7,8 @@ import android.util.Base64
 import androidx.core.content.edit
 import com.hushbox.app.backup.crypto.BackupCrypto
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -50,10 +52,11 @@ open class BackupCodeStore @Inject constructor(
     open fun isCodeSet(): Boolean = prefs.contains(PREF_KEY_SALT) && prefs.contains(PREF_KEY_WRAPPED_KEY)
 
     /** Задаёт новый код (первичная настройка или смена) — полностью заменяет предыдущий `salt` и
-     *  ключ, старый код для этого вводить не нужно (пользователь уже авторизован в приложении). */
-    open fun setCode(code: String) {
+     *  ключ, старый код для этого вводить не нужно (пользователь уже авторизован в приложении).
+     *  PBKDF2 считается на [Dispatchers.Default], чтобы не фризить UI. */
+    open suspend fun setCode(code: String) {
         val salt = BackupCrypto.generateSalt()
-        val key = BackupCrypto.deriveKey(code, salt)
+        val key = withContext(Dispatchers.Default) { BackupCrypto.deriveKey(code, salt) }
         writeWrappedKey(key)
         prefs.edit { putString(PREF_KEY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP)) }
     }

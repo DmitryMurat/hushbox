@@ -241,7 +241,7 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
     @Test
     fun `a successful export shows a success snackbar`() {
         setContent()
-        backupCodeStore.setCode("12345678")
+        runBlocking { backupCodeStore.setCode("12345678") }
 
         val file = java.io.File.createTempFile("export-snackbar-test", ".json")
         file.deleteOnExit()

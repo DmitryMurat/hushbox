@@ -82,14 +82,14 @@ class AppLockViewModelTest {
     }
 
     @Test
-    fun `shouldShowLockScreen is true when lock is enabled and session is not unlocked`() {
+    fun `shouldShowLockScreen is true when lock is enabled and session is not unlocked`() = runTest {
         store.setPin("1234")
 
         assertTrue(viewModel.shouldShowLockScreen())
     }
 
     @Test
-    fun `shouldShowLockScreen is false once unlocked`() {
+    fun `shouldShowLockScreen is false once unlocked`() = runTest {
         store.setPin("1234")
         viewModel.verifyPin("1234")
 
@@ -192,7 +192,7 @@ class AppLockViewModelTest {
     }
 
     @Test
-    fun `isPinSet reflects the underlying store`() {
+    fun `isPinSet reflects the underlying store`() = runTest {
         assertFalse(viewModel.isPinSet())
 
         store.setPin("1234")

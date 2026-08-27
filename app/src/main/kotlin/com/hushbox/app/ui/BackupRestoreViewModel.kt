@@ -19,7 +19,7 @@ class BackupRestoreViewModel @Inject constructor(
     /** Не-null, пока нужно показывать экран ввода кода — см. [BackupSnapshotRunner.needsRestoreCode]. */
     val needsRestoreCode: StateFlow<ByteArray?> = backupSnapshotRunner.needsRestoreCode
 
-    fun verifyCode(code: String): Boolean = backupSnapshotRunner.verifyRestoreCode(code)
+    suspend fun verifyCode(code: String): Boolean = backupSnapshotRunner.verifyRestoreCode(code)
 
     fun skip() = backupSnapshotRunner.skipRestoreCode()
 }

@@ -33,7 +33,7 @@ import kotlin.math.ceil
 @Composable
 fun AppLockScreen(
     onUnlocked: () -> Unit,
-    verifyPin: (String) -> Boolean,
+    verifyPin: suspend (String) -> Boolean,
     biometricEnabled: Boolean,
     onBiometricRequested: () -> Unit,
     modifier: Modifier = Modifier,
@@ -45,7 +45,9 @@ fun AppLockScreen(
     var showWrongPinError by remember { mutableStateOf(false) }
     var shakeTrigger by remember { mutableStateOf(0) }
     var cooldownMillisLeft by remember { mutableStateOf(cooldownRemainingMillis()) }
-    val isLocked = cooldownMillisLeft > 0
+    var isVerifying by remember { mutableStateOf(false) }
+    val isCooldown = cooldownMillisLeft > 0
+    val inputBlocked = isCooldown || isVerifying
 
     // Тикает, пока идёт пауза — перезапускается после каждой неудачной попытки (shakeTrigger),
     // а на первом составлении подхватывает уже активную паузу (например, экран открылся заново
@@ -60,7 +62,7 @@ fun AppLockScreen(
     }
 
     fun onDigit(digit: Int) {
-        if (isLocked) return
+        if (inputBlocked) return
         if (currentInput.length >= PIN_LENGTH) return
         showWrongPinError = false
         currentInput += digit.toString()
@@ -73,12 +75,17 @@ fun AppLockScreen(
         if (currentInput.length != PIN_LENGTH) return@LaunchedEffect
         delay(150)
 
-        if (verifyPin(currentInput)) {
-            onUnlocked()
-        } else {
-            showWrongPinError = true
-            shakeTrigger++
-            currentInput = ""
+        isVerifying = true
+        try {
+            if (verifyPin(currentInput)) {
+                onUnlocked()
+            } else {
+                showWrongPinError = true
+                shakeTrigger++
+                currentInput = ""
+            }
+        } finally {
+            isVerifying = false
         }
     }
 
@@ -102,7 +109,7 @@ fun AppLockScreen(
             val cooldownSeconds = ceil(cooldownMillisLeft / 1000.0).toInt()
             Text(
                 text = when {
-                    isLocked -> pluralStringResource(R.plurals.security_unlock_cooldown, cooldownSeconds, cooldownSeconds)
+                    isCooldown -> pluralStringResource(R.plurals.security_unlock_cooldown, cooldownSeconds, cooldownSeconds)
                     showWrongPinError -> stringResource(R.string.security_unlock_wrong_pin)
                     else -> ""
                 },
@@ -112,7 +119,7 @@ fun AppLockScreen(
             Spacer(modifier = Modifier.height(24.dp))
             PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger)
             Spacer(modifier = Modifier.height(32.dp))
-            PinKeypad(onDigit = ::onDigit, onBackspace = { if (!isLocked) currentInput = currentInput.dropLast(1) })
+            PinKeypad(onDigit = ::onDigit, onBackspace = { if (!inputBlocked) currentInput = currentInput.dropLast(1) })
             if (biometricEnabled) {
                 Spacer(modifier = Modifier.height(16.dp))
                 TextButton(onClick = onBiometricRequested, modifier = Modifier.fillMaxWidth()) {

@@ -11,6 +11,7 @@ import com.hushbox.app.security.AppLockStore
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -35,6 +36,10 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
         lockStore = AppLockStore(context)
         lockViewModel = AppLockViewModel(lockStore, context)
     }
+
+    private fun setStoredPin(pin: String) = runBlocking { lockStore.setPin(pin) }
+
+    private fun storedPinMatches(pin: String) = runBlocking { lockStore.verifyPin(pin) }
 
     private fun setContent(
         biometricAvailable: Boolean = false,
@@ -106,7 +111,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `disabling an already set PIN asks for the current PIN before turning it off`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
@@ -116,7 +121,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `entering the wrong PIN when disabling shows an error and keeps the lock enabled`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
@@ -130,7 +135,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `entering the correct PIN when disabling hides the change PIN row again`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
@@ -143,7 +148,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `cancelling the disable verification leaves the lock enabled`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithTag(SETTINGS_PIN_LOCK_SWITCH_TEST_TAG).performClick()
@@ -154,7 +159,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `changing PIN asks for the current PIN before opening the setup screen`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
@@ -164,7 +169,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `entering the correct PIN when changing opens the setup PIN screen`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
@@ -177,19 +182,19 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `cancelling the change PIN verification leaves the original PIN intact`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
         composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
 
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).assertIsDisplayed()
-        composeRule.waitUntil(timeoutMillis = 2_000) { lockStore.verifyPin("1234") }
+        composeRule.waitUntil(timeoutMillis = 2_000) { storedPinMatches("1234") }
     }
 
     @Test
     fun `completing the change PIN flow replaces the old PIN with the new one`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_security_change_pin_title)).performClick()
@@ -207,13 +212,13 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
         composeRule.waitUntil(timeoutMillis = 2_000) {
             composeRule.onAllNodesWithText(string(R.string.settings_security_change_pin_title)).fetchSemanticsNodes().isNotEmpty()
         }
-        assertFalse(lockStore.verifyPin("1234"))
-        assertTrue(lockStore.verifyPin("5678"))
+        assertFalse(storedPinMatches("1234"))
+        assertTrue(storedPinMatches("5678"))
     }
 
     @Test
     fun `biometric switch is hidden when biometric auth is not available`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent(biometricAvailable = false)
 
         composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).assertIsNotDisplayed()
@@ -221,7 +226,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `biometric switch is shown when a PIN is set and biometric auth is available`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent(biometricAvailable = true)
 
         composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).assertIsDisplayed()
@@ -229,7 +234,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `enabling the biometric switch requests confirmation before persisting it`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         var confirmationRequested = false
         setContent(
             biometricAvailable = true,
@@ -244,7 +249,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `enabling the biometric switch persists it once confirmation succeeds`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent(biometricAvailable = true)
 
         composeRule.onNodeWithTag(SETTINGS_BIOMETRIC_SWITCH_TEST_TAG).performClick()
@@ -254,7 +259,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `disabling the biometric switch does not request confirmation`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         lockStore.setBiometricEnabled(true)
         var confirmationRequested = false
         setContent(
@@ -273,7 +278,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `lock timeout row shows 1 hour by default`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_1h)).assertIsDisplayed()
@@ -281,7 +286,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `opening the lock timeout dialog shows all available options`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_1h)).performClick()
@@ -293,7 +298,7 @@ class SettingsSecurityScreenTest : HiltComposeScreenTest() {
 
     @Test
     fun `selecting a lock timeout option updates the row text and the store`() {
-        lockStore.setPin("1234")
+        setStoredPin("1234")
         setContent()
 
         composeRule.onNodeWithText(lockTimeoutRowText(R.string.settings_security_timeout_1h)).performClick()

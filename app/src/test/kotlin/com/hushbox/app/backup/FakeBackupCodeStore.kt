@@ -3,6 +3,8 @@ package com.hushbox.app.backup
 import android.content.Context
 import com.hushbox.app.backup.crypto.BackupCrypto
 import javax.crypto.SecretKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Тестовый двойник [BackupCodeStore] — хранит соль и производный ключ в памяти вместо
@@ -18,10 +20,10 @@ class FakeBackupCodeStore(context: Context) : BackupCodeStore(context) {
 
     override fun isCodeSet(): Boolean = salt != null && key != null
 
-    override fun setCode(code: String) {
+    override suspend fun setCode(code: String) {
         val newSalt = BackupCrypto.generateSalt()
         salt = newSalt
-        key = BackupCrypto.deriveKey(code, newSalt)
+        key = withContext(Dispatchers.Default) { BackupCrypto.deriveKey(code, newSalt) }
     }
 
     override fun clearCode() {
