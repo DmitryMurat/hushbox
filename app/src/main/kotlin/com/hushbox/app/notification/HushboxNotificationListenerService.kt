@@ -22,6 +22,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var cancellationBus: NotificationCancellationBus
     private var cancellationJob: Job? = null
+    private val ingestLimiter = IngestLimiter()
 
     override fun onCreate() {
         super.onCreate()
@@ -82,12 +83,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // уведомление от каждого нового пакета за время жизни процесса, дальше кэшируется) и сама
         // обработка теперь в одной корутине на applicationScope (IO), а не частично на потоке,
         // которым система доставляет onNotificationPosted (обычно главный поток процесса).
+        // IngestLimiter ограничивает параллелизм posted-пайплайна — без него всплеск
+        // запускает десятки одновременных декодов/записей в SQLCipher.
         applicationScope.launch {
+            ingestLimiter.withPermit {
             val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
             // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
             // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
             // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
-            if (isUnhideableNotification && !isSystemPackage) return@launch
+            if (isUnhideableNotification && !isSystemPackage) return@withPermit
 
             val extras = sbn.notification.extras
             var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
@@ -159,6 +163,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 if (decision.shouldHide) {
                     cancelNotification(sbn.key)
                 }
+            }
             }
         }
     }
