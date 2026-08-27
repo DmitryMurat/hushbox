@@ -371,7 +371,7 @@ class BackupSnapshotRunnerTest {
         favorites = emptyList(),
     )
 
-    private fun writeEncryptedSnapshotFileDirectly(otherPackage: String) {
+    private suspend fun writeEncryptedSnapshotFileDirectly(otherPackage: String) {
         backupCodeStore.setCode(TEST_CODE)
         val key = backupCodeStore.cachedKeyOrNull()!!
         val salt = backupCodeStore.saltOrNull()!!

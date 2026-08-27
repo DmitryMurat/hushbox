@@ -113,9 +113,8 @@ internal fun decodeBoundedBitmap(
 /** Степень двойки, достаточная чтобы длинная сторона стала ≤ [maxDimensionPx]. */
 internal fun sampleSizeFor(width: Int, height: Int, maxDimensionPx: Int): Int {
     val longest = maxOf(width, height)
-    if (longest <= maxDimensionPx) return 1
     var sample = 1
-    while (longest / (sample * 2) >= maxDimensionPx) sample *= 2
+    while (longest / sample > maxDimensionPx) sample *= 2
     return sample
 }
 

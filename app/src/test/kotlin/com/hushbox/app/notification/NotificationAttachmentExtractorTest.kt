@@ -115,6 +115,7 @@ class NotificationAttachmentExtractorTest {
     @Test
     fun `sampleSizeFor doubles until the longest side would fit the cap`() {
         assertEquals(2, sampleSizeFor(width = 2048, height = 1024, maxDimensionPx = 1024))
+        assertEquals(2, sampleSizeFor(width = 2000, height = 100, maxDimensionPx = 1024))
         assertEquals(4, sampleSizeFor(width = 4096, height = 100, maxDimensionPx = 1024))
     }
 
@@ -139,7 +140,9 @@ class NotificationAttachmentExtractorTest {
 
     @Test
     fun `decodeBoundedBitmap subsamples a large PNG so the longest side fits the cap`() {
-        val png = pngBytes(2048, 1536)
+        // Узкий 2048×N, а не полный 2048×1536: Robolectric пишет PNG почти без сжатия, и
+        // 2048×1536×4 байта сразу упирается в MAX_ATTACHMENT_BYTES ещё до декада.
+        val png = pngBytes(2048, 32)
         val bitmap = decodeBoundedBitmap(ByteArrayInputStream(png), maxDimensionPx = 1024)
         assertNotNull(bitmap)
         assertTrue(

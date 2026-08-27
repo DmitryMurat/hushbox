@@ -148,12 +148,12 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `backupIntervalHours defaults to DEFAULT_BACKUP_INTERVAL_HOURS before any value was ever saved`() = runTest { {
+    fun `backupIntervalHours defaults to DEFAULT_BACKUP_INTERVAL_HOURS before any value was ever saved`() = runTest {
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, viewModel.backupIntervalHours.first())
     }
 
     @Test
-    fun `setBackupIntervalHours updates backupIntervalHours`() = runTest { {
+    fun `setBackupIntervalHours updates backupIntervalHours`() = runTest {
         viewModel.setBackupIntervalHours(72)
 
         val updated = viewModel.backupIntervalHours.first { it == 72 }
@@ -161,7 +161,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `setBackupIntervalHours forces an immediate snapshot when a backup code is set`() = runTest { {
+    fun `setBackupIntervalHours forces an immediate snapshot when a backup code is set`() = runTest {
         backupCodeStore.setCode("12345678")
         assertEquals(0L, viewModel.lastSnapshotAt.first())
 
@@ -172,7 +172,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `setBackupIntervalHours does not write a snapshot when no backup code is set`() = runTest { {
+    fun `setBackupIntervalHours does not write a snapshot when no backup code is set`() = runTest {
         viewModel.setBackupIntervalHours(6)
         mainDispatcher.scheduler.advanceUntilIdle()
 
@@ -180,7 +180,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `setBackupEnabled true clamps a legacy zero interval to the default before writing`() = runTest { {
+    fun `setBackupEnabled true clamps a legacy zero interval to the default before writing`() = runTest {
         backupCodeStore.setCode("12345678")
         backupSettingsStore.setIntervalHours(0)
 
@@ -192,7 +192,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `isBackupCodeSet reflects BackupCodeStore`() = runTest { {
+    fun `isBackupCodeSet reflects BackupCodeStore`() = runTest {
         assertFalse(viewModel.isBackupCodeSet())
 
         viewModel.setBackupCode("12345678")
@@ -201,7 +201,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `exportSnapshotTo writes an encrypted snapshot of the current state to the given uri`() = runTest { {
+    fun `exportSnapshotTo writes an encrypted snapshot of the current state to the given uri`() = runTest {
         backupCodeStore.setCode("12345678")
         database.appRuleDao().upsert(
             AppRuleEntity(kind = RuleKind.WHITELIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1L),
@@ -220,7 +220,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `exportSnapshotTo sets exportState to ERROR when no backup code is set`() = runTest { {
+    fun `exportSnapshotTo sets exportState to ERROR when no backup code is set`() = runTest {
         val file = java.io.File.createTempFile("export-no-code-test", ".json")
         file.deleteOnExit()
 
@@ -232,7 +232,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `exportSnapshotTo sets exportState to ERROR when the uri cannot be written`() = runTest { {
+    fun `exportSnapshotTo sets exportState to ERROR when the uri cannot be written`() = runTest {
         backupCodeStore.setCode("12345678")
         val invalidUri = android.net.Uri.fromFile(java.io.File("/nonexistent-dir/does-not-exist.json"))
 
@@ -244,7 +244,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `exportSnapshotTo updates lastSnapshotAt on success`() = runTest { {
+    fun `exportSnapshotTo updates lastSnapshotAt on success`() = runTest {
         backupCodeStore.setCode("12345678")
         val file = java.io.File.createTempFile("export-timestamp-test", ".json")
         file.deleteOnExit()
@@ -257,7 +257,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `resetExportState resets exportState back to IDLE`() = runTest { {
+    fun `resetExportState resets exportState back to IDLE`() = runTest {
         backupCodeStore.setCode("12345678")
         val file = java.io.File.createTempFile("export-reset-test", ".json")
         file.deleteOnExit()
@@ -271,7 +271,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `beginImport of an encrypted file moves importStep to NeedsCode, and the right code applies the snapshot`() = runTest { {
+    fun `beginImport of an encrypted file moves importStep to NeedsCode, and the right code applies the snapshot`() = runTest {
         // Значения, обратные тем, что несёт снапшот ниже — так assert после импорта подтверждает,
         // что настройки реально применились через ViewModel, а не совпали случайно с дефолтом.
         processingStateStore.setEnabled(false)
@@ -333,7 +333,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `beginImport of a legacy plaintext file returns ERROR and does not apply the snapshot`() = runTest { {
+    fun `beginImport of a legacy plaintext file returns ERROR and does not apply the snapshot`() = runTest {
         val snapshot = BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             createdAt = 1L,
@@ -374,7 +374,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `setBackupEnabled false deletes the local snapshot file after enabling wrote one`() = runTest { {
+    fun `setBackupEnabled false deletes the local snapshot file after enabling wrote one`() = runTest {
         backupCodeStore.setCode("12345678")
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val snapshotFile = com.hushbox.app.backup.backupSnapshotFile(context)
@@ -390,7 +390,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `beginImport sets importState to ERROR when the file contains invalid JSON`() = runTest { {
+    fun `beginImport sets importState to ERROR when the file contains invalid JSON`() = runTest {
         val file = java.io.File.createTempFile("import-invalid-test", ".json")
         file.deleteOnExit()
         file.writeText("not valid json")
@@ -402,7 +402,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `resetImportState resets importState back to IDLE`() = runTest { {
+    fun `resetImportState resets importState back to IDLE`() = runTest {
         val file = java.io.File.createTempFile("import-reset-test", ".json")
         file.deleteOnExit()
         file.writeText("not valid json")
