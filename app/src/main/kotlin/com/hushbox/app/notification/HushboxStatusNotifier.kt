@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
+import com.hushbox.app.data.local.DayCountRow
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.repository.NotificationRepository
@@ -38,13 +39,12 @@ private const val UNREAD_TITLE_MARKER = "●"
 
 /** Сглаживает серию быстрых вставок/изменений в течение долей секунды (например, несколько
  * уведомлений от разных приложений почти одновременно) в один пересчёт сводки
- * вместо одного пересчёта на каждую промежуточную эмиссию [NotificationRepository.observeRecent]. */
+ * вместо одного пересчёта на каждую промежуточную эмиссию источников. */
 private const val STATUS_DEBOUNCE_MS = 300L
 
 /** Ширина скользящего окна для сравнения "сегодня/вчера" и среднего за это же число дней
  *  (виджет 1x4 «Цифровой детокс», см. [HushboxStatusNotifier.widgetSummary]) — с запасом в
- *  двое суток поверх, как и [STATUS_WINDOW_MS], чтобы граница дня по [LocalDate] не терялась
- *  из-за часового пояса. */
+ *  двое суток поверх, чтобы граница дня по [LocalDate] не терялась из-за часового пояса. */
 private const val WIDGET_SUMMARY_AVERAGE_DAYS = 7L
 private const val WIDGET_SUMMARY_WINDOW_MS = (WIDGET_SUMMARY_AVERAGE_DAYS + 2) * 24 * 60 * 60 * 1000L
 private const val NOISY_DAY_THRESHOLD_MULTIPLIER = 1.2
@@ -76,17 +76,33 @@ class HushboxStatusNotifier @Inject constructor(
     fun start() {
         applicationScope.launch {
             combine(
-                repository.observeRecent(WIDGET_SUMMARY_WINDOW_MS),
+                // Шторке нужны только сегодняшние LOW — их считаем точно через toListItem по
+                // календарным суткам (маленький список), а не по 9-дневному окну виджета.
+                repository.observeToday(),
+                // Виджету 1x4 нужны дневные счётчики за ~9 суток — это дешёвый SQL COUNT/GROUP BY
+                // (приближение LOW-эвристики, см. NotificationDao.observeHiddenLowCountsByDay), а не
+                // enrichment каждой строки за все 9 дней.
+                repository.observeHiddenLowCountsByDay(WIDGET_SUMMARY_WINDOW_MS),
+                repository.observeEarliestPostedAt(WIDGET_SUMMARY_WINDOW_MS),
                 enricher.enrichmentContext,
-                processingStateStore.enabled,
-                processingStateStore.appLanguage,
-                quietModeStateStore.manualEnabled,
-            ) { notifications, ctx, enabled, _, quietModeManualEnabled ->
-                StatusTick(notifications, ctx, enabled, quietModeManualEnabled)
+                combine(
+                    processingStateStore.enabled,
+                    processingStateStore.appLanguage,
+                    quietModeStateStore.manualEnabled,
+                ) { enabled, _, quietModeManualEnabled -> enabled to quietModeManualEnabled },
+            ) { today, hiddenLowByDay, earliestPostedAt, ctx, (enabled, quietModeManualEnabled) ->
+                StatusTick(today, hiddenLowByDay.toDayMap(), earliestPostedAt, ctx, enabled, quietModeManualEnabled)
             }
                 .debounce(STATUS_DEBOUNCE_MS)
                 .collect { tick ->
-                    updateNotification(tick.notifications, tick.enabled, tick.quietModeManualEnabled, tick.ctx)
+                    updateNotification(
+                        tick.today,
+                        tick.hiddenLowCountsByDay,
+                        tick.earliestPostedAt,
+                        tick.enabled,
+                        tick.quietModeManualEnabled,
+                        tick.ctx,
+                    )
                 }
         }
     }
@@ -94,7 +110,9 @@ class HushboxStatusNotifier @Inject constructor(
     /** Принудительный repost текущего снимка — например, если пользователь смахнул собственное уведомление вручную. */
     suspend fun refresh() {
         updateNotification(
-            repository.observeRecent(WIDGET_SUMMARY_WINDOW_MS).first(),
+            repository.observeToday().first(),
+            repository.observeHiddenLowCountsByDay(WIDGET_SUMMARY_WINDOW_MS).first().toDayMap(),
+            repository.observeEarliestPostedAt(WIDGET_SUMMARY_WINDOW_MS).first(),
             processingStateStore.enabled.value,
             quietModeStateStore.manualEnabled.value,
         )
@@ -122,29 +140,35 @@ class HushboxStatusNotifier @Inject constructor(
      *  устаревший снимок. */
     suspend fun widgetSummary(): WidgetSummary {
         cachedWidgetSummary?.let { return it }
-        return computeWidgetSummary(
-            repository.observeRecent(WIDGET_SUMMARY_WINDOW_MS).first(),
-            enricher.enrichmentContext.first(),
-        )
+        return computeWidgetSummary()
     }
 
     // internal, а не private — чтобы юнит-тест мог прогнать подсчёт по приоритетам и сборку
-    // уведомления напрямую, без гонки с Flow из observeAll()/collect() в start().
+    // уведомления напрямую, без гонки с Flow из observeToday()/collect() в start().
+    //
+    // [todayRows] — уведомления текущих календарных суток (JOIN features), проходят через
+    // [NotificationEnricher.toListItem] точно так же, как лента. [hiddenLowCountsByPastDay] —
+    // приближённые SQL-счётчики LOW по дням для истории виджета 1x4; сегодняшний день берётся
+    // из точного подсчёта, а не из этой карты. Пустая карта / `null` в [earliestPostedAt]
+    // трактуются как «истории недостаточно» (нейтральная сводка) — это путь shade-ориентированных
+    // тестов.
     internal suspend fun updateNotification(
-        notifications: List<NotificationWithFeatures>,
+        todayRows: List<NotificationWithFeatures>,
+        hiddenLowCountsByPastDay: Map<LocalDate, Int> = emptyMap(),
+        earliestPostedAt: Long? = null,
         enabled: Boolean = true,
         quietModeManualEnabled: Boolean = false,
         ctx: EnrichmentContext? = null,
     ) {
         val enrichment = ctx ?: enricher.enrichmentContext.first()
-        val lowNotifications = hiddenLow(notifications, enrichment)
-        val summary = buildWidgetSummary(notifications.map { it.notification }, lowNotifications)
-        cachedWidgetSummary = summary
         val startOfDayMillis = LocalDate.now(ZoneId.systemDefault())
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
-        val todayLow = lowNotifications.filter { it.postedAt >= startOfDayMillis }
+        // observeToday() уже ограничивает сутками; фильтр — страховка для прямых вызовов и тестов.
+        val todayLow = hiddenLow(todayRows, enrichment).filter { it.postedAt >= startOfDayMillis }
+        val summary = buildWidgetSummary(todayLow, hiddenLowCountsByPastDay, earliestPostedAt)
+        cachedWidgetSummary = summary
         postStatusNotification(todayLow.size, todayLow.count { !it.isRead }, enabled, quietModeManualEnabled)
         // Дожидаемся перерисовки виджетов уже после шторки (см. postStatusNotification выше) —
         // так их задержка не могла бы отсрочить публикацию самой сводки. WidgetUpdater —
@@ -257,27 +281,39 @@ class HushboxStatusNotifier @Inject constructor(
         manager.notify(STATUS_NOTIFICATION_ID, notification)
     }
 
-    private suspend fun computeWidgetSummary(
-        rows: List<NotificationWithFeatures>,
-        ctx: EnrichmentContext,
-    ): WidgetSummary = buildWidgetSummary(rows.map { it.notification }, hiddenLow(rows, ctx))
+    /** Путь без кэша [cachedWidgetSummary]: сегодняшние LOW — точно через [hiddenLow], история
+     *  дней — приближённым SQL, как в [start]. */
+    private suspend fun computeWidgetSummary(): WidgetSummary {
+        val ctx = enricher.enrichmentContext.first()
+        val todayLow = hiddenLow(repository.observeToday().first(), ctx)
+        return buildWidgetSummary(
+            todayLow,
+            repository.observeHiddenLowCountsByDay(WIDGET_SUMMARY_WINDOW_MS).first().toDayMap(),
+            repository.observeEarliestPostedAt(WIDGET_SUMMARY_WINDOW_MS).first(),
+        )
+    }
 
+    /**
+     * [todayLow] — точный список сегодняшних «Скрытых» (уже прошли [hiddenLow]).
+     * [hiddenLowCountsByPastDay] — приближённые SQL-счётчики LOW по дням окна виджета; значение
+     * за сегодня из карты игнорируется и заменяется точным `todayLow.size`, чтобы цифра «сегодня»
+     * на виджете 1x4 совпадала со шторкой. [earliestPostedAt] — самое раннее уведомление в окне
+     * (для гейта «истории достаточно» и нижней границы серии спокойных дней).
+     */
     private fun buildWidgetSummary(
-        notifications: List<NotificationEntity>,
-        lowNotifications: List<NotificationEntity>,
+        todayLow: List<NotificationEntity>,
+        hiddenLowCountsByPastDay: Map<LocalDate, Int>,
+        earliestPostedAt: Long?,
     ): WidgetSummary {
         val zoneId = ZoneId.systemDefault()
         val today = LocalDate.now(zoneId)
-        val countsByDay = lowNotifications
-            .groupingBy { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
-            .eachCount()
-        val hiddenToday = countsByDay[today] ?: 0
-        val hasUnreadToday = lowNotifications.any {
-            Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() == today && !it.isRead
-        }
+        val hiddenToday = todayLow.size
+        val hasUnreadToday = todayLow.any { !it.isRead }
+        // Прошлые дни — из SQL-приближения, сегодня — из точного подсчёта.
+        val countsByDay = hiddenLowCountsByPastDay + (today to hiddenToday)
         val timeSavedMs = hiddenToday * TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS
 
-        val earliestDay = notifications.minOfOrNull { Instant.ofEpochMilli(it.postedAt).atZone(zoneId).toLocalDate() }
+        val earliestDay = earliestPostedAt?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
         val hasEnoughHistory = earliestDay != null &&
             ChronoUnit.DAYS.between(earliestDay, today) >= WIDGET_SUMMARY_AVERAGE_DAYS
         if (!hasEnoughHistory) {
@@ -337,9 +373,15 @@ class HushboxStatusNotifier @Inject constructor(
         }
 
     private data class StatusTick(
-        val notifications: List<NotificationWithFeatures>,
+        val today: List<NotificationWithFeatures>,
+        val hiddenLowCountsByDay: Map<LocalDate, Int>,
+        val earliestPostedAt: Long?,
         val ctx: EnrichmentContext,
         val enabled: Boolean,
         val quietModeManualEnabled: Boolean,
     )
 }
+
+/** SQL-строки [NotificationDao.observeHiddenLowCountsByDay] (`YYYY-MM-DD` ISO) в карту по дням. */
+private fun List<DayCountRow>.toDayMap(): Map<LocalDate, Int> =
+    associate { LocalDate.parse(it.day) to it.count }

@@ -349,6 +349,28 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `updateNotification builds the widget history from the past-day map and takes today from the exact list`() = runTest {
+        // 8 календарных дней истории, чтобы hasEnoughHistory (>= 7) сработало.
+        val today = LocalDate.now(ZoneId.systemDefault())
+        val pastDays = (1..8L).associate { daysAgo -> today.minusDays(daysAgo) to 2 } +
+            // Значение "сегодня" в карте намеренно завышено — должно быть перезаписано todayLow.size.
+            (today to 99)
+        val todayLow = insertNotification(key = "today-low", channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        notifier.updateNotification(
+            listOf(todayLow),
+            hiddenLowCountsByPastDay = pastDays,
+            earliestPostedAt = today.minusDays(8).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        )
+        val summary = notifier.widgetSummary()
+
+        assertEquals(1, summary.hiddenToday) // из todayLow, а не 99 из карты
+        // Вчера = 2 (из карты), сегодня = 1 -> (1-2)/2 * 100 = -50.
+        assertEquals(-50, summary.changeVsYesterdayPercent)
+        assertEquals(false, summary.isNoisyDay)
+    }
+
+    @Test
     fun `content intent always carries the from-shade marker`() = runTest {
         val critical = insertNotification(key = "c1", channelImportance = null, hasSensitiveKeyword = true)
         val important = insertNotification(key = "i1", channelImportance = NotificationManager.IMPORTANCE_HIGH)
