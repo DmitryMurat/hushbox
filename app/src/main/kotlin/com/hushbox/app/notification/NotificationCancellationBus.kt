@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -11,10 +12,19 @@ import javax.inject.Singleton
  * NotificationListenerService.cancelNotification (системный биндинг, а не Hilt-граф), поэтому
  * запрашивает отмену уже показанного системного уведомления через этот SharedFlow, а сервис
  * его слушает и вызывает cancelNotification сам — тот же паттерн, что и ProcessingStateStore.
+ *
+ * `onBufferOverflow = DROP_OLDEST` + буфер на 64: `tryEmit` теперь никогда не возвращает `false`
+ * (раньше при полном буфере на 16 запрос молча терялся — уведомление оставалось в системной
+ * шторке, хотя в Hushbox уже «Скрытое»). `requestCancel` вызывается только пользовательскими
+ * действиями с карточкой, так что реально 64 не набирается; если гипотетически набралось —
+ * теряется самый старый запрос, а не самый свежий.
  */
 @Singleton
 class NotificationCancellationBus @Inject constructor() {
-    private val _cancellations = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    private val _cancellations = MutableSharedFlow<String>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     val cancellations: SharedFlow<String> = _cancellations.asSharedFlow()
 
     fun requestCancel(notificationKey: String) {
