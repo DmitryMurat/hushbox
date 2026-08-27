@@ -20,6 +20,7 @@ class AppEntryPointTest {
         startBackgroundWork(
             scope = this,
             initializeFirebase = { calls += "firebase" },
+            resetOnboardingIfDbKeyLost = { calls += "resetOnboarding" },
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
@@ -41,6 +42,7 @@ class AppEntryPointTest {
         startBackgroundWork(
             scope = this,
             initializeFirebase = { calls += "firebase" },
+            resetOnboardingIfDbKeyLost = { calls += "resetOnboarding" },
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
@@ -53,7 +55,7 @@ class AppEntryPointTest {
 
         advanceUntilIdle()
 
-        assertEquals(listOf("firebase", "status", "retention", "backup", "snooze", "queuedImportant", "scheduleEnd", "quietSchedule", "autostart"), calls)
+        assertEquals(listOf("firebase", "resetOnboarding", "status", "retention", "backup", "snooze", "queuedImportant", "scheduleEnd", "quietSchedule", "autostart"), calls)
     }
 
     @Test
@@ -63,6 +65,7 @@ class AppEntryPointTest {
         startBackgroundWork(
             scope = this,
             initializeFirebase = { calls += "firebase" },
+            resetOnboardingIfDbKeyLost = { calls += "resetOnboarding" },
             startStatusNotifier = { calls += "status" },
             startRetentionRunner = { calls += "retention" },
             startBackupSnapshotRunner = { calls += "backup" },
@@ -76,5 +79,19 @@ class AppEntryPointTest {
         advanceUntilIdle()
 
         assertEquals("firebase", calls.first())
+    }
+
+    @Test
+    fun `resetOnboardingIfDbKeyLost clears onboarding only when the key-lost flag is set`() {
+        val set = mutableListOf<Boolean>()
+        resetOnboardingIfDbKeyLost(consumeKeyLostFlag = { true }, setOnboardingCompleted = { set += it })
+        assertEquals(listOf(false), set)
+    }
+
+    @Test
+    fun `resetOnboardingIfDbKeyLost leaves onboarding untouched when the flag is not set`() {
+        val set = mutableListOf<Boolean>()
+        resetOnboardingIfDbKeyLost(consumeKeyLostFlag = { false }, setOnboardingCompleted = { set += it })
+        assertEquals(emptyList<Boolean>(), set)
     }
 }

@@ -62,6 +62,26 @@ class DatabaseKeyProviderTest {
     }
 
     @Test
+    fun keyLostFlagIsNotSetForACleanInstall() {
+        // Нет обёрнутого passphrase вовсе — обычная первая установка, не перенос.
+        assertEquals(false, DatabaseKeyProvider(context).consumeKeyLostFlag())
+    }
+
+    @Test
+    fun keyLostFlagIsRaisedOnceWhenTheWrappedPassphraseCannotBeDecrypted() {
+        // Имитируем облачный/OEM-перенос: обёрнутый passphrase «приехал» с другого устройства,
+        // а Keystore-ключ на этом устройстве другой — расшифровка падает AEADBadTagException.
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(PREF_KEY_IV, Base64.encodeToString(ByteArray(12), Base64.NO_WRAP))
+            .putString(PREF_KEY_CIPHERTEXT, Base64.encodeToString(ByteArray(48) { 0x7 }, Base64.NO_WRAP))
+            .commit()
+
+        val provider = DatabaseKeyProvider(context)
+        assertTrue("first call after a failed decrypt must report the key as lost", provider.consumeKeyLostFlag())
+        assertEquals("flag is one-shot — cleared after being consumed", false, provider.consumeKeyLostFlag())
+    }
+
+    @Test
     fun generatedPassphraseIsA64CharacterHexStringEncodedAsUtf8() {
         val passphrase = DatabaseKeyProvider(context).getOrCreatePassphrase()
 
@@ -75,6 +95,7 @@ class DatabaseKeyProviderTest {
 
     private companion object {
         const val PREFS_NAME = "hushbox_db_key_store"
+        const val PREF_KEY_IV = "wrap_iv"
         const val PREF_KEY_CIPHERTEXT = "wrapped_passphrase"
     }
 }

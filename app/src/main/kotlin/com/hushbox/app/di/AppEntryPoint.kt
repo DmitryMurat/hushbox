@@ -3,6 +3,7 @@ package com.hushbox.app.di
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.hushbox.app.backup.BackupSnapshotRunner
+import com.hushbox.app.data.local.DatabaseKeyProvider
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationRetentionRunner
 import com.hushbox.app.notification.ProcessingStateStore
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 interface AppEntryPoint {
     fun statusNotifier(): HushboxStatusNotifier
     fun processingStateStore(): ProcessingStateStore
+    fun databaseKeyProvider(): DatabaseKeyProvider
     fun retentionRunner(): NotificationRetentionRunner
     fun backupSnapshotRunner(): BackupSnapshotRunner
     fun snoozeAlarmScheduler(): SnoozeAlarmScheduler
@@ -51,11 +53,23 @@ interface AppEntryPoint {
  * initializeFirebase — FirebaseInitProvider удалён из манифеста (см. AndroidManifest.xml),
  * поэтому FirebaseApp.initializeApp() вызывается здесь же вручную, до остальной работы: Firestore
  * (FeedbackRepository) и Crashlytics (FirebaseCrashReporter) требуют её отдельно.
+ *
+ * resetOnboardingIfDbKeyLost — после облачного/OEM-переноса на новое устройство обёрнутый ключ БД
+ * не расшифровывается, БД пересоздаётся пустой (см. [DatabaseKeyProvider.consumeKeyLostFlag]), а
+ * восстановленный из Auto Backup `hushbox_settings` при этом утверждает «онбординг пройден». Сбрасываем
+ * только этот флаг — пользователь проходит онбординг заново и пере-выдаёт разрешение listener'а;
+ * тему/язык/расписание тихого режима не трогаем.
  */
 fun AppEntryPoint.startBackgroundWork(context: Context) {
     startBackgroundWork(
         scope = applicationScope(),
         initializeFirebase = { FirebaseApp.initializeApp(context) },
+        resetOnboardingIfDbKeyLost = {
+            resetOnboardingIfDbKeyLost(
+                consumeKeyLostFlag = { databaseKeyProvider().consumeKeyLostFlag() },
+                setOnboardingCompleted = { processingStateStore().setOnboardingCompleted(it) },
+            )
+        },
         startStatusNotifier = { statusNotifier().start() },
         startRetentionRunner = { retentionRunner().start() },
         startBackupSnapshotRunner = { backupSnapshotRunner().start() },
@@ -67,12 +81,23 @@ fun AppEntryPoint.startBackgroundWork(context: Context) {
     )
 }
 
+/** Сброс онбординга при утрате ключа БД (см. KDoc [AppEntryPoint.startBackgroundWork]) —
+ *  чистая функция от двух лямбд, чтобы протестировать «флаг стоит → онбординг сброшен, иначе не
+ *  трогаем» без Keystore и Hilt-графа. */
+internal fun resetOnboardingIfDbKeyLost(
+    consumeKeyLostFlag: () -> Boolean,
+    setOnboardingCompleted: (Boolean) -> Unit,
+) {
+    if (consumeKeyLostFlag()) setOnboardingCompleted(false)
+}
+
 /** Вынесено из [AppEntryPoint.startBackgroundWork] отдельной функцией, чтобы в юнит-тесте можно
  *  было подставить лёгкие фейковые лямбды вместо реальных Notifier/Runner (их конструкторы тянут
  *  за собой весь граф репозиториев и AppDatabase) и проверить именно факт отложенного запуска. */
 internal fun startBackgroundWork(
     scope: CoroutineScope,
     initializeFirebase: () -> Unit,
+    resetOnboardingIfDbKeyLost: () -> Unit,
     startStatusNotifier: () -> Unit,
     startRetentionRunner: () -> Unit,
     startBackupSnapshotRunner: () -> Unit,
@@ -84,6 +109,10 @@ internal fun startBackgroundWork(
 ) {
     scope.launch {
         initializeFirebase()
+        // До запуска runner'ов, конструирующих AppDatabase: consumeKeyLostFlag() сам разрешает
+        // passphrase (и там же фиксирует утрату ключа), а сброс онбординга должен успеть до того,
+        // как MainActivity выберет экран.
+        resetOnboardingIfDbKeyLost()
         startStatusNotifier()
         startRetentionRunner()
         startBackupSnapshotRunner()

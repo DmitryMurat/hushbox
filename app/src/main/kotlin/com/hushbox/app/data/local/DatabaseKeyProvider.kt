@@ -67,10 +67,30 @@ class DatabaseKeyProvider @Inject constructor(
             prefs.edit {
                 remove(PREF_KEY_IV)
                 remove(PREF_KEY_CIPHERTEXT)
+                // Обёрнутый passphrase был, но не расшифровался — Keystore-ключ утрачен, то есть
+                // это новое устройство/установка (облачный/OEM-перенос в обход
+                // data_extraction_rules.xml). БД пересоздаётся пустой; флаг читает старт приложения,
+                // чтобы вернуть пользователя в онбординг (см. [consumeKeyLostFlag] /
+                // AppEntryPoint.startBackgroundWork) — иначе восстановленный `hushbox_settings`
+                // покажет «всё настроено» поверх пустой БД и невыданного разрешения listener'а.
+                putBoolean(PREF_KEY_DB_KEY_LOST, true)
             }
             deleteStaleDatabaseFiles()
             null
         }
+    }
+
+    /**
+     * Разрешает passphrase (при кросс-девайс переносе именно здесь фиксируется утрата ключа,
+     * удаляются stale-файлы БД и ставится флаг), затем возвращает и сбрасывает этот флаг.
+     * `true` — БД пришлось пересоздать с нуля на этом запуске.
+     */
+    @Synchronized
+    fun consumeKeyLostFlag(): Boolean {
+        getOrCreatePassphrase()
+        val lost = prefs.getBoolean(PREF_KEY_DB_KEY_LOST, false)
+        if (lost) prefs.edit { remove(PREF_KEY_DB_KEY_LOST) }
+        return lost
     }
 
     // Сама SQLCipher-БД зашифрована утраченным passphrase — новый passphrase её не откроет,
@@ -119,5 +139,6 @@ class DatabaseKeyProvider @Inject constructor(
         const val PREFS_NAME = "hushbox_db_key_store"
         const val PREF_KEY_IV = "wrap_iv"
         const val PREF_KEY_CIPHERTEXT = "wrapped_passphrase"
+        const val PREF_KEY_DB_KEY_LOST = "db_key_lost_on_restore"
     }
 }
