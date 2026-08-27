@@ -78,92 +78,103 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
 
-        // Всё, что нужно для решения "обрабатывать ли это уведомление" (включая
-        // SystemPackageResolver.isSystemPackage — PackageManager IPC, дорогой только на первое
-        // уведомление от каждого нового пакета за время жизни процесса, дальше кэшируется) и сама
-        // обработка теперь в одной корутине на applicationScope (IO), а не частично на потоке,
+        // Вся обработка — в одной корутине на applicationScope (IO), а не частично на потоке,
         // которым система доставляет onNotificationPosted (обычно главный поток процесса).
         // IngestLimiter ограничивает параллелизм posted-пайплайна — без него всплеск
         // запускает десятки одновременных декодов/записей в SQLCipher.
         applicationScope.launch {
-            ingestLimiter.withPermit {
-            val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
-            // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
-            // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
-            // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
-            if (isUnhideableNotification && !isSystemPackage) return@withPermit
+            ingestLimiter.withPermit { ingestPosted(sbn, rankingMap, isUnhideableNotification) }
+        }
+    }
 
-            val extras = sbn.notification.extras
-            var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-            var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-            val channelId = sbn.notification.channelId
+    /**
+     * Тело posted-пайплайна: гейт → извлечение вложения → [NotificationIngestionUseCase.decide] →
+     * [NotificationIngestionUseCase.persist]. Вынесено из [onNotificationPosted] под
+     * [IngestLimiter.withPermit], чтобы ограничитель параллелизма не заворачивал весь блок в
+     * лишний уровень вложенности.
+     */
+    private suspend fun ingestPosted(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap,
+        isUnhideableNotification: Boolean,
+    ) {
+        // SystemPackageResolver.isSystemPackage — PackageManager IPC, дорогой только на первое
+        // уведомление от каждого нового пакета за время жизни процесса, дальше кэшируется.
+        val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
+        // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
+        // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
+        // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
+        if (isUnhideableNotification && !isSystemPackage) return
 
-            // publicVersion — урезанная версия для экрана блокировки, а не обход sensitive-редактирования,
-            // но иногда там остаётся хоть заголовок приложения/канала — подставляем как fallback, если есть.
-            if (NotificationRedaction.isHidden(title, text)) {
-                val publicExtras = sbn.notification.publicVersion?.extras
-                val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-                val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-                if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) title = publicTitle
-                if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
-            }
+        val extras = sbn.notification.extras
+        var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+        val channelId = sbn.notification.channelId
 
-            val notificationCategory = sbn.notification.category
+        // publicVersion — урезанная версия для экрана блокировки, а не обход sensitive-редактирования,
+        // но иногда там остаётся хоть заголовок приложения/канала — подставляем как fallback, если есть.
+        if (NotificationRedaction.isHidden(title, text)) {
+            val publicExtras = sbn.notification.publicVersion?.extras
+            val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+            if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) title = publicTitle
+            if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
+        }
 
-            val gateResult = gate.resolve(
-                packageName = sbn.packageName,
-                channelId = channelId,
-                title = title,
-                text = text,
-                notificationCategory = notificationCategory,
-                isUnhideableNotification = isUnhideableNotification,
-                isSystemPackage = isSystemPackage,
-            )
+        val notificationCategory = sbn.notification.category
 
-            // Декод JPEG/URI — после гейта: системным уведомлениям превью не нужно, а redact'нутый
-            // текст (OTP) не должен оставлять картинку на диске. publicVersion выше мог вернуть
-            // нескрытый заголовок — тогда isHidden уже false и превью извлекаем как обычно.
-            val attachmentPath = if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
-                NotificationAttachmentExtractor.extract(applicationContext, sbn.notification, sbn.key)
-            } else {
-                null
-            }
+        val gateResult = gate.resolve(
+            packageName = sbn.packageName,
+            channelId = channelId,
+            title = title,
+            text = text,
+            notificationCategory = notificationCategory,
+            isUnhideableNotification = isUnhideableNotification,
+            isSystemPackage = isSystemPackage,
+        )
 
-            // decide() — только классификация (чтения весов/affinity/правил, без записи в БД).
-            // persist() сначала коммитит upsert строки, затем зовёт колбэк (здесь cancelNotification),
-            // затем пишет POSTED/features/score одной транзакцией. Раньше cancel шёл ДО любой записи:
-            // если persist падал, уведомление уже было снято из шторки и пропадало из Hushbox, а
-            // onNotificationRemoved(REASON_LISTENER_CANCEL) не находил строку. Скрытие по-прежнему
-            // не ждёт features/score — только один INSERT строки.
-            val decision = ingestionUseCase.decide(
-                notificationKey = sbn.key,
-                packageName = sbn.packageName,
-                channelId = channelId,
-                postedAt = sbn.postTime,
-                title = title,
-                text = text,
-                isSystemNotification = gateResult.isSystemNotification,
-                channelImportance = resolveChannel(rankingMap, sbn.key)?.importance,
-                rawRulePriority = gateResult.rawRulePriority,
-                isCriticalPackage = gateResult.isCriticalPackage,
-                isCallOrAlarmCategory = gateResult.isCallOrAlarmCategory,
-                notificationCategory = notificationCategory,
-                isEmergencyPackage = gateResult.isEmergencyPackage,
-                isBlacklisted = gateResult.isBlacklisted,
-                attachmentPath = attachmentPath,
-                ruleId = gateResult.matchedRuleId,
-            )
+        // Декод JPEG/URI — после гейта: системным уведомлениям превью не нужно, а redact'нутый
+        // текст (OTP) не должен оставлять картинку на диске. publicVersion выше мог вернуть
+        // нескрытый заголовок — тогда isHidden уже false и превью извлекаем как обычно.
+        val attachmentPath = if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
+            NotificationAttachmentExtractor.extract(applicationContext, sbn.notification, sbn.key)
+        } else {
+            null
+        }
 
-            // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
-            // Hushbox (вкладка "Скрытые"). cancelNotification() здесь приходит в onNotificationRemoved
-            // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
-            // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
-            // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
-            ingestionUseCase.persist(decision) {
-                if (decision.shouldHide) {
-                    cancelNotification(sbn.key)
-                }
-            }
+        // decide() — только классификация (чтения весов/affinity/правил, без записи в БД).
+        // persist() сначала коммитит upsert строки, затем зовёт колбэк (здесь cancelNotification),
+        // затем пишет POSTED/features/score одной транзакцией. Раньше cancel шёл ДО любой записи:
+        // если persist падал, уведомление уже было снято из шторки и пропадало из Hushbox, а
+        // onNotificationRemoved(REASON_LISTENER_CANCEL) не находил строку. Скрытие по-прежнему
+        // не ждёт features/score — только один INSERT строки.
+        val decision = ingestionUseCase.decide(
+            notificationKey = sbn.key,
+            packageName = sbn.packageName,
+            channelId = channelId,
+            postedAt = sbn.postTime,
+            title = title,
+            text = text,
+            isSystemNotification = gateResult.isSystemNotification,
+            channelImportance = resolveChannel(rankingMap, sbn.key)?.importance,
+            rawRulePriority = gateResult.rawRulePriority,
+            isCriticalPackage = gateResult.isCriticalPackage,
+            isCallOrAlarmCategory = gateResult.isCallOrAlarmCategory,
+            notificationCategory = notificationCategory,
+            isEmergencyPackage = gateResult.isEmergencyPackage,
+            isBlacklisted = gateResult.isBlacklisted,
+            attachmentPath = attachmentPath,
+            ruleId = gateResult.matchedRuleId,
+        )
+
+        // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
+        // Hushbox (вкладка "Скрытые"). cancelNotification() здесь приходит в onNotificationRemoved
+        // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
+        // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
+        // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
+        ingestionUseCase.persist(decision) {
+            if (decision.shouldHide) {
+                cancelNotification(sbn.key)
             }
         }
     }

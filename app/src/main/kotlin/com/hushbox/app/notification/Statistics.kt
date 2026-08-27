@@ -1,7 +1,6 @@
 package com.hushbox.app.notification
 
 import com.hushbox.app.data.local.AppAffinityEntity
-import com.hushbox.app.ui.NotificationListItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -37,7 +36,7 @@ data class AppUsefulness(
     val dismissRate: Double,
 )
 
-/** [windowDays] — реальный горизонт, за который считалась статистика (см. [aggregateStatistics]):
+/** [windowDays] — реальный горизонт, за который считалась статистика (см. [aggregateStatisticsFromAggregates]):
  *  не всегда ровно 30 — если [RetentionStore.retentionDays] меньше, данные за 30 дней всё равно
  *  физически не хранятся (см. [NotificationRetentionRunner]), поэтому окно ужимается до него. */
 data class Statistics(
@@ -76,58 +75,14 @@ private const val WEIGHT_NOT_DISMISSED = 0.2
  *  на десятках событий. */
 private const val MIN_DISMISSALS = 5.0
 
-/** Чистая функция агрегации для экрана «Статистика по событиям» — уже обогащённые [items]
- * (приоритет вычислен [NotificationEnricher]), сортировка/группировка без обращения к БД.
- * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel], не связан с [items].
- * Для горячего пути UI см. [aggregateStatisticsFromAggregates] (SQL COUNT/GROUP BY). */
-fun aggregateStatistics(
-    items: List<NotificationListItem>,
-    windowDays: Int = DEFAULT_RETENTION_DAYS,
-    topAppsLimit: Int = TOP_APPS_LIMIT,
-    affinities: List<AppAffinityEntity> = emptyList(),
-    topDismissedChannelsLimit: Int = TOP_DISMISSED_CHANNELS_LIMIT,
-    minDismissals: Double = MIN_DISMISSALS,
-    avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
-    now: Long = System.currentTimeMillis(),
-    zoneId: ZoneId = ZoneId.systemDefault(),
-): Statistics {
-    val topApps = items
-        .groupingBy { it.notification.packageName }
-        .eachCount()
-        .entries
-        .sortedByDescending { it.value }
-        .take(topAppsLimit)
-        .map { AppCount(it.key, it.value) }
-
-    val earliestItemDay = items.minOfOrNull { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
-    val hiddenByDay = items
-        .filter { it.priority == Priority.LOW }
-        .groupingBy { Instant.ofEpochMilli(it.notification.postedAt).atZone(zoneId).toLocalDate() }
-        .eachCount()
-    val criticalShareByPackage = items
-        .groupBy { it.notification.packageName }
-        .mapValues { (_, packageItems) ->
-            packageItems.count { it.notification.correctedPriority == Priority.IMPORTANT }.toDouble() / packageItems.size
-        }
-
-    return aggregateStatisticsFromAggregates(
-        topApps = topApps,
-        windowDays = windowDays,
-        affinities = affinities,
-        topDismissedChannelsLimit = topDismissedChannelsLimit,
-        minDismissals = minDismissals,
-        avgTimeToClickByPackage = avgTimeToClickByPackage,
-        hiddenByDay = hiddenByDay,
-        earliestItemDay = earliestItemDay,
-        criticalShareByPackage = criticalShareByPackage,
-        now = now,
-        zoneId = zoneId,
-    )
-}
-
 /**
- * Агрегация из уже посчитанных SQL-строк (см. [NotificationDao.observeTopPackageCounts] и соседние
- * запросы) — без тысяч [NotificationListItem] в памяти на каждый тик InvalidationTracker.
+ * Чистая функция агрегации для экрана «Статистика по событиям» из уже посчитанных SQL-строк
+ * (см. [NotificationDao.observeTopPackageCounts] и соседние запросы) — без загрузки тысяч сущностей
+ * в память на каждый тик InvalidationTracker. Сортировка/группировка без обращения к БД.
+ *
+ * [topApps] уже отсортирован и урезан SQL (`ORDER BY count DESC LIMIT`). [hiddenByDay] —
+ * приближение LOW-эвристики из SQL (см. [NotificationDao.observeHiddenLowCountsByDay]).
+ * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel].
  */
 fun aggregateStatisticsFromAggregates(
     topApps: List<AppCount>,
@@ -220,21 +175,6 @@ fun aggregateAppUsefulness(
             )
         }
         .sortedByDescending { it.score }
-}
-
-/** Обратная совместимость для тестов, которые передают полный список items. */
-fun aggregateAppUsefulness(
-    items: List<NotificationListItem>,
-    affinities: List<AppAffinityEntity>,
-    avgTimeToClickByPackage: Map<String, Long> = emptyMap(),
-    minEvents: Double = MIN_USEFULNESS_EVENTS,
-): List<AppUsefulness> {
-    val criticalShareByPackage = items
-        .groupBy { it.notification.packageName }
-        .mapValues { (_, packageItems) ->
-            packageItems.count { it.notification.correctedPriority == Priority.IMPORTANT }.toDouble() / packageItems.size
-        }
-    return aggregateAppUsefulness(affinities, criticalShareByPackage, avgTimeToClickByPackage, minEvents)
 }
 
 internal const val STATISTICS_TOP_APPS_LIMIT = TOP_APPS_LIMIT
