@@ -16,6 +16,7 @@ import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
+import kotlinx.coroutines.CoroutineScope
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,6 +68,7 @@ class NotificationEnricherTest {
             ),
             processingStateStore = ProcessingStateStore(context),
             context = context,
+            appScope = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         )
     }
 

@@ -70,6 +70,7 @@ class LaunchTargetResolverTest {
                 AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
                 processingStateStore,
                 context,
+                CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
             ),
             processingStateStore,
             com.hushbox.app.notification.QuietModeStateStore(context),

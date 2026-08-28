@@ -82,6 +82,7 @@ class QuietModeScheduleEndReceiverTest {
                 AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
                 processingStateStore,
                 context,
+                CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
             ),
             processingStateStore,
             quietModeStateStore,

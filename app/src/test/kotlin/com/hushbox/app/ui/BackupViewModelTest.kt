@@ -107,6 +107,7 @@ class BackupViewModelTest {
                 appWhitelistRuleRepository,
                 processingStateStore,
                 context,
+                CoroutineScope(mainDispatcher),
             ),
             processingStateStore,
             com.hushbox.app.notification.QuietModeStateStore(context),

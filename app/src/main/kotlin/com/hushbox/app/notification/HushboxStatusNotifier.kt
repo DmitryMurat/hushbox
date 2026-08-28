@@ -160,7 +160,7 @@ class HushboxStatusNotifier @Inject constructor(
         quietModeManualEnabled: Boolean = false,
         ctx: EnrichmentContext? = null,
     ) {
-        val enrichment = ctx ?: enricher.enrichmentContext.first()
+        val enrichment = ctx ?: enricher.enrichmentContext.value
         val startOfDayMillis = LocalDate.now(ZoneId.systemDefault())
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
@@ -284,7 +284,7 @@ class HushboxStatusNotifier @Inject constructor(
     /** Путь без кэша [cachedWidgetSummary]: сегодняшние LOW — точно через [hiddenLow], история
      *  дней — приближённым SQL, как в [start]. */
     private suspend fun computeWidgetSummary(): WidgetSummary {
-        val ctx = enricher.enrichmentContext.first()
+        val ctx = enricher.enrichmentContext.value
         val todayLow = hiddenLow(repository.observeToday().first(), ctx)
         return buildWidgetSummary(
             todayLow,

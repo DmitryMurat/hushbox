@@ -12,10 +12,15 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.findEnabledRulePriorityInMemory
 import com.hushbox.app.data.repository.gateRulePriority
+import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.NotificationListItem
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -72,11 +77,13 @@ class NotificationEnricher @Inject constructor(
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val processingStateStore: ProcessingStateStore,
     @ApplicationContext private val context: Context,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) {
-    /** [EnrichmentContext], собираемый из тех же источников для любого потребителя (лента, история,
-     * статистика) — вынесен сюда, чтобы не дублировать сборку контекста в каждом ViewModel.
+    /** Холодная сборка [EnrichmentContext] из тех же источников для любого потребителя (лента,
+     * история, статистика). Наружу не отдаётся — потребители читают горячий [enrichmentContext],
+     * чтобы не плодить параллельные Room-подписки и пересчёт на каждую эмиссию.
      * Last-reason не входит: см. [EnrichmentContext]; debug-экран комбинирует его сам. */
-    val enrichmentContext: Flow<EnrichmentContext> = combine(
+    private val enrichmentContextSource: Flow<EnrichmentContext> = combine(
         combine(
             classifierDataRepository.observeAffinities(),
             classifierDataRepository.observePairWeights(),
@@ -102,6 +109,27 @@ class NotificationEnricher @Inject constructor(
             processRuleNotifications = processRuleNotifications,
         )
     }
+
+    /** Единый горячий snapshot [EnrichmentContext] для всех потребителей (лента, статус-уведомление,
+     * история, избранное): одна общая подписка на источники вместо независимой в каждом ViewModel.
+     * `stateIn` на [ApplicationScope] со стартом [SharingStarted.Eagerly] — источники всё равно
+     * держатся живыми постоянным наблюдателем в [HushboxStatusNotifier], а `.value` нужен его
+     * синхронным путям. Начальное значение — нейтральный контекст (дефолтные веса, пустые карты):
+     * перекрывается первой реальной эмиссией раньше, чем его успевает прочитать любой потребитель
+     * (у всех на входе ещё и Room-запрос своих данных). */
+    val enrichmentContext: StateFlow<EnrichmentContext> = enrichmentContextSource.stateIn(
+        appScope,
+        SharingStarted.Eagerly,
+        EnrichmentContext(
+            weights = ClassifierWeightsEntity.DEFAULT,
+            pairWeightsByKey = emptyMap(),
+            affinityByKey = emptyMap(),
+            criticalPackages = emptySet(),
+            emergencyPackages = emptySet(),
+            enabledRules = emptyList(),
+            processRuleNotifications = processingStateStore.processRuleNotifications.value,
+        ),
+    )
 
     /**
      * [includeDebugFields] считает `currentScore`/`affinityConfidence`/`reasons` и

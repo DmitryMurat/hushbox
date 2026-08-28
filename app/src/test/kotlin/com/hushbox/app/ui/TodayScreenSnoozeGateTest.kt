@@ -101,7 +101,7 @@ class TodayScreenSnoozeGateTest {
             classifierDataRepository,
             eventRepository,
             cardActions,
-            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
             processingStateStore,
             DateChangeSignal(),
             context,

@@ -82,6 +82,7 @@ class SettingsViewModelTest {
                 appWhitelistRuleRepository,
                 processingStateStore,
                 context,
+                CoroutineScope(mainDispatcher),
             ),
             processingStateStore,
             quietModeStateStore,

@@ -781,6 +781,7 @@ class HushboxStatusNotifierTest {
             appWhitelistRuleRepository,
             processingStateStore,
             context,
+            CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         ),
         processingStateStore,
         quietModeStateStore,
