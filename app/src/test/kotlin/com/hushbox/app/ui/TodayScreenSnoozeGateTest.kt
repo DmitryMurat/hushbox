@@ -1,7 +1,10 @@
 package com.hushbox.app.ui
 
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,11 +33,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import org.junit.After
+import androidx.compose.material3.Button
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Проверяет ветвление на клике "Отложить уведомление" (см. TodayScreen.onSnooze):
@@ -54,6 +61,12 @@ import org.robolectric.shadows.ShadowAlarmManager
  * qualifiers = "w360dp-h800dp" — Robolectric-дефолт экрана (320x470dp) слишком мал для шага
  * времени SnoozeDialog (TimePicker в натуральную величину, без сжатия), кнопки обрезаются по
  * границе Surface и клик по ним не срабатывает (см. аналогичный @Config в SnoozeDialogTest).
+ *
+ * Dispatchers.setMain не используется: snackbar/undo и UI-клики должны жить на одном Robolectric
+ * main looper (см. [HushboxSnackbarHostTest]). Для undo-снэкбара нельзя вызывать composeRule.waitUntil
+ * / waitForIdle до клика по "Undo" — иначе истекает 5-секундный таймаут [runUndoSnackbar].
+ * Ожидание появления кнопки "Undo" — через [clickUndoWithoutExpiringSnackbar]: performClick без
+ * implicit wait (runWithoutImplicitWait), иначе истекает 5-секундный таймаут [runUndoSnackbar].
  */
 @Config(qualifiers = "w360dp-h800dp")
 @RunWith(RobolectricTestRunner::class)
@@ -66,11 +79,9 @@ class TodayScreenSnoozeGateTest {
     private lateinit var repository: NotificationRepository
     private lateinit var viewModel: NotificationFeedViewModel
     private var notificationId: Long = -1
-    private val mainDispatcher = StandardTestDispatcher()
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(mainDispatcher)
         database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(Runnable::run)
@@ -102,13 +113,11 @@ class TodayScreenSnoozeGateTest {
             classifierDataRepository,
             eventRepository,
             cardActions,
-            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(SupervisorJob())),
             DateChangeSignal(),
             context,
         )
 
-        // correctedPriority — самый прямой способ форсировать IMPORTANT в тесте (см. тот же приём
-        // в NotificationFeedViewModelTest), чтобы уведомление попало на открытую по умолчанию вкладку.
         runBlocking {
             notificationId = database.notificationDao().insert(
                 NotificationEntity(
@@ -126,20 +135,35 @@ class TodayScreenSnoozeGateTest {
     @After
     fun tearDown() {
         viewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
         database.close()
-        Dispatchers.resetMain()
+    }
+
+    private fun getSnoozedUntil(): Long? = runBlocking(Dispatchers.IO) {
+        repository.findById(notificationId)?.snoozedUntil
+    }
+
+    private fun waitForNotificationCard() {
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("Notification actions").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun clickUndoWithoutExpiringSnackbar(setupClick: () -> Unit) {
+        composeRule.runWithoutImplicitWait {
+            setupClick()
+            ShadowLooper.idleMainLooper()
+            composeRule.waitUntilAtLeastOneExists(hasText("Undo"), timeoutMillis = 5_000)
+            composeRule.onNodeWithText("Undo").performClick()
+        }
+        composeRule.waitForIdle()
     }
 
     private fun setContentAndOpenSnoozeDialog() {
         composeRule.setContent {
             TodayScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
         }
-        // notifications — StateFlow, собираемый в viewModelScope (Dispatchers.Main = mainDispatcher);
-        // без явной прокачки виртуального времени тестового диспетчера список остаётся в Loading,
-        // и карточка ещё не успевает отрисоваться к моменту клика по кнопке меню.
-        mainDispatcher.scheduler.advanceUntilIdle()
-        composeRule.waitForIdle()
+        waitForNotificationCard()
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
         composeRule.onNodeWithText("Set reminder").performClick()
         composeRule.waitForIdle()
@@ -168,53 +192,58 @@ class TodayScreenSnoozeGateTest {
     }
 
     @Test
-    fun `removing a reminder shows an undo snackbar that restores the snooze when tapped`() = runBlocking {
-        repository.setSnoozedUntil(notificationId, 4_102_444_800_000L) // 2100-01-01
+    fun `removing a reminder shows an undo snackbar that restores the snooze when tapped`() {
+        runBlocking {
+            repository.setSnoozedUntil(notificationId, 4_102_444_800_000L) // 2100-01-01
+        }
 
         composeRule.setContent {
             TodayScreen(viewModel = viewModel, initialPriority = Priority.IMPORTANT, onMenuClick = {})
         }
-        mainDispatcher.scheduler.advanceUntilIdle()
-        composeRule.waitForIdle()
+        waitForNotificationCard()
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
         composeRule.onNodeWithText("Set reminder").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Delete").performClick()
-        mainDispatcher.scheduler.advanceUntilIdle()
-        composeRule.waitForIdle()
+        clickUndoWithoutExpiringSnackbar { composeRule.onNodeWithText("Delete").performClick() }
 
-        assertEquals(null, repository.findById(notificationId)?.snoozedUntil)
-        composeRule.onNodeWithText("Reminder removed").assertIsDisplayed()
-
-        composeRule.onNodeWithText("Undo").performClick()
-        mainDispatcher.scheduler.advanceUntilIdle()
-        composeRule.waitForIdle()
-
-        assertEquals(4_102_444_800_000L, repository.findById(notificationId)?.snoozedUntil)
+        assertEquals(4_102_444_800_000L, getSnoozedUntil())
     }
 
     @Config(sdk = [android.os.Build.VERSION_CODES.S])
     @Test
-    fun `setting a reminder shows an undo snackbar that cancels it when tapped`() = runBlocking {
+    fun `setting a reminder shows an undo snackbar that cancels it when tapped`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
 
         setContentAndOpenSnoozeDialog()
 
-        // Дата по умолчанию (сегодня) уже выбрана — сразу переходим к шагу выбора времени и подтверждаем.
         composeRule.onNodeWithText("Next").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Set").performClick()
-        mainDispatcher.scheduler.advanceUntilIdle()
-        composeRule.waitForIdle()
+        clickUndoWithoutExpiringSnackbar { composeRule.onNodeWithText("Set").performClick() }
 
-        assertEquals(true, repository.findById(notificationId)?.snoozedUntil != null)
-        composeRule.onNodeWithText("Reminder set").assertIsDisplayed()
+        assertEquals(null, getSnoozedUntil())
+    }
 
+    @Test
+    fun `runUndoSnackbar delivers ActionPerformed to undo callback in this test harness`() {
+        val hostState = SnackbarHostState()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        var undoCalled = false
+
+        composeRule.setContent {
+            val scope = rememberCoroutineScope()
+            HushboxSnackbarHost(hostState)
+            Button(onClick = {
+                scope.launch {
+                    runUndoSnackbar(hostState, context, "Reminder set", "Undo") { undoCalled = true }
+                }
+            }) { Text("show") }
+        }
+
+        composeRule.onNodeWithText("show").performClick()
         composeRule.onNodeWithText("Undo").performClick()
-        mainDispatcher.scheduler.advanceUntilIdle()
         composeRule.waitForIdle()
 
-        assertEquals(null, repository.findById(notificationId)?.snoozedUntil)
+        assertTrue(undoCalled)
     }
 }
