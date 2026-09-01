@@ -64,7 +64,6 @@ class BackupSnapshotSerializerTest {
             settings = SettingsSnapshot(
                 retentionDays = 30,
                 processRuleNotifications = true,
-                showReadNotifications = false,
                 appLanguage = "ru",
                 processingEnabled = true,
                 autostartEnabled = true,
@@ -109,7 +108,6 @@ class BackupSnapshotSerializerTest {
             settings = SettingsSnapshot(
                 retentionDays = 7,
                 processRuleNotifications = false,
-                showReadNotifications = true,
                 appLanguage = null,
                 processingEnabled = false,
                 autostartEnabled = false,
@@ -123,6 +121,30 @@ class BackupSnapshotSerializerTest {
         assertEquals(snapshot, restored)
         assertNull(restored.classifierWeights)
         assertNull(restored.settings.appLanguage)
+    }
+
+    @Test
+    fun `fromJson ignores removed settings fields from an older backup file`() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {
+                "retentionDays": 30,
+                "processRuleNotifications": true,
+                "showReadNotifications": true
+              }
+            }
+        """.trimIndent()
+
+        val restored = BackupSnapshotSerializer.fromJson(legacyJson)
+
+        assertEquals(30, restored.settings.retentionDays)
+        assertEquals(true, restored.settings.processRuleNotifications)
     }
 
     @Test

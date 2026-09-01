@@ -12,7 +12,7 @@ service cloud.firestore {
                        'appLanguage', 'appTheme',
                        'screenWidthPx', 'screenHeightPx', 'screenDensityDpi',
                        'processingEnabled', 'processRuleNotifications',
-                       'autostartEnabled', 'showReadNotifications',
+                       'autostartEnabled',
                        'retentionDays',
                        'lockEnabled', 'biometricEnabled', 'lockTimeoutMinutes',
                        'backupIntervalHours'

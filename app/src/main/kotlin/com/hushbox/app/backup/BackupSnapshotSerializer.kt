@@ -159,7 +159,6 @@ object BackupSnapshotSerializer {
     private fun SettingsSnapshot.toJson(): JSONObject = JSONObject().apply {
         put("retentionDays", retentionDays)
         put("processRuleNotifications", processRuleNotifications)
-        put("showReadNotifications", showReadNotifications)
         put("appLanguage", appLanguage ?: JSONObject.NULL)
         put("processingEnabled", processingEnabled)
         put("autostartEnabled", autostartEnabled)
@@ -168,11 +167,11 @@ object BackupSnapshotSerializer {
 
     // Поля appLanguage/processingEnabled/autostartEnabled/backupIntervalHours появились после
     // schemaVersion=1 — читаются через opt-варианты с дефолтами, чтобы старые файлы бэкапа без
-    // этих ключей продолжали восстанавливаться.
+    // этих ключей продолжали восстанавливаться. Удалённые настройки (например,
+    // showReadNotifications) намеренно не читаются — легаси-ключи в JSON просто игнорируются.
     private fun JSONObject.toSettingsSnapshot() = SettingsSnapshot(
         retentionDays = getInt("retentionDays"),
         processRuleNotifications = getBoolean("processRuleNotifications"),
-        showReadNotifications = getBoolean("showReadNotifications"),
         appLanguage = optNullableStringOrMissing("appLanguage"),
         processingEnabled = optBoolean("processingEnabled", true),
         autostartEnabled = optBoolean("autostartEnabled", false),

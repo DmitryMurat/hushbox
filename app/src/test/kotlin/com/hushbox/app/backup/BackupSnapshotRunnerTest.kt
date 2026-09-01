@@ -362,7 +362,6 @@ class BackupSnapshotRunnerTest {
         settings = SettingsSnapshot(
             retentionDays = 30,
             processRuleNotifications = true,
-            showReadNotifications = false,
             appLanguage = "ru",
             processingEnabled = true,
             autostartEnabled = false,

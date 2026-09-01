@@ -34,14 +34,6 @@ class SettingsViewModel @Inject constructor(
         quietModeStateStore.syncManualWithScheduleIfActive()
     }
 
-    /** Переключатель на экране «Настройки» — показывать ли уже прочитанные уведомления по
-     * умолчанию на главном экране (см. [com.hushbox.app.ui.NotificationsScreen]). */
-    val showReadNotifications: StateFlow<Boolean> = processingStateStore.showReadNotifications
-
-    fun setShowReadNotifications(enabled: Boolean) {
-        processingStateStore.setShowReadNotifications(enabled)
-    }
-
     /** Переключатель «Обработка правил» на экране «Настройки» — показывать ли уведомления из
      * белого и чёрного списков (см. [com.hushbox.app.data.local.AppRuleEntity]/
      * [com.hushbox.app.data.local.RuleKind]) в «Истории». */

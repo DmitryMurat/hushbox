@@ -90,7 +90,6 @@ data class WeightsPairSnapshot(
 data class SettingsSnapshot(
     val retentionDays: Int,
     val processRuleNotifications: Boolean,
-    val showReadNotifications: Boolean,
     val appLanguage: String?,
     val processingEnabled: Boolean,
     val autostartEnabled: Boolean,

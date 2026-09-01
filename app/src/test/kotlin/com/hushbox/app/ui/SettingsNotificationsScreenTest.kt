@@ -22,7 +22,7 @@ import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
 /**
- * [SettingsNotificationsScreen] — видимость прочитанных, обработка правил, горизонт хранения
+ * [SettingsNotificationsScreen] — обработка правил, горизонт хранения
  * истории и очистка данных (перенесено из бывшего монолитного [SettingsScreenTest]).
  */
 @HiltAndroidTest
@@ -101,23 +101,6 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
 
         composeRule.onNodeWithText(plural(R.plurals.settings_retention_subtitle, 7)).assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) { retentionStore.retentionDays.value == 7 }
-    }
-
-    @Test
-    fun `show read notifications toggle is off by default`() {
-        setContent()
-
-        composeRule.onNodeWithText(string(R.string.settings_show_read_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_show_read_description)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `toggling show read notifications updates the store`() {
-        setContent()
-
-        composeRule.onNodeWithTag(SETTINGS_SHOW_READ_SWITCH_TEST_TAG).performClick()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { processingStateStore.showReadNotifications.value }
     }
 
     @Test

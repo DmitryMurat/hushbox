@@ -21,20 +21,16 @@ import androidx.compose.ui.res.stringResource
 import com.hushbox.app.R
 import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
 
-/** Тег переключателя «Видимость прочитанных» — используется в UI-тестах. */
-const val SETTINGS_SHOW_READ_SWITCH_TEST_TAG = "settings_show_read_switch"
-
 /** Тег переключателя «Обработка правил» — используется в UI-тестах. */
 const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
 /** Экран «Настройки → Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsNotifications]):
- * видимость прочитанных, обработка правил, горизонт хранения истории и очистка данных. */
+ * обработка правил, горизонт хранения истории и очистка данных. */
 @Composable
 fun SettingsNotificationsScreen(
     viewModel: SettingsViewModel,
     onBackClick: () -> Unit,
 ) {
-    val showReadNotifications by viewModel.showReadNotifications.collectAsState()
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
     var showRetentionDialog by remember { mutableStateOf(false) }
@@ -51,13 +47,6 @@ fun SettingsNotificationsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_show_read_title),
-                description = stringResource(R.string.settings_show_read_description),
-                checked = showReadNotifications,
-                onCheckedChange = { viewModel.setShowReadNotifications(it) },
-                modifier = Modifier.testTag(SETTINGS_SHOW_READ_SWITCH_TEST_TAG),
-            )
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_process_rules_title),
                 description = stringResource(R.string.settings_process_rules_description),

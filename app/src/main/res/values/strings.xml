@@ -71,9 +71,6 @@
     <string name="settings_autostart_title">App autostart</string>
     <string name="settings_autostart_description">Start the app automatically after the phone reboots</string>
 
-    <string name="settings_show_read_title">Read notifications</string>
-    <string name="settings_show_read_description">Show read notifications on the main screen by default</string>
-
     <string name="settings_process_rules_title">Rule application</string>
     <string name="settings_process_rules_description">Show notifications from the allowlist and blocklist in notification history</string>
 
@@ -122,8 +119,6 @@
     <string name="settings_clear_data_description">Delete all notifications and reset app weights — classification starts over</string>
 
     <string name="cd_mark_all_read">Mark all notifications as read</string>
-    <string name="cd_show_unread_only">Show unread only</string>
-    <string name="cd_show_all">Show all</string>
 
     <string name="dialog_disable_processing_title">Disabling Processing</string>
     <string name="dialog_disable_processing_text">New notifications from other apps will no longer be intercepted, and the Hushbox summary will disappear from the status bar until processing is turned back on.</string>

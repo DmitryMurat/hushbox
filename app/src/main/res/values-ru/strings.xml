@@ -73,9 +73,6 @@
     <string name="settings_autostart_title">Автозапуск приложения</string>
     <string name="settings_autostart_description">Запускать приложение автоматически после перезагрузки телефона</string>
 
-    <string name="settings_show_read_title">Прочитанные уведомления</string>
-    <string name="settings_show_read_description">Показывать прочитанные уведомления по умолчанию на основном экране</string>
-
     <string name="settings_process_rules_title">Применение правил</string>
     <string name="settings_process_rules_description">Показывать уведомления из белого и чёрного списков в истории уведомлений</string>
 
@@ -128,8 +125,6 @@
     <string name="settings_clear_data_description">Удалить все уведомления и обнулить веса приложений, классификация начнётся заново</string>
 
     <string name="cd_mark_all_read">Прочитать все уведомления</string>
-    <string name="cd_show_unread_only">Показать только непрочитанные</string>
-    <string name="cd_show_all">Показать все</string>
 
     <string name="dialog_disable_processing_title">Отключение обработки</string>
     <string name="dialog_disable_processing_text">Новые уведомления от других приложений перестанут перехватываться, а сводка Hushbox исчезнет из шторки, пока обработка не будет включена снова.</string>

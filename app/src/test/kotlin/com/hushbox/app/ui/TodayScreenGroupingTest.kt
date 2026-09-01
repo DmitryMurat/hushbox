@@ -6,9 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Фильтрация по прочитанности + группировка по приоритету, вынесенная из [TodayScreen] в
- * [groupNotificationsByPriority] — считается один раз на все вкладки, поэтому проверяется как
- * чистая функция без Compose.
+ * Группировка по приоритету, вынесенная из [TodayScreen] в [groupNotificationsByPriority] —
+ * считается один раз на все вкладки, поэтому проверяется как чистая функция без Compose.
  */
 class TodayScreenGroupingTest {
 
@@ -37,35 +36,25 @@ class TodayScreenGroupingTest {
         val important = item(1, Priority.IMPORTANT, isRead = false)
         val low = item(2, Priority.LOW, isRead = false)
 
-        val result = groupNotificationsByPriority(listOf(important, low), showAll = true)
+        val result = groupNotificationsByPriority(listOf(important, low))
 
         assertEquals(listOf(important), result[Priority.IMPORTANT])
         assertEquals(listOf(low), result[Priority.LOW])
     }
 
     @Test
-    fun `showAll false keeps only unread items`() {
+    fun `keeps read and unread items`() {
         val unread = item(1, Priority.IMPORTANT, isRead = false)
         val read = item(2, Priority.IMPORTANT, isRead = true)
 
-        val result = groupNotificationsByPriority(listOf(unread, read), showAll = false)
-
-        assertEquals(listOf(unread), result[Priority.IMPORTANT])
-    }
-
-    @Test
-    fun `showAll true keeps read items too`() {
-        val unread = item(1, Priority.IMPORTANT, isRead = false)
-        val read = item(2, Priority.IMPORTANT, isRead = true)
-
-        val result = groupNotificationsByPriority(listOf(unread, read), showAll = true)
+        val result = groupNotificationsByPriority(listOf(unread, read))
 
         assertEquals(setOf(unread, read), result[Priority.IMPORTANT]?.toSet())
     }
 
     @Test
     fun `a priority with no matching items is simply absent from the map`() {
-        val result = groupNotificationsByPriority(emptyList(), showAll = true)
+        val result = groupNotificationsByPriority(emptyList())
 
         assertEquals(null, result[Priority.CRITICAL])
     }

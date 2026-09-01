@@ -53,22 +53,15 @@ import com.hushbox.app.notification.PriorityCorrectionSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-@Composable
-private fun emptyStateText(showAll: Boolean): String =
-    if (showAll) stringResource(R.string.tab_empty_all) else stringResource(R.string.tab_empty_unread)
-
 /**
  * Реальный экран вкладки — в отличие от debug-экрана ([DebugScreen], который
  * остаётся отдельно для разработки Фаз 5-6), показывает уведомления в виде карточек. [items] —
- * уже отфильтрованный по приоритету и прочитанности список (см. [TodayScreen], который считает
- * фильтрацию/группировку один раз на все вкладки, а не заново в каждой). По умолчанию виден
- * только непрочитанное ([showAll] = false) — полный список, включая прочитанные, открывается
- * переключателем в MainScreen.
+ * уже отфильтрованный по приоритету список (см. [TodayScreen], который считает группировку один
+ * раз на все вкладки, а не заново в каждой).
  */
 @Composable
 fun TabNotificationScreen(
     items: List<NotificationListItem>,
-    showAll: Boolean,
     emptyStateIcon: ImageVector,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
@@ -85,7 +78,7 @@ fun TabNotificationScreen(
 ) {
     NotificationCardList(
         cards = items,
-        emptyStateText = emptyStateText(showAll),
+        emptyStateText = stringResource(R.string.tab_empty_all),
         emptyStateIcon = emptyStateIcon,
         modifier = modifier,
         isLoading = isLoading,

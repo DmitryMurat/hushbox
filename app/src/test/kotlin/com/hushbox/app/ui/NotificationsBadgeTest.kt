@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -24,9 +23,6 @@ class NotificationsBadgeTest : HiltComposeScreenTest() {
 
     @Inject
     lateinit var repository: NotificationRepository
-
-    @Inject
-    lateinit var processingStateStore: ProcessingStateStore
 
     private fun setContent() {
         composeRule.setContent {
@@ -48,21 +44,6 @@ class NotificationsBadgeTest : HiltComposeScreenTest() {
                 postedAt = System.currentTimeMillis(),
             ),
         )
-    }
-
-    @Test
-    fun `show all toggle starts off when show read notifications setting is disabled`() {
-        setContent()
-
-        composeRule.onNodeWithContentDescription("Show all").assertExists()
-    }
-
-    @Test
-    fun `show all toggle starts on when show read notifications setting is enabled`() {
-        processingStateStore.setShowReadNotifications(true)
-        setContent()
-
-        composeRule.onNodeWithContentDescription("Show unread only").assertExists()
     }
 
     @Test

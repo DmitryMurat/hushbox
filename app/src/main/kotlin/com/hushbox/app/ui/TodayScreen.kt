@@ -15,7 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Badge
@@ -46,7 +45,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
@@ -68,16 +66,13 @@ private val TABS = listOf(
 )
 
 /**
- * Фильтрация по прочитанности + группировка по приоритету для всех вкладок сразу — вынесено из
- * [TodayScreen] отдельной функцией, чтобы посчитать это один раз на composition (см. её
- * `derivedStateOf`), а не заново в каждой из вкладок [TabNotificationScreen] при каждой
- * рекомпозиции.
+ * Группировка по приоритету для всех вкладок сразу — вынесено из [TodayScreen] отдельной
+ * функцией, чтобы посчитать это один раз на composition (см. её `derivedStateOf`), а не заново
+ * в каждой из вкладок [TabNotificationScreen] при каждой рекомпозиции.
  */
 internal fun groupNotificationsByPriority(
     notifications: List<NotificationListItem>,
-    showAll: Boolean,
-): Map<Priority, List<NotificationListItem>> =
-    notifications.filter { showAll || !it.notification.isRead }.groupBy { it.priority }
+): Map<Priority, List<NotificationListItem>> = notifications.groupBy { it.priority }
 
 /**
  * Экран «Сегодня» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Main]): 4 вкладки,
@@ -124,18 +119,12 @@ fun TodayScreen(
             .drop(1)
             .collect { page -> onTabSelected(TABS[page].priority) }
     }
-    // Начальное состояние переключателя в TopAppBar берётся из тумблера «Видимость прочитанных»
-    // на экране «Настройки» (по умолчанию выключен — видно только непрочитанное); переключатель
-    // открывает/скрывает уже прочитанные, независимо от настройки, до следующего открытия экрана —
-    // общий для всех четырёх вкладок.
-    val showReadNotificationsSetting by viewModel.showReadNotifications.collectAsState()
-    var showAll by remember { mutableStateOf(showReadNotificationsSetting) }
     val notificationsState by viewModel.notifications.collectAsState()
     val isLoading = notificationsState is LoadState.Loading
     // Считаем фильтрацию по приоритету/прочитанности один раз на все 4 вкладки, а не заново в
     // каждой из них при каждой рекомпозиции (HorizontalPager с beyondViewportPageCount = 1 держит
     // 3 страницы скомпонованными одновременно) — derivedStateOf кеширует результат, пока не
-    // изменится notificationsState или showAll. Внутри лямбды читаем notificationsState (а не
+    // изменится notificationsState. Внутри лямбды читаем notificationsState (а не
     // вынесенный локальный val) — иначе derivedStateOf, будучи создан один раз через remember без
     // ключей, замкнётся на первое (пустое, Loading) значение и никогда не пересчитается.
     val context = LocalContext.current
@@ -145,15 +134,13 @@ fun TodayScreen(
     val snoozeSetMessage = stringResource(R.string.msg_snooze_set)
     val undoLabel = stringResource(R.string.action_undo)
     val notificationsByPriority by remember {
-        derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty(), showAll) }
+        derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty()) }
     }
     // Отдельный LazyListState на каждую вкладку (а не общий rememberLazyListState() по умолчанию
     // внутри NotificationCardList) — нужен, чтобы вкладка «Скрытые» могла быть проскроллена к
     // началу списка снаружи (см. ScrollToTopOnOpenEffect ниже), не завися от того, скомпонована
     // ли она сейчас.
     val listStates = remember { TABS.associate { it.priority to LazyListState() } }
-    // Счётчик непрочитанных для точки на вкладке — считаем от полного списка, а не от
-    // notificationsByPriority, чтобы точка не зависела от переключателя showAll в TopAppBar.
     val unreadCounts by remember {
         derivedStateOf {
             notificationsState.valueOrNull().orEmpty().filter { !it.notification.isRead }.groupingBy { it.priority }.eachCount()
@@ -172,12 +159,6 @@ fun TodayScreen(
                 actions = {
                     IconButton(onClick = { viewModel.markAllRead(TABS[pagerState.currentPage].priority) }) {
                         Icon(Icons.Filled.DoneAll, contentDescription = stringResource(R.string.cd_mark_all_read))
-                    }
-                    IconButton(onClick = { showAll = !showAll }) {
-                        Icon(
-                            if (showAll) ImageVector.vectorResource(R.drawable.ic_notifications_unread) else Icons.Filled.Notifications,
-                            contentDescription = if (showAll) stringResource(R.string.cd_show_unread_only) else stringResource(R.string.cd_show_all),
-                        )
                     }
                 },
             )
@@ -248,7 +229,6 @@ fun TodayScreen(
                 )
                 TabNotificationScreen(
                     items = notificationsByPriority[pagePriority] ?: emptyList(),
-                    showAll = showAll,
                     emptyStateIcon = TABS[page].icon,
                     isLoading = isLoading,
                     listState = listStates.getValue(pagePriority),

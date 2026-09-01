@@ -74,7 +74,6 @@ class BackupRepositoryImpl @Inject constructor(
             settings = SettingsSnapshot(
                 retentionDays = retentionStore.retentionDays.value,
                 processRuleNotifications = processingStateStore.processRuleNotifications.value,
-                showReadNotifications = processingStateStore.showReadNotifications.value,
                 appLanguage = processingStateStore.appLanguage.value.takeIf {
                     processingStateStore.hasExplicitAppLanguage()
                 },
@@ -106,7 +105,6 @@ class BackupRepositoryImpl @Inject constructor(
         }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)
         processingStateStore.setProcessRuleNotifications(snapshot.settings.processRuleNotifications)
-        processingStateStore.setShowReadNotifications(snapshot.settings.showReadNotifications)
         snapshot.settings.appLanguage?.let { processingStateStore.setAppLanguage(it) }
         processingStateStore.setEnabled(snapshot.settings.processingEnabled)
         processingStateStore.setAutostartEnabled(snapshot.settings.autostartEnabled)

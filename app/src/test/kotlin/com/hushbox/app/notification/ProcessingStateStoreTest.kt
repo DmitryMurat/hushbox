@@ -141,32 +141,6 @@ class ProcessingStateStoreTest {
     }
 
     @Test
-    fun `showReadNotifications defaults to false before anything was ever saved`() {
-        val store = ProcessingStateStore(context)
-
-        assertEquals(false, store.showReadNotifications.value)
-    }
-
-    @Test
-    fun `setShowReadNotifications updates the in-memory flow`() {
-        val store = ProcessingStateStore(context)
-
-        store.setShowReadNotifications(true)
-
-        assertEquals(true, store.showReadNotifications.value)
-    }
-
-    @Test
-    fun `the saved showReadNotifications value survives recreating the store, simulating a process restart`() {
-        val store = ProcessingStateStore(context)
-        store.setShowReadNotifications(true)
-
-        val recreated = ProcessingStateStore(context)
-
-        assertEquals(true, recreated.showReadNotifications.value)
-    }
-
-    @Test
     fun `processRuleNotifications defaults to true before anything was ever saved`() {
         val store = ProcessingStateStore(context)
 

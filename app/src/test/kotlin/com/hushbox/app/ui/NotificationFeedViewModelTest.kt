@@ -121,7 +121,6 @@ class NotificationFeedViewModelTest {
             eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
-            processingStateStore,
             DateChangeSignal(),
             context,
         )
@@ -213,7 +212,6 @@ class NotificationFeedViewModelTest {
             eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
-            processingStateStore,
             signal,
             context,
         )
@@ -741,7 +739,6 @@ class NotificationFeedViewModelTest {
             eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext, CoroutineScope(mainDispatcher)),
-            processingStateStore,
             DateChangeSignal(),
             trackingContext,
         )
@@ -819,7 +816,6 @@ class NotificationFeedViewModelTest {
             eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext, CoroutineScope(mainDispatcher)),
-            processingStateStore,
             DateChangeSignal(),
             trackingContext,
         )

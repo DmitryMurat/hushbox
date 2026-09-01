@@ -15,7 +15,6 @@ import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.PriorityCorrectionSnapshot
-import com.hushbox.app.notification.ProcessingStateStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -53,16 +52,11 @@ class NotificationFeedViewModel @Inject constructor(
     private val eventRepository: NotificationEventRepository,
     private val cardActions: NotificationCardActionsUseCase,
     private val enricher: NotificationEnricher,
-    private val processingStateStore: ProcessingStateStore,
     private val dateChangeSignal: DateChangeSignal,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val cardActionsDelegate = NotificationCardActionsDelegate(viewModelScope, cardActions)
-
-    /** Дефолт кнопки "Показать все/только новые" в TopAppBar главного экрана — см. тумблер
-     * «Видимость прочитанных» на экране «Настройки» ([SettingsViewModel.showReadNotifications]). */
-    val showReadNotifications: StateFlow<Boolean> = processingStateStore.showReadNotifications
 
     private val enrichmentContext: Flow<EnrichmentContext> = enricher.enrichmentContext
 

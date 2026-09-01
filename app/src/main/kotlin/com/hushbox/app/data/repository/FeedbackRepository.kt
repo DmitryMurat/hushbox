@@ -39,7 +39,6 @@ internal fun collectDeviceStats(
         "processingEnabled" to processingStateStore.enabled.value,
         "processRuleNotifications" to processingStateStore.processRuleNotifications.value,
         "autostartEnabled" to processingStateStore.autostartEnabled.value,
-        "showReadNotifications" to processingStateStore.showReadNotifications.value,
         "retentionDays" to retentionStore.retentionDays.value,
         "lockEnabled" to appLockStore.lockEnabled.value,
         "biometricEnabled" to appLockStore.biometricEnabled.value,

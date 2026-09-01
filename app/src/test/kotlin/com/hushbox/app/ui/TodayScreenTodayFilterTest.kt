@@ -93,7 +93,6 @@ class TodayScreenTodayFilterTest {
             eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
-            processingStateStore,
             DateChangeSignal(),
             context,
         )
@@ -137,6 +136,6 @@ class TodayScreenTodayFilterTest {
         // Соседние вкладки остаются скомпонованными (beyondViewportPageCount = 1 в TodayScreen),
         // поэтому текст пустого состояния встречается сразу на нескольких (не обязательно видимых
         // на экране) страницах пейджера — проверяем только сам факт наличия в дереве.
-        composeRule.onAllNodesWithText("No unread notifications").onFirst().assertExists()
+        composeRule.onAllNodesWithText("No notifications yet").onFirst().assertExists()
     }
 }

@@ -125,19 +125,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `showReadNotifications defaults to false before any value was ever saved`() = runTest(mainDispatcher) {
-        assertEquals(false, viewModel.showReadNotifications.first())
-    }
-
-    @Test
-    fun `setShowReadNotifications true flips showReadNotifications to true`() = runTest(mainDispatcher) {
-        viewModel.setShowReadNotifications(true)
-
-        val updated = viewModel.showReadNotifications.first { it }
-        assertEquals(true, updated)
-    }
-
-    @Test
     fun `retentionDays defaults to DEFAULT_RETENTION_DAYS before any value was ever saved`() = runTest(mainDispatcher) {
         assertEquals(DEFAULT_RETENTION_DAYS, viewModel.retentionDays.first())
     }
