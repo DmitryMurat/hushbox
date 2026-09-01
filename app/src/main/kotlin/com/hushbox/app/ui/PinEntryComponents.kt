@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -98,9 +99,15 @@ fun PinDotsIndicator(enteredLength: Int, modifier: Modifier = Modifier, shakeTri
 }
 
 /** Цифровая клавиатура 0-9 + backspace для ввода PIN. [onDigit] вызывается по цифре, [onBackspace] —
- * по нажатию на иконку удаления последней введённой цифры. */
+ * по нажатию на иконку удаления последней введённой цифры. Если передан [onBiometric], слева от
+ * «0» показывается кнопка входа по отпечатку (иначе ячейка остаётся пустой, чтобы «0» не съезжал). */
 @Composable
-fun PinKeypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, modifier: Modifier = Modifier) {
+fun PinKeypad(
+    onDigit: (Int) -> Unit,
+    onBackspace: () -> Unit,
+    modifier: Modifier = Modifier,
+    onBiometric: (() -> Unit)? = null,
+) {
     Column(modifier = modifier.fillMaxWidth()) {
         listOf(1..3, 4..6, 7..9).forEach { row ->
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -112,7 +119,16 @@ fun PinKeypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, modifier: Modifie
             }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.weight(1f))
+            if (onBiometric != null) {
+                PinKeypadButton(modifier = Modifier.weight(1f), onClick = onBiometric) {
+                    Icon(
+                        Icons.Filled.Fingerprint,
+                        contentDescription = stringResource(R.string.security_unlock_use_biometric),
+                    )
+                }
+            } else {
+                Box(modifier = Modifier.weight(1f))
+            }
             PinKeypadButton(modifier = Modifier.weight(1f), onClick = { onDigit(0) }) {
                 Text("0", style = MaterialTheme.typography.headlineSmall)
             }

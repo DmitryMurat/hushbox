@@ -1,7 +1,6 @@
 package com.hushbox.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -121,14 +120,14 @@ class AppLockScreenTest : HiltComposeScreenTest() {
     fun `biometric button is hidden when biometric is disabled`() {
         setContent(biometricEnabled = false)
 
-        composeRule.onNodeWithText(string(R.string.security_unlock_use_biometric)).assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.security_unlock_use_biometric)).assertDoesNotExist()
     }
 
     @Test
     fun `biometric button is shown when biometric is enabled`() {
         setContent(biometricEnabled = true)
 
-        composeRule.onNodeWithText(string(R.string.security_unlock_use_biometric)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.security_unlock_use_biometric)).assertIsDisplayed()
     }
 
     @Test
@@ -153,7 +152,7 @@ class AppLockScreenTest : HiltComposeScreenTest() {
         setContent(biometricEnabled = true, onBiometricRequested = { requestCount++ })
         composeRule.waitUntil(timeoutMillis = 2_000) { requestCount == 1 }
 
-        composeRule.onNodeWithText(string(R.string.security_unlock_use_biometric)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.security_unlock_use_biometric)).performClick()
 
         assertEquals(2, requestCount)
     }

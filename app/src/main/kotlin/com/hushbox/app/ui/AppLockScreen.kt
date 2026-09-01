@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +26,8 @@ import kotlin.math.ceil
 
 /**
  * Экран разблокировки приложения (см. гейт в MainActivity): ввод PIN, а при включённой
- * биометрии — ещё и кнопка входа по отпечатку, автоматически предлагаемая при открытии экрана.
+ * биометрии — ещё и кнопка отпечатка слева от «0» на клавиатуре, автоматически предлагаемая
+ * при открытии экрана.
  */
 @Composable
 fun AppLockScreen(
@@ -119,13 +118,11 @@ fun AppLockScreen(
             Spacer(modifier = Modifier.height(24.dp))
             PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger)
             Spacer(modifier = Modifier.height(32.dp))
-            PinKeypad(onDigit = ::onDigit, onBackspace = { if (!inputBlocked) currentInput = currentInput.dropLast(1) })
-            if (biometricEnabled) {
-                Spacer(modifier = Modifier.height(16.dp))
-                TextButton(onClick = onBiometricRequested, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.security_unlock_use_biometric))
-                }
-            }
+            PinKeypad(
+                onDigit = ::onDigit,
+                onBackspace = { if (!inputBlocked) currentInput = currentInput.dropLast(1) },
+                onBiometric = onBiometricRequested.takeIf { biometricEnabled },
+            )
         }
     }
 }
