@@ -5,6 +5,7 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
@@ -38,6 +39,9 @@ data class EnrichmentContext(
      *  с [weights] в [NotificationClassifier.score] по мере накопления `updateCount` для пары. */
     val pairWeightsByKey: Map<Pair<String, String>, ClassifierWeightsPairEntity>,
     val affinityByKey: Map<Pair<String, String>, AppAffinityEntity>,
+    /** Шаблонный слой (пакет+канал+templateId) — для live-`currentScore` на отладке, тот же
+     *  иерархический бленд, что [NotificationClassifier.score] на ingest и после коррекции. */
+    val contentAffinityByKey: Map<Triple<String, String, String>, ContentAffinityEntity> = emptyMap(),
     val criticalPackages: Set<String>,
     /** Cell Broadcast/WEA-приёмники ([CriticalAppType.EMERGENCY]) — отдельно от [criticalPackages],
      * т.к. это единственный оверрайд, который [NotificationClassifier.classifyFromScore] обязан
@@ -98,11 +102,17 @@ class NotificationEnricher @Inject constructor(
         ) { criticalPackages, rules, processRuleNotifications ->
             Triple(criticalPackages, rules, processRuleNotifications)
         },
-    ) { (affinities, pairWeights, weights), (criticalPackages, rules, processRuleNotifications) ->
+        classifierDataRepository.observeContentAffinities(),
+    ) { affinitiesAndWeights, packagesAndRules, contentAffinities ->
+        val (affinities, pairWeights, weights) = affinitiesAndWeights
+        val (criticalPackages, rules, processRuleNotifications) = packagesAndRules
         EnrichmentContext(
             weights = weights,
             pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
             affinityByKey = affinities.associateBy { it.packageName to it.channelId },
+            contentAffinityByKey = contentAffinities.associateBy {
+                Triple(it.packageName, it.channelId, it.templateId)
+            },
             criticalPackages = criticalPackages.map { it.packageName }.toSet(),
             emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
             enabledRules = rules.filter { it.enabled },
@@ -124,6 +134,7 @@ class NotificationEnricher @Inject constructor(
             weights = ClassifierWeightsEntity.DEFAULT,
             pairWeightsByKey = emptyMap(),
             affinityByKey = emptyMap(),
+            contentAffinityByKey = emptyMap(),
             criticalPackages = emptySet(),
             emergencyPackages = emptySet(),
             enabledRules = emptyList(),
@@ -218,7 +229,18 @@ class NotificationEnricher @Inject constructor(
         val originalReasons: List<String>
         if (includeDebugFields) {
             val pairWeights = ctx.pairWeightsByKey[packageName to channelId]
-            currentScore = NotificationClassifier.score(features, weights, opens, dismissals, pairWeights)
+            val contentAffinity = features.templateId?.let { templateId ->
+                ctx.contentAffinityByKey[Triple(packageName, channelId, templateId)]
+            }
+            currentScore = NotificationClassifier.score(
+                features,
+                weights,
+                opens,
+                dismissals,
+                pairWeights,
+                templateOpens = contentAffinity?.opens ?: 0.0,
+                templateDismissals = contentAffinity?.dismissals ?: 0.0,
+            )
             affinityConfidence = AffinitySmoothing.confidence(opens, dismissals)
             originalReasons = if (isEmergencyPackage) {
                 listOf("экстренное оповещение (WEA/Cell Broadcast)")

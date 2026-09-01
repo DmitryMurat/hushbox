@@ -523,6 +523,48 @@ class ClassifierFeedbackUseCaseTest {
     }
 
     @Test
+    fun `correctPriority to IMPORTANT on a repeated template increments content_affinity opens and scoreAfter blends it`() = runTest {
+        val templateId = "tpl-paid"
+        val id1 = database.notificationDao().upsert(sampleNotification("key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+
+        useCase.correctPriority(id1, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+
+        val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
+        val features2 = sampleFeatures(id2, "push", templateId)
+        database.notificationFeatureDao().upsert(features2)
+        useCase.correctPriority(id2, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+
+        val storedTemplate = database.contentAffinityDao().find("com.example.app", "push", templateId)
+        assertEquals(1.0, storedTemplate?.opens ?: -1.0, 0.0001)
+        assertEquals(0.0, storedTemplate?.dismissals ?: -1.0, 0.0001)
+
+        val affinity = database.appAffinityDao().find("com.example.app", "push")!!
+        val pairWeights = database.classifierWeightsPairDao().get("com.example.app", "push")
+        val globalWeights = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+        val scoreAfter = database.notificationDao().observeAll().first().first { it.id == id2 }.scoreAfter!!
+        val expected = NotificationClassifier.score(
+            features2,
+            globalWeights,
+            affinity.opens,
+            affinity.dismissals,
+            pairWeights,
+            templateOpens = storedTemplate!!.opens,
+            templateDismissals = storedTemplate.dismissals,
+        )
+        val withoutTemplate = NotificationClassifier.score(
+            features2,
+            globalWeights,
+            affinity.opens,
+            affinity.dismissals,
+            pairWeights,
+        )
+        assertEquals(expected, scoreAfter, 1e-9)
+        assertNotEquals(withoutTemplate, scoreAfter, 1e-6)
+    }
+
+    @Test
     fun `unique chat-like templates in one channel never get content_affinity rows`() = runTest {
         repeat(20) { i ->
             val id = database.notificationDao().upsert(sampleNotification("key-$i"))

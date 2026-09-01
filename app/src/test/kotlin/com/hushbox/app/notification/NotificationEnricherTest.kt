@@ -9,6 +9,7 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.RuleKind
@@ -103,6 +104,7 @@ class NotificationEnricherTest {
         channelImportance: Int? = 3,
         isCallOrAlarmCategory: Boolean = false,
         notificationCategory: String? = null,
+        templateId: String? = null,
     ) = NotificationFeatureEntity(
         notificationId = notificationId,
         appCategory = null,
@@ -112,12 +114,15 @@ class NotificationEnricherTest {
         hourOfDay = 12,
         isCallOrAlarmCategory = isCallOrAlarmCategory,
         notificationCategory = notificationCategory,
+        templateId = templateId,
+        templatePreview = templateId,
     )
 
     private fun ctx(
         weights: ClassifierWeightsEntity = ClassifierWeightsEntity.DEFAULT,
         pairWeightsByKey: Map<Pair<String, String>, ClassifierWeightsPairEntity> = emptyMap(),
         affinityByKey: Map<Pair<String, String>, AppAffinityEntity> = emptyMap(),
+        contentAffinityByKey: Map<Triple<String, String, String>, ContentAffinityEntity> = emptyMap(),
         criticalPackages: Set<String> = emptySet(),
         emergencyPackages: Set<String> = emptySet(),
         enabledRules: List<AppRuleEntity> = emptyList(),
@@ -126,6 +131,7 @@ class NotificationEnricherTest {
         weights = weights,
         pairWeightsByKey = pairWeightsByKey,
         affinityByKey = affinityByKey,
+        contentAffinityByKey = contentAffinityByKey,
         criticalPackages = criticalPackages,
         emergencyPackages = emergencyPackages,
         enabledRules = enabledRules,
@@ -412,6 +418,55 @@ class NotificationEnricherTest {
         ).currentScore!!
 
         assertNotEquals(globalOnly, withPair, 1e-6)
+    }
+
+    @Test
+    fun `currentScore uses content affinity from ctx when the templateId matches`() {
+        val entity = notification(packageName = "com.example.app", score = 0.9)
+        val featureEntity = features(channelId = "channel-1", templateId = "tpl-nps")
+        val mixedAffinity = affinity("com.example.app", "channel-1", opens = 8.0, dismissals = 8.0, score = 0.5)
+        val npsTemplate = ContentAffinityEntity(
+            packageName = "com.example.app",
+            channelId = "channel-1",
+            templateId = "tpl-nps",
+            preview = "вам понравился заказ?",
+            opens = 0.0,
+            dismissals = 8.0,
+            score = 0.0,
+            updatedAt = 0L,
+        )
+        val ctxWithChannel = ctx(affinityByKey = mapOf(("com.example.app" to "channel-1") to mixedAffinity))
+
+        val withoutTemplate = enricher.toListItem(
+            entity,
+            ctxWithChannel,
+            featureEntity,
+            includeDebugFields = true,
+        ).currentScore!!
+        val withTemplate = enricher.toListItem(
+            entity,
+            ctxWithChannel.copy(
+                contentAffinityByKey = mapOf(
+                    Triple("com.example.app", "channel-1", "tpl-nps") to npsTemplate,
+                ),
+            ),
+            featureEntity,
+            includeDebugFields = true,
+        ).currentScore!!
+
+        assertTrue(withTemplate < withoutTemplate)
+        assertEquals(
+            NotificationClassifier.score(
+                featureEntity,
+                ClassifierWeightsEntity.DEFAULT,
+                opens = 8.0,
+                dismissals = 8.0,
+                templateOpens = 0.0,
+                templateDismissals = 8.0,
+            ),
+            withTemplate,
+            1e-9,
+        )
     }
 
     @Test
