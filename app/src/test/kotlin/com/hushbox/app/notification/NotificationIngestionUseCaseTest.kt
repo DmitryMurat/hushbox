@@ -174,6 +174,7 @@ class NotificationIngestionUseCaseTest {
         assertFalse(shouldHide)
         val stored = repository.observeAll().first().single()
         assertTrue(stored.isSystem)
+        assertEquals(Priority.SYSTEM, stored.classifiedPriority)
         assertEquals(null, classifierDataRepository.getFeatures(stored.id))
     }
 
@@ -217,6 +218,7 @@ class NotificationIngestionUseCaseTest {
         assertTrue(shouldHide)
         val stored = repository.observeAll().first().single()
         assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
+        assertEquals(Priority.LOW, stored.classifiedPriority)
     }
 
     @Test
@@ -302,6 +304,50 @@ class NotificationIngestionUseCaseTest {
             isEmergencyPackage = true,
         )
         assertEquals(Priority.CRITICAL, priority)
+        assertEquals(Priority.CRITICAL, stored.classifiedPriority)
+    }
+
+    @Test
+    fun `a critical package with a low model score still stores classifiedPriority CRITICAL`() = runTest {
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.google.android.calendar",
+            channelId = "reminders",
+            postedAt = 1_000,
+            title = "Встреча",
+            text = "через 10 минут",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = true,
+        )
+
+        assertFalse(shouldHide)
+        val stored = repository.observeAll().first().single()
+        assertTrue((stored.score ?: 1.0) < NotificationClassifier.LOW_SCORE_THRESHOLD)
+        assertEquals(Priority.CRITICAL, stored.classifiedPriority)
+    }
+
+    @Test
+    fun `a call-or-alarm notification with a low model score stores classifiedPriority CRITICAL`() = runTest {
+        val shouldHide = useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "com.example.voip",
+            channelId = "calls",
+            postedAt = 1_000,
+            title = "Входящий звонок",
+            text = "Алиса",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isCallOrAlarmCategory = true,
+        )
+
+        assertFalse(shouldHide)
+        val stored = repository.observeAll().first().single()
+        assertTrue((stored.score ?: 1.0) < NotificationClassifier.LOW_SCORE_THRESHOLD)
+        assertEquals(Priority.CRITICAL, stored.classifiedPriority)
     }
 
     @Test
@@ -839,6 +885,7 @@ class NotificationIngestionUseCaseTest {
 
         val stored = repository.observeAll().first().single()
         assertEquals(decision.score, stored.score)
+        assertEquals(decision.priority, stored.classifiedPriority)
         assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
     }
 

@@ -214,6 +214,13 @@ class NotificationIngestionUseCase @Inject constructor(
                     isWhitelisted = decision.isWhitelisted,
                     isBlacklisted = decision.isBlacklisted,
                     attachmentPath = decision.attachmentPath,
+                    // Системные в decide() не классифицируются (priority == null) — колонка всё равно
+                    // нужна SQL-агрегатам Hidden, чтобы не принять сырой score за LOW.
+                    classifiedPriority = if (decision.isSystemNotification) {
+                        Priority.SYSTEM
+                    } else {
+                        decision.priority
+                    },
                     // Уведомления из белого и чёрного списков скрыты на главном экране всегда (см.
                     // NotificationFeedViewModel.notifications) — пользователь их там не видит и не
                     // может тапнуть, поэтому помечаем прочитанными сразу, иначе они бесконечно висят

@@ -381,7 +381,10 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 if (priorCorrectedPriority != null) {
                     notificationRepository.updateCorrectedPriority(notificationId, priorCorrectedPriority)
                 } else {
-                    notificationRepository.clearCorrectedPriority(notificationId)
+                    notificationRepository.clearCorrectedPriority(
+                        notificationId,
+                        classifiedPriorityWithoutCorrection(notificationId),
+                    )
                 }
                 notificationEventRepository.recordEvent(
                     NotificationEventEntity(notificationId = notificationId, eventType = NotificationEventType.CORRECTION_REVERTED, timestamp = timestamp),
@@ -422,6 +425,32 @@ class ClassifierFeedbackUseCase @Inject constructor(
             classifierDataRepository.invalidateCaches()
             throw t
         }
+    }
+
+    /** Итоговый приоритет без текущей ручной коррекции — для [clearCorrectedPriority] при откате
+     *  к состоянию «коррекции не было». Правила с textPattern не подмешиваем: они live, а колонка
+     *  хранит снимок на постановку/коррекцию. */
+    private suspend fun classifiedPriorityWithoutCorrection(notificationId: Long): Priority {
+        val notification = notificationRepository.findById(notificationId) ?: return Priority.IMPORTANT
+        if (notification.isSystem) return Priority.SYSTEM
+        val features = classifierDataRepository.getFeatures(notificationId)
+            ?: return if ((notification.score ?: 1.0) >= NotificationClassifier.LOW_SCORE_THRESHOLD) {
+                Priority.IMPORTANT
+            } else {
+                Priority.LOW
+            }
+        val isEmergency = database.criticalPackageDao().containsEmergency(notification.packageName)
+        val isClock = database.criticalPackageDao().containsClock(notification.packageName)
+        val isCritical = !isEmergency && !isClock &&
+            database.criticalPackageDao().contains(notification.packageName)
+        return NotificationClassifier.classifyFromScore(
+            features,
+            notification.score,
+            rulePriority = null,
+            correctedPriority = null,
+            isCriticalPackage = isCritical,
+            isEmergencyPackage = isEmergency,
+        )
     }
 
     private companion object {

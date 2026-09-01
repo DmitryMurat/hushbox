@@ -329,11 +329,11 @@ interface NotificationDao {
     @Query("UPDATE notifications SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 
-    @Query("UPDATE notifications SET correctedPriority = :priority, isRead = 1 WHERE id = :id")
+    @Query("UPDATE notifications SET correctedPriority = :priority, classifiedPriority = :priority, isRead = 1 WHERE id = :id")
     suspend fun updateCorrectedPriority(id: Long, priority: Priority)
 
-    @Query("UPDATE notifications SET correctedPriority = NULL WHERE id = :id")
-    suspend fun clearCorrectedPriority(id: Long)
+    @Query("UPDATE notifications SET correctedPriority = NULL, classifiedPriority = :classifiedPriority WHERE id = :id")
+    suspend fun clearCorrectedPriority(id: Long, classifiedPriority: Priority)
 
     @Query("UPDATE notifications SET score = :score WHERE id = :id")
     suspend fun updateScore(id: Long, score: Double?)

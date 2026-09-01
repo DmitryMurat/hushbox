@@ -350,6 +350,7 @@ class ClassifierFeedbackUseCaseTest {
 
         val notification = database.notificationDao().observeAll().first().single()
         assertEquals(Priority.LOW, notification.correctedPriority)
+        assertEquals(Priority.LOW, notification.classifiedPriority)
     }
 
     @Test
@@ -375,6 +376,36 @@ class ClassifierFeedbackUseCaseTest {
 
         val notification = database.notificationDao().observeAll().first().single()
         assertEquals(Priority.LOW, notification.correctedPriority)
+        assertEquals(Priority.LOW, notification.classifiedPriority)
+    }
+
+    @Test
+    fun `revertCorrection restores classifiedPriority from score when clearing a correction`() = runTest {
+        val id = database.notificationDao().upsert(
+            sampleNotification(key = "key-1").copy(score = 0.2, classifiedPriority = Priority.LOW),
+        )
+
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 1_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+        assertEquals(Priority.LOW, notification.classifiedPriority)
+    }
+
+    @Test
+    fun `revertCorrection restores classifiedPriority CRITICAL for a keyword override after undoing a LOW correction`() = runTest {
+        val id = database.notificationDao().upsert(
+            sampleNotification(key = "key-1").copy(score = 0.1, classifiedPriority = Priority.CRITICAL),
+        )
+        classifierDataRepository.saveFeatures(sampleFeatures(id, channelId = "otp").copy(hasSensitiveKeyword = true))
+
+        val snapshot = useCase.correctPriority(id, "com.example.app", Priority.LOW, timestamp = 1_000)
+        useCase.revertCorrection(id, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+
+        val notification = database.notificationDao().observeAll().first().single()
+        assertEquals(null, notification.correctedPriority)
+        assertEquals(Priority.CRITICAL, notification.classifiedPriority)
     }
 
     @Test

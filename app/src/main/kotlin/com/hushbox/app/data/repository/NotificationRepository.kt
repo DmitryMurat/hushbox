@@ -75,8 +75,9 @@ interface NotificationRepository {
      *  и [com.hushbox.app.notification.ClassifierFeedbackUseCase.correctPriority]. */
     suspend fun updateCorrectedPriority(notificationId: Long, priority: Priority)
 
-    /** Отменяет ручную коррекцию — см. [com.hushbox.app.notification.ClassifierFeedbackUseCase.revertCorrection]. */
-    suspend fun clearCorrectedPriority(notificationId: Long)
+    /** Отменяет ручную коррекцию и ставит [NotificationEntity.classifiedPriority] в значение
+     *  без этой коррекции — см. [com.hushbox.app.notification.ClassifierFeedbackUseCase.revertCorrection]. */
+    suspend fun clearCorrectedPriority(notificationId: Long, classifiedPriority: Priority)
 
     /**
      * Записывает событие по системному ключу уведомления — чистый CRUD, без обучения классификатора
@@ -205,7 +206,8 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun updateCorrectedPriority(notificationId: Long, priority: Priority) = notificationDao.updateCorrectedPriority(notificationId, priority)
 
-    override suspend fun clearCorrectedPriority(notificationId: Long) = notificationDao.clearCorrectedPriority(notificationId)
+    override suspend fun clearCorrectedPriority(notificationId: Long, classifiedPriority: Priority) =
+        notificationDao.clearCorrectedPriority(notificationId, classifiedPriority)
 
     override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?): RecordedNotificationEvent? {
         val notificationId = notificationDao.findIdByKey(notificationKey) ?: return null
