@@ -179,6 +179,39 @@ object Migrations {
         }
     }
 
+    /**
+     * Добавляет `notifications.classifiedPriority` — итоговый приоритет (Hidden/Important/Critical/
+     * System) на момент постановки и после ручной коррекции. Бэкап существующих строк повторяет
+     * оверрайды, которые есть в таблицах: system, correctedPriority, hasSensitiveKeyword,
+     * isCallOrAlarmCategory, critical_packages (кроме CLOCK). Правила с textPattern в SQL не
+     * воспроизводим — новые строки пишут колонку при ingest.
+     */
+    val MIGRATION_39_40: Migration = object : Migration(39, 40) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notifications ADD COLUMN classifiedPriority TEXT")
+            db.execSQL(
+                """
+                UPDATE notifications SET classifiedPriority = CASE
+                    WHEN isSystem = 1 THEN 'SYSTEM'
+                    WHEN correctedPriority IS NOT NULL THEN correctedPriority
+                    WHEN EXISTS (
+                        SELECT 1 FROM notification_features f
+                        WHERE f.notificationId = notifications.id
+                          AND (f.hasSensitiveKeyword = 1 OR f.isCallOrAlarmCategory = 1)
+                    ) THEN 'CRITICAL'
+                    WHEN EXISTS (
+                        SELECT 1 FROM critical_packages cp
+                        WHERE cp.packageName = notifications.packageName
+                          AND cp.appType != 'CLOCK'
+                    ) THEN 'CRITICAL'
+                    WHEN score IS NOT NULL AND score < 0.5 THEN 'LOW'
+                    ELSE 'IMPORTANT'
+                END
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -189,6 +222,7 @@ object Migrations {
         MIGRATION_36_37,
         MIGRATION_37_38,
         MIGRATION_38_39,
+        MIGRATION_39_40,
     )
 
     /**

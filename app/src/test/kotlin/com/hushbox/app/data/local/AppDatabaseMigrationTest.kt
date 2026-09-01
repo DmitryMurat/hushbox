@@ -329,6 +329,79 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 39 to 40 backfills classifiedPriority from overrides rather than raw score`() {
+        val dbV39 = helper.createDatabase(TEST_DB, 39)
+        dbV39.execSQL(
+            "INSERT INTO critical_packages (packageName, appType) VALUES ('com.google.android.calendar', 'CALENDAR')",
+        )
+        dbV39.execSQL(
+            "INSERT INTO critical_packages (packageName, appType) VALUES ('com.android.deskclock', 'CLOCK')",
+        )
+        insertV39Notification(dbV39, key = "system", isSystem = 1, score = 0.1)
+        insertV39Notification(dbV39, key = "corrected-low", score = 0.9, correctedPriority = "LOW")
+        insertV39Notification(dbV39, key = "keyword", score = 0.1)
+        insertV39Notification(dbV39, key = "call-alarm", score = 0.1)
+        insertV39Notification(dbV39, key = "calendar", packageName = "com.google.android.calendar", score = 0.1)
+        insertV39Notification(dbV39, key = "clock", packageName = "com.android.deskclock", score = 0.1)
+        insertV39Notification(dbV39, key = "true-low", score = 0.2)
+        insertV39Notification(dbV39, key = "true-important", score = 0.8)
+        insertV39Notification(dbV39, key = "null-score", score = null)
+        dbV39.execSQL(
+            """
+            INSERT INTO notification_features
+                (notificationId, appCategory, channelId, channelImportance, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory, notificationCategory)
+            VALUES
+                ((SELECT id FROM notifications WHERE notificationKey = 'keyword'), NULL, 'ch', 3, 1, 12, 0, NULL),
+                ((SELECT id FROM notifications WHERE notificationKey = 'call-alarm'), NULL, 'ch', 3, 0, 12, 1, 'alarm')
+            """.trimIndent(),
+        )
+        dbV39.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 40, true, *Migrations.ALL)
+
+        assertClassifiedPriority(db, "system", "SYSTEM")
+        assertClassifiedPriority(db, "corrected-low", "LOW")
+        assertClassifiedPriority(db, "keyword", "CRITICAL")
+        assertClassifiedPriority(db, "call-alarm", "CRITICAL")
+        assertClassifiedPriority(db, "calendar", "CRITICAL")
+        // CLOCK не критичный оверрайд: без isSystem остаётся оценка по score.
+        assertClassifiedPriority(db, "clock", "LOW")
+        assertClassifiedPriority(db, "true-low", "LOW")
+        assertClassifiedPriority(db, "true-important", "IMPORTANT")
+        assertClassifiedPriority(db, "null-score", "IMPORTANT")
+    }
+
+    private fun insertV39Notification(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        key: String,
+        packageName: String = "com.example.app",
+        isSystem: Int = 0,
+        score: Double?,
+        correctedPriority: String? = null,
+    ) {
+        val scoreSql = score?.toString() ?: "NULL"
+        val correctedSql = correctedPriority?.let { "'$it'" } ?: "NULL"
+        db.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, correctedPriority, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath, queuedForQuietMode)
+            VALUES
+                ('$key', '$packageName', 'Title', 'Text', 1000, 0, $correctedSql, $scoreSql, NULL, $isSystem, 0, 0, 0, NULL, NULL, 0)
+            """.trimIndent(),
+        )
+    }
+
+    private fun assertClassifiedPriority(db: androidx.sqlite.db.SupportSQLiteDatabase, key: String, expected: String) {
+        val cursor = db.query("SELECT classifiedPriority FROM notifications WHERE notificationKey = '$key'")
+        try {
+            org.junit.Assert.assertTrue(cursor.moveToFirst())
+            org.junit.Assert.assertEquals(expected, cursor.getString(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
