@@ -254,6 +254,11 @@
     <string name="permission_granted_text">Доступ к уведомлениям выдан. Теперь мы можем фильтровать уведомления в фоне.</string>
     <string name="permission_rationale_text">Hushbox нужен доступ к уведомлениям, чтобы сортировать их по важности. Мы не отправляем содержимое уведомлений на серверы — вся обработка происходит на устройстве.</string>
     <string name="action_open_access_settings">Открыть настройки доступа</string>
+    <string name="action_open_app_settings">Открыть настройки приложения</string>
+
+    <!-- Недоступность хранилища (сбой загрузки native SQLCipher) -->
+    <string name="database_unavailable_title">Хранилище недоступно</string>
+    <string name="database_unavailable_body">Hushbox не смог инициализировать зашифрованное хранилище на этом устройстве. Попробуйте очистить кэш приложения или переустановить его. Данные уведомлений хранятся только на устройстве и не отправляются на сервер.</string>
 
     <!-- Онбординг -->
     <string name="onboarding_welcome_title">Добро пожаловать!</string>

@@ -1,8 +1,11 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.data.local.SqlCipherNative
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -12,6 +15,41 @@ import org.junit.Test
  * (в реальном приложении — главный поток Application.onCreate()).
  */
 class AppEntryPointTest {
+
+    @Before
+    fun setUp() {
+        SqlCipherNative.resetForTesting()
+        SqlCipherNative.markAvailableForTesting()
+    }
+
+    @After
+    fun tearDown() {
+        SqlCipherNative.resetForTesting()
+    }
+
+    @Test
+    fun `startBackgroundWork does nothing when SQLCipher is unavailable`() = runTest {
+        SqlCipherNative.resetForTesting()
+        SqlCipherNative.markUnavailableForTesting()
+        val calls = mutableListOf<String>()
+
+        startBackgroundWork(
+            scope = this,
+            initializeFirebase = { calls += "firebase" },
+            resetOnboardingIfDbKeyLost = { calls += "resetOnboarding" },
+            startStatusNotifier = { calls += "status" },
+            startRetentionRunner = { calls += "retention" },
+            startBackupSnapshotRunner = { calls += "backup" },
+            startSnoozeAlarmScheduler = { calls += "snooze" },
+            startQueuedImportantNotifier = { calls += "queuedImportant" },
+            startQuietModeScheduleEndScheduler = { calls += "scheduleEnd" },
+            syncQuietModeSchedule = { calls += "quietSchedule" },
+            syncAutostartComponentState = { calls += "autostart" },
+        )
+
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), calls)
+    }
 
     @Test
     fun `start callbacks are not invoked before the scope's dispatcher runs them`() = runTest {

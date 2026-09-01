@@ -24,4 +24,20 @@ class FirebaseCrashReporter @Inject constructor() : CrashReporter {
     override fun recordException(throwable: Throwable) {
         crashlytics.recordException(throwable)
     }
+
+    override fun setCustomKey(key: String, value: String) {
+        crashlytics.setCustomKey(key, value)
+    }
+
+    override fun setCustomKey(key: String, value: Boolean) {
+        crashlytics.setCustomKey(key, value)
+    }
+
+    override fun setCustomKey(key: String, value: Int) {
+        crashlytics.setCustomKey(key, value)
+    }
+
+    override fun setCustomKey(key: String, value: Long) {
+        crashlytics.setCustomKey(key, value)
+    }
 }

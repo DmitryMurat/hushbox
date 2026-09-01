@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -31,6 +32,7 @@ import androidx.lifecycle.lifecycleScope
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.backup.crypto.BackupCrypto
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -113,6 +115,16 @@ class MainActivity : FragmentActivity() {
         // экрана для отладки и т.п.).
         if (!BuildConfig.DEBUG) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        SqlCipherNative.ensureLoaded(applicationContext)
+        if (!SqlCipherNative.isAvailable) {
+            splashScreen.setKeepOnScreenCondition { false }
+            setContent {
+                HushboxTheme(darkTheme = isSystemInDarkTheme()) {
+                    DatabaseUnavailableScreen(onOpenAppSettings = ::openAppSettings)
+                }
+            }
+            return
         }
         splashScreen.setKeepOnScreenCondition { isResolvingLaunchTarget }
         isOnboardingCompleted = processingStateStore.onboardingCompleted.value
@@ -287,6 +299,14 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
         return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            },
+        )
     }
 
     // Ошибки/отмена системного диалога (onAuthenticationError/onAuthenticationFailed) намеренно

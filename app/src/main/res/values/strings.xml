@@ -248,6 +248,11 @@
     <string name="permission_granted_text">Notification access granted. We can now filter notifications in the background.</string>
     <string name="permission_rationale_text">Hushbox needs notification access to sort them by importance. We never send notification content to any server — all processing happens on-device.</string>
     <string name="action_open_access_settings">Open access settings</string>
+    <string name="action_open_app_settings">Open app settings</string>
+
+    <!-- Database unavailable (SQLCipher native load failure) -->
+    <string name="database_unavailable_title">Storage unavailable</string>
+    <string name="database_unavailable_body">Hushbox could not initialize encrypted storage on this device. Try clearing the app\'s cache or reinstalling the app. Your notification data is stored locally and is not sent to a server.</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome_title">Welcome!</string>

@@ -12,7 +12,9 @@ import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.CriticalPackageDao
 import com.hushbox.app.data.local.DatabaseEncryptionMigrator
 import com.hushbox.app.data.local.DatabaseKeyProvider
+import com.hushbox.app.data.local.DatabaseUnavailableException
 import com.hushbox.app.data.local.Migrations
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationFeatureDao
@@ -34,6 +36,11 @@ object DatabaseModule {
         @ApplicationContext context: Context,
         keyProvider: DatabaseKeyProvider,
     ): AppDatabase {
+        if (!SqlCipherNative.ensureLoaded(context)) {
+            throw DatabaseUnavailableException(
+                SqlCipherNative.lastFailure ?: UnsatisfiedLinkError("libsqlcipher.so not loaded"),
+            )
+        }
         val passphrase = keyProvider.getOrCreatePassphrase()
         // Существующие установки хранили hushbox.db нешифрованной. Конвертация
         // выполняется один раз, до первого открытия БД самим Room.

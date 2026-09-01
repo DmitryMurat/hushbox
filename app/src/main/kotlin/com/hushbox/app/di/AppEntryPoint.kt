@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.data.local.DatabaseKeyProvider
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationRetentionRunner
 import com.hushbox.app.notification.ProcessingStateStore
@@ -107,6 +108,7 @@ internal fun startBackgroundWork(
     syncQuietModeSchedule: () -> Unit,
     syncAutostartComponentState: () -> Unit,
 ) {
+    if (!SqlCipherNative.isAvailable) return
     scope.launch {
         initializeFirebase()
         // До запуска runner'ов, конструирующих AppDatabase: consumeKeyLostFlag() сам разрешает

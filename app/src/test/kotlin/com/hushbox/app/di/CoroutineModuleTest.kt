@@ -24,6 +24,10 @@ class CoroutineModuleTest {
         override fun recordException(throwable: Throwable) {
             recorded += throwable
         }
+        override fun setCustomKey(key: String, value: String) = Unit
+        override fun setCustomKey(key: String, value: Boolean) = Unit
+        override fun setCustomKey(key: String, value: Int) = Unit
+        override fun setCustomKey(key: String, value: Long) = Unit
     }
 
     @Test

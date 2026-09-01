@@ -7,4 +7,10 @@ package com.hushbox.app.crash
 interface CrashReporter {
     /** Отправляет необработанное (но пойманное и не уронившее процесс) исключение. */
     fun recordException(throwable: Throwable)
+
+    /** Custom keys для группировки и диагностики в Crashlytics. */
+    fun setCustomKey(key: String, value: String)
+    fun setCustomKey(key: String, value: Boolean)
+    fun setCustomKey(key: String, value: Int)
+    fun setCustomKey(key: String, value: Long)
 }

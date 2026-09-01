@@ -2,6 +2,8 @@ package com.hushbox.app
 
 import android.app.Application
 import android.content.Context
+import com.hushbox.app.data.local.SqlCipherLoadDiagnostics
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.di.startBackgroundWork
 import com.hushbox.app.notification.ensureQuietModeQueuedChannel
@@ -22,6 +24,14 @@ class HushboxApp : Application() {
         ensureStatusChannel(this)
         ensureSnoozeReminderChannel(this)
         ensureQuietModeQueuedChannel(this)
+        if (!SqlCipherNative.ensureLoaded(this)) {
+            SqlCipherLoadDiagnostics.report(
+                context = this,
+                cause = SqlCipherNative.lastFailure ?: UnsatisfiedLinkError("libsqlcipher.so not loaded"),
+                attemptedStrategies = SqlCipherNative.lastAttemptedStrategies,
+            )
+            return
+        }
         // Debug-сброс онбординга на каждой переустановке временно отключён здесь — см.
         // debug.resetOnboardingOnEachDebugInstall, функция оставлена на будущее, при
         // необходимости снова отладить онбординг верните вызов.

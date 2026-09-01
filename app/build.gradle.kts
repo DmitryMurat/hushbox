@@ -124,6 +124,7 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.sqlcipher.android)
+    implementation(libs.relinker)
     implementation(libs.androidx.sqlite)
 
     implementation(libs.kotlinx.coroutines.android)

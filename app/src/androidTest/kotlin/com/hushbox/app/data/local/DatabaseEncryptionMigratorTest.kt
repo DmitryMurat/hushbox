@@ -3,6 +3,7 @@ package com.hushbox.app.data.local
 import android.database.sqlite.SQLiteDatabase as AndroidSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hushbox.app.data.local.SqlCipherNative
 import java.io.File
 import java.security.SecureRandom
 import net.zetetic.database.sqlcipher.SQLiteDatabase as CipherSQLiteDatabase
@@ -27,6 +28,7 @@ class DatabaseEncryptionMigratorTest {
 
     @Before
     fun setUp() {
+        SqlCipherNative.ensureLoaded(context)
         dbFile = File(context.cacheDir, "migrator_test_${System.nanoTime()}.db")
         deleteDbFiles(dbFile)
         passphrase = ByteArray(32)
