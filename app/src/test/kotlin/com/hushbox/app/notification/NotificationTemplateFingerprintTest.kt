@@ -1,0 +1,78 @@
+package com.hushbox.app.notification
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NotificationTemplateFingerprintTest {
+
+    @Test
+    fun `order notifications with different numbers share a template`() {
+        val first = NotificationTemplateFingerprint.from("Заказ №1847291 оплачен", null)
+        val second = NotificationTemplateFingerprint.from("Заказ №9901 оплачен", null)
+        assertEquals(first.templateId, second.templateId)
+        assertEquals("заказ №# оплачен", first.preview)
+        assertEquals("заказ №# оплачен", second.preview)
+    }
+
+    @Test
+    fun `nps and purchase copy from the same channel get different templates`() {
+        val purchase = NotificationTemplateFingerprint.from("Заказ №1847291 оплачен", null)
+        val nps = NotificationTemplateFingerprint.from("Вам понравился заказ?", null)
+        assertNotEquals(purchase.templateId, nps.templateId)
+    }
+
+    @Test
+    fun `unique chat-like texts get different templates`() {
+        val one = NotificationTemplateFingerprint.from("Иван", "Привет, как дела вечером?")
+        val two = NotificationTemplateFingerprint.from("Мария", "Ок, давай в семь")
+        assertNotEquals(one.templateId, two.templateId)
+    }
+
+    @Test
+    fun `emails and uuids are stripped like digits`() {
+        val withIds = NotificationTemplateFingerprint.from(
+            "Квитанция",
+            "Чек 3fa85f64-5717-4562-b3fc-2c963f66afa6 отправлен на user@example.com",
+        )
+        val otherIds = NotificationTemplateFingerprint.from(
+            "Квитанция",
+            "Чек 00000000-0000-0000-0000-000000000000 отправлен на other@shop.ru",
+        )
+        assertEquals(withIds.templateId, otherIds.templateId)
+        assertEquals("квитанция чек # отправлен на #", withIds.preview)
+    }
+
+    @Test
+    fun `matching is case-insensitive and ignores extra whitespace`() {
+        val compact = NotificationTemplateFingerprint.from("Вам понравился заказ?", null)
+        val noisy = NotificationTemplateFingerprint.from("  ВАМ   понравился\nзаказ?  ", null)
+        assertEquals(compact.templateId, noisy.templateId)
+    }
+
+    @Test
+    fun `null and blank title plus text collapse to the same empty fingerprint`() {
+        val empty = NotificationTemplateFingerprint.from(null, null)
+        val blank = NotificationTemplateFingerprint.from("  ", "   ")
+        assertEquals(empty.templateId, blank.templateId)
+        assertEquals("", empty.preview)
+        assertEquals(NotificationTemplateFingerprint.TEMPLATE_ID_HEX_LENGTH, empty.templateId.length)
+    }
+
+    @Test
+    fun `preview is truncated to the documented limit`() {
+        val longText = "скидка ".repeat(40)
+        val fingerprint = NotificationTemplateFingerprint.from(longText, null)
+        assertEquals(NotificationTemplateFingerprint.PREVIEW_MAX_LENGTH, fingerprint.preview.length)
+        assertTrue(fingerprint.templateId.length == NotificationTemplateFingerprint.TEMPLATE_ID_HEX_LENGTH)
+    }
+
+    @Test
+    fun `currency amounts collapse to a single placeholder`() {
+        val dollars = NotificationTemplateFingerprint.from("Скидка \$12.99 на всё", null)
+        val euros = NotificationTemplateFingerprint.from("Скидка \$50.00 на всё", null)
+        assertEquals(dollars.templateId, euros.templateId)
+        assertEquals("скидка \$# на всё", dollars.preview)
+    }
+}
