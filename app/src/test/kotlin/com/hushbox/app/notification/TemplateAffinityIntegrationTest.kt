@@ -1,0 +1,151 @@
+package com.hushbox.app.notification
+
+import android.app.NotificationManager
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
+import com.hushbox.app.data.repository.NotificationRepositoryImpl
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Сквозной сценарий «один канал, два шаблона»: оплаты открывают, NPS смахивают —
+ * следующие NPS должны уходить в Скрытые, оплаты оставаться важными.
+ */
+@RunWith(RobolectricTestRunner::class)
+class TemplateAffinityIntegrationTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var ingestion: NotificationIngestionUseCase
+    private lateinit var feedback: ClassifierFeedbackUseCase
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
+            .build()
+        val classifierDataRepository = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
+        )
+        val repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+        )
+        val eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        ingestion = NotificationIngestionUseCase(
+            repository,
+            eventRepository,
+            classifierDataRepository,
+            QuietModeStateStore(context),
+            database,
+            context,
+        )
+        feedback = ClassifierFeedbackUseCase(repository, eventRepository, classifierDataRepository, database)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `ozon nps is hidden after repeats while purchases in the same channel stay visible`() = runTest {
+        val pkg = "ru.ozon.app.android"
+        val channel = "push"
+
+        // Два открытия оплаты (номера заказов схлопываются в один шаблон) и несколько смахиваний
+        // одного и того же NPS — дальше NPS должен уйти в Скрытые, а следующая оплата нет.
+        ingestAndReact(pkg, channel, "purchase-1", "Заказ №1847291 оплачен", opened = true, at = 1_000)
+        ingestAndReact(pkg, channel, "purchase-2", "Заказ №9901 оплачен", opened = true, at = 30_000)
+        ingestAndReact(pkg, channel, "nps-1", "Вам понравился заказ?", opened = false, at = 60_000)
+        ingestAndReact(pkg, channel, "nps-2", "Вам понравился заказ?", opened = false, at = 90_000)
+        ingestAndReact(pkg, channel, "nps-3", "Вам понравился заказ?", opened = false, at = 120_000)
+        ingestAndReact(pkg, channel, "nps-4", "Вам понравился заказ?", opened = false, at = 150_000)
+
+        val nextNpsHidden = ingest(pkg, channel, "nps-5", "Вам понравился заказ?", at = 180_000)
+        val nextPurchaseHidden = ingest(pkg, channel, "purchase-3", "Заказ №55102 оплачен", at = 210_000)
+
+        assertTrue(nextNpsHidden)
+        assertFalse(nextPurchaseHidden)
+        assertEquals(2, database.contentAffinityDao().observeAll().first().size)
+    }
+
+    @Test
+    fun `unique clothing-store copy does not hide later unique pushes from a mixed channel`() = runTest {
+        val pkg = "com.example.shop"
+        val channel = "promo"
+        ingestAndReact(pkg, channel, "sale-1", "Новая коллекция весна уже в магазине", opened = false, at = 1_000)
+        ingestAndReact(pkg, channel, "sale-2", "Скидка на пальто только сегодня", opened = false, at = 2_000)
+        ingestAndReact(pkg, channel, "sale-3", "Бесплатная доставка на заказы от 3000", opened = true, at = 3_000)
+
+        val nextHidden = ingest(pkg, channel, "sale-4", "Смотрите лукбук осень в приложении", at = 4_000)
+
+        assertFalse(nextHidden)
+    }
+
+    private suspend fun ingestAndReact(
+        packageName: String,
+        channelId: String,
+        key: String,
+        title: String,
+        opened: Boolean,
+        at: Long,
+    ) {
+        ingest(packageName, channelId, key, title, at)
+        val stored = database.notificationDao().observeAll().first().first { it.notificationKey == key }
+        val features = database.notificationFeatureDao().findFor(stored.id)
+        feedback.apply(
+            stored.id,
+            packageName,
+            features,
+            affinityLabel = if (opened) 1 else 0,
+            sgdLabel = if (opened) 1 else 0,
+            timestamp = at,
+        )
+    }
+
+    private suspend fun ingest(
+        packageName: String,
+        channelId: String,
+        key: String,
+        title: String,
+        at: Long,
+    ): Boolean {
+        val decision = ingestion.decide(
+            notificationKey = key,
+            packageName = packageName,
+            channelId = channelId,
+            postedAt = at,
+            title = title,
+            text = null,
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        ingestion.persist(decision)
+        return decision.shouldHide
+    }
+}
