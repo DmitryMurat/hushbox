@@ -748,11 +748,10 @@ class HushboxStatusNotifierTest {
     private var nextId = 1L
 
     /**
-     * Помимо upsert+saveFeatures, считает и сохраняет score — как это делает боевой пайплайн
-     * постановки уведомления ([HushboxNotificationListenerService.onNotificationPosted]) — иначе
-     * [HushboxStatusNotifier] (который теперь читает [NotificationEntity.score], а не
-     * пересчитывает приоритет заново по live-весам) видел бы score = null для всех тестовых
-     * уведомлений и не мог бы отличить important/low по channelImportance.
+     * Помимо upsert+saveFeatures, считает и сохраняет score и classifiedPriority — как боевой
+     * пайплайн постановки ([HushboxNotificationListenerService.onNotificationPosted]). Иначе
+     * шторка не отличила бы important/low по channelImportance (`score = null` → IMPORTANT), а SQL
+     * «скрытые за день» не увидел бы LOW без [NotificationEntity.classifiedPriority].
      */
     private suspend fun insertNotification(
         key: String,
@@ -762,18 +761,28 @@ class HushboxStatusNotifierTest {
         isWhitelisted: Boolean = false,
         isBlacklisted: Boolean = false,
     ): NotificationWithFeatures {
-        val entity = sampleNotification(key = key, postedAt = postedAt)
-            .copy(isWhitelisted = isWhitelisted, isBlacklisted = isBlacklisted)
-        val id = repository.upsert(entity)
-        val features = sampleFeatures(
-            notificationId = id,
+        val featuresForScore = sampleFeatures(
+            notificationId = 0,
             channelImportance = channelImportance,
             hasSensitiveKeyword = hasSensitiveKeyword,
         )
+        val score = NotificationClassifier.score(
+            featuresForScore,
+            classifierDataRepository.getWeights(),
+            opens = 0.0,
+            dismissals = 0.0,
+        )
+        val classifiedPriority = NotificationClassifier.classifyFromScore(featuresForScore, score)
+        val entity = sampleNotification(key = key, postedAt = postedAt).copy(
+            isWhitelisted = isWhitelisted,
+            isBlacklisted = isBlacklisted,
+            score = score,
+            classifiedPriority = classifiedPriority,
+        )
+        val id = repository.upsert(entity)
+        val features = featuresForScore.copy(notificationId = id)
         classifierDataRepository.saveFeatures(features)
-        val score = NotificationClassifier.score(features, classifierDataRepository.getWeights(), opens = 0.0, dismissals = 0.0)
-        repository.updateScore(id, score)
-        return row(entity.copy(id = id, score = score), features)
+        return row(entity.copy(id = id), features)
     }
 
     private fun row(entity: NotificationEntity, features: NotificationFeatureEntity? = null) =

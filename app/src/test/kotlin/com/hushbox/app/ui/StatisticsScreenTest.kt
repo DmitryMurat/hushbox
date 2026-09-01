@@ -58,6 +58,7 @@ class StatisticsScreenTest : HiltComposeScreenTest() {
         text = "Text",
         postedAt = System.currentTimeMillis(),
         correctedPriority = correctedPriority,
+        classifiedPriority = correctedPriority,
     )
 
     @Test
