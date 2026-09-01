@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import kotlinx.coroutines.launch
 
+/** Горизонтальный отступ панели фильтра — общий с [ProcessingIndicatorTopBarAction], чтобы центр
+ * индикатора обработки в TopAppBar совпадал с центром кнопки фильтра по приложению. */
+internal val NotificationFilterBarHorizontalPadding = 12.dp
+
 /**
  * Панель фильтра по тексту и приложению — изначально с экрана «История оповещений»
  * ([HistoryScreen]), вынесена сюда, чтобы переиспользовать на экране отладки
@@ -56,7 +60,7 @@ internal fun NotificationFilterBar(
     val focusManager = LocalFocusManager.current
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NotificationFilterBarHorizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SearchTextField(
