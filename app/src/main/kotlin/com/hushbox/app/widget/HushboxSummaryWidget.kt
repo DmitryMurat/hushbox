@@ -52,7 +52,7 @@ private const val ICON_SIZE_DP = 20f
 private const val UNREAD_DOT_SIZE_DP = 5f
 private const val UNREAD_DOT_SPACING_DP = 3f
 internal val CALM_COLOR = Color(0xFF032EFA)
-internal val NOISY_COLOR = Color(0xFFE8590C)
+internal val NOISY_COLOR = Color(0xFFFF3D00)
 
 /** Виджет 1x4 «Цифровой детокс» главного экрана — четыре показателя эффективности фильтрации
  * (скрыто сегодня / сэкономлено времени / изменение к вчера / серия спокойных дней подряд, см.
