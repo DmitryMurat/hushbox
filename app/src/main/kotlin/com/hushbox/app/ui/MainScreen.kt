@@ -158,6 +158,12 @@ fun MainScreen(
             backStack.clear()
             backStack.add(target.destination)
         }
+        // Явно запоминаем целевой экран: при открытии из шторки на MAIN back stack часто уже
+        // содержит Main (initialBackStack), навигация выше пропускается, а LaunchedEffect(backStack)
+        // с drop(1) маршрут не перезаписывает — иначе после прочтения всех «Скрытых» (когда
+        // resolveUnreadOverride перестаёт маскировать LastScreenStore) следующее открытие из
+        // шторки уводило на устаревший экран вроде «Настройки».
+        mainViewModel.recordRoute(target.destination.routeId)
         onLaunchTargetConsumed()
     }
 

@@ -10,11 +10,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
+import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -140,6 +142,27 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
     // "ничего не делать" на стеке из одного элемента (как в popUnlessLast) не крашит, но и не
     // возвращает пользователя никуда — withParentChain() решает это, изначально засеивая backStack
     // логическим родителем экрана (Settings для подэкранов настроек).
+    // Регрессия: открытие из шторки на вкладку «Скрытые» (override → MAIN + LOW) при
+    // устаревшем last_route="settings" не меняло back stack (уже Main) — recordRoute не
+    // срабатывал, и после прочтения всех скрытых следующее открытие из шторки вело в Настройки.
+    @Test
+    fun `launch target to Main records main route when back stack already starts on Main`() {
+        lastScreenStore.setLastRoute(HushboxDestination.Settings.routeId)
+
+        composeRule.setContent {
+            HushboxTheme {
+                MainScreen(
+                    launchTarget = LaunchTarget(HushboxDestination.Main, priority = Priority.LOW, id = 1),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(HushboxDestination.Main.routeId, lastScreenStore.getLastRoute())
+        assertEquals(Priority.LOW, lastScreenStore.getLastTabPriority())
+        composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Today"))
+    }
+
     @Test
     fun `pressing back on a cold start that opens directly on Settings General returns to the Settings menu`() {
         composeRule.setContent {
