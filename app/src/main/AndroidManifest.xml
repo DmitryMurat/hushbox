@@ -99,18 +99,17 @@
             android:name=".notification.QuietModeScheduleEndReceiver"
             android:exported="false" />
 
-        <!-- Пересчитывает сводку "Скрытых" за сегодня (шторка + виджет) при смене дня —
-             без него счётчики просто не обновлялись бы вплоть до следующего реального
-             уведомления/удаления в БД (см. HushboxStatusNotifier.start()). DATE_CHANGED —
-             естественная смена дня, TIME_CHANGED — ручной перевод часов пользователем; это
-             единственные implicit-broadcast'ы такого рода, которые система всё ещё доставляет
-             manifest-декларированному ресиверу без runtime-регистрации. -->
+        <!-- Пересчитывает «Сегодня» / шторку / виджеты при смене суток. Основной путь —
+             явный AlarmManager-будильник от MidnightRolloverScheduler (этот же receiver,
+             без intent-filter). DATE_CHANGED / TIME_SET / TIMEZONE_CHANGED — запасной
+             implicit-путь и ручной перевод часов/пояса. -->
         <receiver
             android:name=".notification.DateChangeReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 

@@ -26,6 +26,9 @@ import com.hushbox.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -640,6 +643,40 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `start re-queries today on date change signal without a notifications table write`() = runTest {
+        val counting = CountingTodayRepository(repository)
+        val signal = DateChangeSignal()
+        val testNotifier = HushboxStatusNotifier(
+            context,
+            counting,
+            NotificationEnricher(
+                classifierDataRepository,
+                criticalPackageRepository,
+                appWhitelistRuleRepository,
+                processingStateStore,
+                context,
+                CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            ),
+            processingStateStore,
+            quietModeStateStore,
+            NoOpWidgetUpdater,
+            backgroundScope,
+            signal,
+        )
+        testNotifier.start()
+        advanceTimeBy(400)
+        advanceUntilIdle()
+        val afterStart = counting.observeTodayCallCount
+        assertTrue(afterStart >= 1)
+
+        signal.notifyDateChanged()
+        advanceTimeBy(400)
+        advanceUntilIdle()
+
+        assertEquals(afterStart + 1, counting.observeTodayCallCount)
+    }
+
+    @Test
     fun `the summary carries a Disable action wired to NotificationDisableReceiver`() = runTest {
         notifier.updateNotification(emptyList())
 
@@ -792,4 +829,18 @@ class HushboxStatusNotifierTest {
 
 private class RecordingWidgetUpdater(private val onUpdate: () -> Unit) : WidgetUpdater {
     override suspend fun updateAll() = onUpdate()
+}
+
+/** Оборачивает реальный [NotificationRepository], считая обращения к [NotificationRepository.observeToday]
+ *  — регрессия для полуночного DateChangeSignal в [HushboxStatusNotifier.start]. */
+private class CountingTodayRepository(
+    private val delegate: NotificationRepository,
+) : NotificationRepository by delegate {
+    var observeTodayCallCount = 0
+        private set
+
+    override fun observeToday(): Flow<List<NotificationWithFeatures>> {
+        observeTodayCallCount++
+        return delegate.observeToday()
+    }
 }

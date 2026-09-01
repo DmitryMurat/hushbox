@@ -49,6 +49,8 @@ class NotificationServiceEntryPointTest {
         assertNotNull(entryPoint.cancellationBus())
         assertNotNull(entryPoint.queuedImportantNotifier())
         assertNotNull(entryPoint.quietModeScheduleEndScheduler())
+        assertNotNull(entryPoint.midnightRolloverScheduler())
+        assertNotNull(entryPoint.dateChangeSignal())
     }
 
     @Test

@@ -43,6 +43,7 @@ class AppEntryPointTest {
             startSnoozeAlarmScheduler = { calls += "snooze" },
             startQueuedImportantNotifier = { calls += "queuedImportant" },
             startQuietModeScheduleEndScheduler = { calls += "scheduleEnd" },
+            startMidnightRolloverScheduler = { calls += "midnightRollover" },
             syncQuietModeSchedule = { calls += "quietSchedule" },
             syncAutostartComponentState = { calls += "autostart" },
         )
@@ -65,6 +66,7 @@ class AppEntryPointTest {
             startSnoozeAlarmScheduler = { calls += "snooze" },
             startQueuedImportantNotifier = { calls += "queuedImportant" },
             startQuietModeScheduleEndScheduler = { calls += "scheduleEnd" },
+            startMidnightRolloverScheduler = { calls += "midnightRollover" },
             syncQuietModeSchedule = { calls += "quietSchedule" },
             syncAutostartComponentState = { calls += "autostart" },
         )
@@ -87,13 +89,14 @@ class AppEntryPointTest {
             startSnoozeAlarmScheduler = { calls += "snooze" },
             startQueuedImportantNotifier = { calls += "queuedImportant" },
             startQuietModeScheduleEndScheduler = { calls += "scheduleEnd" },
+            startMidnightRolloverScheduler = { calls += "midnightRollover" },
             syncQuietModeSchedule = { calls += "quietSchedule" },
             syncAutostartComponentState = { calls += "autostart" },
         )
 
         advanceUntilIdle()
 
-        assertEquals(listOf("firebase", "resetOnboarding", "status", "retention", "backup", "snooze", "queuedImportant", "scheduleEnd", "quietSchedule", "autostart"), calls)
+        assertEquals(listOf("firebase", "resetOnboarding", "status", "retention", "backup", "snooze", "queuedImportant", "scheduleEnd", "midnightRollover", "quietSchedule", "autostart"), calls)
     }
 
     @Test
@@ -110,6 +113,7 @@ class AppEntryPointTest {
             startSnoozeAlarmScheduler = { calls += "snooze" },
             startQueuedImportantNotifier = { calls += "queuedImportant" },
             startQuietModeScheduleEndScheduler = { calls += "scheduleEnd" },
+            startMidnightRolloverScheduler = { calls += "midnightRollover" },
             syncQuietModeSchedule = { calls += "quietSchedule" },
             syncAutostartComponentState = { calls += "autostart" },
         )

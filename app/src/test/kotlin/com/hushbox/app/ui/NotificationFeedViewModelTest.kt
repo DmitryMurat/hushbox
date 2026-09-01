@@ -196,7 +196,8 @@ class NotificationFeedViewModelTest {
      * Регрессия для бага: после перехода 23:59 → 00:00 главный экран («Сегодня»/шторка) оставался
      * на вчерашних данных, пока не происходила хоть одна реальная запись в таблицу notifications —
      * Room переисполняет observeToday() только по InvalidationTracker, а смена системной даты сама
-     * по себе ничего не пишет в БД (см. DateChangeReceiver → DateChangeSignal). Здесь проверяется
+     * по себе ничего не пишет в БД (см. MidnightRolloverScheduler → DateChangeReceiver →
+     * DateChangeSignal). Здесь проверяется
      * именно эта проводка: эмиссия DateChangeSignal без единой записи в БД обязана заново
      * подписаться на repository.observeToday() (flatMapLatest), а не просто отдать закэшированный
      * список.

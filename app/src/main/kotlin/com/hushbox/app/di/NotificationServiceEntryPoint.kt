@@ -45,6 +45,7 @@ interface NotificationServiceEntryPoint {
 
     fun queuedImportantNotifier(): QueuedImportantNotifier
     fun quietModeScheduleEndScheduler(): QuietModeScheduleEndScheduler
+    fun midnightRolloverScheduler(): MidnightRolloverScheduler
 
     companion object {
         fun resolve(context: android.content.Context): NotificationServiceEntryPoint =

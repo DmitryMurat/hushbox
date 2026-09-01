@@ -8,7 +8,8 @@ import javax.inject.Singleton
 
 /**
  * Единый источник события "сменились календарные сутки" — эмитит [DateChangeReceiver] по
- * ACTION_DATE_CHANGED/ACTION_TIME_CHANGED. Все today-зависимые Flow (например
+ * полуночному будильнику, ACTION_DATE_CHANGED/ACTION_TIME_CHANGED/ACTION_TIMEZONE_CHANGED
+ * и явному sendBroadcast из живого процесса. Все today-зависимые Flow (например
  * [com.hushbox.app.ui.NotificationFeedViewModel.notifications], построенный поверх
  * [com.hushbox.app.data.repository.NotificationRepository.observeToday]) подписываются на
  * [events] и переисполняют свой запрос, а не полагаются на Room InvalidationTracker: тот

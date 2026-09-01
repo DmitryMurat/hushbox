@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -63,6 +65,7 @@ class HushboxStatusNotifier @Inject constructor(
     private val quietModeStateStore: QuietModeStateStore,
     private val widgetUpdater: WidgetUpdater,
     @ApplicationScope private val applicationScope: CoroutineScope,
+    private val dateChangeSignal: DateChangeSignal = DateChangeSignal(),
 ) {
     /**
      * Снимок [WidgetSummary], посчитанный в [updateNotification]. Виджеты читают его вместо
@@ -78,7 +81,10 @@ class HushboxStatusNotifier @Inject constructor(
             combine(
                 // Шторке нужны только сегодняшние LOW — их считаем точно через toListItem по
                 // календарным суткам (маленький список), а не по 9-дневному окну виджета.
-                repository.observeToday(),
+                // flatMapLatest на DateChangeSignal — иначе после полуночи Room держал бы
+                // вчерашний observeToday() до первой записи в notifications, и следующий тик
+                // combine (язык, тихий режим) затёр бы свежий refresh() вчерашними данными.
+                dateChangeSignal.events.onStart { emit(Unit) }.flatMapLatest { repository.observeToday() },
                 // Виджету 1x4 нужны дневные счётчики за ~9 суток — это дешёвый SQL COUNT/GROUP BY
                 // (приближение LOW-эвристики, см. NotificationDao.observeHiddenLowCountsByDay), а не
                 // enrichment каждой строки за все 9 дней.

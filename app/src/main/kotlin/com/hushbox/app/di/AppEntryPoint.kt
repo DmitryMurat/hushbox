@@ -32,6 +32,7 @@ interface AppEntryPoint {
     fun snoozeAlarmScheduler(): SnoozeAlarmScheduler
     fun queuedImportantNotifier(): QueuedImportantNotifier
     fun quietModeScheduleEndScheduler(): QuietModeScheduleEndScheduler
+    fun midnightRolloverScheduler(): MidnightRolloverScheduler
     fun quietModeStateStore(): QuietModeStateStore
 
     @ApplicationScope
@@ -77,6 +78,7 @@ fun AppEntryPoint.startBackgroundWork(context: Context) {
         startSnoozeAlarmScheduler = { snoozeAlarmScheduler().start() },
         startQueuedImportantNotifier = { queuedImportantNotifier().start() },
         startQuietModeScheduleEndScheduler = { quietModeScheduleEndScheduler().start() },
+        startMidnightRolloverScheduler = { midnightRolloverScheduler().start() },
         syncQuietModeSchedule = { quietModeStateStore().syncManualWithScheduleIfActive() },
         syncAutostartComponentState = { processingStateStore().syncAutostartComponentState() },
     )
@@ -105,6 +107,7 @@ internal fun startBackgroundWork(
     startSnoozeAlarmScheduler: () -> Unit,
     startQueuedImportantNotifier: () -> Unit,
     startQuietModeScheduleEndScheduler: () -> Unit,
+    startMidnightRolloverScheduler: () -> Unit,
     syncQuietModeSchedule: () -> Unit,
     syncAutostartComponentState: () -> Unit,
 ) {
@@ -121,6 +124,7 @@ internal fun startBackgroundWork(
         startSnoozeAlarmScheduler()
         startQueuedImportantNotifier()
         startQuietModeScheduleEndScheduler()
+        startMidnightRolloverScheduler()
         syncQuietModeSchedule()
         syncAutostartComponentState()
     }
