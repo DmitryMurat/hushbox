@@ -50,6 +50,7 @@ class NotificationsBadgeTest : HiltComposeScreenTest() {
     fun `no badges are shown when there are no unread notifications`() {
         setContent()
 
+        composeRule.onNodeWithContentDescription("Mark all notifications as read").assertDoesNotExist()
         composeRule.onNodeWithTag(unreadBadgeTestTag(Priority.CRITICAL), useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag(unreadBadgeTestTag(Priority.IMPORTANT), useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag(unreadBadgeTestTag(Priority.LOW), useUnmergedTree = true).assertDoesNotExist()

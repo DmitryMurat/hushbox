@@ -12,6 +12,7 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
+import com.hushbox.app.notification.NoOpStatusNotifierRefresher
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.di.SnoozeAlarmScheduler
@@ -79,7 +80,7 @@ class HistoryViewModelTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val processingStateStore = ProcessingStateStore(context)
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
-        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater)
+        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         val enricher = NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher))
         viewModel = HistoryViewModel(repository, cardActions, enricher, processingStateStore)
     }

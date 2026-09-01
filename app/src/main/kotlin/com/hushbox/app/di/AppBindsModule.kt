@@ -2,6 +2,8 @@ package com.hushbox.app.di
 
 import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.crash.FirebaseCrashReporter
+import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.StatusNotifierRefresher
 import com.hushbox.app.widget.GlanceWidgetUpdater
 import com.hushbox.app.widget.WidgetUpdater
 import dagger.Binds
@@ -25,4 +27,8 @@ abstract class AppBindsModule {
     @Binds
     @Singleton
     abstract fun bindWidgetUpdater(impl: GlanceWidgetUpdater): WidgetUpdater
+
+    @Binds
+    @Singleton
+    abstract fun bindStatusNotifierRefresher(impl: HushboxStatusNotifier): StatusNotifierRefresher
 }

@@ -20,6 +20,7 @@ import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
+import com.hushbox.app.notification.NoOpStatusNotifierRefresher
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -86,7 +87,7 @@ class TodayScreenTodayFilterTest {
         context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val processingStateStore = ProcessingStateStore(context)
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
-        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater)
+        val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,

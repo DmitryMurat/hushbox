@@ -21,6 +21,7 @@ import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationCardActionsUseCase
+import com.hushbox.app.notification.NoOpStatusNotifierRefresher
 import com.hushbox.app.notification.NotificationEnricher
 import com.hushbox.app.notification.NotificationEventRecorder
 import com.hushbox.app.notification.Priority
@@ -114,7 +115,7 @@ class NotificationFeedViewModelTest {
         processingStateStore = ProcessingStateStore(context)
         cancellationBus = NotificationCancellationBus()
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
-        cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater)
+        cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(
             repository,
             classifierDataRepository,

@@ -48,6 +48,8 @@ class NotificationCardActionsUseCaseTest {
     private lateinit var schedulerScope: CoroutineScope
     private lateinit var useCase: NotificationCardActionsUseCase
     private lateinit var widgetUpdater: CountingWidgetUpdater
+    private lateinit var classifierFeedback: ClassifierFeedbackUseCase
+    private lateinit var snoozeAlarmScheduler: SnoozeAlarmScheduler
 
     @Before
     fun setUp() {
@@ -70,12 +72,12 @@ class NotificationCardActionsUseCaseTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        val classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
         cancellationBus = NotificationCancellationBus()
         schedulerScope = CoroutineScope(SupervisorJob())
-        val snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)
+        snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)
         widgetUpdater = CountingWidgetUpdater()
-        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, widgetUpdater)
+        useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, widgetUpdater, NoOpStatusNotifierRefresher)
     }
 
     @After
@@ -116,12 +118,52 @@ class NotificationCardActionsUseCaseTest {
     }
 
     @Test
+    fun `markRead on LOW item refreshes status shade instead of redrawing widgets directly`() = runTest {
+        val statusNotifierRefresher = CountingStatusNotifierRefresher()
+        useCase = NotificationCardActionsUseCase(
+            repository,
+            classifierDataRepository,
+            classifierFeedback,
+            cancellationBus,
+            snoozeAlarmScheduler,
+            widgetUpdater,
+            statusNotifierRefresher,
+        )
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markRead(sampleItem(id, isRead = false, priority = Priority.LOW))
+
+        assertEquals(1, statusNotifierRefresher.refreshCount)
+        assertEquals(0, widgetUpdater.updateCount)
+    }
+
+    @Test
     fun `markAllRead triggers a widget redraw`() = runTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
 
         useCase.markAllRead(listOf(sampleItem(id, isRead = false, priority = Priority.IMPORTANT)), Priority.IMPORTANT)
 
         assertEquals(1, widgetUpdater.updateCount)
+    }
+
+    @Test
+    fun `markAllRead on LOW tab refreshes status shade instead of redrawing widgets directly`() = runTest {
+        val statusNotifierRefresher = CountingStatusNotifierRefresher()
+        useCase = NotificationCardActionsUseCase(
+            repository,
+            classifierDataRepository,
+            classifierFeedback,
+            cancellationBus,
+            snoozeAlarmScheduler,
+            widgetUpdater,
+            statusNotifierRefresher,
+        )
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+
+        useCase.markAllRead(listOf(sampleItem(id, isRead = false, priority = Priority.LOW)), Priority.LOW)
+
+        assertEquals(1, statusNotifierRefresher.refreshCount)
+        assertEquals(0, widgetUpdater.updateCount)
     }
 
     @Test
@@ -347,5 +389,14 @@ private class CountingWidgetUpdater : WidgetUpdater {
 
     override suspend fun updateAll() {
         updateCount++
+    }
+}
+
+private class CountingStatusNotifierRefresher : StatusNotifierRefresher {
+    var refreshCount = 0
+        private set
+
+    override suspend fun refresh() {
+        refreshCount++
     }
 }

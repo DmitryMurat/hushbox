@@ -51,6 +51,13 @@ private const val WIDGET_SUMMARY_AVERAGE_DAYS = 7L
 private const val WIDGET_SUMMARY_WINDOW_MS = (WIDGET_SUMMARY_AVERAGE_DAYS + 2) * 24 * 60 * 60 * 1000L
 private const val NOISY_DAY_THRESHOLD_MULTIPLIER = 1.2
 
+/** Узкий контракт для принудительного пересчёта сводки шторки и виджетов — вынесен интерфейсом,
+ *  чтобы [NotificationCardActionsUseCase] мог запросить немедленный [refresh] после массового
+ *  прочтения «Скрытых», не тянув за собой весь [HushboxStatusNotifier] в тестах. */
+fun interface StatusNotifierRefresher {
+    suspend fun refresh()
+}
+
 /**
  * Application-scope наблюдатель (не привязан к жизненному циклу MainActivity, иначе счётчик не
  * обновлялся бы, пока приложение свёрнуто) — постоянная сводка непрочитанных по приоритету в
@@ -66,7 +73,7 @@ class HushboxStatusNotifier @Inject constructor(
     private val widgetUpdater: WidgetUpdater,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val dateChangeSignal: DateChangeSignal = DateChangeSignal(),
-) {
+) : StatusNotifierRefresher {
     /**
      * Снимок [WidgetSummary], посчитанный в [updateNotification]. Виджеты читают его вместо
      * повторного [widgetSummary] на каждый `provideGlance`. Пишется только из [updateNotification] —
@@ -114,7 +121,7 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     /** Принудительный repost текущего снимка — например, если пользователь смахнул собственное уведомление вручную. */
-    suspend fun refresh() {
+    override suspend fun refresh() {
         updateNotification(
             repository.observeToday().first(),
             repository.observeHiddenLowCountsByDay(WIDGET_SUMMARY_WINDOW_MS).first().toDayMap(),

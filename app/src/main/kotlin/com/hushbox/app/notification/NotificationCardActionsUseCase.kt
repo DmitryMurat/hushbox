@@ -44,6 +44,7 @@ class NotificationCardActionsUseCase @Inject constructor(
     private val cancellationBus: NotificationCancellationBus,
     private val snoozeAlarmScheduler: SnoozeAlarmScheduler,
     private val widgetUpdater: WidgetUpdater,
+    private val statusNotifierRefresher: StatusNotifierRefresher,
 ) {
     /**
      * На первом прочтении LOW/IMPORTANT-уведомления внутри приложения (не через клик в шторке —
@@ -52,10 +53,10 @@ class NotificationCardActionsUseCase @Inject constructor(
      * по `!item.notification.isRead` не даёт повторному прочтению одной и той же карточки снова
      * и снова давить на affinity.
      *
-     * Явно перерисовывает виджеты сразу после записи — точка "непрочитано" на них иначе зависела
-     * бы только от неявной, задебаунсенной на 300мс фоновой Room-подписки в
-     * [HushboxStatusNotifier.start], которая гоняет обновление виджета через отдельный путь
-     * (system-уведомление), а не через тот же Compose+Flow, что мгновенно обновляет шторку.
+     * Для «Скрытых» (LOW) сразу пересобирает сводку шторки и виджетов через
+     * [StatusNotifierRefresher.refresh] — иначе точка непрочитанного ждала бы задебаунсенную
+     * Room-подписку в [HushboxStatusNotifier.start]. Для остальных приоритетов достаточно явной
+     * перерисовки виджетов.
      */
     suspend fun markRead(item: NotificationListItem) {
         val priority = item.priority
@@ -64,7 +65,7 @@ class NotificationCardActionsUseCase @Inject constructor(
         } else {
             repository.markRead(item.notification.id)
         }
-        widgetUpdater.updateAll()
+        refreshStatusSurfaceAfterRead(priority)
     }
 
     /**
@@ -73,14 +74,25 @@ class NotificationCardActionsUseCase @Inject constructor(
      * нажимая "Пометить все как прочитанные", подтверждает выбор приложения по каждому из них, так же
      * как и при ручном клике в отдельное уведомление.
      *
-     * Виджеты перерисовываются один раз после всего цикла — см. комментарий в [markRead].
+     * Для вкладки «Скрытые» (LOW) сразу пересобирает сводку шторки и виджетов через
+     * [StatusNotifierRefresher.refresh] — иначе точка непрочитанного в заголовке статус-уведомления
+     * и на виджете ждала бы задебаунсенную Room-подписку в [HushboxStatusNotifier.start]. Для
+     * остальных вкладок достаточно явной перерисовки виджетов — см. комментарий в [markRead].
      */
     suspend fun markAllRead(items: List<NotificationListItem>, priority: Priority) {
         val timestamp = System.currentTimeMillis()
         items.forEach { item ->
             classifierFeedback.markReadWithFeedback(item.notification.id, item.notification.packageName, priority, timestamp)
         }
-        widgetUpdater.updateAll()
+        refreshStatusSurfaceAfterRead(priority)
+    }
+
+    private suspend fun refreshStatusSurfaceAfterRead(priority: Priority) {
+        if (priority == Priority.LOW) {
+            statusNotifierRefresher.refresh()
+        } else {
+            widgetUpdater.updateAll()
+        }
     }
 
     /** Захватывает признаки классификатора ДО удаления — они каскадно стираются вместе со строкой
