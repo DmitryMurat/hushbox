@@ -1,5 +1,6 @@
 package com.hushbox.app.data.local
 
+import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -413,6 +414,98 @@ class NotificationDaoTest {
 
         assertEquals("key-1", dao.findById(id)?.notificationKey)
         assertNull(dao.findById(id + 1_000))
+    }
+
+    @Test
+    fun `observeHiddenLowCountsByDay counts classifiedPriority LOW even when score is high`() = runTest {
+        val now = System.currentTimeMillis()
+        // insert, не upsert: одинаковые title/text в окне дублей слились бы в одну строку.
+        dao.insert(
+            sampleNotification(key = "low-high-score", postedAt = now).copy(
+                score = 0.9,
+                classifiedPriority = Priority.LOW,
+            ),
+        )
+        dao.insert(
+            sampleNotification(key = "important-low-score", postedAt = now).copy(
+                score = 0.1,
+                classifiedPriority = Priority.IMPORTANT,
+            ),
+        )
+
+        val counts = dao.observeHiddenLowCountsByDay(WINDOW_MS).first()
+        assertEquals(1, counts.sumOf { it.count })
+    }
+
+    @Test
+    fun `observeHiddenLowCountsByDay does not count CRITICAL with a low model score`() = runTest {
+        val now = System.currentTimeMillis()
+        dao.insert(
+            sampleNotification(key = "critical-low-score", postedAt = now).copy(
+                score = 0.1,
+                classifiedPriority = Priority.CRITICAL,
+            ),
+        )
+        dao.insert(
+            sampleNotification(key = "low", postedAt = now).copy(
+                score = 0.1,
+                classifiedPriority = Priority.LOW,
+            ),
+        )
+
+        val counts = dao.observeHiddenLowCountsByDay(WINDOW_MS).first()
+        assertEquals(1, counts.sumOf { it.count })
+    }
+
+    @Test
+    fun `observeHiddenLowCountsByDay ignores raw score when classifiedPriority is missing`() = runTest {
+        val now = System.currentTimeMillis()
+        dao.insert(
+            sampleNotification(key = "score-only", postedAt = now).copy(score = 0.1),
+        )
+
+        val counts = dao.observeHiddenLowCountsByDay(WINDOW_MS).first()
+        assertEquals(0, counts.sumOf { it.count })
+    }
+
+    @Test
+    fun `observeHiddenLowCountsByDay excludes system whitelist blacklist and empty text`() = runTest {
+        val now = System.currentTimeMillis()
+        dao.insert(
+            sampleNotification(key = "system", postedAt = now).copy(
+                classifiedPriority = Priority.LOW,
+                isSystem = true,
+            ),
+        )
+        dao.insert(
+            sampleNotification(key = "whitelisted", postedAt = now).copy(
+                classifiedPriority = Priority.LOW,
+                isWhitelisted = true,
+            ),
+        )
+        dao.insert(
+            sampleNotification(key = "blacklisted", postedAt = now).copy(
+                classifiedPriority = Priority.LOW,
+                isBlacklisted = true,
+            ),
+        )
+        dao.insert(
+            sampleNotification(key = "empty", title = "  ", text = "", postedAt = now).copy(
+                classifiedPriority = Priority.LOW,
+            ),
+        )
+        dao.insert(
+            sampleNotification(key = "counted", postedAt = now).copy(
+                classifiedPriority = Priority.LOW,
+            ),
+        )
+
+        val counts = dao.observeHiddenLowCountsByDay(WINDOW_MS).first()
+        assertEquals(1, counts.sumOf { it.count })
+    }
+
+    private companion object {
+        const val WINDOW_MS = 14L * 24 * 60 * 60 * 1000
     }
 
     private fun sampleNotification(

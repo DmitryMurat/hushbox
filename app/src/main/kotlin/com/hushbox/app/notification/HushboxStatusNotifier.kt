@@ -93,7 +93,7 @@ class HushboxStatusNotifier @Inject constructor(
                 // combine (язык, тихий режим) затёр бы свежий refresh() вчерашними данными.
                 dateChangeSignal.events.onStart { emit(Unit) }.flatMapLatest { repository.observeToday() },
                 // Виджету 1x4 нужны дневные счётчики за ~9 суток — это дешёвый SQL COUNT/GROUP BY
-                // (приближение LOW-эвристики, см. NotificationDao.observeHiddenLowCountsByDay), а не
+                // по classifiedPriority = LOW (см. NotificationDao.observeHiddenLowCountsByDay), а не
                 // enrichment каждой строки за все 9 дней.
                 repository.observeHiddenLowCountsByDay(WIDGET_SUMMARY_WINDOW_MS),
                 repository.observeEarliestPostedAt(WIDGET_SUMMARY_WINDOW_MS),
@@ -161,8 +161,8 @@ class HushboxStatusNotifier @Inject constructor(
     //
     // [todayRows] — уведомления текущих календарных суток (JOIN features), проходят через
     // [NotificationEnricher.toListItem] точно так же, как лента. [hiddenLowCountsByPastDay] —
-    // приближённые SQL-счётчики LOW по дням для истории виджета 1x4; сегодняшний день берётся
-    // из точного подсчёта, а не из этой карты. Пустая карта / `null` в [earliestPostedAt]
+    // SQL-счётчики classifiedPriority = LOW по дням для истории виджета 1x4; сегодняшний день
+    // берётся из точного подсчёта, а не из этой карты. Пустая карта / `null` в [earliestPostedAt]
     // трактуются как «истории недостаточно» (нейтральная сводка) — это путь shade-ориентированных
     // тестов.
     internal suspend fun updateNotification(
@@ -295,7 +295,7 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     /** Путь без кэша [cachedWidgetSummary]: сегодняшние LOW — точно через [hiddenLow], история
-     *  дней — приближённым SQL, как в [start]. */
+     *  дней — SQL по classifiedPriority, как в [start]. */
     private suspend fun computeWidgetSummary(): WidgetSummary {
         val ctx = enricher.enrichmentContext.value
         val todayLow = hiddenLow(repository.observeToday().first(), ctx)
@@ -308,10 +308,10 @@ class HushboxStatusNotifier @Inject constructor(
 
     /**
      * [todayLow] — точный список сегодняшних «Скрытых» (уже прошли [hiddenLow]).
-     * [hiddenLowCountsByPastDay] — приближённые SQL-счётчики LOW по дням окна виджета; значение
-     * за сегодня из карты игнорируется и заменяется точным `todayLow.size`, чтобы цифра «сегодня»
-     * на виджете 1x4 совпадала со шторкой. [earliestPostedAt] — самое раннее уведомление в окне
-     * (для гейта «истории достаточно» и нижней границы серии спокойных дней).
+     * [hiddenLowCountsByPastDay] — SQL-счётчики classifiedPriority = LOW по дням окна виджета;
+     * значение за сегодня из карты игнорируется и заменяется точным `todayLow.size`, чтобы цифра
+     * «сегодня» на виджете 1x4 совпадала со шторкой. [earliestPostedAt] — самое раннее уведомление
+     * в окне (для гейта «истории достаточно» и нижней границы серии спокойных дней).
      */
     private fun buildWidgetSummary(
         todayLow: List<NotificationEntity>,
@@ -322,7 +322,7 @@ class HushboxStatusNotifier @Inject constructor(
         val today = LocalDate.now(zoneId)
         val hiddenToday = todayLow.size
         val hasUnreadToday = todayLow.any { !it.isRead }
-        // Прошлые дни — из SQL-приближения, сегодня — из точного подсчёта.
+        // Прошлые дни — из SQL по classifiedPriority, сегодня — из точного подсчёта.
         val countsByDay = hiddenLowCountsByPastDay + (today to hiddenToday)
         val timeSavedMs = hiddenToday * TIME_SAVED_PER_HIDDEN_NOTIFICATION_MS
 

@@ -81,7 +81,7 @@ private const val MIN_DISMISSALS = 5.0
  * в память на каждый тик InvalidationTracker. Сортировка/группировка без обращения к БД.
  *
  * [topApps] уже отсортирован и урезан SQL (`ORDER BY count DESC LIMIT`). [hiddenByDay] —
- * приближение LOW-эвристики из SQL (см. [NotificationDao.observeHiddenLowCountsByDay]).
+ * дневные COUNT по `classifiedPriority = LOW` (см. [NotificationDao.observeHiddenLowCountsByDay]).
  * [affinities] — отдельный источник (`app_affinity`) для [DismissedChannel].
  */
 fun aggregateStatisticsFromAggregates(

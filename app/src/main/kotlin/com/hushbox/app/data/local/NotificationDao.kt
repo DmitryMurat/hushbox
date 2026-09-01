@@ -230,21 +230,15 @@ interface NotificationDao {
     fun observeTopPackageCounts(windowMs: Long, limit: Int): Flow<List<PackageCountRow>>
 
     /**
-     * Число «скрытых» (LOW) по календарным дням (`YYYY-MM-DD` в локальной таймзоне) — приближение
-     * [NotificationClassifier.classifyFromScore] в SQL, только для графика «Скрытые за день» на
-     * экране «Статистика». [lowScoreThreshold] приходит из
-     * [NotificationClassifier.LOW_SCORE_THRESHOLD], чтобы порог не хардкодился отдельно от классификатора.
+     * Число «скрытых» по календарным дням (`YYYY-MM-DD` в локальной таймзоне) — для графика
+     * «Скрытые за день» на «Статистике» и 7-дневного среднего виджета. Считает строки с
+     * [NotificationEntity.classifiedPriority] = LOW (снимок на ingest / ручную коррекцию),
+     * не системные, не whitelist/blacklist, с непустым текстом.
      *
-     * Считает LOW как: не `isSystem`, не `isWhitelisted`, не `isBlacklisted` (persisted-флаги строки),
-     * и `correctedPriority = 'LOW'` либо (нет коррекции и `score < lowScoreThreshold`).
-     *
-     * Сознательно НЕ повторяет жёсткие оверрайды `classifyFromScore`, т.к. их нет в колонках
-     * `notifications`: приоритет из whitelist-правила (`AppRuleEntity.textPattern` мог форсировать
-     * IMPORTANT/LOW), `isEmergencyPackage`, `features.hasSensitiveKeyword`,
-     * `features.isCallOrAlarmCategory`, `isCriticalPackage` (все → CRITICAL). Поэтому число на графике
-     * может отличаться от счётчика в шторке / ленты для тех же суток, когда в игре ключевое правило
-     * или критичный источник. Точный путь — [NotificationEnricher.toListItem]; здесь — быстрая оценка
-     * тренда без загрузки тысяч сущностей.
+     * Сырой [NotificationEntity.score] не используется: низкий модельный скор у CRITICAL
+     * (ключевые слова, звонок/будильник, критичный пакет) не должен попадать в Hidden.
+     * Сегодняшняя цифра на виджете/шторке по-прежнему считается live через
+     * [com.hushbox.app.notification.NotificationEnricher.toListItem].
      */
     @Query(
         """
@@ -257,14 +251,11 @@ interface NotificationDao {
           AND isSystem = 0
           AND isWhitelisted = 0
           AND isBlacklisted = 0
-          AND (
-            correctedPriority = 'LOW'
-            OR (correctedPriority IS NULL AND score IS NOT NULL AND score < :lowScoreThreshold)
-          )
+          AND classifiedPriority = 'LOW'
         GROUP BY day
         """,
     )
-    fun observeHiddenLowCountsByDay(windowMs: Long, lowScoreThreshold: Double): Flow<List<DayCountRow>>
+    fun observeHiddenLowCountsByDay(windowMs: Long): Flow<List<DayCountRow>>
 
     /** MIN(postedAt) в окне — для обрезки пустых дней в начале графика «Скрытые». */
     @Query(

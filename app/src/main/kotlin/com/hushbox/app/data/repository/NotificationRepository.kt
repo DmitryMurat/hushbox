@@ -12,7 +12,6 @@ import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.local.PackageCountRow
 import com.hushbox.app.data.local.PackageCriticalShareRow
 import com.hushbox.app.notification.NotificationAttachmentStore
-import com.hushbox.app.notification.NotificationClassifier
 import com.hushbox.app.notification.Priority
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -160,7 +159,7 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationDao.observeTopPackageCounts(windowMs, limit)
 
     override fun observeHiddenLowCountsByDay(windowMs: Long): Flow<List<DayCountRow>> =
-        notificationDao.observeHiddenLowCountsByDay(windowMs, NotificationClassifier.LOW_SCORE_THRESHOLD)
+        notificationDao.observeHiddenLowCountsByDay(windowMs)
 
     override fun observeEarliestPostedAt(windowMs: Long): Flow<Long?> =
         notificationDao.observeEarliestPostedAt(windowMs)

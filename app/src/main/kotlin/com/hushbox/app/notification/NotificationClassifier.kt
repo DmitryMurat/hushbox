@@ -59,9 +59,8 @@ object NotificationClassifier {
 
     /**
      * Порог модельного скора: `score >= LOW_SCORE_THRESHOLD` → IMPORTANT, иначе LOW (см. [classify] /
-     * [classifyFromScore]). Вынесен в константу, чтобы SQL-агрегат «Скрытые за день»
-     * ([com.hushbox.app.data.local.NotificationDao.observeHiddenLowCountsByDay]) не хардкодил это
-     * число отдельно и не расходился с классификатором при его изменении.
+     * [classifyFromScore]). SQL-агрегат «Скрытые за день» читает
+     * [com.hushbox.app.data.local.NotificationEntity.classifiedPriority], а не этот порог.
      */
     const val LOW_SCORE_THRESHOLD = 0.5
 
