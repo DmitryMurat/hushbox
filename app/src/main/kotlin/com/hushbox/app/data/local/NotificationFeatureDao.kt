@@ -34,4 +34,28 @@ interface NotificationFeatureDao {
         """,
     )
     suspend fun findDistinctChannelsForPackage(packageName: String): List<String>
+
+    /** Сколько карточек этой пары пакет+канал имеют данный [templateId] (включая текущую). */
+    @Query(
+        """
+        SELECT COUNT(*) FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND f.templateId = :templateId
+        """,
+    )
+    suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int
+
+    /** Всего уведомлений пары и сколько среди них различных ненулевых templateId. */
+    @Query(
+        """
+        SELECT COUNT(*) AS total,
+               COUNT(DISTINCT f.templateId) AS distinctTemplates
+        FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName AND IFNULL(f.channelId, '') = :channelId
+        """,
+    )
+    suspend fun templateUniqueness(packageName: String, channelId: String): TemplateUniquenessCounts
 }

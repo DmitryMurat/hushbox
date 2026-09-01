@@ -16,3 +16,13 @@ fun createInMemoryTestDatabase(): AppDatabase =
         .setQueryExecutor(Runnable::run)
         .setTransactionExecutor(Runnable::run)
         .build()
+
+/** Тестовый [com.hushbox.app.data.repository.ClassifierDataRepositoryImpl] с полным набором DAO. */
+fun AppDatabase.classifierDataRepository() =
+    com.hushbox.app.data.repository.ClassifierDataRepositoryImpl(
+        notificationFeatureDao(),
+        appAffinityDao(),
+        classifierWeightsDao(),
+        classifierWeightsPairDao(),
+        contentAffinityDao(),
+    )

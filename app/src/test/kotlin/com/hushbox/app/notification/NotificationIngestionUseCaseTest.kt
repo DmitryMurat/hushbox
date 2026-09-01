@@ -107,6 +107,7 @@ class NotificationIngestionUseCaseTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
         )
         repository = NotificationRepositoryImpl(
             database.notificationDao(),
@@ -216,6 +217,28 @@ class NotificationIngestionUseCaseTest {
         assertTrue(shouldHide)
         val stored = repository.observeAll().first().single()
         assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
+    }
+
+    @Test
+    fun `persist stores a template fingerprint derived from title and text`() = runTest {
+        useCase.ingest(
+            notificationKey = "key-1",
+            packageName = "ru.ozon.app.android",
+            channelId = "push",
+            postedAt = 1_000,
+            title = "Заказ №1847291 оплачен",
+            text = null,
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        val stored = repository.observeAll().first().single()
+        val features = classifierDataRepository.getFeatures(stored.id)
+        val fingerprint = NotificationTemplateFingerprint.from("Заказ №1847291 оплачен", null)
+        assertEquals(fingerprint.templateId, features?.templateId)
+        assertEquals(fingerprint.preview, features?.templatePreview)
     }
 
     @Test

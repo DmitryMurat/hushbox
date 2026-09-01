@@ -148,6 +148,37 @@ object Migrations {
         }
     }
 
+    /**
+     * Шаблонный слой персонализации: `templateId`/`templatePreview` на признаках и таблица
+     * `content_affinity` (пакет+канал+отпечаток текста). Старые строки признаков остаются с NULL —
+     * отпечаток появится у новых уведомлений.
+     */
+    val MIGRATION_38_39: Migration = object : Migration(38, 39) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notification_features ADD COLUMN templateId TEXT")
+            db.execSQL("ALTER TABLE notification_features ADD COLUMN templatePreview TEXT")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_notification_features_channelId_templateId " +
+                    "ON notification_features(channelId, templateId)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS content_affinity (
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    templateId TEXT NOT NULL,
+                    preview TEXT NOT NULL,
+                    opens REAL NOT NULL,
+                    dismissals REAL NOT NULL,
+                    score REAL NOT NULL,
+                    updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(packageName, channelId, templateId)
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -157,6 +188,7 @@ object Migrations {
         MIGRATION_35_36,
         MIGRATION_36_37,
         MIGRATION_37_38,
+        MIGRATION_38_39,
     )
 
     /**

@@ -47,7 +47,7 @@ class ClassifierFeedbackUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao())
+        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
         val repository = NotificationRepositoryImpl(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
         useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
     }

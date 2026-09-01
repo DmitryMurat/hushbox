@@ -78,6 +78,7 @@ class BackupViewModelTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
         )
         val repository = NotificationRepositoryImpl(
             database.notificationDao(),

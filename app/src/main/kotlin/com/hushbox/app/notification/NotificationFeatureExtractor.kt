@@ -18,14 +18,19 @@ object NotificationFeatureExtractor {
         postedAt: Long,
         isCallOrAlarmCategory: Boolean = false,
         notificationCategory: String? = null,
-    ): NotificationFeatureEntity = NotificationFeatureEntity(
-        notificationId = notificationId,
-        appCategory = appCategory,
-        channelId = channelId,
-        channelImportance = channelImportance,
-        hasSensitiveKeyword = SensitiveKeywordMatcher.matches(title, text),
-        hourOfDay = hourOfDay(postedAt),
-        isCallOrAlarmCategory = isCallOrAlarmCategory,
-        notificationCategory = notificationCategory,
-    )
+    ): NotificationFeatureEntity {
+        val fingerprint = NotificationTemplateFingerprint.from(title, text)
+        return NotificationFeatureEntity(
+            notificationId = notificationId,
+            appCategory = appCategory,
+            channelId = channelId,
+            channelImportance = channelImportance,
+            hasSensitiveKeyword = SensitiveKeywordMatcher.matches(title, text),
+            hourOfDay = hourOfDay(postedAt),
+            isCallOrAlarmCategory = isCallOrAlarmCategory,
+            notificationCategory = notificationCategory,
+            templateId = fingerprint.templateId,
+            templatePreview = fingerprint.preview,
+        )
+    }
 }

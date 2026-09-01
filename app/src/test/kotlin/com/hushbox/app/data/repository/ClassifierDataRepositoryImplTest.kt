@@ -11,6 +11,7 @@ import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.notification.ContentTemplatePolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,6 +48,7 @@ class ClassifierDataRepositoryImplTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
         )
     }
 
@@ -136,7 +138,7 @@ class ClassifierDataRepositoryImplTest {
     @Test
     fun `getWeights only queries the dao once, second call hits the cache`() = runTest {
         val countingDao = CountingClassifierWeightsDao(database.classifierWeightsDao())
-        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), countingDao, database.classifierWeightsPairDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), countingDao, database.classifierWeightsPairDao(), database.contentAffinityDao())
 
         // Ни одной строки classifier_weights ещё нет — первый вызов промахивается мимо кэша,
         // читает DAO (получает null, откатывается на DEFAULT) и кэширует именно DEFAULT.
@@ -149,7 +151,7 @@ class ClassifierDataRepositoryImplTest {
     @Test
     fun `getPairWeights only queries the dao once for the same pair, including a confirmed absence`() = runTest {
         val countingDao = CountingClassifierWeightsPairDao(database.classifierWeightsPairDao())
-        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), countingDao)
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), countingDao, database.contentAffinityDao())
 
         // Пара без строки — самый частый случай (большинство пар редко используемые); подтверждённое
         // отсутствие тоже должно кэшироваться, а не читаться из БД заново на каждое уведомление.
@@ -162,7 +164,7 @@ class ClassifierDataRepositoryImplTest {
     @Test
     fun `getAffinity only queries the dao once for the same pair, including a confirmed absence`() = runTest {
         val countingDao = CountingAppAffinityDao(database.appAffinityDao())
-        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), countingDao, database.classifierWeightsDao(), database.classifierWeightsPairDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), countingDao, database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
 
         assertNull(repo.getAffinity("com.example.app", "messages"))
         assertNull(repo.getAffinity("com.example.app", "messages"))
@@ -184,6 +186,7 @@ class ClassifierDataRepositoryImplTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
         )
 
         (0 until pairCount).map { i ->
@@ -255,11 +258,24 @@ class ClassifierDataRepositoryImplTest {
                 updatedAt = threshold - 1,
             ),
         )
+        database.contentAffinityDao().upsert(
+            com.hushbox.app.data.local.ContentAffinityEntity(
+                packageName = "com.old",
+                channelId = "ch",
+                templateId = "tpl-old",
+                preview = "старый шаблон",
+                opens = 0.0,
+                dismissals = 3.0,
+                score = 0.0,
+                updatedAt = threshold - 1,
+            ),
+        )
 
         repository.prunePersonalizationOlderThan(threshold)
 
         assertEquals(listOf("com.recent"), repository.observeAffinities().first().map { it.packageName })
         assertTrue(repository.observePairWeights().first().isEmpty())
+        assertTrue(repository.observeContentAffinities().first().isEmpty())
     }
 
     @Test
@@ -282,6 +298,51 @@ class ClassifierDataRepositoryImplTest {
 
         assertNull(repository.getPairWeights("com.example.app", "messages"))
         assertTrue(repository.observePairWeights().first().isEmpty())
+    }
+
+    @Test
+    fun `getContentAffinity is null until a template row is written`() = runTest {
+        assertNull(repository.getContentAffinity("ru.ozon.app.android", "push", "tpl-nps"))
+    }
+
+    @Test
+    fun `incrementContentAffinityDismiss round-trips through the repository cache`() = runTest {
+        repository.incrementContentAffinityDismiss(
+            "ru.ozon.app.android",
+            "push",
+            "tpl-nps",
+            "вам понравился заказ?",
+            timestamp = 1_000,
+        )
+
+        assertEquals(1.0, repository.getContentAffinity("ru.ozon.app.android", "push", "tpl-nps")?.dismissals ?: -1.0, 0.0001)
+        assertEquals(1, repository.observeContentAffinities().first().size)
+    }
+
+    @Test
+    fun `countByTemplate and templateUniqueness see repeating fingerprints in the same channel`() = runTest {
+        val nps = "tpl-nps"
+        val paid = "tpl-paid"
+        val id1 = database.notificationDao().upsert(sampleNotification("key-1"))
+        val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
+        val id3 = database.notificationDao().upsert(sampleNotification("key-3"))
+        repository.saveFeatures(sampleFeatures(id1, "push").copy(templateId = nps))
+        repository.saveFeatures(sampleFeatures(id2, "push").copy(templateId = nps))
+        repository.saveFeatures(sampleFeatures(id3, "push").copy(templateId = paid))
+
+        assertEquals(2, repository.countByTemplate("com.example.app", "push", nps))
+        assertEquals(1, repository.countByTemplate("com.example.app", "push", paid))
+        val uniqueness = repository.templateUniqueness("com.example.app", "push")
+        assertEquals(3, uniqueness.total)
+        assertEquals(2, uniqueness.distinctTemplates)
+        assertTrue(
+            ContentTemplatePolicy.shouldTrackTemplate(
+                alreadyPromoted = false,
+                notificationsWithThisTemplate = 2,
+                totalInChannel = uniqueness.total,
+                distinctTemplates = uniqueness.distinctTemplates,
+            ),
+        )
     }
 
     private class CountingClassifierWeightsDao(private val delegate: ClassifierWeightsDao) : ClassifierWeightsDao by delegate {

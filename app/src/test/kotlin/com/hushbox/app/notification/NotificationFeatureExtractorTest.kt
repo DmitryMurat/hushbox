@@ -124,4 +124,43 @@ class NotificationFeatureExtractorTest {
 
         assertEquals(hourOfDay(postedAt), result.hourOfDay)
     }
+
+    @Test
+    fun `templateId and preview come from NotificationTemplateFingerprint`() {
+        val result = NotificationFeatureExtractor.extract(
+            notificationId = 1L,
+            appCategory = null,
+            channelId = "push",
+            channelImportance = null,
+            title = "Заказ №1847291 оплачен",
+            text = null,
+            postedAt = System.currentTimeMillis(),
+        )
+        val fingerprint = NotificationTemplateFingerprint.from("Заказ №1847291 оплачен", null)
+        assertEquals(fingerprint.templateId, result.templateId)
+        assertEquals(fingerprint.preview, result.templatePreview)
+    }
+
+    @Test
+    fun `two order numbers produce the same templateId on extracted features`() {
+        val first = NotificationFeatureExtractor.extract(
+            notificationId = 1L,
+            appCategory = null,
+            channelId = "push",
+            channelImportance = null,
+            title = "Заказ №1847291 оплачен",
+            text = null,
+            postedAt = 1_000,
+        )
+        val second = NotificationFeatureExtractor.extract(
+            notificationId = 2L,
+            appCategory = null,
+            channelId = "push",
+            channelImportance = null,
+            title = "Заказ №9901 оплачен",
+            text = null,
+            postedAt = 2_000,
+        )
+        assertEquals(first.templateId, second.templateId)
+    }
 }

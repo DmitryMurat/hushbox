@@ -2,6 +2,7 @@ package com.hushbox.app.data.local
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
@@ -18,6 +19,7 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE,
         ),
     ],
+    indices = [Index(value = ["channelId", "templateId"])],
 )
 data class NotificationFeatureEntity(
     @PrimaryKey val notificationId: Long,
@@ -34,4 +36,9 @@ data class NotificationFeatureEntity(
     /** Сырое значение `Notification.category` (например "call", "alarm", "reminder") — только для
      * экрана отладки, см. [isCallOrAlarmCategory] для решающего правила. */
     val notificationCategory: String? = null,
+    /** Хеш нормализованного title+text (см. [com.hushbox.app.notification.NotificationTemplateFingerprint]).
+     *  Ключ третьего уровня персонализации; `null` у строк, поставленных до миграции 38→39. */
+    val templateId: String? = null,
+    /** Короткая нормализованная превью-строка для debug, не второй полный текст. */
+    val templatePreview: String? = null,
 )

@@ -3,6 +3,7 @@ package com.hushbox.app.di
 import android.content.Context
 import androidx.room.Room
 import com.hushbox.app.data.local.AppAffinityDao
+import com.hushbox.app.data.local.ContentAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
@@ -43,6 +44,9 @@ object TestDatabaseModule {
 
     @Provides
     fun provideAppAffinityDao(db: AppDatabase): AppAffinityDao = db.appAffinityDao()
+
+    @Provides
+    fun provideContentAffinityDao(db: AppDatabase): ContentAffinityDao = db.contentAffinityDao()
 
     @Provides
     fun provideClassifierWeightsDao(db: AppDatabase): ClassifierWeightsDao = db.classifierWeightsDao()

@@ -6,8 +6,11 @@ import com.hushbox.app.data.local.ClassifierWeightsDao
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityDao
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.TemplateUniquenessCounts
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +48,33 @@ interface ClassifierDataRepository {
      *  для пары, у которой до коррекции строки не было вовсе. */
     suspend fun deleteAffinityFor(packageName: String, channelId: String)
 
+    suspend fun getContentAffinity(packageName: String, channelId: String, templateId: String): ContentAffinityEntity?
+    fun observeContentAffinities(): Flow<List<ContentAffinityEntity>>
+    suspend fun incrementContentAffinityOpen(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        preview: String,
+        timestamp: Long,
+        magnitude: Double = 1.0,
+    )
+    suspend fun incrementContentAffinityDismiss(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        preview: String,
+        timestamp: Long,
+        magnitude: Double = 1.0,
+    )
+    suspend fun saveContentAffinity(entity: ContentAffinityEntity)
+    suspend fun deleteContentAffinityFor(packageName: String, channelId: String, templateId: String)
+
+    /** Сколько карточек пары пакет+канал имеют этот [templateId] (включая текущую). */
+    suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int
+
+    /** Всего уведомлений пары и сколько различных templateId — для [com.hushbox.app.notification.ContentTemplatePolicy]. */
+    suspend fun templateUniqueness(packageName: String, channelId: String): TemplateUniquenessCounts
+
     suspend fun getWeights(): ClassifierWeightsEntity
 
     /** Как [getWeights], но без дефолт-фолбэка — `null` означает, что строки `classifier_weights`
@@ -74,8 +104,8 @@ interface ClassifierDataRepository {
     suspend fun clearPairWeights()
 
     /**
-     * Ретеншн персонализации: удаляет affinity и pair-веса с [AppAffinityEntity.updatedAt] /
-     * [ClassifierWeightsPairEntity.updatedAt] старше [thresholdMillis]. Не трогает избранное.
+     * Ретеншн персонализации: удаляет affinity, pair-веса и content_affinity с `updatedAt`
+     * старше [thresholdMillis], плюс однособытийные шаблоны. Не трогает избранное.
      */
     suspend fun prunePersonalizationOlderThan(thresholdMillis: Long)
 
@@ -91,7 +121,7 @@ interface ClassifierDataRepository {
 
     /**
      * Полный сброс персонализации (см. [com.hushbox.app.data.repository.NotificationRepository.clearAllData]) —
-     * удаляет всю affinity и все pair-веса, общие веса возвращает к [ClassifierWeightsEntity.DEFAULT].
+     * удаляет всю affinity, content_affinity и все pair-веса, общие веса возвращает к [ClassifierWeightsEntity.DEFAULT].
      * Отдельный метод, а не построчный [deleteAffinityFor]/[deletePairWeightsFor] по каждой известной
      * паре: массовая очистка таблиц целиком, плюс сброс кэша целиком, а не по ключам.
      */
@@ -99,12 +129,12 @@ interface ClassifierDataRepository {
 }
 
 /**
- * `weightsCache`/`affinityCache`/`pairWeightsCache` — cache-aside с синхронным write-through, без
- * фоновой Flow-подписки: [getWeights]/[getPairWeights]/[getAffinity] сидят на пути
+ * `weightsCache`/`affinityCache`/`pairWeightsCache`/`contentAffinityCache` — cache-aside с синхронным write-through, без
+ * фоновой Flow-подписки: [getWeights]/[getPairWeights]/[getAffinity]/[getContentAffinity] сидят на пути
  * [com.hushbox.app.notification.HushboxNotificationListenerService.onNotificationPosted] до вызова
  * `cancelNotification()`, и раньше это было 3 отдельных suspend-запроса к Room на каждое
  * уведомление. Безопасно, потому что этот класс — единственный писатель `app_affinity`/
- * `classifier_weights`/`classifier_weights_pair` (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]
+ * `content_affinity`/`classifier_weights`/`classifier_weights_pair` (см. [com.hushbox.app.notification.ClassifierFeedbackUseCase]
  * и восстановление бэкапа, которые раньше писали эти таблицы напрямую через DAO, в обход
  * репозитория, — теперь оба переведены на методы этого интерфейса): каждый метод записи обновляет
  * кэш синхронно, той же suspend-функцией, что и сам DAO-вызов, поэтому "запись → немедленное
@@ -113,7 +143,7 @@ interface ClassifierDataRepository {
  * в мапе) — иначе для новых/редко используемых пар (которых большинство) кэш не давал бы эффекта:
  * каждый промах читался бы из БД заново при каждом уведомлении.
  *
- * `affinityCache`/`pairWeightsCache` — [ConcurrentHashMap], а не immutable `Map` за `@Volatile`-полем:
+ * `affinityCache`/`pairWeightsCache`/`contentAffinityCache` — [ConcurrentHashMap], а не immutable `Map` за `@Volatile`-полем:
  * запись отдельного ключа через `map = map + (key to value)` небезопасна при двух конкурентных
  * записях (даже в РАЗНЫЕ ключи) — обе читают один и тот же старый снимок карты, и та запись, что
  * присваивает поле последней, стирает изменение другой (classic lost update). Точечный `map[key] =
@@ -125,14 +155,17 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
+    private val contentAffinityDao: ContentAffinityDao,
 ) : ClassifierDataRepository {
 
     private data class AffinityKey(val packageName: String, val channelId: String)
+    private data class ContentAffinityKey(val packageName: String, val channelId: String, val templateId: String)
     private class CacheEntry<T>(val value: T?)
 
     @Volatile private var weightsCache: ClassifierWeightsEntity? = null
     private val affinityCache = ConcurrentHashMap<AffinityKey, CacheEntry<AppAffinityEntity>>()
     private val pairWeightsCache = ConcurrentHashMap<AffinityKey, CacheEntry<ClassifierWeightsPairEntity>>()
+    private val contentAffinityCache = ConcurrentHashMap<ContentAffinityKey, CacheEntry<ContentAffinityEntity>>()
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
 
@@ -180,6 +213,61 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         affinityCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
     }
 
+    override suspend fun getContentAffinity(packageName: String, channelId: String, templateId: String): ContentAffinityEntity? {
+        val key = ContentAffinityKey(packageName, channelId, templateId)
+        contentAffinityCache[key]?.let { return it.value }
+        val fresh = contentAffinityDao.find(packageName, channelId, templateId)
+        contentAffinityCache[key] = CacheEntry(fresh)
+        return fresh
+    }
+
+    override fun observeContentAffinities(): Flow<List<ContentAffinityEntity>> = contentAffinityDao.observeAll()
+
+    override suspend fun incrementContentAffinityOpen(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        preview: String,
+        timestamp: Long,
+        magnitude: Double,
+    ) {
+        contentAffinityDao.incrementOpen(packageName, channelId, templateId, preview, timestamp, magnitude)
+        refreshContentAffinityCache(packageName, channelId, templateId)
+    }
+
+    override suspend fun incrementContentAffinityDismiss(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        preview: String,
+        timestamp: Long,
+        magnitude: Double,
+    ) {
+        contentAffinityDao.incrementDismiss(packageName, channelId, templateId, preview, timestamp, magnitude)
+        refreshContentAffinityCache(packageName, channelId, templateId)
+    }
+
+    private suspend fun refreshContentAffinityCache(packageName: String, channelId: String, templateId: String) {
+        val key = ContentAffinityKey(packageName, channelId, templateId)
+        contentAffinityCache[key] = CacheEntry(contentAffinityDao.find(packageName, channelId, templateId))
+    }
+
+    override suspend fun saveContentAffinity(entity: ContentAffinityEntity) {
+        contentAffinityDao.upsert(entity)
+        contentAffinityCache[ContentAffinityKey(entity.packageName, entity.channelId, entity.templateId)] = CacheEntry(entity)
+    }
+
+    override suspend fun deleteContentAffinityFor(packageName: String, channelId: String, templateId: String) {
+        contentAffinityDao.deleteFor(packageName, channelId, templateId)
+        contentAffinityCache[ContentAffinityKey(packageName, channelId, templateId)] = CacheEntry(null)
+    }
+
+    override suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int =
+        notificationFeatureDao.countByTemplate(packageName, channelId, templateId)
+
+    override suspend fun templateUniqueness(packageName: String, channelId: String): TemplateUniquenessCounts =
+        notificationFeatureDao.templateUniqueness(packageName, channelId)
+
     override suspend fun getWeights(): ClassifierWeightsEntity =
         weightsCache ?: (classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT).also { weightsCache = it }
 
@@ -222,8 +310,11 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun prunePersonalizationOlderThan(thresholdMillis: Long) {
         appAffinityDao.deleteOlderThan(thresholdMillis)
         classifierWeightsPairDao.deleteOlderThan(thresholdMillis)
+        contentAffinityDao.deleteOlderThan(thresholdMillis)
+        contentAffinityDao.deleteSingletonsOlderThan(thresholdMillis)
         affinityCache.clear()
         pairWeightsCache.clear()
+        contentAffinityCache.clear()
     }
 
     override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()
@@ -232,13 +323,16 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         weightsCache = null
         affinityCache.clear()
         pairWeightsCache.clear()
+        contentAffinityCache.clear()
     }
 
     override suspend fun clearAll() {
         appAffinityDao.deleteAll()
+        contentAffinityDao.deleteAll()
         classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
         classifierWeightsPairDao.deleteAll()
         affinityCache.clear()
+        contentAffinityCache.clear()
         weightsCache = ClassifierWeightsEntity.DEFAULT
         pairWeightsCache.clear()
     }

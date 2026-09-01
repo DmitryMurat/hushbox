@@ -55,6 +55,7 @@ class SettingsViewModelTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
         )
         val repository: NotificationRepository = NotificationRepositoryImpl(
             database.notificationDao(),

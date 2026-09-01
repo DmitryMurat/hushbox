@@ -47,6 +47,7 @@ class SnoozeAlarmSchedulerTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
         )
         repository = NotificationRepositoryImpl(
             database.notificationDao(),

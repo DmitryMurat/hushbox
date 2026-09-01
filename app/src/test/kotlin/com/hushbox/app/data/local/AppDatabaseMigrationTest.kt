@@ -277,6 +277,58 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 38 to 39 adds template columns and content_affinity without rewriting old features`() {
+        val dbV38 = helper.createDatabase(TEST_DB, 38)
+        dbV38.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath, queuedForQuietMode)
+            VALUES
+                ('key-1', 'ru.ozon.app.android', 'Заказ', 'оплачен', 1000, 0, 0.42, NULL, 0, 0, 0, 0, NULL, NULL, 0)
+            """.trimIndent(),
+        )
+        dbV38.execSQL(
+            """
+            INSERT INTO notification_features
+                (notificationId, appCategory, channelId, channelImportance, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory, notificationCategory)
+            VALUES
+                (1, NULL, 'push', 3, 0, 12, 0, NULL)
+            """.trimIndent(),
+        )
+        dbV38.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 39, true, *Migrations.ALL)
+
+        val featureCursor = db.query("SELECT templateId, templatePreview, channelId FROM notification_features WHERE notificationId = 1")
+        try {
+            featureCursor.moveToFirst()
+            org.junit.Assert.assertTrue("templateId should be NULL for pre-existing rows", featureCursor.isNull(0))
+            org.junit.Assert.assertTrue("templatePreview should be NULL for pre-existing rows", featureCursor.isNull(1))
+            org.junit.Assert.assertEquals("push", featureCursor.getString(2))
+        } finally {
+            featureCursor.close()
+        }
+
+        val tableCursor = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'content_affinity'",
+        )
+        try {
+            org.junit.Assert.assertEquals(1, tableCursor.count)
+        } finally {
+            tableCursor.close()
+        }
+
+        val indexCursor = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'index_notification_features_channelId_templateId'",
+        )
+        try {
+            org.junit.Assert.assertEquals(1, indexCursor.count)
+        } finally {
+            indexCursor.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "migration-test"
     }
