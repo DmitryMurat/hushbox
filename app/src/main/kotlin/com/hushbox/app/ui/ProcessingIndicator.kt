@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -7,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
 
 /** Состояние зелёного/красного индикатора перехвата уведомлений в TopAppBar. */
 data class ProcessingIndicatorState(
@@ -36,7 +38,8 @@ internal fun ProcessingIndicatorTopBarAction(
         onClick = state.onClick,
         modifier = modifier
             .testTag(PROCESSING_INDICATOR_TEST_TAG)
-            .padding(end = NotificationFilterBarHorizontalPadding),
+            .padding(end = NotificationFilterBarHorizontalPadding)
+            .offset { IntOffset(8, 0) },
     ) {
         Text(text = if (state.enabled) "🟢" else "🔴")
     }
