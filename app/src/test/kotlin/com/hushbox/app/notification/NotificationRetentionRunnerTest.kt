@@ -135,14 +135,25 @@ class NotificationRetentionRunnerTest {
                 updatedAt = now - 31 * DAY_MS,
             ),
         )
+        database.contentAffinityDao().upsert(
+            com.hushbox.app.data.local.ContentAffinityEntity(
+                packageName = "com.old",
+                channelId = "ch",
+                templateId = "tpl-old",
+                preview = "старый",
+                opens = 0.0,
+                dismissals = 3.0,
+                score = 0.0,
+                updatedAt = now - 31 * DAY_MS,
+            ),
+        )
         retentionStore.setRetentionDays(30)
         retentionStore.lastPruneAt = 0L
 
         runner.pruneIfDue(now)
 
-        val affinities = database.appAffinityDao().observeAll().first()
-        assertEquals(listOf("com.recent"), affinities.map { it.packageName })
         assertTrue(database.classifierWeightsPairDao().observeAll().first().isEmpty())
+        assertTrue(database.contentAffinityDao().observeAll().first().isEmpty())
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshot
 import com.hushbox.app.backup.BlacklistRuleSnapshot
+import com.hushbox.app.backup.ContentAffinitySnapshot
 import com.hushbox.app.backup.FavoriteNotificationSnapshot
 import com.hushbox.app.backup.SettingsSnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
@@ -16,6 +17,7 @@ import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.RuleKind
@@ -82,6 +84,7 @@ class BackupRepositoryImpl @Inject constructor(
                 backupIntervalHours = backupSettingsStore.intervalHours.value,
             ),
             favorites = notificationDao.getAllFavorites().map { it.toFavoriteSnapshot() },
+            contentAffinities = classifierDataRepository.observeContentAffinities().first().map { it.toSnapshot() },
         )
     }
 
@@ -101,6 +104,8 @@ class BackupRepositoryImpl @Inject constructor(
             // бэкапа оставляло бы лишние персонализированные веса от более нового прогона.
             classifierDataRepository.clearPairWeights()
             snapshot.classifierWeightsPairs.forEach { classifierDataRepository.savePairWeights(it.toEntity()) }
+            classifierDataRepository.clearContentAffinities()
+            snapshot.contentAffinities.forEach { classifierDataRepository.saveContentAffinity(it.toEntity()) }
             snapshot.favorites.forEach { applyFavorite(it) }
         }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)
@@ -227,5 +232,27 @@ private fun WeightsPairSnapshot.toEntity() = ClassifierWeightsPairEntity(
     wCategoryPrior = wCategoryPrior,
     wAffinity = wAffinity,
     updateCount = updateCount,
+    updatedAt = updatedAt,
+)
+
+private fun ContentAffinityEntity.toSnapshot() = ContentAffinitySnapshot(
+    packageName = packageName,
+    channelId = channelId,
+    templateId = templateId,
+    preview = preview,
+    opens = opens,
+    dismissals = dismissals,
+    score = score,
+    updatedAt = updatedAt,
+)
+
+private fun ContentAffinitySnapshot.toEntity() = ContentAffinityEntity(
+    packageName = packageName,
+    channelId = channelId,
+    templateId = templateId,
+    preview = preview,
+    opens = opens,
+    dismissals = dismissals,
+    score = score,
     updatedAt = updatedAt,
 )

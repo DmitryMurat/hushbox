@@ -493,6 +493,64 @@ class ClassifierFeedbackUseCaseTest {
     }
 
     @Test
+    fun `the first dismiss of a unique template does not create content_affinity`() = runTest {
+        val features = sampleFeatures(notificationId = 1, channelId = "push", templateId = "tpl-nps")
+        val id = database.notificationDao().upsert(sampleNotification("key-1"))
+        database.notificationFeatureDao().upsert(features.copy(notificationId = id))
+
+        useCase.apply(id, "com.example.app", features.copy(notificationId = id), affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
+
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", "tpl-nps"))
+    }
+
+    @Test
+    fun `the second dismiss of the same template promotes it into content_affinity`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(sampleNotification("key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+
+        useCase.apply(id1, "com.example.app", sampleFeatures(id1, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+
+        val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
+        val features2 = sampleFeatures(id2, "push", templateId)
+        database.notificationFeatureDao().upsert(features2)
+        useCase.apply(id2, "com.example.app", features2, affinityLabel = 0, sgdLabel = 0, timestamp = 2_000)
+
+        val stored = database.contentAffinityDao().find("com.example.app", "push", templateId)
+        assertEquals(1.0, stored?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `unique chat-like templates in one channel never get content_affinity rows`() = runTest {
+        repeat(20) { i ->
+            val id = database.notificationDao().upsert(sampleNotification("key-$i"))
+            val features = sampleFeatures(id, "messages", templateId = "tpl-unique-$i")
+            database.notificationFeatureDao().upsert(features)
+            useCase.apply(id, "com.example.app", features, affinityLabel = 0, sgdLabel = 0, timestamp = 1_000L + i)
+        }
+
+        assertTrue(database.contentAffinityDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun `revertCorrection removes a content_affinity row that the correction itself promoted`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(sampleNotification("key-1"))
+        val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+        database.notificationFeatureDao().upsert(sampleFeatures(id2, "push", templateId))
+
+        val snapshot = useCase.correctPriority(id2, "com.example.app", Priority.LOW, timestamp = 1_000)
+        assertEquals(1.0, database.contentAffinityDao().find("com.example.app", "push", templateId)?.dismissals ?: -1.0, 0.0001)
+
+        useCase.revertCorrection(id2, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 2_000)
+
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+    }
+
+    @Test
     fun `revertCorrection overwrites an intervening event on the same pair with the pre-correction snapshot`() = runTest {
         // Известный компромисс подхода "снимок-до / восстановление": если между correctPriority и
         // revertCorrection происходит другое событие по той же паре пакет+канал, откат восстанавливает
@@ -813,13 +871,15 @@ class ClassifierFeedbackUseCaseTest {
         postedAt = 1_000,
     )
 
-    private fun sampleFeatures(notificationId: Long, channelId: String?) = NotificationFeatureEntity(
+    private fun sampleFeatures(notificationId: Long, channelId: String?, templateId: String? = null) = NotificationFeatureEntity(
         notificationId = notificationId,
         appCategory = null,
         channelId = channelId,
         channelImportance = null,
         hasSensitiveKeyword = false,
         hourOfDay = 10,
+        templateId = templateId,
+        templatePreview = templateId,
     )
 
     private companion object {

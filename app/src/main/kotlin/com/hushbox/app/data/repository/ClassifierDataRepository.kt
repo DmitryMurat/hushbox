@@ -104,6 +104,12 @@ interface ClassifierDataRepository {
     suspend fun clearPairWeights()
 
     /**
+     * Полная замена таблицы шаблонных affinity (см. [BackupRepository.applySnapshot]) —
+     * удаляет все строки и чистит in-memory кэш.
+     */
+    suspend fun clearContentAffinities()
+
+    /**
      * Ретеншн персонализации: удаляет affinity, pair-веса и content_affinity с `updatedAt`
      * старше [thresholdMillis], плюс однособытийные шаблоны. Не трогает избранное.
      */
@@ -305,6 +311,11 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun clearPairWeights() {
         classifierWeightsPairDao.deleteAll()
         pairWeightsCache.clear()
+    }
+
+    override suspend fun clearContentAffinities() {
+        contentAffinityDao.deleteAll()
+        contentAffinityCache.clear()
     }
 
     override suspend fun prunePersonalizationOlderThan(thresholdMillis: Long) {

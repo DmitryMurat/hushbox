@@ -89,6 +89,18 @@ class BackupSnapshotSerializerTest {
                     attachmentBase64 = null,
                 ),
             ),
+            contentAffinities = listOf(
+                ContentAffinitySnapshot(
+                    packageName = "ru.ozon.app.android",
+                    channelId = "push",
+                    templateId = "tpl-nps",
+                    preview = "вам понравился заказ?",
+                    opens = 0.0,
+                    dismissals = 4.0,
+                    score = 0.0,
+                    updatedAt = 1700L,
+                ),
+            ),
         )
 
         val restored = BackupSnapshotSerializer.fromJson(BackupSnapshotSerializer.toJson(snapshot))
@@ -173,6 +185,7 @@ class BackupSnapshotSerializerTest {
         assertEquals(false, restored.settings.autostartEnabled)
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
         assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)
+        assertEquals(emptyList<ContentAffinitySnapshot>(), restored.contentAffinities)
     }
 
     @Test

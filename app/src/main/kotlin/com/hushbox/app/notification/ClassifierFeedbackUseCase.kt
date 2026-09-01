@@ -5,6 +5,7 @@ import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
@@ -72,6 +73,8 @@ data class ClassifierAdjustmentSnapshot(
     val priorGlobalWeights: ClassifierWeightsEntity?,
     val priorPairWeights: ClassifierWeightsPairEntity?,
     val priorAffinity: AppAffinityEntity?,
+    val priorContentAffinity: ContentAffinityEntity? = null,
+    val templateId: String? = null,
 )
 
 /**
@@ -149,9 +152,14 @@ class ClassifierFeedbackUseCase @Inject constructor(
         }
 
         if (features == null) return
+        applyContentAffinityIfTracked(packageName, features, affinityLabel, timestamp, magnitude)
+
         val affinity = classifierDataRepository.getAffinity(packageName, channelId)
         val opens = affinity?.opens ?: 0.0
         val dismissals = affinity?.dismissals ?: 0.0
+        val contentAffinity = features.templateId?.let {
+            classifierDataRepository.getContentAffinity(packageName, channelId, it)
+        }
 
         val globalWeights = classifierDataRepository.getWeights()
         val pairWeights = classifierDataRepository.getPairWeights(packageName, channelId)
@@ -187,8 +195,53 @@ class ClassifierFeedbackUseCase @Inject constructor(
             finalPairWeights = pairWeights
         }
 
-        val scoreAfter = NotificationClassifier.score(features, finalGlobalWeights, opens, dismissals, finalPairWeights)
+        val scoreAfter = NotificationClassifier.score(
+            features,
+            finalGlobalWeights,
+            opens,
+            dismissals,
+            finalPairWeights,
+            templateOpens = contentAffinity?.opens ?: 0.0,
+            templateDismissals = contentAffinity?.dismissals ?: 0.0,
+        )
         notificationRepository.updateScoreAfter(notificationId, scoreAfter)
+    }
+
+    /**
+     * Учит шаблон только если [ContentTemplatePolicy] считает его повтором, а канал не
+     * высокоэнтропийный. Уникальные тексты (чат, разовая рассылка) не получают строки.
+     */
+    private suspend fun applyContentAffinityIfTracked(
+        packageName: String,
+        features: NotificationFeatureEntity,
+        affinityLabel: Int,
+        timestamp: Long,
+        magnitude: Double,
+    ) {
+        val templateId = features.templateId ?: return
+        val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        val alreadyPromoted = classifierDataRepository.getContentAffinity(packageName, channelId, templateId) != null
+        val uniqueness = classifierDataRepository.templateUniqueness(packageName, channelId)
+        val count = classifierDataRepository.countByTemplate(packageName, channelId, templateId)
+        if (!ContentTemplatePolicy.shouldTrackTemplate(
+                alreadyPromoted = alreadyPromoted,
+                notificationsWithThisTemplate = count,
+                totalInChannel = uniqueness.total,
+                distinctTemplates = uniqueness.distinctTemplates,
+            )
+        ) {
+            return
+        }
+        val preview = features.templatePreview.orEmpty()
+        if (affinityLabel == 1) {
+            classifierDataRepository.incrementContentAffinityOpen(
+                packageName, channelId, templateId, preview, timestamp, magnitude,
+            )
+        } else {
+            classifierDataRepository.incrementContentAffinityDismiss(
+                packageName, channelId, templateId, preview, timestamp, magnitude,
+            )
+        }
     }
 
     /** Feedback-половина [com.hushbox.app.data.repository.NotificationRepository.recordEventForKey] —
@@ -259,6 +312,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         // Снимок — до любой записи, чтобы priorWeights/priorAffinity были состоянием ДО SGD-шага.
         val snapshot = features?.let {
+            val templateId = it.templateId
             ClassifierAdjustmentSnapshot(
                 packageName = packageName,
                 channelId = channelId,
@@ -267,6 +321,10 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 priorGlobalWeights = classifierDataRepository.getRawWeights(),
                 priorPairWeights = classifierDataRepository.getPairWeights(packageName, channelId),
                 priorAffinity = classifierDataRepository.getAffinity(packageName, channelId),
+                priorContentAffinity = templateId?.let { id ->
+                    classifierDataRepository.getContentAffinity(packageName, channelId, id)
+                },
+                templateId = templateId,
             )
         }
         val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
@@ -345,6 +403,18 @@ class ClassifierFeedbackUseCase @Inject constructor(
                         classifierDataRepository.saveAffinity(snapshot.priorAffinity)
                     } else {
                         classifierDataRepository.deleteAffinityFor(snapshot.packageName, snapshot.channelId)
+                    }
+                    val templateId = snapshot.templateId
+                    if (templateId != null) {
+                        if (snapshot.priorContentAffinity != null) {
+                            classifierDataRepository.saveContentAffinity(snapshot.priorContentAffinity)
+                        } else {
+                            classifierDataRepository.deleteContentAffinityFor(
+                                snapshot.packageName,
+                                snapshot.channelId,
+                                templateId,
+                            )
+                        }
                     }
                 }
             }

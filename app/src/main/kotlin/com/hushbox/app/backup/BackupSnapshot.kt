@@ -16,6 +16,7 @@ data class BackupSnapshot(
     val classifierWeightsPairs: List<WeightsPairSnapshot>,
     val settings: SettingsSnapshot,
     val favorites: List<FavoriteNotificationSnapshot>,
+    val contentAffinities: List<ContentAffinitySnapshot> = emptyList(),
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -78,6 +79,18 @@ data class WeightsPairSnapshot(
     val wCategoryPrior: Double,
     val wAffinity: Double,
     val updateCount: Int,
+    val updatedAt: Long,
+)
+
+/** Зеркало [com.hushbox.app.data.local.ContentAffinityEntity]. */
+data class ContentAffinitySnapshot(
+    val packageName: String,
+    val channelId: String,
+    val templateId: String,
+    val preview: String,
+    val opens: Double,
+    val dismissals: Double,
+    val score: Double,
     val updatedAt: Long,
 )
 

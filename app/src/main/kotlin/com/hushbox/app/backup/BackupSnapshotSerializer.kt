@@ -25,6 +25,7 @@ object BackupSnapshotSerializer {
         put("classifierWeightsPairs", JSONArray(snapshot.classifierWeightsPairs.map { it.toJson() }))
         put("settings", snapshot.settings.toJson())
         put("favorites", JSONArray(snapshot.favorites.map { it.toJson() }))
+        put("contentAffinities", JSONArray(snapshot.contentAffinities.map { it.toJson() }))
     }.toString()
 
     /** @throws BackupValidationException если JSON слишком большой, версия схемы новее известной,
@@ -47,6 +48,7 @@ object BackupSnapshotSerializer {
         // Поле появилось после schemaVersion=1 — старые бэкапы без него восстанавливаются
         // без избранных уведомлений, а не падают.
         val favorites = root.optJSONArray("favorites")?.requireSizeAtMost()?.map { it.toFavoriteNotificationSnapshot() } ?: emptyList()
+        val contentAffinities = root.optJSONArray("contentAffinities")?.requireSizeAtMost()?.map { it.toContentAffinitySnapshot() } ?: emptyList()
         val settings = root.getJSONObject("settings").toSettingsSnapshot()
         if (settings.retentionDays !in BackupSnapshot.RETENTION_DAYS_RANGE) {
             throw BackupValidationException("retentionDays out of range: ${settings.retentionDays}")
@@ -63,6 +65,7 @@ object BackupSnapshotSerializer {
             classifierWeightsPairs = classifierWeightsPairs,
             settings = settings,
             favorites = favorites,
+            contentAffinities = contentAffinities,
         )
     }
 
@@ -196,6 +199,28 @@ object BackupSnapshotSerializer {
         postedAt = getLong("postedAt"),
         correctedPriority = optNullableString("correctedPriority")?.let { requirePriorityName(it) },
         attachmentBase64 = optNullableString("attachmentBase64"),
+    )
+
+    private fun ContentAffinitySnapshot.toJson(): JSONObject = JSONObject().apply {
+        put("packageName", packageName)
+        put("channelId", channelId)
+        put("templateId", templateId)
+        put("preview", preview)
+        put("opens", opens)
+        put("dismissals", dismissals)
+        put("score", score)
+        put("updatedAt", updatedAt)
+    }
+
+    private fun JSONObject.toContentAffinitySnapshot() = ContentAffinitySnapshot(
+        packageName = getString("packageName"),
+        channelId = getString("channelId"),
+        templateId = getString("templateId"),
+        preview = getString("preview"),
+        opens = getDouble("opens"),
+        dismissals = getDouble("dismissals"),
+        score = getDouble("score"),
+        updatedAt = getLong("updatedAt"),
     )
 
     private fun JSONObject.optNullableString(key: String): String? = if (isNull(key)) null else getString(key)
