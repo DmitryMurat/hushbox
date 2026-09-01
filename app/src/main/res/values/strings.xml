@@ -120,8 +120,8 @@
 
     <string name="cd_mark_all_read">Mark all notifications as read</string>
 
-    <string name="dialog_disable_processing_title">Disabling Processing</string>
-    <string name="dialog_disable_processing_text">New notifications from other apps will no longer be intercepted, and the Hushbox summary will disappear from the status bar until processing is turned back on.</string>
+    <string name="dialog_disable_processing_title">Disable processing?</string>
+    <string name="dialog_disable_processing_text">Hushbox will stop intercepting notifications, and the summary will disappear from the status bar</string>
     <string name="action_disable">Disable</string>
     <string name="action_cancel">Cancel</string>
 

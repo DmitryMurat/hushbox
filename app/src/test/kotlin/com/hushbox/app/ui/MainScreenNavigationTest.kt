@@ -183,7 +183,7 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).assertIsDisplayed()
         composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).performClick()
 
-        composeRule.onNodeWithText("Disabling Processing").assertIsDisplayed()
+        composeRule.onNodeWithText("Disable processing?").assertIsDisplayed()
     }
 
     @Test
@@ -193,7 +193,7 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).performClick()
         composeRule.onNodeWithText("Cancel").performClick()
 
-        composeRule.onNodeWithText("Disabling Processing").assertIsNotDisplayed()
+        composeRule.onNodeWithText("Disable processing?").assertIsNotDisplayed()
         assert(processingStateStore.enabled.value)
     }
 

@@ -126,8 +126,8 @@
 
     <string name="cd_mark_all_read">Прочитать все уведомления</string>
 
-    <string name="dialog_disable_processing_title">Отключение обработки</string>
-    <string name="dialog_disable_processing_text">Новые уведомления от других приложений перестанут перехватываться, а сводка Hushbox исчезнет из шторки, пока обработка не будет включена снова.</string>
+    <string name="dialog_disable_processing_title">Отключить обработку?</string>
+    <string name="dialog_disable_processing_text">Глушилка перестанет перехватывать уведомления, сводка исчезнет из шторки</string>
     <string name="action_disable">Отключить</string>
     <string name="action_cancel">Отмена</string>
 
