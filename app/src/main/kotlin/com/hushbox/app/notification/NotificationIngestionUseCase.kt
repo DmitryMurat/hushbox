@@ -155,6 +155,9 @@ class NotificationIngestionUseCase @Inject constructor(
         val weights = classifierDataRepository.getWeights()
         val pairWeights = classifierDataRepository.getPairWeights(packageName, resolvedChannelId)
         val affinity = classifierDataRepository.getAffinity(packageName, resolvedChannelId)
+        val contentAffinity = features.templateId?.let { templateId ->
+            classifierDataRepository.getContentAffinity(packageName, resolvedChannelId, templateId)
+        }
         val classified = NotificationClassifier.decidePostedNotification(
             features,
             weights,
@@ -164,6 +167,7 @@ class NotificationIngestionUseCase @Inject constructor(
             isEmergencyPackage,
             isBlacklisted,
             pairWeights,
+            contentAffinity,
         )
         val quietModeMuted = classified.priority != Priority.CRITICAL &&
             isQuietModeMuted(isWhitelisted, isCriticalPackage, isEmergencyPackage, isCallOrAlarmCategory)

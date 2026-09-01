@@ -55,4 +55,29 @@ class AffinitySmoothingTest {
         assertTrue(nearlyMaxed < 1.0)
         assertTrue(nearlyMaxed > 0.99)
     }
+
+    @Test
+    fun `disagreement is 1 when opens and dismissals are balanced and 0 at the extremes`() {
+        assertEquals(1.0, AffinitySmoothing.disagreement(opens = 0.0, dismissals = 0.0), 0.0001)
+        assertEquals(1.0, AffinitySmoothing.disagreement(opens = 10.0, dismissals = 10.0), 0.0001)
+        assertEquals(0.0, AffinitySmoothing.disagreement(opens = 100.0, dismissals = 0.0), 0.0001)
+        assertEquals(0.0, AffinitySmoothing.disagreement(opens = 0.0, dismissals = 100.0), 0.0001)
+    }
+
+    @Test
+    fun `effectiveChannelConfidence is 0 for a perfectly mixed channel even after many events`() {
+        assertEquals(
+            0.0,
+            AffinitySmoothing.effectiveChannelConfidence(opens = 20.0, dismissals = 20.0),
+            0.0001,
+        )
+    }
+
+    @Test
+    fun `effectiveChannelConfidence stays high when the user always dismisses`() {
+        val raw = AffinitySmoothing.confidence(opens = 0.0, dismissals = 20.0)
+        val effective = AffinitySmoothing.effectiveChannelConfidence(opens = 0.0, dismissals = 20.0)
+        assertTrue(effective > 0.7)
+        assertTrue(effective <= raw)
+    }
 }

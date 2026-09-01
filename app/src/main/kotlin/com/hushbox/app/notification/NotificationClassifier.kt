@@ -3,6 +3,7 @@ package com.hushbox.app.notification
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 
 data class PostedNotificationDecision(val priority: Priority, val score: Double, val shouldHide: Boolean)
@@ -82,6 +83,8 @@ object NotificationClassifier {
         isEmergencyPackage: Boolean = false,
         isBlacklisted: Boolean = false,
         pairWeights: ClassifierWeightsPairEntity? = null,
+        templateOpens: Double = 0.0,
+        templateDismissals: Double = 0.0,
     ): Priority {
         if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
@@ -91,7 +94,7 @@ object NotificationClassifier {
         if (features.isCallOrAlarmCategory) return Priority.CRITICAL
         if (isCriticalPackage) return Priority.CRITICAL
 
-        val score = score(features, weights, opens, dismissals, pairWeights)
+        val score = score(features, weights, opens, dismissals, pairWeights, templateOpens, templateDismissals)
         return if (score >= LOW_SCORE_THRESHOLD) Priority.IMPORTANT else Priority.LOW
     }
 
@@ -138,15 +141,10 @@ object NotificationClassifier {
      * isCriticalPackage). Используется, когда нужно именно число, а не итоговый Priority —
      * например, для отображения "веса" на экране отладки.
      *
-     * Это блендинг двух источников, а не чистый выход [OnlineLogisticRegression]:
-     * [AffinitySmoothing.smoothedScore] — Bayesian-постериор (Beta(1,1)) по реальным opens/dismissals
-     * именно этой пары приложение+канал — и `globalModelScore`, обученная на всех парах сразу
-     * логрегрессия по declared channel importance/category (см. [NotificationFeatureVector]).
-     * Вес блендинга — та же [AffinitySmoothing.confidence], что уже используется внутри
-     * [NotificationFeatureVector.from] для гашения деклараций: при confidence=0 (свежая пара) это
-     * ровно текущая модель, а по мере накопления реальных событий предсказание всё сильнее
-     * определяется тем, что пользователь реально делает с этим приложением+каналом, а не тем, что
-     * оно продекларировало о своей важности/категории.
+     * Это блендинг трёх источников, а не чистый выход [OnlineLogisticRegression]:
+     * постериор шаблона (если есть статистика по отпечатку текста), демпфированный постериор
+     * канала ([AffinitySmoothing.effectiveChannelConfidence] — смешанный канал не получает
+     * полный confidence) и `modelScore` (глобальная + pair-модель).
      *
      * Сама "модель" здесь тоже блендинг двух весов, если передан [pairWeights]: общей singleton-
      * модели ([weights]) и персонализированной под конкретную пару пакет+канал
@@ -163,6 +161,8 @@ object NotificationClassifier {
         opens: Double = 0.0,
         dismissals: Double = 0.0,
         pairWeights: ClassifierWeightsPairEntity? = null,
+        templateOpens: Double = 0.0,
+        templateDismissals: Double = 0.0,
     ): Double {
         val vector = NotificationFeatureVector.from(features, opens, dismissals)
         val globalModelScore = OnlineLogisticRegression.predict(vector, weights)
@@ -173,9 +173,17 @@ object NotificationClassifier {
         } else {
             globalModelScore
         }
-        val confidence = AffinitySmoothing.confidence(opens, dismissals)
+        val templateConf = AffinitySmoothing.confidence(
+            templateOpens,
+            templateDismissals,
+            AffinitySmoothing.TEMPLATE_CONFIDENCE_HALF_LIFE_EVENTS,
+        )
+        val templatePosterior = AffinitySmoothing.smoothedScore(templateOpens, templateDismissals)
+        val channelConfEff = AffinitySmoothing.effectiveChannelConfidence(opens, dismissals)
         val posteriorScore = AffinitySmoothing.smoothedScore(opens, dismissals)
-        return posteriorScore * confidence + modelScore * (1 - confidence)
+        return templatePosterior * templateConf +
+            posteriorScore * channelConfEff * (1 - templateConf) +
+            modelScore * (1 - templateConf) * (1 - channelConfEff)
     }
 
     /**
@@ -194,7 +202,10 @@ object NotificationClassifier {
         isEmergencyPackage: Boolean = false,
         isBlacklisted: Boolean = false,
         pairWeights: ClassifierWeightsPairEntity? = null,
+        contentAffinity: ContentAffinityEntity? = null,
     ): PostedNotificationDecision {
+        val templateOpens = contentAffinity?.opens ?: 0.0
+        val templateDismissals = contentAffinity?.dismissals ?: 0.0
         val priority = classify(
             features,
             weights,
@@ -205,8 +216,18 @@ object NotificationClassifier {
             isEmergencyPackage = isEmergencyPackage,
             isBlacklisted = isBlacklisted,
             pairWeights = pairWeights,
+            templateOpens = templateOpens,
+            templateDismissals = templateDismissals,
         )
-        val score = score(features, weights, affinity?.opens ?: 0.0, affinity?.dismissals ?: 0.0, pairWeights)
+        val score = score(
+            features,
+            weights,
+            affinity?.opens ?: 0.0,
+            affinity?.dismissals ?: 0.0,
+            pairWeights,
+            templateOpens,
+            templateDismissals,
+        )
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
     }
 

@@ -7,6 +7,7 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationClassifierTest {
@@ -434,6 +435,63 @@ class NotificationClassifierTest {
         val score = NotificationClassifier.score(features, defaultWeights, opens = 0.0, dismissals = 0.0, pairWeights = partialPair)
 
         assertEquals(expectedBlend, score, 1e-9)
+    }
+
+    @Test
+    fun `a mixed channel does not hide a high-importance notification the model would keep`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(features, defaultWeights, opens = 15.0, dismissals = 15.0),
+        )
+    }
+
+    @Test
+    fun `a dismissed template pulls score down even when the channel itself is mixed`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        val mixedChannel = NotificationClassifier.score(
+            features,
+            defaultWeights,
+            opens = 15.0,
+            dismissals = 15.0,
+        )
+        val withNpsTemplate = NotificationClassifier.score(
+            features,
+            defaultWeights,
+            opens = 15.0,
+            dismissals = 15.0,
+            templateOpens = 0.0,
+            templateDismissals = 8.0,
+        )
+        assertTrue(mixedChannel >= NotificationClassifier.LOW_SCORE_THRESHOLD)
+        assertTrue(withNpsTemplate < mixedChannel)
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 15.0,
+                dismissals = 15.0,
+                templateOpens = 0.0,
+                templateDismissals = 8.0,
+            ),
+        )
+    }
+
+    @Test
+    fun `an opened purchase template stays IMPORTANT in a mixed channel full of dismissed nps`() {
+        val features = feature(channelImportance = NotificationManager.IMPORTANCE_HIGH)
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 8.0,
+                dismissals = 20.0,
+                templateOpens = 6.0,
+                templateDismissals = 0.0,
+            ),
+        )
     }
 
     @Test
