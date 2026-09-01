@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -32,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.Priority
 
+/** Дополнительный сдвиг кнопки «⋮» вправо относительно правого края карточки. */
+internal val NotificationCardMenuEndOffset = 12.dp
+
 /**
  * Скрепка вложения (если есть) + выпадающее меню действий над карточкой [item] — вынесено из
  * [NotificationCard], который занимался и телом карточки, и этим меню в одном composable.
@@ -58,7 +62,7 @@ internal fun NotificationCardActionsMenu(
     if (showAttachment && attachmentPath != null) {
         AttachmentViewerDialog(path = attachmentPath, onDismiss = { showAttachment = false })
     }
-    Row(modifier = modifier) {
+    Row(modifier = modifier.offset(x = NotificationCardMenuEndOffset)) {
         if (attachmentPath != null) {
             // 40.dp вместо стандартных 48.dp у IconButton — вместе со вторым таким же
             // button'ом ниже даёт ровно 8+8=16.dp между значками (см. обсуждение с

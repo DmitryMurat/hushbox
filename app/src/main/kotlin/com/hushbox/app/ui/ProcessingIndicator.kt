@@ -39,7 +39,7 @@ internal fun ProcessingIndicatorTopBarAction(
         modifier = modifier
             .testTag(PROCESSING_INDICATOR_TEST_TAG)
             .padding(end = NotificationFilterBarHorizontalPadding)
-            .offset { IntOffset(8, 0) },
+            .offset { IntOffset(12, 0) },
     ) {
         Text(text = if (state.enabled) "🟢" else "🔴")
     }

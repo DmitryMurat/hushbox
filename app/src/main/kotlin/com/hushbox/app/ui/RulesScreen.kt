@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -340,7 +341,12 @@ private fun RuleRow(
                     }
                 }
             }
-            Box(modifier = Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .offset(x = NotificationCardMenuEndOffset),
+                contentAlignment = Alignment.Center,
+            ) {
                 IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_rule_actions))
                 }
