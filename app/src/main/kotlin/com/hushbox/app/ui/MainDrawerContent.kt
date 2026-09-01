@@ -59,7 +59,7 @@ internal fun MainDrawerContent(
             },
     ) {
         Text(
-            text = stringResource(R.string.app_name),
+            text = stringResource(R.string.side_menu_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(16.dp),

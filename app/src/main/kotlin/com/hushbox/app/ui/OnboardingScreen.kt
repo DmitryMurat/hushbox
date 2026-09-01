@@ -256,7 +256,7 @@ private fun OnboardingPageScaffold(
 private fun WelcomePage() {
     OnboardingPageScaffold(
         title = stringResource(R.string.onboarding_welcome_title),
-        body = stringResource(R.string.onboarding_welcome_body, stringResource(R.string.app_name)),
+        body = stringResource(R.string.onboarding_welcome_body, stringResource(R.string.onboarding_title)),
     )
 }
 
@@ -302,7 +302,7 @@ private fun BatteryOptimizationPage(
     manufacturerAutostartTarget: ManufacturerAutostartTarget?,
     onOpenManufacturerAutostart: (Intent) -> Unit,
 ) {
-    val appName = stringResource(R.string.app_name)
+    val appName = stringResource(R.string.onboarding_title)
     OnboardingPageScaffold(title = stringResource(R.string.onboarding_battery_title)) {
         // Каждый абзац описывает кнопку сразу под ним, а не всё сразу одним длинным текстом
         // сверху — иначе на устройствах с обеими кнопками (общие настройки батареи + автозапуск
@@ -370,6 +370,6 @@ private fun PinAlreadySetPage() {
 private fun DonePage() {
     OnboardingPageScaffold(
         title = stringResource(R.string.onboarding_done_title),
-        body = stringResource(R.string.onboarding_done_body, stringResource(R.string.app_name)),
+        body = stringResource(R.string.onboarding_done_body, stringResource(R.string.onboarding_title)),
     )
 }

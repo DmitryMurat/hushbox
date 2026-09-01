@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Глушилка</string>
+    <!-- Заголовок бокового меню. В отличие от app_name, debug-сборка его не переопределяет. -->
+    <string name="side_menu_title">Глушилка</string>
+    <!-- Имя продукта в текстах онбординга. В отличие от app_name, debug-сборка его не переопределяет. -->
+    <string name="onboarding_title">Глушилка</string>
 
     <!-- Навигация: вкладки, экраны бокового меню -->
     <string name="tab_critical">Критичные</string>
