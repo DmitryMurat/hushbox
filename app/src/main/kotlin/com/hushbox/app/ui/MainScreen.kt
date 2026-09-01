@@ -19,6 +19,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -239,16 +240,20 @@ fun MainScreen(
         drawerContent = {
             MainDrawerContent(
                 currentDestination = currentDestination,
-                processingEnabled = processingEnabled,
-                onProcessingIndicatorClick = {
-                    if (processingEnabled) showDisableConfirm = true else settingsViewModel.setProcessingEnabled(true)
-                },
                 onNavigate = ::navigateFromDrawer,
                 swipeCloseThresholdPx = swipeCloseThresholdPx,
                 onSwipeClose = { coroutineScope.launch { closeDrawerSlowly() } },
             )
         },
     ) {
+        CompositionLocalProvider(
+            LocalProcessingIndicator provides ProcessingIndicatorState(
+                enabled = processingEnabled,
+                onClick = {
+                    if (processingEnabled) showDisableConfirm = true else settingsViewModel.setProcessingEnabled(true)
+                },
+            ),
+        ) {
         NavDisplay(
             backStack = backStack,
             onBack = { backStack.popUnlessLast() },
@@ -285,6 +290,7 @@ fun MainScreen(
                 )
             },
         )
+        }
     }
     // Свой оверлей внутри content() не сработал бы: встроенный Scrim рисуется поверх content
     // и перехватывает тап раньше, чем он доходит до нашего Box. Поэтому оверлей размещён

@@ -159,6 +159,7 @@ fun TodayScreen(
                         Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.cd_menu))
                     }
                 },
+                actions = { ProcessingIndicatorTopBarActions() },
             )
         },
         floatingActionButton = {

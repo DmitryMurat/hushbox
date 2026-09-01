@@ -59,6 +59,7 @@ fun ScreenScaffold(
                         }
                     }
                 },
+                actions = { ProcessingIndicatorTopBarActions() },
             )
         },
         // snackbarHost НЕ передаётся в штатный слот Scaffold — тот кладёт его в отдельную зону над

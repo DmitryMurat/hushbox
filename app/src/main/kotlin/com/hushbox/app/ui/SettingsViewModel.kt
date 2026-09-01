@@ -14,7 +14,7 @@ import javax.inject.Inject
 
 /**
  * Глобальные переключатели перехвата и параметры приложения (экран «Настройки», а также
- * шарик состояния перехвата в боковом меню). Списки уведомлений — в [NotificationFeedViewModel].
+ * шарик состояния перехвата в TopAppBar). Списки уведомлений — в [NotificationFeedViewModel].
  * Резервное копирование (снапшоты, экспорт/импорт) — в [BackupViewModel].
  */
 @HiltViewModel
@@ -26,7 +26,7 @@ class SettingsViewModel @Inject constructor(
     private val statusNotifier: HushboxStatusNotifier,
 ) : ViewModel() {
 
-    /** Глобальный флаг перехвата уведомлений — шарик у названия приложения в боковом меню. */
+    /** Глобальный флаг перехвата уведомлений — зелёный/красный шарик в правом верхнем углу. */
     val processingEnabled: StateFlow<Boolean> = processingStateStore.enabled
 
     fun setProcessingEnabled(enabled: Boolean) {

@@ -1,8 +1,6 @@
 package com.hushbox.app.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -20,7 +18,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -31,7 +28,7 @@ import com.hushbox.app.R
 import com.hushbox.app.ui.nav.HushboxDestination
 
 /**
- * Содержимое бокового меню [MainScreen] — индикатор перехвата уведомлений и пункты навигации.
+ * Содержимое бокового меню [MainScreen] — пункты навигации.
  * Debug-пункт меню виден только в debug-сборке (см. [BuildConfig.DEBUG]) — доступ к экрану
  * отладки с полным списком (приоритет/affinity/reasons всегда видимы), не для конечного
  * пользователя (docs/PLAN.md, Фаза 4 P2).
@@ -43,8 +40,6 @@ import com.hushbox.app.ui.nav.HushboxDestination
 @Composable
 internal fun MainDrawerContent(
     currentDestination: HushboxDestination?,
-    processingEnabled: Boolean,
-    onProcessingIndicatorClick: () -> Unit,
     onNavigate: (HushboxDestination) -> Unit,
     swipeCloseThresholdPx: Float,
     onSwipeClose: () -> Unit,
@@ -63,24 +58,12 @@ internal fun MainDrawerContent(
                 )
             },
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(16.dp),
-        ) {
-            // Зелёный/красный шарик — состояние перехвата уведомлений. Тап выключения требует
-            // подтверждения (необратимо теряет входящие, пока пользователь не включит обратно),
-            // тап включения применяется сразу.
-            Text(
-                text = if (processingEnabled) "🟢" else "🔴",
-                modifier = Modifier.clickable(onClick = onProcessingIndicatorClick),
-            )
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
+        )
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.Main)) },
             icon = { Icon(Icons.Filled.Today, contentDescription = null) },

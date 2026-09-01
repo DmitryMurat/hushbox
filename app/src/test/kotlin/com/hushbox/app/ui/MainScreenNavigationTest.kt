@@ -157,9 +157,8 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
     fun `processing indicator starts enabled and clicking it while enabled asks for confirmation`() {
         setContent()
 
-        composeRule.onNodeWithContentDescription("Menu").performClick()
-        composeRule.onNodeWithText("🟢").assertIsDisplayed()
-        composeRule.onNodeWithText("🟢").performClick()
+        composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).performClick()
 
         composeRule.onNodeWithText("Disabling Processing").assertIsDisplayed()
     }
@@ -168,8 +167,7 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
     fun `cancelling the disable dialog leaves processing enabled`() {
         setContent()
 
-        composeRule.onNodeWithContentDescription("Menu").performClick()
-        composeRule.onNodeWithText("🟢").performClick()
+        composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).performClick()
         composeRule.onNodeWithText("Cancel").performClick()
 
         composeRule.onNodeWithText("Disabling Processing").assertIsNotDisplayed()
@@ -180,13 +178,13 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
     fun `confirming the disable dialog turns processing off`() {
         setContent()
 
-        composeRule.onNodeWithContentDescription("Menu").performClick()
-        composeRule.onNodeWithText("🟢").performClick()
+        composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).performClick()
         composeRule.onNodeWithText("Disable").performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             !processingStateStore.enabled.value
         }
+        composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("🔴").assertIsDisplayed()
     }
 }
