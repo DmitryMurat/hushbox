@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -96,7 +97,10 @@ internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
     else -> R.drawable.ic_widget_mode_standby
 }
 
-internal fun selectBackgroundColor(isNoisyDay: Boolean?): Color = if (isNoisyDay == true) NOISY_COLOR else CALM_COLOR
+/** Шумный день больше не красит фон виджета: подсветка — оранжевый акцент третьего блока
+ *  (иконка тренда, процент и подпись «Тренд»). */
+internal fun selectTrendAccentColor(isNoisyDay: Boolean?): Color =
+    if (isNoisyDay == true) NOISY_COLOR else Color.White
 
 @Composable
 private fun SummaryWidgetContent(summary: WidgetSummary) {
@@ -116,11 +120,11 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
     val availableWidthDp = (widgetWidthDp - 2 * borderDp).coerceAtLeast(1f)
     val availableHeightDp = (cappedHeightDp - 2 * borderDp).coerceAtLeast(1f)
 
-    val backgroundColor = selectBackgroundColor(summary.isNoisyDay)
     val minutesSavedText = formatMinutesSavedText(summary.timeSavedMs)
     val streakText = formatStreakText(summary.calmStreakDays)
     val changeText = formatChangeText(summary.changeVsYesterdayPercent)
     val trendIconRes = selectTrendIconRes(summary.changeVsYesterdayPercent)
+    val trendAccentColor = selectTrendAccentColor(summary.isNoisyDay)
 
     Box(
         modifier = GlanceModifier
@@ -132,7 +136,7 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
             modifier = GlanceModifier
                 .size(availableWidthDp.dp, availableHeightDp.dp)
                 .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
-                .background(backgroundColor)
+                .background(CALM_COLOR)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -154,6 +158,7 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
                 changeText,
                 context.getString(R.string.widget_summary_metric_trend),
                 GlanceModifier.defaultWeight(),
+                accentColor = trendAccentColor,
             )
             SummarySegment(
                 R.drawable.ic_widget_streak,
@@ -177,7 +182,9 @@ private fun SummarySegment(
     label: String,
     modifier: GlanceModifier,
     hasUnreadDot: Boolean = false,
+    accentColor: Color = Color.White,
 ) {
+    val accent = ColorProvider(accentColor)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,11 +192,12 @@ private fun SummarySegment(
                     provider = ImageProvider(iconRes),
                     contentDescription = null,
                     modifier = GlanceModifier.size(ICON_SIZE_DP.dp),
+                    colorFilter = ColorFilter.tint(accent),
                 )
                 Text(
                     text = value,
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = accent,
                         fontSize = VALUE_FONT_SIZE_SP.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -213,7 +221,7 @@ private fun SummarySegment(
                 Text(
                     text = label,
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = accent,
                         fontSize = LABEL_FONT_SIZE_SP.sp,
                         textAlign = TextAlign.Center,
                     ),

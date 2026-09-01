@@ -188,7 +188,7 @@ private fun WidgetContent(summary: WidgetSummary) {
             modifier = GlanceModifier
                 .size(availableWidthDp.dp, availableHeightDp.dp)
                 .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
-                .background(selectBackgroundColor(summary.isNoisyDay)),
+                .background(CALM_COLOR),
         ) {}
         Image(
             provider = ImageProvider(R.drawable.ic_widget_shield),

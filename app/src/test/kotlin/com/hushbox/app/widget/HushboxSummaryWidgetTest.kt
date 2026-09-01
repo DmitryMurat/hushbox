@@ -1,5 +1,6 @@
 package com.hushbox.app.widget
 
+import androidx.compose.ui.graphics.Color
 import com.hushbox.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -73,14 +74,14 @@ class HushboxSummaryWidgetTest {
     }
 
     @Test
-    fun `background is calm when the day is not noisy or history is insufficient`() {
-        assertEquals(CALM_COLOR, selectBackgroundColor(isNoisyDay = false))
-        assertEquals(CALM_COLOR, selectBackgroundColor(isNoisyDay = null))
+    fun `trend accent is white when the day is not noisy or history is insufficient`() {
+        assertEquals(Color.White, selectTrendAccentColor(isNoisyDay = false))
+        assertEquals(Color.White, selectTrendAccentColor(isNoisyDay = null))
     }
 
     @Test
-    fun `background is noisy only when the day is explicitly marked noisy`() {
-        assertEquals(NOISY_COLOR, selectBackgroundColor(isNoisyDay = true))
+    fun `trend accent is orange only when the day is explicitly marked noisy`() {
+        assertEquals(NOISY_COLOR, selectTrendAccentColor(isNoisyDay = true))
     }
 
 }
