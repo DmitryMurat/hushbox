@@ -272,7 +272,7 @@ fun TodayScreen(
                 viewModel.snooze(item, until)
                 snoozeDialogItem = null
                 coroutineScope.showUndoSnackbar(snackbarHostState, context, snoozeSetMessage, undoLabel) {
-                    viewModel.cancelSnooze(item)
+                    viewModel.cancelSnoozeAwait(item)
                 }
             },
             onCancelSnooze = {
@@ -281,7 +281,7 @@ fun TodayScreen(
                 snoozeDialogItem = null
                 if (until != null) {
                     coroutineScope.showUndoSnackbar(snackbarHostState, context, snoozeRemovedMessage, undoLabel) {
-                        viewModel.snooze(item, until)
+                        viewModel.snoozeAwait(item, until)
                     }
                 }
             },

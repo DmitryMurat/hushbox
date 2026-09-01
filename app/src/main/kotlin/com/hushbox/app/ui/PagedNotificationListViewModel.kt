@@ -101,6 +101,10 @@ abstract class PagedNotificationListViewModel(
 
     fun cancelSnooze(item: NotificationListItem) = cardActionsDelegate.cancelSnooze(item)
 
+    suspend fun snoozeAwait(item: NotificationListItem, until: Long) = cardActionsDelegate.snoozeAwait(item, until)
+
+    suspend fun cancelSnoozeAwait(item: NotificationListItem) = cardActionsDelegate.cancelSnoozeAwait(item)
+
     protected fun observeDistinctPackages(
         started: SharingStarted,
     ): StateFlow<List<String>> = repository.observeDistinctPackages()

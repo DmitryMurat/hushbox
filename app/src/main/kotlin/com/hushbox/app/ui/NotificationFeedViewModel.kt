@@ -195,6 +195,10 @@ class NotificationFeedViewModel @Inject constructor(
 
     fun cancelSnooze(item: NotificationListItem) = cardActionsDelegate.cancelSnooze(item)
 
+    suspend fun snoozeAwait(item: NotificationListItem, until: Long) = cardActionsDelegate.snoozeAwait(item, until)
+
+    suspend fun cancelSnoozeAwait(item: NotificationListItem) = cardActionsDelegate.cancelSnoozeAwait(item)
+
     /** Промежуточный результат [todayWithContext]/[recentWithContext] — строки с JOIN features
      *  ещё не превращены в [NotificationListItem], чтобы [notifications] и [debugNotifications]
      *  могли сделать это каждый со своим [NotificationEnricher.toListItem]`(includeDebugFields = ...)`. */

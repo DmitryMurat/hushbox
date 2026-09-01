@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -291,15 +292,17 @@ private fun RuleRow(
     var showMenu by remember { mutableStateOf(false) }
 
     Card(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Filled.Circle,
-                contentDescription = if (item.enabled) stringResource(R.string.cd_rule_enabled) else stringResource(R.string.cd_rule_disabled),
-                tint = if (item.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(12.dp).clickable(onClick = onToggleEnabled),
-            )
-            Box(modifier = Modifier.padding(start = 12.dp).size(32.dp)) {
-                AppIconImage(icon = iconBitmap, size = 32.dp)
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Circle,
+                    contentDescription = if (item.enabled) stringResource(R.string.cd_rule_enabled) else stringResource(R.string.cd_rule_disabled),
+                    tint = if (item.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(12.dp).clickable(onClick = onToggleEnabled),
+                )
+                Box(modifier = Modifier.padding(start = 12.dp).size(32.dp)) {
+                    AppIconImage(icon = iconBitmap, size = 32.dp)
+                }
             }
             Column(
                 modifier = Modifier.padding(start = 12.dp).weight(1f),
@@ -337,8 +340,8 @@ private fun RuleRow(
                     }
                 }
             }
-            Box {
-                IconButton(onClick = { showMenu = true }) {
+            Box(modifier = Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_rule_actions))
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {

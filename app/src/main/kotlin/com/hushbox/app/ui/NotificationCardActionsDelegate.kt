@@ -47,4 +47,9 @@ class NotificationCardActionsDelegate(
     fun cancelSnooze(item: NotificationListItem) {
         scope.launch { cardActions.cancelSnooze(item) }
     }
+
+    /** Suspend-варианты для undo-снэкбара — откат должен завершиться до выхода из [runUndoSnackbar]. */
+    suspend fun snoozeAwait(item: NotificationListItem, until: Long) = cardActions.snooze(item, until)
+
+    suspend fun cancelSnoozeAwait(item: NotificationListItem) = cardActions.cancelSnooze(item)
 }

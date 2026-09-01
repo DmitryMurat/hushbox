@@ -322,74 +322,65 @@ internal fun NotificationCard(
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clickable(onClick = onClick),
     ) {
-        Box {
-            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // AppIconImage сама подставляет заглушку, если не удалось получить иконку приложения
-                    // (например, package visibility на Android 11+ пропала после открытия/смахивания уведомления).
-                    AppIconImage(icon = iconBitmap, size = 40.dp)
-                }
-                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val whitelisted = showListStatusIcon && notification.isWhitelisted
-                        val blacklisted = showListStatusIcon && notification.isBlacklisted
-                        Text(
-                            text = appLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // Отступ 32.dp освобождает место под кнопки скрепки/меню сверху справа —
-                            // если рядом уже идёт статусная иконка, она сама этот отступ добавляет.
-                            modifier = Modifier.weight(1f, fill = false).padding(end = if (whitelisted || blacklisted) 0.dp else 32.dp),
-                        )
-                        if (whitelisted) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                Icons.Filled.Adjust,
-                                contentDescription = stringResource(R.string.cd_whitelisted_notification),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 32.dp).size(16.dp / 1.5f),
-                            )
-                        } else if (blacklisted) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                Icons.Filled.Block,
-                                contentDescription = stringResource(R.string.cd_blacklisted_notification),
-                                tint = Color(0xFFD32F2F),
-                                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 32.dp).size(16.dp / 1.5f),
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (showUnreadIndicator && !notification.isRead) {
-                            Icon(
-                                Icons.Filled.Circle,
-                                contentDescription = stringResource(R.string.cd_unread),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .padding(end = 6.dp),
-                            )
-                        }
-                        Text(
-                            text = notification.title ?: stringResource(R.string.notification_no_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).padding(end = 32.dp),
-                        )
-                    }
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            AppIconImage(icon = iconBitmap, size = 40.dp)
+            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val whitelisted = showListStatusIcon && notification.isWhitelisted
+                    val blacklisted = showListStatusIcon && notification.isBlacklisted
                     Text(
-                        text = relativeTime.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(end = 32.dp),
-                    )
-                    Text(
-                        text = notification.text ?: stringResource(R.string.notification_no_text),
+                        text = appLabel,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (whitelisted) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            Icons.Filled.Adjust,
+                            contentDescription = stringResource(R.string.cd_whitelisted_notification),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
+                        )
+                    } else if (blacklisted) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            Icons.Filled.Block,
+                            contentDescription = stringResource(R.string.cd_blacklisted_notification),
+                            tint = Color(0xFFD32F2F),
+                            modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
+                        )
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (showUnreadIndicator && !notification.isRead) {
+                        Icon(
+                            Icons.Filled.Circle,
+                            contentDescription = stringResource(R.string.cd_unread),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .padding(end = 6.dp),
+                        )
+                    }
+                    Text(
+                        text = notification.title ?: stringResource(R.string.notification_no_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
+                Text(
+                    text = relativeTime.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Text(
+                    text = notification.text ?: stringResource(R.string.notification_no_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             NotificationCardActionsMenu(
                 item = item,
@@ -400,7 +391,6 @@ internal fun NotificationCard(
                 onAddToFavoritesClick = onAddToFavoritesClick,
                 onRemoveFromFavoritesClick = onRemoveFromFavoritesClick,
                 onSnoozeClick = onSnoozeClick,
-                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }
