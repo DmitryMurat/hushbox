@@ -5,6 +5,7 @@ import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.notification.HideDecisionCache
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -26,6 +27,7 @@ abstract class BaseAppRuleRepositoryImpl(
     private val notificationDao: NotificationDao,
     private val notificationFeatureDao: NotificationFeatureDao,
     private val kind: RuleKind,
+    private val hideDecisionCache: HideDecisionCache? = null,
 ) : AppRuleRepository {
 
     @Volatile private var rulesCache: List<AppRuleEntity>? = null
@@ -56,6 +58,8 @@ abstract class BaseAppRuleRepositoryImpl(
 
     private suspend fun refreshRulesCache() {
         rulesCache = appRuleDao.observeAll(kind).first()
+        // Правила меняют early-hide — сбрасываем кэш решений hide.
+        hideDecisionCache?.invalidateAll()
     }
 
     /**

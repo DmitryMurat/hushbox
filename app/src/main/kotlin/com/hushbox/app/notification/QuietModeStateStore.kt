@@ -51,8 +51,15 @@ private const val DEFAULT_SCHEDULE_END_MINUTE = 8 * 60
  * всегда проходят, whitelist-уведомления пропускаются, если включён [respectWhitelist].
  */
 @Singleton
-class QuietModeStateStore @Inject constructor(@ApplicationContext private val context: Context) {
+class QuietModeStateStore @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val hideDecisionCache: HideDecisionCache = HideDecisionCache(),
+) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun invalidateHideCache() {
+        hideDecisionCache.invalidateAll()
+    }
 
     private val _manualEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false))
     val manualEnabled: StateFlow<Boolean> = _manualEnabled.asStateFlow()
@@ -69,12 +76,14 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         }
         _manualEnabled.value = true
         _manualUntil.value = untilMillis ?: 0L
+        invalidateHideCache()
     }
 
     fun disableManual() {
         val wasEnabled = _manualEnabled.value
         prefs.edit { putBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false) }
         _manualEnabled.value = false
+        invalidateHideCache()
         if (wasEnabled) _manualQuietModeEnded.tryEmit(Unit)
     }
 
@@ -99,6 +108,7 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     fun setScheduleEnabled(value: Boolean) {
         prefs.edit { putBoolean(KEY_QUIET_MODE_SCHEDULE_ENABLED, value) }
         _scheduleEnabled.value = value
+        invalidateHideCache()
     }
 
     /** Тумблер "Расписание тихих часов" на экране Настроек (см. [SettingsQuietModeViewModel]) —
@@ -138,6 +148,7 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         }
         _scheduleStartMinute.value = startMinute
         _scheduleEndMinute.value = endMinute
+        invalidateHideCache()
     }
 
     // Бит i = (DayOfWeek.value - 1) — расписание активно в этот день недели.
@@ -147,6 +158,7 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     fun setScheduleDaysMask(mask: Int) {
         prefs.edit { putInt(KEY_QUIET_MODE_SCHEDULE_DAYS_MASK, mask) }
         _scheduleDaysMask.value = mask
+        invalidateHideCache()
     }
 
     // Тумблер "Не глушить белый список" на экране Настроек → Тихий режим. По умолчанию включено —
@@ -158,6 +170,7 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
     fun setRespectWhitelist(value: Boolean) {
         prefs.edit { putBoolean(KEY_QUIET_MODE_RESPECT_WHITELIST, value) }
         _respectWhitelist.value = value
+        invalidateHideCache()
     }
 
     // Тумблер "Синхронизация с DND" — при включении, изменение системного Interruption Filter
@@ -251,12 +264,14 @@ class QuietModeStateStore @Inject constructor(@ApplicationContext private val co
         val untilMillis = nextScheduleEndMillis(now)
         prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, untilMillis) }
         _scheduleSuppressedUntil.value = untilMillis
+        invalidateHideCache()
     }
 
     private fun clearScheduleSuppression() {
         if (_scheduleSuppressedUntil.value == 0L) return
         prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L) }
         _scheduleSuppressedUntil.value = 0L
+        invalidateHideCache()
     }
 
     /** true, пока действует подавление из [suppressScheduleUntilWindowEnds] — самоочищается по

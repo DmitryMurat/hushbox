@@ -27,6 +27,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var notificationRepository: NotificationRepository
     private lateinit var pendingListenerCancelStore: PendingListenerCancelStore
     private lateinit var crashReporter: CrashReporter
+    private lateinit var hideFastPath: NotificationHideFastPath
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
 
@@ -45,6 +46,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         notificationRepository = entryPoint.notificationRepository()
         pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
         crashReporter = entryPoint.crashReporter()
+        hideFastPath = entryPoint.hideFastPath()
 
         // Пользователь пометил уведомление как скрытое ("Пометить как скрытое" в меню карточки)
         // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
@@ -138,6 +140,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             isSystemPackage = isSystemPackage,
         )
 
+        // Early hide/show + кэш — cancel до полного decide, когда ответ уже известен.
+        val fast = hideFastPath.resolve(sbn.packageName, channelId, gateResult)
+        var cancelled = false
+        if (fast is NotificationHideFastPath.Outcome.Hide) {
+            pendingListenerCancelStore.markPending(sbn.key)
+            cancelNotification(sbn.key)
+            cancelled = true
+        }
+
         val decision = ingestionUseCase.decide(
             notificationKey = sbn.key,
             packageName = sbn.packageName,
@@ -157,11 +168,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             ruleId = gateResult.matchedRuleId,
         )
 
-        // Скрываем из шторки сразу после decide, до upsert и вне IngestLimiter.
-        // REMOVED может прийти раньше строки — PendingListenerCancelStore отложит событие.
-        if (decision.shouldHide) {
+        if (decision.shouldHide && !cancelled) {
             pendingListenerCancelStore.markPending(sbn.key)
             cancelNotification(sbn.key)
+        }
+
+        // Полный decide заполняет кэш для повторных постов того же канала/шаблона.
+        if (fast is NotificationHideFastPath.Outcome.Unknown) {
+            hideFastPath.rememberDecision(
+                packageName = sbn.packageName,
+                channelId = channelId,
+                shouldHide = decision.shouldHide,
+                templateId = decision.features?.templateId,
+            )
         }
 
         ingestLimiter.withPermit {

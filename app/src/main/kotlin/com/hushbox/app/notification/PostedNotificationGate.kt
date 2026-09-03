@@ -22,6 +22,10 @@ data class PostedNotificationGateResult(
     /** id сработавшего whitelist- или blacklist-правила (взаимоисключающе на практике) — для
      *  [NotificationIngestionUseCase.ingest], который логирует его в [com.hushbox.app.data.local.NotificationEventEntity.ruleId]. */
     val matchedRuleId: Long?,
+    /** У совпавшего blacklist-правила есть textPattern — hide нельзя кэшировать только по pkg+channel. */
+    val matchedBlacklistHasTextPattern: Boolean = false,
+    /** У совпавшего whitelist-правила есть textPattern — show нельзя кэшировать только по pkg+channel. */
+    val matchedWhitelistHasTextPattern: Boolean = false,
 )
 
 /**
@@ -76,6 +80,8 @@ class PostedNotificationGate @Inject constructor(
             rawRulePriority = whitelistRule?.priority,
             isBlacklisted = blacklistRule != null,
             matchedRuleId = whitelistRule?.id ?: blacklistRule?.id,
+            matchedBlacklistHasTextPattern = !blacklistRule?.textPattern.isNullOrBlank(),
+            matchedWhitelistHasTextPattern = !whitelistRule?.textPattern.isNullOrBlank(),
         )
     }
 }

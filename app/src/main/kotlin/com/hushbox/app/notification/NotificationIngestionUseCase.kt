@@ -109,7 +109,13 @@ class NotificationIngestionUseCase @Inject constructor(
         // Для по-настоящему несмахиваемых (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR) cancelNotification() и
         // так молча ничего не делает (см. isUnhideable) — отдельно различать эти случаи здесь не нужно.
         if (isSystemNotification) {
-            val shouldHide = isBlacklisted || isQuietModeMuted(isWhitelisted, isCriticalPackage, isEmergencyPackage, isCallOrAlarmCategory)
+            val shouldHide = isBlacklisted || isQuietModeMuted(
+                quietModeStateStore = quietModeStateStore,
+                isWhitelisted = isWhitelisted,
+                isCriticalPackage = isCriticalPackage,
+                isEmergencyPackage = isEmergencyPackage,
+                isCallOrAlarmCategory = isCallOrAlarmCategory,
+            )
             return Decision(
                 notificationKey = notificationKey,
                 packageName = packageName,
@@ -169,7 +175,13 @@ class NotificationIngestionUseCase @Inject constructor(
             contentAffinity,
         )
         val quietModeMuted = classified.priority != Priority.CRITICAL &&
-            isQuietModeMuted(isWhitelisted, isCriticalPackage, isEmergencyPackage, isCallOrAlarmCategory)
+            isQuietModeMuted(
+                quietModeStateStore = quietModeStateStore,
+                isWhitelisted = isWhitelisted,
+                isCriticalPackage = isCriticalPackage,
+                isEmergencyPackage = isEmergencyPackage,
+                isCallOrAlarmCategory = isCallOrAlarmCategory,
+            )
 
         return Decision(
             notificationKey = notificationKey,
@@ -248,19 +260,5 @@ class NotificationIngestionUseCase @Inject constructor(
                 }
             }
         }
-    }
-
-    /** Тихий режим приглушает всё, кроме критичных уведомлений (звонки/будильники/экстренные —
-     *  см. вызывающую сторону) и, если включён [QuietModeStateStore.respectWhitelist], уведомлений из
-     *  белого списка (см. [com.hushbox.app.data.local.AppRuleEntity]/[com.hushbox.app.data.local.RuleKind.WHITELIST]). */
-    private fun isQuietModeMuted(
-        isWhitelisted: Boolean,
-        isCriticalPackage: Boolean,
-        isEmergencyPackage: Boolean,
-        isCallOrAlarmCategory: Boolean,
-    ): Boolean {
-        if (isCriticalPackage || isEmergencyPackage || isCallOrAlarmCategory) return false
-        if (isWhitelisted && quietModeStateStore.respectWhitelist.value) return false
-        return quietModeStateStore.isActiveNow()
     }
 }

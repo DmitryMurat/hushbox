@@ -14,6 +14,7 @@ import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.TemplateNotificationRow
 import com.hushbox.app.data.local.TemplateUniquenessCounts
+import com.hushbox.app.notification.HideDecisionCache
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
@@ -188,6 +189,7 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val contentAffinityDao: ContentAffinityDao,
+    private val hideDecisionCache: HideDecisionCache = HideDecisionCache(),
 ) : ClassifierDataRepository {
 
     private data class AffinityKey(val packageName: String, val channelId: String)
@@ -233,16 +235,19 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private suspend fun refreshAffinityCache(packageName: String, channelId: String) {
         val key = AffinityKey(packageName, channelId)
         affinityCache[key] = CacheEntry(appAffinityDao.find(packageName, channelId))
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun saveAffinity(entity: AppAffinityEntity) {
         appAffinityDao.upsert(entity)
         affinityCache[AffinityKey(entity.packageName, entity.channelId)] = CacheEntry(entity)
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun deleteAffinityFor(packageName: String, channelId: String) {
         appAffinityDao.deleteFor(packageName, channelId)
         affinityCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun getContentAffinity(packageName: String, channelId: String, templateId: String): ContentAffinityEntity? {
@@ -282,16 +287,19 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private suspend fun refreshContentAffinityCache(packageName: String, channelId: String, templateId: String) {
         val key = ContentAffinityKey(packageName, channelId, templateId)
         contentAffinityCache[key] = CacheEntry(contentAffinityDao.find(packageName, channelId, templateId))
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun saveContentAffinity(entity: ContentAffinityEntity) {
         contentAffinityDao.upsert(entity)
         contentAffinityCache[ContentAffinityKey(entity.packageName, entity.channelId, entity.templateId)] = CacheEntry(entity)
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun deleteContentAffinityFor(packageName: String, channelId: String, templateId: String) {
         contentAffinityDao.deleteFor(packageName, channelId, templateId)
         contentAffinityCache[ContentAffinityKey(packageName, channelId, templateId)] = CacheEntry(null)
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int =
@@ -333,6 +341,7 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun saveWeights(entity: ClassifierWeightsEntity) {
         classifierWeightsDao.upsert(entity)
         weightsCache = entity
+        hideDecisionCache.invalidateAll()
     }
 
     override fun observeWeights(): Flow<ClassifierWeightsEntity> =
@@ -351,21 +360,25 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun savePairWeights(entity: ClassifierWeightsPairEntity) {
         classifierWeightsPairDao.upsert(entity)
         pairWeightsCache[AffinityKey(entity.packageName, entity.channelId)] = CacheEntry(entity)
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun deletePairWeightsFor(packageName: String, channelId: String) {
         classifierWeightsPairDao.deleteFor(packageName, channelId)
         pairWeightsCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun clearPairWeights() {
         classifierWeightsPairDao.deleteAll()
         pairWeightsCache.clear()
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun clearContentAffinities() {
         contentAffinityDao.deleteAll()
         contentAffinityCache.clear()
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun prunePersonalizationOlderThan(thresholdMillis: Long) {
@@ -376,6 +389,7 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         affinityCache.clear()
         pairWeightsCache.clear()
         contentAffinityCache.clear()
+        hideDecisionCache.invalidateAll()
     }
 
     override fun observePairWeights(): Flow<List<ClassifierWeightsPairEntity>> = classifierWeightsPairDao.observeAll()
@@ -385,6 +399,7 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         affinityCache.clear()
         pairWeightsCache.clear()
         contentAffinityCache.clear()
+        hideDecisionCache.invalidateAll()
     }
 
     override suspend fun clearAll() {
@@ -396,5 +411,6 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         contentAffinityCache.clear()
         weightsCache = ClassifierWeightsEntity.DEFAULT
         pairWeightsCache.clear()
+        hideDecisionCache.invalidateAll()
     }
 }

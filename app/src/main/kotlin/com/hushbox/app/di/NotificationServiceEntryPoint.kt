@@ -8,6 +8,8 @@ import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEventRecorder
 import com.hushbox.app.notification.NotificationIngestionUseCase
 import com.hushbox.app.notification.PendingListenerCancelStore
+import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.NotificationHideFastPath
 import com.hushbox.app.notification.PostedNotificationGate
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QueuedImportantNotifier
@@ -31,6 +33,8 @@ interface NotificationServiceEntryPoint {
     fun ingestionUseCase(): NotificationIngestionUseCase
     fun pendingListenerCancelStore(): PendingListenerCancelStore
     fun crashReporter(): CrashReporter
+    fun hideFastPath(): NotificationHideFastPath
+    fun hideDecisionCache(): HideDecisionCache
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope
