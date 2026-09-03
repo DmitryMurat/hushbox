@@ -18,11 +18,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -59,9 +61,12 @@ private val DEBUG_TABS = listOf(
 /**
  * Экран «Отладка» — две вкладки: лента уведомлений со score/reasons и живой инспектор
  * весов персонализации. Пункт drawer виден только в debug-сборке ([BuildConfig.DEBUG]).
+ * Экспорт истории в XML — иконка Save в TopAppBar на вкладке «Уведомления», слева от
+ * индикатора обработки.
  */
 @Composable
 fun DebugScreen(
+    onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
     feedViewModel: NotificationFeedViewModel = hiltViewModel(),
     weightsViewModel: DebugWeightsViewModel = hiltViewModel(),
@@ -74,36 +79,74 @@ fun DebugScreen(
     var notificationsQuery by remember { mutableStateOf("") }
     var notificationsPackage by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            userScrollEnabled = false,
-        ) { page ->
-            when (page) {
-                0 -> DebugNotificationsPane(
-                    viewModel = feedViewModel,
-                    snackbarHostState = snackbarHostState,
-                    query = notificationsQuery,
-                    onQueryChange = { notificationsQuery = it },
-                    selectedPackage = notificationsPackage,
-                    onPackageSelected = { notificationsPackage = it },
-                )
-                else -> DebugWeightsPane(
-                    viewModel = weightsViewModel,
-                    snackbarHostState = snackbarHostState,
-                )
+    val exportState by feedViewModel.historyExportState.collectAsState()
+    val context = LocalContext.current
+    val exportSuccessMessage = stringResource(R.string.debug_export_history_success)
+    val exportErrorMessage = stringResource(R.string.debug_export_history_error)
+
+    LaunchedEffect(exportState) {
+        when (exportState) {
+            AsyncOpState.SUCCESS -> {
+                runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
+                feedViewModel.resetHistoryExportState()
             }
+            AsyncOpState.ERROR -> {
+                runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
+                feedViewModel.resetHistoryExportState()
+            }
+            else -> Unit
         }
-        // windowInsets = 0 — ScreenScaffold уже зарезервировал нижний системный отступ.
-        NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
-            DEBUG_TABS.forEachIndexed { index, tab ->
-                NavigationBarItem(
-                    selected = pagerState.currentPage == index,
-                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                    label = { Text(stringResource(tab.labelRes)) },
-                )
+    }
+
+    ScreenScaffold(
+        title = stringResource(R.string.screen_debug),
+        onMenuClick = onMenuClick,
+        snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
+        actions = {
+            // Только на вкладке «Уведомления» и только в debug-сборке.
+            if (com.hushbox.app.BuildConfig.DEBUG && pagerState.currentPage == 0) {
+                IconButton(
+                    onClick = { feedViewModel.exportHistoryDump() },
+                    enabled = exportState != AsyncOpState.IN_PROGRESS,
+                ) {
+                    Icon(
+                        Icons.Filled.Save,
+                        contentDescription = stringResource(R.string.debug_export_history_action),
+                    )
+                }
+            }
+        },
+    ) { paddingValues ->
+        Column(modifier = modifier.fillMaxSize().padding(paddingValues)) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                userScrollEnabled = false,
+            ) { page ->
+                when (page) {
+                    0 -> DebugNotificationsPane(
+                        viewModel = feedViewModel,
+                        query = notificationsQuery,
+                        onQueryChange = { notificationsQuery = it },
+                        selectedPackage = notificationsPackage,
+                        onPackageSelected = { notificationsPackage = it },
+                    )
+                    else -> DebugWeightsPane(
+                        viewModel = weightsViewModel,
+                        snackbarHostState = snackbarHostState,
+                    )
+                }
+            }
+            // windowInsets = 0 — ScreenScaffold уже зарезервировал нижний системный отступ.
+            NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                DEBUG_TABS.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        selected = pagerState.currentPage == index,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                        label = { Text(stringResource(tab.labelRes)) },
+                    )
+                }
             }
         }
     }
@@ -113,7 +156,6 @@ fun DebugScreen(
 @Composable
 private fun DebugNotificationsPane(
     viewModel: NotificationFeedViewModel,
-    snackbarHostState: SnackbarHostState,
     query: String,
     onQueryChange: (String) -> Unit,
     selectedPackage: String?,
@@ -171,51 +213,7 @@ private fun DebugNotificationsPane(
                         }
                     }
                 }
-
-                ExportHistoryButton(viewModel, snackbarHostState)
             }
-        }
-    }
-}
-
-/**
- * Разовый экспорт уже накопленной в БД истории (пакет/канал/заголовок/текст/время) в
- * незашифрованный XML-файл на внешнем хранилище приложения (см.
- * [com.hushbox.app.debug.NotificationRawDumper]) —
- * чтобы вытащить его `adb pull` без расшифровки основной (SQLCipher) БД, для разбора
- * применимости персонализации по отправителю на реальных уведомлениях конкретных приложений.
- * Показывается только в debug-сборке. Успех/ошибка — снекбар (см. [HushboxSnackbarHost]).
- */
-@Composable
-private fun ExportHistoryButton(viewModel: NotificationFeedViewModel, snackbarHostState: SnackbarHostState) {
-    if (!com.hushbox.app.BuildConfig.DEBUG) return
-
-    val exportState by viewModel.historyExportState.collectAsState()
-    val context = LocalContext.current
-    val successMessage = stringResource(R.string.debug_export_history_success)
-    val errorMessage = stringResource(R.string.debug_export_history_error)
-
-    LaunchedEffect(exportState) {
-        when (exportState) {
-            AsyncOpState.SUCCESS -> {
-                runTimedSnackbar(snackbarHostState, context, successMessage)
-                viewModel.resetHistoryExportState()
-            }
-            AsyncOpState.ERROR -> {
-                runTimedSnackbar(snackbarHostState, context, errorMessage)
-                viewModel.resetHistoryExportState()
-            }
-            else -> Unit
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        androidx.compose.material3.Button(
-            onClick = { viewModel.exportHistoryDump() },
-            enabled = exportState != AsyncOpState.IN_PROGRESS,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.debug_export_history_action))
         }
     }
 }

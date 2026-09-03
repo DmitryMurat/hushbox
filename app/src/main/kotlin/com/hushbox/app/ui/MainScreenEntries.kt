@@ -107,13 +107,7 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     }
     entry<HushboxDestination.Debug> {
         val snackbarHostState = remember { SnackbarHostState() }
-        ScreenScaffold(
-            title = screenLabel(HushboxDestination.Debug),
-            onMenuClick = onOpenDrawer,
-            snackbarHost = { HushboxSnackbarHost(snackbarHostState) },
-        ) { paddingValues ->
-            DebugScreen(modifier = Modifier.padding(paddingValues), snackbarHostState = snackbarHostState)
-        }
+        DebugScreen(onMenuClick = onOpenDrawer, snackbarHostState = snackbarHostState)
     }
     entry<HushboxDestination.About> {
         ScreenScaffold(title = screenLabel(HushboxDestination.About), onMenuClick = onOpenDrawer) { paddingValues ->

@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -36,6 +37,8 @@ const val SCREEN_TITLE_TEST_TAG = "screen_title"
  * на которые переходят не из бокового меню, а с другого экрана (push, см. подэкраны «Настроек»).
  * Клик по обеим иконкам ведёт на один и тот же [onMenuClick] — какое действие он выполняет
  * (открыть меню или уйти назад), решает вызывающая сторона.
+ *
+ * [actions] — дополнительные кнопки справа в TopAppBar; индикатор обработки рисуется после них.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +47,7 @@ fun ScreenScaffold(
     onMenuClick: () -> Unit,
     showBackArrow: Boolean = false,
     snackbarHost: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -59,7 +63,10 @@ fun ScreenScaffold(
                         }
                     }
                 },
-                actions = { ProcessingIndicatorTopBarActions() },
+                actions = {
+                    actions()
+                    ProcessingIndicatorTopBarActions()
+                },
             )
         },
         // snackbarHost НЕ передаётся в штатный слот Scaffold — тот кладёт его в отдельную зону над
