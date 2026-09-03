@@ -231,6 +231,7 @@ object NotificationClassifier {
     }
 
     /** Порог `updateCount` парной модели, при котором блендинг в [score] полностью доверяет ей
-     *  (`pairConfidence = 1.0`) — ниже он линейно растёт от 0. См. комментарий к [score]. */
-    private const val PAIR_CONFIDENCE_UPDATE_COUNT_THRESHOLD = 15
+     *  (`pairConfidence = 1.0`) — ниже он линейно растёт от 0. См. комментарий к [score].
+     *  `internal`, чтобы debug-инспектор весов показывал ту же долю, что и инференс. */
+    internal const val PAIR_CONFIDENCE_UPDATE_COUNT_THRESHOLD = 15
 }

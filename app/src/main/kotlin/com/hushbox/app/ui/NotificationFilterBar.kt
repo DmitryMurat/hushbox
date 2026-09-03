@@ -53,6 +53,7 @@ internal fun NotificationFilterBar(
     availableApps: List<String>,
     selectedPackage: String?,
     onPackageSelected: (String?) -> Unit,
+    searchPlaceholder: String = stringResource(R.string.search_by_text_placeholder),
 ) {
     var checkedPackage by remember { mutableStateOf<String?>(selectedPackage) }
     var appMenuExpanded by remember { mutableStateOf(false) }
@@ -66,7 +67,7 @@ internal fun NotificationFilterBar(
         SearchTextField(
             query = query,
             onQueryChange = onQueryChange,
-            placeholder = stringResource(R.string.search_by_text_placeholder),
+            placeholder = searchPlaceholder,
             modifier = Modifier.weight(1f).height(40.dp),
         )
         IconButton(

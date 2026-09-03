@@ -6,19 +6,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,31 +35,94 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
-import com.hushbox.app.debug.NotificationRawDumper
 import com.hushbox.app.notification.Priority
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class DebugTab(val labelRes: Int, val icon: ImageVector)
+
+private val DEBUG_TABS = listOf(
+    DebugTab(R.string.debug_tab_notifications, Icons.Filled.Notifications),
+    DebugTab(R.string.debug_tab_weights, Icons.Filled.Tune),
+)
+
+/**
+ * Экран «Отладка» — две вкладки: лента уведомлений со score/reasons и живой инспектор
+ * весов персонализации. Пункт drawer виден только в debug-сборке ([BuildConfig.DEBUG]).
+ */
 @Composable
 fun DebugScreen(
     modifier: Modifier = Modifier,
-    viewModel: NotificationFeedViewModel = hiltViewModel(),
+    feedViewModel: NotificationFeedViewModel = hiltViewModel(),
+    weightsViewModel: DebugWeightsViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    val pagerState = rememberPagerState(pageCount = { DEBUG_TABS.size })
+    val coroutineScope = rememberCoroutineScope()
+    // Фильтр ленты живёт здесь, а не внутри страницы pager'а: без beyondBoundsPageCount
+    // соседняя вкладка выходит из композиции и remember внутри неё сбрасывался бы.
+    var notificationsQuery by remember { mutableStateOf("") }
+    var notificationsPackage by remember { mutableStateOf<String?>(null) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            userScrollEnabled = false,
+        ) { page ->
+            when (page) {
+                0 -> DebugNotificationsPane(
+                    viewModel = feedViewModel,
+                    snackbarHostState = snackbarHostState,
+                    query = notificationsQuery,
+                    onQueryChange = { notificationsQuery = it },
+                    selectedPackage = notificationsPackage,
+                    onPackageSelected = { notificationsPackage = it },
+                )
+                else -> DebugWeightsPane(
+                    viewModel = weightsViewModel,
+                    snackbarHostState = snackbarHostState,
+                )
+            }
+        }
+        // windowInsets = 0 — ScreenScaffold уже зарезервировал нижний системный отступ.
+        NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+            DEBUG_TABS.forEachIndexed { index, tab ->
+                NavigationBarItem(
+                    selected = pagerState.currentPage == index,
+                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                    label = { Text(stringResource(tab.labelRes)) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DebugNotificationsPane(
+    viewModel: NotificationFeedViewModel,
+    snackbarHostState: SnackbarHostState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedPackage: String?,
+    onPackageSelected: (String?) -> Unit,
 ) {
     val notificationsState by viewModel.debugNotifications.collectAsState()
     val notifications = notificationsState.valueOrNull().orEmpty()
     val isLoading = notificationsState is LoadState.Loading
     val distinctPackages by viewModel.availableHistoryPackages.collectAsState()
-    var query by remember { mutableStateOf("") }
-    var selectedPackage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
 
     val filteredNotifications = remember(notifications, query, selectedPackage) {
@@ -71,7 +141,7 @@ fun DebugScreen(
     // области под фильтром.
     val isBaseEmpty = !isLoading && notifications.isEmpty()
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         if (isBaseEmpty) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(text = stringResource(R.string.tab_empty_all), icon = Icons.Filled.BugReport)
@@ -80,10 +150,10 @@ fun DebugScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 NotificationFilterBar(
                     query = query,
-                    onQueryChange = { query = it },
+                    onQueryChange = onQueryChange,
                     availableApps = distinctPackages,
                     selectedPackage = selectedPackage,
-                    onPackageSelected = { selectedPackage = it },
+                    onPackageSelected = onPackageSelected,
                 )
 
                 Surface(modifier = Modifier.weight(1f)) {
@@ -110,7 +180,8 @@ fun DebugScreen(
 
 /**
  * Разовый экспорт уже накопленной в БД истории (пакет/канал/заголовок/текст/время) в
- * незашифрованный XML-файл на внешнем хранилище приложения (см. [NotificationRawDumper]) —
+ * незашифрованный XML-файл на внешнем хранилище приложения (см.
+ * [com.hushbox.app.debug.NotificationRawDumper]) —
  * чтобы вытащить его `adb pull` без расшифровки основной (SQLCipher) БД, для разбора
  * применимости персонализации по отправителю на реальных уведомлениях конкретных приложений.
  * Показывается только в debug-сборке. Успех/ошибка — снекбар (см. [HushboxSnackbarHost]).
