@@ -1,6 +1,5 @@
 package com.hushbox.app.widget
 
-import androidx.compose.ui.graphics.Color
 import com.hushbox.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -104,17 +103,6 @@ class HushboxSummaryWidgetTest {
     fun `trend icon points up for positive change and down for negative change`() {
         assertEquals(R.drawable.ic_widget_trend_up, selectTrendIconRes(changeVsYesterdayPercent = 1))
         assertEquals(R.drawable.ic_widget_trend_down, selectTrendIconRes(changeVsYesterdayPercent = -1))
-    }
-
-    @Test
-    fun `trend accent is white when the day is not noisy or history is insufficient`() {
-        assertEquals(Color.White, selectTrendAccentColor(isNoisyDay = false))
-        assertEquals(Color.White, selectTrendAccentColor(isNoisyDay = null))
-    }
-
-    @Test
-    fun `trend accent is orange only when the day is explicitly marked noisy`() {
-        assertEquals(NOISY_COLOR, selectTrendAccentColor(isNoisyDay = true))
     }
 
 }
