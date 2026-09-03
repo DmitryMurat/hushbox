@@ -88,6 +88,7 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(string(R.string.settings_retention_title)).performClick()
 
         composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 7)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 14)).assertIsDisplayed()
         composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 30)).assertIsDisplayed()
         composeRule.onNodeWithText(plural(R.plurals.settings_retention_days, 90)).assertIsDisplayed()
     }

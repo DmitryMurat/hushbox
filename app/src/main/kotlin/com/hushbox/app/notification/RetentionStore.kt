@@ -17,7 +17,7 @@ private const val KEY_LAST_PRUNE_AT = "last_prune_at"
 const val DEFAULT_RETENTION_DAYS = 30
 
 /** Доступные варианты в селекторе на экране «Настройки» (см. [SettingsScreen][com.hushbox.app.ui.SettingsScreen]). */
-val RETENTION_DAYS_OPTIONS = listOf(7, 30, 90)
+val RETENTION_DAYS_OPTIONS = listOf(7, 14, 30, 90)
 
 /**
  * Горизонт хранения `notifications`/`notification_events` (см. [NotificationRetentionRunner]) —
