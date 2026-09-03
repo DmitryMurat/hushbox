@@ -103,7 +103,12 @@ internal fun NotificationFilterBar(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        // Высота строки поиска фиксирована: IconButton сброса (48dp) иначе
+                        // появляется только при выбранном приложении и поднимает всю строку.
+                        modifier = Modifier.height(48.dp),
+                    ) {
                         SearchTextField(
                             query = appSearchQuery,
                             onQueryChange = { appSearchQuery = it },
@@ -122,7 +127,9 @@ internal fun NotificationFilterBar(
                             }
                         }
                     }
-                    AppRowsList(filteredApps, maxHeight = 420.dp) { packageName, itemModifier ->
+                    // fixedHeight — чтобы при вводе поискового запроса шторка не сжималась
+                    // вместе с отфильтрованным списком (то же на вкладках «Уведомления» и «Веса»).
+                    AppRowsList(filteredApps, maxHeight = 420.dp, fixedHeight = true) { packageName, itemModifier ->
                         AppFilterRow(
                             packageName = packageName,
                             checked = checkedPackage == packageName,

@@ -118,21 +118,30 @@ internal fun rememberFilteredSortedApps(apps: List<String>, query: String): List
     }
 }
 
-/** LazyColumn со строками приложений и пустым состоянием; рендер строки задаёт вызывающий код. */
+/** LazyColumn со строками приложений и пустым состоянием; рендер строки задаёт вызывающий код.
+ *  [fixedHeight] — держать ровно [maxHeight] даже при коротком/пустом списке (шторка фильтра
+ *  приложений): иначе при вводе поискового запроса высота шторки прыгает. В диалоге выбора
+ *  приложения ([AppPicker]) оставляем `heightIn(max)`, чтобы на тесном экране не выталкивать кнопки. */
 @Composable
 internal fun AppRowsList(
     apps: List<String>,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
+    fixedHeight: Boolean = false,
     rowContent: @Composable (packageName: String, itemModifier: Modifier) -> Unit,
 ) {
-    // heightIn(max=...), а не фиксированный height() — иначе на тесном экране (в т.ч. виртуальном
-    // экране Robolectric в тестах) список выталкивает кнопки диалога за пределы окна, вместо того
-    // чтобы просто скроллиться внутри доступного места. Без нижнего отступа — иначе он складывается
-    // с DIALOG_BOTTOM_GAP из AppDialog, и итоговый зазор до кнопок получается заметно больше, чем в
-    // остальных диалогах приложения.
-    LazyColumn(state = state, modifier = modifier.fillMaxWidth().heightIn(max = maxHeight).padding(top = 8.dp)) {
+    val heightModifier = if (fixedHeight) {
+        Modifier.height(maxHeight)
+    } else {
+        // heightIn(max=...), а не фиксированный height() — иначе на тесном экране (в т.ч. виртуальном
+        // экране Robolectric в тестах) список выталкивает кнопки диалога за пределы окна, вместо того
+        // чтобы просто скроллиться внутри доступного места.
+        Modifier.heightIn(max = maxHeight)
+    }
+    // Без нижнего отступа — иначе он складывается с DIALOG_BOTTOM_GAP из AppDialog, и итоговый
+    // зазор до кнопок получается заметно больше, чем в остальных диалогах приложения.
+    LazyColumn(state = state, modifier = modifier.fillMaxWidth().then(heightModifier).padding(top = 8.dp)) {
         items(apps, key = { it }) { packageName ->
             rowContent(packageName, Modifier.animateItem())
         }
