@@ -87,20 +87,16 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
 
-        // Вся обработка — в одной корутине на applicationScope (IO), а не частично на потоке,
-        // которым система доставляет onNotificationPosted (обычно главный поток процесса).
-        // IngestLimiter ограничивает параллелизм posted-пайплайна — без него всплеск
-        // запускает десятки одновременных декодов/записей в SQLCipher.
+        // Decide + cancel — вне IngestLimiter: скрытие шторки не ждёт очередь тяжёлого persist.
+        // Persist/вложения — под limiter, чтобы всплеск не открывал десятки SQLCipher-записей.
         applicationScope.launch {
-            ingestLimiter.withPermit { ingestPosted(sbn, rankingMap, isUnhideableNotification) }
+            ingestPosted(sbn, rankingMap, isUnhideableNotification)
         }
     }
 
     /**
-     * Тело posted-пайплайна: гейт → decide → (при hide) сразу cancel → persist → вложение.
-     * Cancel не ждёт SQLCipher-upsert: гонку с onNotificationRemoved закрывает
-     * [PendingListenerCancelStore]. Ошибки хвоста (persist/attachment) глотаются — процесс
-     * не падает, шторка уже могла быть очищена.
+     * Posted-пайплайн: гейт → decide → (hide) cancel вне очереди; затем под [IngestLimiter]
+     * — persist и вложение. Ошибки хвоста глотаются — процесс не падает.
      */
     private suspend fun ingestPosted(
         sbn: StatusBarNotification,
@@ -161,45 +157,46 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             ruleId = gateResult.matchedRuleId,
         )
 
-        // Скрываем из шторки сразу после decide, до upsert: flash короче. REMOVED может прийти
-        // раньше строки — PendingListenerCancelStore отложит событие до flush после persist.
-        // REASON_LISTENER_CANCEL не обучает SGD (см. recordEventForKey / isClassifierTrainingEvent).
+        // Скрываем из шторки сразу после decide, до upsert и вне IngestLimiter.
+        // REMOVED может прийти раньше строки — PendingListenerCancelStore отложит событие.
         if (decision.shouldHide) {
             pendingListenerCancelStore.markPending(sbn.key)
             cancelNotification(sbn.key)
         }
 
-        try {
-            ingestionUseCase.persist(decision)
+        ingestLimiter.withPermit {
+            try {
+                ingestionUseCase.persist(decision)
 
-            // Декод JPEG/URI — после decide/cancel/persist: не блокирует скрытие шторки.
-            if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
-                val attachmentPath = NotificationAttachmentExtractor.extract(
-                    applicationContext,
-                    sbn.notification,
-                    sbn.key,
-                )
-                if (attachmentPath != null) {
-                    notificationRepository.updateAttachmentPathForKey(sbn.key, attachmentPath)
-                }
-            }
-        } catch (t: Throwable) {
-            Log.e(TAG, "ingestPosted failed after decide/cancel key=${sbn.key}", t)
-            crashReporter.recordException(t)
-        } finally {
-            // Сначала снимаем pending: дальнейшие onNotificationRemoved идут обычным путём.
-            pendingListenerCancelStore.clearPending(sbn.key)
-            pendingListenerCancelStore.takeDeferredRemoval(sbn.key)?.let { deferred ->
-                try {
-                    notificationEventRecorder.recordEventForKey(
-                        notificationKey = sbn.key,
-                        eventType = deferred.eventType,
-                        timestamp = deferred.timestamp,
-                        reasonCode = deferred.reasonCode,
+                // Декод JPEG/URI — после decide/cancel: не блокирует скрытие шторки.
+                if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
+                    val attachmentPath = NotificationAttachmentExtractor.extract(
+                        applicationContext,
+                        sbn.notification,
+                        sbn.key,
                     )
-                } catch (t: Throwable) {
-                    Log.e(TAG, "failed to flush deferred removal key=${sbn.key}", t)
-                    crashReporter.recordException(t)
+                    if (attachmentPath != null) {
+                        notificationRepository.updateAttachmentPathForKey(sbn.key, attachmentPath)
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "ingestPosted failed after decide/cancel key=${sbn.key}", t)
+                crashReporter.recordException(t)
+            } finally {
+                // Сначала снимаем pending: дальнейшие onNotificationRemoved идут обычным путём.
+                pendingListenerCancelStore.clearPending(sbn.key)
+                pendingListenerCancelStore.takeDeferredRemoval(sbn.key)?.let { deferred ->
+                    try {
+                        notificationEventRecorder.recordEventForKey(
+                            notificationKey = sbn.key,
+                            eventType = deferred.eventType,
+                            timestamp = deferred.timestamp,
+                            reasonCode = deferred.reasonCode,
+                        )
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "failed to flush deferred removal key=${sbn.key}", t)
+                        crashReporter.recordException(t)
+                    }
                 }
             }
         }

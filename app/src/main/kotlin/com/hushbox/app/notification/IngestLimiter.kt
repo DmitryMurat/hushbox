@@ -3,15 +3,16 @@ package com.hushbox.app.notification
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** Сколько posted-пайплайнов (гейт + extract + decide + persist) могут идти параллельно.
- *  `onNotificationRemoved` не ограничен — он дешевле и не декодирует bitmap. */
+/** Сколько тяжёлых хвостов posted-пайплайна (persist + extract вложения) могут идти параллельно.
+ *  Decide/cancel на пути скрытия шторки этим семафором не ограничены.
+ *  `onNotificationRemoved` тоже не ограничен — он дешевле и не декодирует bitmap. */
 internal const val INGEST_PARALLELISM = 4
 
 /**
- * Backpressure на [HushboxNotificationListenerService.onNotificationPosted]: всплеск
- * (групповой чат, синхронизация почты) не запускает десятки одновременных IO-пайплайнов
- * на SQLCipher и PackageManager. Сбой одного уведомления по-прежнему глотается
- * `CoroutineExceptionHandler` на `applicationScope`.
+ * Backpressure на тяжёлый хвост [HushboxNotificationListenerService.onNotificationPosted]
+ * (SQLCipher upsert + JPEG): всплеск не запускает десятки одновременных записей.
+ * Decide и `cancelNotification` выполняются до захвата permit. Сбой одного уведомления
+ * глотается локальным try/catch и/или `CoroutineExceptionHandler` на `applicationScope`.
  */
 internal class IngestLimiter(permits: Int = INGEST_PARALLELISM) {
     private val semaphore = Semaphore(permits)

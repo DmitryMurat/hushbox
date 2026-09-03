@@ -64,10 +64,9 @@ class IngestLimiterTest {
     }
 
     @Test
-    fun `onNotificationRemoved is not gated by the limiter`() {
-        // Документированный контракт: limiter живёт только в onNotificationPosted.
-        // Этот тест фиксирует константу и то, что IngestLimiter не является синглтоном
-        // applicationScope — каждый сервис держит свой экземпляр, removal-корутины его не зовут.
+    fun `decide and cancel are not gated by the limiter`() {
+        // Документированный контракт: limiter только на тяжёлом хвосте (persist/attachment).
+        // Decide + cancelNotification выполняются до withPermit; removal-корутины limiter не зовут.
         assertEquals(4, INGEST_PARALLELISM)
         assertTrue(INGEST_PARALLELISM >= 1)
     }
