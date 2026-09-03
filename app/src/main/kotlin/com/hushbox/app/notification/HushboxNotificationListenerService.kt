@@ -21,6 +21,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var quietModeStateStore: QuietModeStateStore
     private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var cancellationBus: NotificationCancellationBus
+    private lateinit var notificationRepository: com.hushbox.app.data.repository.NotificationRepository
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
 
@@ -36,6 +37,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         quietModeStateStore = entryPoint.quietModeStateStore()
         statusNotifier = entryPoint.statusNotifier()
         cancellationBus = entryPoint.cancellationBus()
+        notificationRepository = entryPoint.notificationRepository()
 
         // Пользователь пометил уведомление как скрытое ("Пометить как скрытое" в меню карточки)
         // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
@@ -88,10 +90,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     /**
-     * Тело posted-пайплайна: гейт → извлечение вложения → [NotificationIngestionUseCase.decide] →
-     * [NotificationIngestionUseCase.persist]. Вынесено из [onNotificationPosted] под
-     * [IngestLimiter.withPermit], чтобы ограничитель параллелизма не заворачивал весь блок в
-     * лишний уровень вложенности.
+     * Тело posted-пайплайна: гейт → [NotificationIngestionUseCase.decide] →
+     * [NotificationIngestionUseCase.persist] → (опционально) извлечение вложения.
+     * JPEG/URI не стоят на пути к hide: превью дописывается в строку уже после upsert/cancel.
+     * Вынесено из [onNotificationPosted] под [IngestLimiter.withPermit], чтобы ограничитель
+     * параллелизма не заворачивал весь блок в лишний уровень вложенности.
      */
     private suspend fun ingestPosted(
         sbn: StatusBarNotification,
@@ -133,16 +136,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             isSystemPackage = isSystemPackage,
         )
 
-        // Декод JPEG/URI — после гейта: системным уведомлениям превью не нужно, а redact'нутый
-        // текст (OTP) не должен оставлять картинку на диске. publicVersion выше мог вернуть
-        // нескрытый заголовок — тогда isHidden уже false и превью извлекаем как обычно.
-        val attachmentPath = if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
-            NotificationAttachmentExtractor.extract(applicationContext, sbn.notification, sbn.key)
-        } else {
-            null
-        }
-
         // decide() — только классификация (чтения весов/affinity/правил, без записи в БД).
+        // Вложение ещё не извлечено: на hide/cancel оно не влияет, путь допишем после persist.
         // persist() сначала коммитит upsert строки, затем зовёт колбэк (здесь cancelNotification),
         // затем пишет POSTED/features/score одной транзакцией. Раньше cancel шёл ДО любой записи:
         // если persist падал, уведомление уже было снято из шторки и пропадало из Hushbox, а
@@ -163,7 +158,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             notificationCategory = notificationCategory,
             isEmergencyPackage = gateResult.isEmergencyPackage,
             isBlacklisted = gateResult.isBlacklisted,
-            attachmentPath = attachmentPath,
+            attachmentPath = null,
             ruleId = gateResult.matchedRuleId,
         )
 
@@ -175,6 +170,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         ingestionUseCase.persist(decision) {
             if (decision.shouldHide) {
                 cancelNotification(sbn.key)
+            }
+        }
+
+        // Декод JPEG/URI — после decide/persist/cancel: системным превью не нужно, redact'нутый
+        // текст (OTP) не должен оставлять картинку на диске. publicVersion выше мог вернуть
+        // нескрытый заголовок — тогда isHidden уже false и превью извлекаем как обычно.
+        if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
+            val attachmentPath = NotificationAttachmentExtractor.extract(
+                applicationContext,
+                sbn.notification,
+                sbn.key,
+            )
+            if (attachmentPath != null) {
+                notificationRepository.updateAttachmentPathForKey(sbn.key, attachmentPath)
             }
         }
     }

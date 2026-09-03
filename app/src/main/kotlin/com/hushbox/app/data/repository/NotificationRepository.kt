@@ -63,6 +63,12 @@ interface NotificationRepository {
 
     suspend fun upsert(entity: NotificationEntity): Long
 
+    /**
+     * Дописывает путь вложения к уже сохранённой строке по [notificationKey] (после hide/cancel,
+     * когда JPEG извлечён уже не на критическом пути). `false`, если строки ещё нет.
+     */
+    suspend fun updateAttachmentPathForKey(notificationKey: String, attachmentPath: String): Boolean
+
     /** Сохраняет вес классификатора на момент постановки уведомления (см. [NotificationEntity.score]). */
     suspend fun updateScore(notificationId: Long, score: Double?)
 
@@ -197,6 +203,16 @@ class NotificationRepositoryImpl @Inject constructor(
             }
         }
         return id
+    }
+
+    override suspend fun updateAttachmentPathForKey(notificationKey: String, attachmentPath: String): Boolean {
+        val id = notificationDao.findIdByKey(notificationKey) ?: return false
+        val currentPath = notificationDao.findAttachmentPathById(id)
+        if (currentPath != attachmentPath) {
+            notificationDao.updateAttachmentPath(id, attachmentPath)
+            currentPath?.let { NotificationAttachmentStore.delete(it) }
+        }
+        return true
     }
 
     override suspend fun updateScore(notificationId: Long, score: Double?) = notificationDao.updateScore(notificationId, score)
