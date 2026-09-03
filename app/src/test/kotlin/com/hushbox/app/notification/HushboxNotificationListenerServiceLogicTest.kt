@@ -226,6 +226,72 @@ class HushboxNotificationListenerServiceLogicTest {
         assertFalse(hasSiblingGroupChildren(summary, listOf(anotherSummary)))
         assertFalse(hasSiblingGroupChildren(summary, emptyList()))
         assertFalse(hasSiblingGroupChildren(summary.copy(groupKey = null), listOf(child)))
+
+        val noise = (1..40).map { i ->
+            GroupNotificationInfo(
+                key = "noise-$i",
+                packageName = "com.other.$i",
+                groupKey = "other-group",
+                isGroupSummary = false,
+            )
+        }
+        assertTrue(hasSiblingGroupChildren(summary, noise + child))
+        assertFalse(hasSiblingGroupChildren(summary, noise))
+    }
+
+    @Test
+    fun `isSiblingGroupChild requires same package, same group and a non-summary other`() {
+        val summary = GroupNotificationInfo(
+            key = "summary",
+            packageName = "com.example.chat",
+            groupKey = "chat-1",
+            isGroupSummary = true,
+        )
+        assertTrue(
+            isSiblingGroupChild(
+                current = summary,
+                otherKey = "child",
+                otherPackageName = "com.example.chat",
+                otherGroupKey = "chat-1",
+                otherIsGroupSummary = false,
+            ),
+        )
+        assertFalse(
+            isSiblingGroupChild(
+                current = summary,
+                otherKey = "child",
+                otherPackageName = "com.example.other",
+                otherGroupKey = "chat-1",
+                otherIsGroupSummary = false,
+            ),
+        )
+        assertFalse(
+            isSiblingGroupChild(
+                current = summary,
+                otherKey = "summary",
+                otherPackageName = "com.example.chat",
+                otherGroupKey = "chat-1",
+                otherIsGroupSummary = false,
+            ),
+        )
+        assertFalse(
+            isSiblingGroupChild(
+                current = summary,
+                otherKey = "child",
+                otherPackageName = "com.example.chat",
+                otherGroupKey = "chat-1",
+                otherIsGroupSummary = true,
+            ),
+        )
+        assertFalse(
+            isSiblingGroupChild(
+                current = summary.copy(groupKey = null),
+                otherKey = "child",
+                otherPackageName = "com.example.chat",
+                otherGroupKey = "chat-1",
+                otherIsGroupSummary = false,
+            ),
+        )
     }
 
     @Test

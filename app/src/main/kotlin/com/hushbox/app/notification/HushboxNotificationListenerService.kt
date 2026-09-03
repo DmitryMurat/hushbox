@@ -82,10 +82,18 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // Но некоторые приложения (особенно на старых Android) шлют ТОЛЬКО summary без раскрытых
         // детей — тогда это единственное представление события, и его нужно обработать как обычное
         // уведомление, а не выбросить вникуда.
-        if (isGroupSummary(sbn.notification.flags) &&
-            hasSiblingGroupChildren(sbn.toActiveNotificationInfo(), activeNotifications.toGroupInfoList())
-        ) {
-            return
+        if (isGroupSummary(sbn.notification.flags)) {
+            val current = sbn.toActiveNotificationInfo()
+            val hasSibling = activeNotifications?.any { other ->
+                isSiblingGroupChild(
+                    current = current,
+                    otherKey = other.key,
+                    otherPackageName = other.packageName,
+                    otherGroupKey = other.notification.group,
+                    otherIsGroupSummary = isGroupSummary(other.notification.flags),
+                )
+            } == true
+            if (hasSibling) return
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
 
@@ -548,8 +556,19 @@ private fun StatusBarNotification.toActiveNotificationInfo(): GroupNotificationI
         isGroupSummary = isGroupSummary(notification.flags),
     )
 
-private fun Array<StatusBarNotification>?.toGroupInfoList(): List<GroupNotificationInfo> =
-    this?.map { it.toActiveNotificationInfo() } ?: emptyList()
+/** Тот же предикат, что в [hasSiblingGroupChildren] — по полям, без промежуточного списка. */
+internal fun isSiblingGroupChild(
+    current: GroupNotificationInfo,
+    otherKey: String,
+    otherPackageName: String,
+    otherGroupKey: String?,
+    otherIsGroupSummary: Boolean,
+): Boolean =
+    current.groupKey != null &&
+        otherKey != current.key &&
+        otherPackageName == current.packageName &&
+        otherGroupKey == current.groupKey &&
+        !otherIsGroupSummary
 
 /**
  * true, если среди активных уведомлений есть настоящий (не-summary) дочерний элемент той же
@@ -560,12 +579,13 @@ private fun Array<StatusBarNotification>?.toGroupInfoList(): List<GroupNotificat
 internal fun hasSiblingGroupChildren(
     current: GroupNotificationInfo,
     active: List<GroupNotificationInfo>,
-): Boolean =
-    current.groupKey != null &&
-        active.any { other ->
-            other.key != current.key &&
-                other.packageName == current.packageName &&
-                other.groupKey == current.groupKey &&
-                !other.isGroupSummary
-        }
+): Boolean = active.any { other ->
+    isSiblingGroupChild(
+        current = current,
+        otherKey = other.key,
+        otherPackageName = other.packageName,
+        otherGroupKey = other.groupKey,
+        otherIsGroupSummary = other.isGroupSummary,
+    )
+}
 

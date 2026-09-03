@@ -13,6 +13,8 @@ import javax.inject.Singleton
  * Emergency (Cell Broadcast/WEA) — отдельно через [isEmergencyPackage]: это единственный тип, который
  * должен побеждать даже ручную коррекцию пользователя, см. [com.hushbox.app.notification.NotificationClassifier]. */
 interface CriticalPackageRepository {
+    /** Тип пакета из `critical_packages`, или null если пакета нет в таблице. */
+    suspend fun lookup(packageName: String?): CriticalAppType?
     suspend fun isCriticalPackage(packageName: String?): Boolean
     suspend fun isClockPackage(packageName: String?): Boolean
     suspend fun isEmergencyPackage(packageName: String?): Boolean
@@ -31,19 +33,24 @@ class CriticalPackageRepositoryImpl @Inject constructor(
     private val criticalPackageDao: CriticalPackageDao,
 ) : CriticalPackageRepository {
 
-    @Volatile private var cache: List<CriticalPackageEntity>? = null
+    @Volatile private var cache: Map<String, CriticalAppType>? = null
 
-    private suspend fun allPackages(): List<CriticalPackageEntity> =
-        cache ?: criticalPackageDao.observeAll().first().also { cache = it }
+    private suspend fun byPackage(): Map<String, CriticalAppType> =
+        cache ?: criticalPackageDao.observeAll().first()
+            .associate { it.packageName to it.appType }
+            .also { cache = it }
+
+    override suspend fun lookup(packageName: String?): CriticalAppType? =
+        packageName?.let { byPackage()[it] }
 
     override suspend fun isCriticalPackage(packageName: String?): Boolean =
-        packageName != null && allPackages().any { it.packageName == packageName }
+        lookup(packageName) != null
 
     override suspend fun isClockPackage(packageName: String?): Boolean =
-        packageName != null && allPackages().any { it.packageName == packageName && it.appType == CriticalAppType.CLOCK }
+        lookup(packageName) == CriticalAppType.CLOCK
 
     override suspend fun isEmergencyPackage(packageName: String?): Boolean =
-        packageName != null && allPackages().any { it.packageName == packageName && it.appType == CriticalAppType.EMERGENCY }
+        lookup(packageName) == CriticalAppType.EMERGENCY
 
     override fun observeCriticalPackages(): Flow<List<CriticalPackageEntity>> = criticalPackageDao.observeAll()
 }

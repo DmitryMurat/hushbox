@@ -52,14 +52,15 @@ class PostedNotificationGate @Inject constructor(
     ): PostedNotificationGateResult {
         // Cell Broadcast/WEA-приёмник — единственный пакетный тип, который должен пробить даже
         // ветку SYSTEM/isUnhideable (см. isSystemNotification — самый первый оверрайд из всех).
-        val isEmergencyPackage = criticalPackageRepository.isEmergencyPackage(packageName)
+        val appType = criticalPackageRepository.lookup(packageName)
+        val isEmergencyPackage = appType == CriticalAppType.EMERGENCY
         // Часы — не CRITICAL-оверрайд, а всегда SYSTEM, поэтому исключены из isCriticalPackage.
-        val isClockPackage = criticalPackageRepository.isClockPackage(packageName)
+        val isClockPackage = appType == CriticalAppType.CLOCK
         // Часы шлют два разных уведомления под одним пакетом: постоянный фоновый статус ("следующий
         // будильник во столько") и реально звонящий будильник (category=alarm). Первое уходит в
         // "Системные", второе — доходит до классификатора и становится CRITICAL через isCallOrAlarmCategory.
         val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
-        val isCriticalPackage = !isClockPackage && !isEmergencyPackage && criticalPackageRepository.isCriticalPackage(packageName)
+        val isCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
         val isSystemNotification = isSystemNotification(
             isUnhideableNotification,
             isClockPackage,
