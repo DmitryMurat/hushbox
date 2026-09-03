@@ -285,6 +285,15 @@ class HushboxNotificationListenerServiceLogicTest {
         )
         assertFalse(
             isSiblingGroupChild(
+                current = summary,
+                otherKey = "child",
+                otherPackageName = "com.example.chat",
+                otherGroupKey = "chat-2",
+                otherIsGroupSummary = false,
+            ),
+        )
+        assertFalse(
+            isSiblingGroupChild(
                 current = summary.copy(groupKey = null),
                 otherKey = "child",
                 otherPackageName = "com.example.chat",
