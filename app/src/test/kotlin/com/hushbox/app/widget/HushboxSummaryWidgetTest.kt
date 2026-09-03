@@ -59,34 +59,8 @@ class HushboxSummaryWidgetTest {
 
     @Test
     fun `segment width subtracts horizontal padding and splits into four columns`() {
-        assertEquals(35f, computeSummarySegmentWidthDp(availableWidthDp = 160f), 0.001f)
-        assertEquals(70f, computeSummarySegmentWidthDp(availableWidthDp = 300f), 0.001f)
-    }
-
-    @Test
-    fun `value font stays at 18sp when the icon and characters fit at full size`() {
-        // 20 + 4 + 2*18 = 60, колонка 80dp — запас есть.
-        assertEquals(18f, computeSummaryValueFontSizeSp(segmentWidthDp = 80f, valueCharCount = 2), 0.001f)
-    }
-
-    @Test
-    fun `value font shrinks so a four-character percent fits next to the icon`() {
-        // «116%»: бюджет текста = 72 - 20 - 4 = 48, кегль = 48/4 = 12.
-        val fontSize = computeSummaryValueFontSizeSp(segmentWidthDp = 72f, valueCharCount = 4)
-
-        assertEquals(12f, fontSize, 0.001f)
-        val usedWidthDp = 20f + 4f + 4f * fontSize
-        assertEquals(72f, usedWidthDp, 0.001f)
-    }
-
-    @Test
-    fun `value font never exceeds 18sp even in a very wide column`() {
-        assertEquals(18f, computeSummaryValueFontSizeSp(segmentWidthDp = 200f, valueCharCount = 4), 0.001f)
-    }
-
-    @Test
-    fun `value font never drops below 8sp on a tiny column`() {
-        assertEquals(8f, computeSummaryValueFontSizeSp(segmentWidthDp = 20f, valueCharCount = 4), 0.001f)
+        assertEquals(36f, computeSummarySegmentWidthDp(availableWidthDp = 160f), 0.001f)
+        assertEquals(71f, computeSummarySegmentWidthDp(availableWidthDp = 300f), 0.001f)
     }
 
     @Test

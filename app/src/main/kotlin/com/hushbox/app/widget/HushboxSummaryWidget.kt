@@ -43,12 +43,10 @@ import kotlin.math.roundToLong
 
 private const val WIDGET_CORNER_RADIUS_DP = 16f
 private const val VALUE_FONT_SIZE_SP = 18f
-// Нижняя граница кегля числа: как FONT_SIZE_MIN_SP у 1x1, страховка на вырожденно узких размерах.
-private const val VALUE_FONT_SIZE_MIN_SP = 8f
 private const val LABEL_FONT_SIZE_SP = 10f
 private const val ICON_SIZE_DP = 20f
 private const val VALUE_ICON_SPACING_DP = 4f
-private const val HORIZONTAL_PADDING_DP = 10f
+private const val HORIZONTAL_PADDING_DP = 8f
 // То же значение "есть непрочитанное скрытое", что и UNREAD_TITLE_MARKER в HushboxStatusNotifier
 // (шторка), но точка рисуется отдельной фигурой, а не текстовым символом внутри строки подписи —
 // вписанный в текст глиф "●" на реальных лаунчерах садился на базовую линию шрифта и визуально
@@ -98,15 +96,6 @@ internal fun formatChangeText(changeVsYesterdayPercent: Int?): String =
 internal fun computeSummarySegmentWidthDp(availableWidthDp: Float): Float =
     ((availableWidthDp - 2 * HORIZONTAL_PADDING_DP) / 4f).coerceAtLeast(1f)
 
-/** Кегль числа рядом с иконкой: [valueCharCount] символов обязаны влезть в колонку.
- *  Делитель 1.0 — та же консервативная оценка, что у [computeWidgetFontSizeSp] («ширина символа
- *  равна кеглю»): на 1x4 «116%» (4 символа) при фиксированных 18sp вылезало за колонку. */
-internal fun computeSummaryValueFontSizeSp(segmentWidthDp: Float, valueCharCount: Int): Float {
-    val charCount = valueCharCount.coerceAtLeast(1)
-    val textBudgetDp = (segmentWidthDp - ICON_SIZE_DP - VALUE_ICON_SPACING_DP).coerceAtLeast(1f)
-    return minOf(textBudgetDp / charCount, VALUE_FONT_SIZE_SP).coerceAtLeast(VALUE_FONT_SIZE_MIN_SP)
-}
-
 internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
     changeVsYesterdayPercent == null -> R.drawable.ic_widget_mode_standby
     changeVsYesterdayPercent > 0 -> R.drawable.ic_widget_trend_up
@@ -136,16 +125,6 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
     val streakText = formatStreakText(summary.calmStreakDays)
     val changeText = formatChangeText(summary.changeVsYesterdayPercent)
     val trendIconRes = selectTrendIconRes(summary.changeVsYesterdayPercent)
-    val longestValueLength = maxOf(
-        summary.hiddenToday.toString().length,
-        minutesSavedText.length,
-        changeText.length,
-        streakText.length,
-    )
-    val valueFontSizeSp = computeSummaryValueFontSizeSp(
-        computeSummarySegmentWidthDp(availableWidthDp),
-        longestValueLength,
-    )
 
     Box(
         modifier = GlanceModifier
@@ -166,7 +145,6 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
                 summary.hiddenToday.toString(),
                 context.getString(R.string.widget_summary_metric_hidden),
                 GlanceModifier.defaultWeight(),
-                valueFontSizeSp = valueFontSizeSp,
                 hasUnreadDot = summary.hasUnreadToday,
             )
             SummarySegment(
@@ -174,21 +152,18 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
                 minutesSavedText,
                 context.getString(R.string.widget_summary_metric_saved),
                 GlanceModifier.defaultWeight(),
-                valueFontSizeSp = valueFontSizeSp,
             )
             SummarySegment(
                 trendIconRes,
                 changeText,
                 context.getString(R.string.widget_summary_metric_trend),
                 GlanceModifier.defaultWeight(),
-                valueFontSizeSp = valueFontSizeSp,
             )
             SummarySegment(
                 R.drawable.ic_widget_streak,
                 streakText,
                 context.getString(R.string.widget_summary_metric_streak),
                 GlanceModifier.defaultWeight(),
-                valueFontSizeSp = valueFontSizeSp,
             )
         }
     }
@@ -205,7 +180,6 @@ private fun SummarySegment(
     value: String,
     label: String,
     modifier: GlanceModifier,
-    valueFontSizeSp: Float,
     hasUnreadDot: Boolean = false,
 ) {
     val accent = ColorProvider(Color.White)
@@ -222,7 +196,7 @@ private fun SummarySegment(
                     text = value,
                     style = TextStyle(
                         color = accent,
-                        fontSize = valueFontSizeSp.sp,
+                        fontSize = VALUE_FONT_SIZE_SP.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     ),
