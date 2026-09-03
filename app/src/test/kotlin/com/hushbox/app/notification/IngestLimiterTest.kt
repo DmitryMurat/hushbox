@@ -5,6 +5,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -64,10 +65,15 @@ class IngestLimiterTest {
     }
 
     @Test
-    fun `decide and cancel are not gated by the limiter`() {
-        // Документированный контракт: limiter только на тяжёлом хвосте (persist/attachment).
-        // Decide + cancelNotification выполняются до withPermit; removal-корутины limiter не зовут.
+    fun `cancel is not gated by the limiter, decide only while hide is unknown`() {
+        // Cancel всегда до withPermit. Decide до limiter только при Unknown;
+        // Hide/Show — decide уже в хвосте вместе с persist (см. shouldDecideBeforeLimiter).
         assertEquals(4, INGEST_PARALLELISM)
         assertTrue(INGEST_PARALLELISM >= 1)
+        assertTrue(shouldDecideBeforeLimiter(NotificationHideFastPath.Outcome.Unknown))
+        assertFalse(shouldDecideBeforeLimiter(NotificationHideFastPath.Outcome.Hide(cacheable = true)))
+        assertFalse(shouldDecideBeforeLimiter(NotificationHideFastPath.Outcome.Hide(cacheable = false)))
+        assertFalse(shouldDecideBeforeLimiter(NotificationHideFastPath.Outcome.Show(cacheable = true)))
+        assertFalse(shouldDecideBeforeLimiter(NotificationHideFastPath.Outcome.Show(cacheable = false)))
     }
 }

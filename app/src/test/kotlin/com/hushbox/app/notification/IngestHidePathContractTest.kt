@@ -24,7 +24,8 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Контракт hide-пути на сервисе (документация + лёгкие инварианты):
  *
- * 1. early cancelNotification (ответственность [HushboxNotificationListenerService], до persist);
+ * 1. early cancelNotification (ответственность [HushboxNotificationListenerService], до persist
+ *    и, при already-known hide, до decide);
  * 2. decide — может идти с `attachmentPath = null` (картинка дописывается отдельно);
  * 3. persist пишет строку; [NotificationIngestionUseCase.persist]'s `afterRowWritten` больше не
  *    обязан вызывать cancel — колбэк остаётся для тестов/опциональных побочных эффектов.

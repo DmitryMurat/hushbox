@@ -89,16 +89,17 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
 
-        // Decide + cancel — вне IngestLimiter: скрытие шторки не ждёт очередь тяжёлого persist.
-        // Persist/вложения — под limiter, чтобы всплеск не открывал десятки SQLCipher-записей.
+        // Cancel вне IngestLimiter: скрытие шторки не ждёт очередь persist.
+        // Decide вне limiter только пока hide неизвестен; после early-hide/show — в хвосте.
         applicationScope.launch {
             ingestPosted(sbn, rankingMap, isUnhideableNotification)
         }
     }
 
     /**
-     * Posted-пайплайн: гейт → decide → (hide) cancel вне очереди; затем под [IngestLimiter]
-     * — persist и вложение. Ошибки хвоста глотаются — процесс не падает.
+     * Posted-пайплайн: гейт → fast-path cancel вне очереди; [NotificationIngestionUseCase.decide]
+     * до limiter только при [NotificationHideFastPath.Outcome.Unknown]. Hide/Show: decide+persist
+     * под [IngestLimiter]. Ошибки хвоста глотаются — процесс не падает.
      */
     private suspend fun ingestPosted(
         sbn: StatusBarNotification,
@@ -149,42 +150,71 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             cancelled = true
         }
 
-        val decision = ingestionUseCase.decide(
-            notificationKey = sbn.key,
-            packageName = sbn.packageName,
-            channelId = channelId,
-            postedAt = sbn.postTime,
-            title = title,
-            text = text,
-            isSystemNotification = gateResult.isSystemNotification,
-            channelImportance = resolveChannel(rankingMap, sbn.key)?.importance,
-            rawRulePriority = gateResult.rawRulePriority,
-            isCriticalPackage = gateResult.isCriticalPackage,
-            isCallOrAlarmCategory = gateResult.isCallOrAlarmCategory,
-            notificationCategory = notificationCategory,
-            isEmergencyPackage = gateResult.isEmergencyPackage,
-            isBlacklisted = gateResult.isBlacklisted,
-            attachmentPath = null,
-            ruleId = gateResult.matchedRuleId,
-        )
-
-        if (decision.shouldHide && !cancelled) {
-            pendingListenerCancelStore.markPending(sbn.key)
-            cancelNotification(sbn.key)
-        }
-
-        // Полный decide заполняет кэш для повторных постов того же канала/шаблона.
-        if (fast is NotificationHideFastPath.Outcome.Unknown) {
+        val precomputed = if (shouldDecideBeforeLimiter(fast)) {
+            val decision = decidePosted(sbn, rankingMap, gateResult, title, text, notificationCategory)
+            if (decision.shouldHide && !cancelled) {
+                pendingListenerCancelStore.markPending(sbn.key)
+                cancelNotification(sbn.key)
+            }
+            // Полный decide заполняет кэш для повторных постов того же канала/шаблона.
             hideFastPath.rememberDecision(
                 packageName = sbn.packageName,
                 channelId = channelId,
                 shouldHide = decision.shouldHide,
                 templateId = decision.features?.templateId,
             )
+            decision
+        } else {
+            null
         }
 
+        persistPostedTail(sbn, rankingMap, gateResult, title, text, notificationCategory, precomputed)
+    }
+
+    private suspend fun decidePosted(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap,
+        gateResult: PostedNotificationGateResult,
+        title: String?,
+        text: String?,
+        notificationCategory: String?,
+    ): NotificationIngestionUseCase.Decision = ingestionUseCase.decide(
+        notificationKey = sbn.key,
+        packageName = sbn.packageName,
+        channelId = sbn.notification.channelId,
+        postedAt = sbn.postTime,
+        title = title,
+        text = text,
+        isSystemNotification = gateResult.isSystemNotification,
+        channelImportance = resolveChannel(rankingMap, sbn.key)?.importance,
+        rawRulePriority = gateResult.rawRulePriority,
+        isCriticalPackage = gateResult.isCriticalPackage,
+        isCallOrAlarmCategory = gateResult.isCallOrAlarmCategory,
+        notificationCategory = notificationCategory,
+        isEmergencyPackage = gateResult.isEmergencyPackage,
+        isBlacklisted = gateResult.isBlacklisted,
+        attachmentPath = null,
+        ruleId = gateResult.matchedRuleId,
+    )
+
+    /**
+     * Хвост после cancel (или после решения Show): persist и вложение под [IngestLimiter].
+     * [precomputed] — уже посчитанный decide для Unknown; иначе decide внутри permit.
+     */
+    private suspend fun persistPostedTail(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap,
+        gateResult: PostedNotificationGateResult,
+        title: String?,
+        text: String?,
+        notificationCategory: String?,
+        precomputed: NotificationIngestionUseCase.Decision?,
+    ) {
         ingestLimiter.withPermit {
             try {
+                val decision = precomputed ?: decidePosted(
+                    sbn, rankingMap, gateResult, title, text, notificationCategory,
+                )
                 ingestionUseCase.persist(decision)
 
                 // Декод JPEG/URI — после decide/cancel: не блокирует скрытие шторки.
