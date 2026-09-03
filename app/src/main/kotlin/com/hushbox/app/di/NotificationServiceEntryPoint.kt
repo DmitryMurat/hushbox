@@ -7,9 +7,11 @@ import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationCancellationBus
 import com.hushbox.app.notification.NotificationEventRecorder
 import com.hushbox.app.notification.NotificationIngestionUseCase
+import com.hushbox.app.notification.PendingListenerCancelStore
 import com.hushbox.app.notification.PostedNotificationGate
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QueuedImportantNotifier
+import com.hushbox.app.crash.CrashReporter
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
@@ -27,6 +29,8 @@ interface NotificationServiceEntryPoint {
     fun notificationEventRecorder(): NotificationEventRecorder
     fun postedNotificationGate(): PostedNotificationGate
     fun ingestionUseCase(): NotificationIngestionUseCase
+    fun pendingListenerCancelStore(): PendingListenerCancelStore
+    fun crashReporter(): CrashReporter
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope

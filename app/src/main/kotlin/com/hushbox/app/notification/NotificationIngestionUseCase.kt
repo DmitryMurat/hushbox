@@ -27,10 +27,9 @@ import javax.inject.Singleton
  * Теперь разделён на два шага:
  *  - [decide] — только классификация (пары suspend-чтений через [ClassifierDataRepository]), без
  *    единой записи в БД,
- *  - [persist] — сначала upsert строки (чтобы уведомление уже было в Hushbox), затем колбэк
- *    вызывающей стороны (там `cancelNotification()`, если [Decision.shouldHide]), затем остальные
- *    записи одной транзакцией. Так скрытие шторки не ждёт features/score, но крэш после cancel
- *    больше не теряет уведомление, а `onNotificationRemoved` уже находит строку.
+ *  - [persist] — upsert строки, затем POSTED/features/score одной транзакцией.
+ * Скрытие шторки (`cancelNotification`) вызывающая сторона делает сразу после [decide], до
+ * [persist]; гонку с `onNotificationRemoved` закрывает [PendingListenerCancelStore].
  *
  * Гейтинг (own-notification, критичные приложения, allowlist) остаётся в вызывающей стороне
  * ([PostedNotificationGate]): он решает, нужно ли вообще обрабатывать уведомление, тогда как этот
@@ -58,8 +57,8 @@ class NotificationIngestionUseCase @Inject constructor(
         ingestMutexes.computeIfAbsent(packageName) { Mutex() }
 
     /**
-     * Итог [decide] — всё, что нужно [persist] для записи в БД, плюс [shouldHide] для колбэка
-     * `cancelNotification()` вызывающей стороны сразу после upsert строки, до остальных записей.
+     * Итог [decide] — всё, что нужно [persist] для записи в БД, плюс [shouldHide] для
+     * `cancelNotification()` вызывающей стороны сразу после decide (до persist).
      */
     data class Decision(
         val notificationKey: String,
@@ -83,7 +82,7 @@ class NotificationIngestionUseCase @Inject constructor(
      * Возвращает [Decision] — только классификация ([NotificationClassifier.decidePostedNotification]),
      * без единой записи в БД. `weights`/`pairWeights`/`affinity` (см. [ClassifierDataRepository])
      * по-прежнему читаются из Room, но на пути к `cancelNotification()` это теперь только чтения —
-     * более медленные записи (см. [persist]) отложены на потом.
+     * более медленные записи (см. [persist]) идут уже после cancel на вызывающей стороне.
      */
     suspend fun decide(
         notificationKey: String,
@@ -192,12 +191,11 @@ class NotificationIngestionUseCase @Inject constructor(
     }
 
     /**
-     * Запись уже готового [decision] (см. [decide]) в БД. Порядок важен, см.
-     * [HushboxNotificationListenerService.onNotificationPosted]:
-     *  1. upsert строки — коммитится сразу, чтобы уведомление не пропало из Hushbox, если дальше
-     *     упадёт запись, и чтобы `onNotificationRemoved` уже нашёл строку;
-     *  2. [afterRowWritten] — туда вызывающая сторона кладёт `cancelNotification()`, если
-     *     [Decision.shouldHide]: скрытие шторки по-прежнему не ждёт features/score;
+     * Запись уже готового [decision] (см. [decide]) в БД. Порядок:
+     *  1. upsert строки — коммитится сразу;
+     *  2. [afterRowWritten] — опциональный колбэк сразу после строки, до features/score
+     *     (раньше сюда клали `cancelNotification`; теперь cancel до persist, колбэк остаётся
+     *     для тестов и редких побочных эффектов);
      *  3. POSTED-событие, признаки, скор и очередь тихого режима — одной [AppDatabase.withTransaction],
      *     чтобы крэш посередине не оставлял «строка есть, features/score нет» вперемешку.
      */

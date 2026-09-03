@@ -3,7 +3,10 @@ package com.hushbox.app.notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
+import android.util.Log
+import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +24,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var quietModeStateStore: QuietModeStateStore
     private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var cancellationBus: NotificationCancellationBus
-    private lateinit var notificationRepository: com.hushbox.app.data.repository.NotificationRepository
+    private lateinit var notificationRepository: NotificationRepository
+    private lateinit var pendingListenerCancelStore: PendingListenerCancelStore
+    private lateinit var crashReporter: CrashReporter
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
 
@@ -38,6 +43,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         statusNotifier = entryPoint.statusNotifier()
         cancellationBus = entryPoint.cancellationBus()
         notificationRepository = entryPoint.notificationRepository()
+        pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
+        crashReporter = entryPoint.crashReporter()
 
         // Пользователь пометил уведомление как скрытое ("Пометить как скрытое" в меню карточки)
         // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
@@ -90,11 +97,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     /**
-     * Тело posted-пайплайна: гейт → [NotificationIngestionUseCase.decide] →
-     * [NotificationIngestionUseCase.persist] → (опционально) извлечение вложения.
-     * JPEG/URI не стоят на пути к hide: превью дописывается в строку уже после upsert/cancel.
-     * Вынесено из [onNotificationPosted] под [IngestLimiter.withPermit], чтобы ограничитель
-     * параллелизма не заворачивал весь блок в лишний уровень вложенности.
+     * Тело posted-пайплайна: гейт → decide → (при hide) сразу cancel → persist → вложение.
+     * Cancel не ждёт SQLCipher-upsert: гонку с onNotificationRemoved закрывает
+     * [PendingListenerCancelStore]. Ошибки хвоста (persist/attachment) глотаются — процесс
+     * не падает, шторка уже могла быть очищена.
      */
     private suspend fun ingestPosted(
         sbn: StatusBarNotification,
@@ -136,13 +142,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             isSystemPackage = isSystemPackage,
         )
 
-        // decide() — только классификация (чтения весов/affinity/правил, без записи в БД).
-        // Вложение ещё не извлечено: на hide/cancel оно не влияет, путь допишем после persist.
-        // persist() сначала коммитит upsert строки, затем зовёт колбэк (здесь cancelNotification),
-        // затем пишет POSTED/features/score одной транзакцией. Раньше cancel шёл ДО любой записи:
-        // если persist падал, уведомление уже было снято из шторки и пропадало из Hushbox, а
-        // onNotificationRemoved(REASON_LISTENER_CANCEL) не находил строку. Скрытие по-прежнему
-        // не ждёт features/score — только один INSERT строки.
         val decision = ingestionUseCase.decide(
             notificationKey = sbn.key,
             packageName = sbn.packageName,
@@ -162,28 +161,46 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             ruleId = gateResult.matchedRuleId,
         )
 
-        // Скрываем из системной шторки только "Скрытые" — оригинал остаётся доступен в самом
-        // Hushbox (вкладка "Скрытые"). cancelNotification() здесь приходит в onNotificationRemoved
-        // с REASON_LISTENER_CANCEL, а не REASON_CLICK/REASON_CANCEL, поэтому recordEventForKey
-        // не интерпретирует это как implicit-дизлайк и не тренирует на этом SGD/affinity —
-        // иначе автоскрытие само раскручивало бы понижение приоритета по кругу.
-        ingestionUseCase.persist(decision) {
-            if (decision.shouldHide) {
-                cancelNotification(sbn.key)
-            }
+        // Скрываем из шторки сразу после decide, до upsert: flash короче. REMOVED может прийти
+        // раньше строки — PendingListenerCancelStore отложит событие до flush после persist.
+        // REASON_LISTENER_CANCEL не обучает SGD (см. recordEventForKey / isClassifierTrainingEvent).
+        if (decision.shouldHide) {
+            pendingListenerCancelStore.markPending(sbn.key)
+            cancelNotification(sbn.key)
         }
 
-        // Декод JPEG/URI — после decide/persist/cancel: системным превью не нужно, redact'нутый
-        // текст (OTP) не должен оставлять картинку на диске. publicVersion выше мог вернуть
-        // нескрытый заголовок — тогда isHidden уже false и превью извлекаем как обычно.
-        if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
-            val attachmentPath = NotificationAttachmentExtractor.extract(
-                applicationContext,
-                sbn.notification,
-                sbn.key,
-            )
-            if (attachmentPath != null) {
-                notificationRepository.updateAttachmentPathForKey(sbn.key, attachmentPath)
+        try {
+            ingestionUseCase.persist(decision)
+
+            // Декод JPEG/URI — после decide/cancel/persist: не блокирует скрытие шторки.
+            if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
+                val attachmentPath = NotificationAttachmentExtractor.extract(
+                    applicationContext,
+                    sbn.notification,
+                    sbn.key,
+                )
+                if (attachmentPath != null) {
+                    notificationRepository.updateAttachmentPathForKey(sbn.key, attachmentPath)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "ingestPosted failed after decide/cancel key=${sbn.key}", t)
+            crashReporter.recordException(t)
+        } finally {
+            // Сначала снимаем pending: дальнейшие onNotificationRemoved идут обычным путём.
+            pendingListenerCancelStore.clearPending(sbn.key)
+            pendingListenerCancelStore.takeDeferredRemoval(sbn.key)?.let { deferred ->
+                try {
+                    notificationEventRecorder.recordEventForKey(
+                        notificationKey = sbn.key,
+                        eventType = deferred.eventType,
+                        timestamp = deferred.timestamp,
+                        reasonCode = deferred.reasonCode,
+                    )
+                } catch (t: Throwable) {
+                    Log.e(TAG, "failed to flush deferred removal key=${sbn.key}", t)
+                    crashReporter.recordException(t)
+                }
             }
         }
     }
@@ -207,14 +224,25 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // событие, не тронет affinity/веса классификатора). Это и есть желаемое поведение: реальные
         // dismissed/opened-события уже приходят по каждому child-уведомлению группы отдельно, а
         // summary не должен добавлять ещё одно избыточное событие поверх них.
+        val eventType = removalReasonToEventType(reason)
+        val timestamp = timeProvider.nowMillis()
         applicationScope.launch {
+            // Ранний cancelNotification до upsert: REMOVED может прийти, пока строки ещё нет —
+            // откладываем запись события до flush в ingestPosted после persist.
+            if (pendingListenerCancelStore.deferRemovalIfPending(sbn.key, eventType, timestamp, reason)) {
+                return@launch
+            }
             notificationEventRecorder.recordEventForKey(
                 notificationKey = sbn.key,
-                eventType = removalReasonToEventType(reason),
-                timestamp = timeProvider.nowMillis(),
+                eventType = eventType,
+                timestamp = timestamp,
                 reasonCode = reason,
             )
         }
+    }
+
+    companion object {
+        private const val TAG = "HushboxNls"
     }
 }
 
