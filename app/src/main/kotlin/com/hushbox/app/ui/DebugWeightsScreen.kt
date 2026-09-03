@@ -6,8 +6,6 @@ import android.content.ClipData
 import android.text.format.DateFormat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,13 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +28,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +56,6 @@ fun DebugWeightsPane(
     val snapshotState by viewModel.snapshot.collectAsState()
     val query by viewModel.queryText.collectAsState()
     val selectedPackage by viewModel.selectedPackageName.collectAsState()
-    val sort by viewModel.sortOrder.collectAsState()
     val listState = rememberLazyListState()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -85,9 +79,6 @@ fun DebugWeightsPane(
         selectedPackage = selectedPackage,
         itemCount = { pairs.size },
     )
-    LaunchedEffect(sort) {
-        if (pairs.isNotEmpty()) listState.scrollToItem(0)
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isLoading || snapshot == null) {
@@ -102,7 +93,6 @@ fun DebugWeightsPane(
                     onPackageSelected = viewModel::setSelectedPackage,
                     searchPlaceholder = stringResource(R.string.debug_weights_search_placeholder),
                 )
-                DebugWeightsSortRow(selected = sort, onSelected = viewModel::setSort)
                 Surface(modifier = Modifier.weight(1f)) {
                     LazyColumn(state = listState, contentPadding = PaddingValues(all = 8.dp)) {
                         item(key = "global") {
@@ -142,35 +132,6 @@ fun DebugWeightsPane(
 }
 
 @Composable
-private fun DebugWeightsSortRow(
-    selected: DebugWeightsSort,
-    onSelected: (DebugWeightsSort) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        DebugWeightsSort.entries.forEach { option ->
-            FilterChip(
-                selected = selected == option,
-                onClick = { onSelected(option) },
-                label = { Text(stringResource(option.labelRes())) },
-            )
-        }
-    }
-}
-
-private fun DebugWeightsSort.labelRes(): Int = when (this) {
-    DebugWeightsSort.RECENT -> R.string.debug_weights_sort_recent
-    DebugWeightsSort.AFFINITY_STRENGTH -> R.string.debug_weights_sort_affinity
-    DebugWeightsSort.UPDATE_COUNT -> R.string.debug_weights_sort_updates
-    DebugWeightsSort.PACKAGE -> R.string.debug_weights_sort_package
-}
-
-@Composable
 private fun GlobalWeightsCard(global: ClassifierWeightsEntity) {
     val neverLabel = stringResource(R.string.debug_weights_never)
     val updatedAtText = remember(global.updatedAt, neverLabel) { formatUpdatedAt(global.updatedAt, neverLabel) }
@@ -195,6 +156,7 @@ private fun GlobalWeightsCard(global: ClassifierWeightsEntity) {
 
 @Composable
 private fun WeightPairCard(row: DebugWeightPairRow, onCopy: (String) -> Unit) {
+    val hasTemplates = row.templates.isNotEmpty()
     var expanded by remember(row.packageName, row.channelId) { mutableStateOf(false) }
     val (iconBitmap, appLabel) = rememberAppIcon(row.packageName)
     val channelLabel = row.channelId.ifEmpty { stringResource(R.string.debug_channel_unknown) }
@@ -208,7 +170,7 @@ private fun WeightPairCard(row: DebugWeightPairRow, onCopy: (String) -> Unit) {
         Column(
             modifier = Modifier
                 .combinedClickable(
-                    onClick = { expanded = !expanded },
+                    onClick = { if (hasTemplates) expanded = !expanded },
                     onLongClick = { onCopy(DebugWeightsViewModel.clipboardKey(row.packageName, row.channelId)) },
                 )
                 .padding(12.dp),
@@ -225,10 +187,12 @@ private fun WeightPairCard(row: DebugWeightPairRow, onCopy: (String) -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                )
+                if (hasTemplates) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                    )
+                }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             if (row.affinity != null) {
@@ -287,18 +251,12 @@ private fun WeightPairCard(row: DebugWeightPairRow, onCopy: (String) -> Unit) {
                 text = stringResource(R.string.debug_weights_templates_count, row.templates.size),
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (expanded) {
-                if (row.templates.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.debug_weights_templates_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                } else {
-                    row.templates.forEach { template ->
-                        TemplateRow(row = row, template = template, onCopy = onCopy)
+            if (hasTemplates && expanded) {
+                row.templates.forEachIndexed { index, template ->
+                    if (index > 0) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     }
+                    TemplateRow(row = row, template = template, onCopy = onCopy)
                 }
             }
         }

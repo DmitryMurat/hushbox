@@ -10,25 +10,12 @@ import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.notification.AffinitySmoothing
 import com.hushbox.app.notification.NotificationClassifier
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
-/** Сортировка списка связок на вкладке весов экрана отладки. */
-enum class DebugWeightsSort {
-    /** Свежее `updatedAt` среди affinity / pair / шаблонов — выше. */
-    RECENT,
-    /** Сильнее отклонение channel affinity от 0.5 — выше; без affinity — в конце. */
-    AFFINITY_STRENGTH,
-    /** Больше `updateCount` парной модели — выше. */
-    UPDATE_COUNT,
-    /** Имя пакета, затем канал. */
-    PACKAGE,
-}
-
-/** Снимок глобальной модели и уже отфильтрованных/отсортированных связок. */
+/** Снимок глобальной модели и уже отфильтрованных связок (сорт — по пакету, затем каналу). */
 data class DebugWeightsSnapshot(
     val global: ClassifierWeightsEntity,
     val pairs: List<DebugWeightPairRow>,
@@ -64,11 +51,9 @@ class DebugWeightsViewModel @Inject constructor(
 
     private val query = MutableStateFlow("")
     private val selectedPackage = MutableStateFlow<String?>(null)
-    private val sort = MutableStateFlow(DebugWeightsSort.RECENT)
 
     val queryText: StateFlow<String> = query
     val selectedPackageName: StateFlow<String?> = selectedPackage
-    val sortOrder: StateFlow<DebugWeightsSort> = sort
 
     val snapshot: StateFlow<LoadState<DebugWeightsSnapshot>> = combine(
         classifierDataRepository.observeWeights(),
@@ -79,13 +64,11 @@ class DebugWeightsViewModel @Inject constructor(
         JoinedWeights(weights, joinRows(affinities, pairWeights, content))
     }
         .combine(query) { joined, q -> joined to q }
-        .combine(selectedPackage) { (joined, q), pkg -> Triple(joined, q, pkg) }
-        .combine(sort) { (joined, q, pkg), sortOrder ->
-            val availablePackages = joined.rows.map { it.packageName }.distinct().sorted()
+        .combine(selectedPackage) { (joined, q), pkg ->
             DebugWeightsSnapshot(
                 global = joined.global,
-                pairs = filterAndSort(joined.rows, q, pkg, sortOrder),
-                availablePackages = availablePackages,
+                pairs = filterAndSort(joined.rows, q, pkg),
+                availablePackages = joined.rows.map { it.packageName }.distinct().sorted(),
             )
         }
         .stateInLoadable(viewModelScope)
@@ -96,10 +79,6 @@ class DebugWeightsViewModel @Inject constructor(
 
     fun setSelectedPackage(value: String?) {
         selectedPackage.value = value
-    }
-
-    fun setSort(value: DebugWeightsSort) {
-        sort.value = value
     }
 
     private data class JoinedWeights(
@@ -169,7 +148,6 @@ class DebugWeightsViewModel @Inject constructor(
             rows: List<DebugWeightPairRow>,
             query: String,
             packageName: String?,
-            sort: DebugWeightsSort,
         ): List<DebugWeightPairRow> {
             val needle = query.trim()
             val filtered = rows.mapNotNull { row ->
@@ -183,24 +161,7 @@ class DebugWeightsViewModel @Inject constructor(
                     else -> null
                 }
             }
-            val comparator = when (sort) {
-                DebugWeightsSort.RECENT -> compareByDescending<DebugWeightPairRow> { it.updatedAt }
-                    .thenBy { it.packageName }
-                    .thenBy { it.channelId }
-                DebugWeightsSort.AFFINITY_STRENGTH -> compareByDescending<DebugWeightPairRow> {
-                    it.affinity?.let { affinity -> abs(affinity.score - 0.5) } ?: -1.0
-                }
-                    .thenBy { it.packageName }
-                    .thenBy { it.channelId }
-                DebugWeightsSort.UPDATE_COUNT -> compareByDescending<DebugWeightPairRow> {
-                    it.pairWeights?.updateCount ?: 0
-                }
-                    .thenBy { it.packageName }
-                    .thenBy { it.channelId }
-                DebugWeightsSort.PACKAGE -> compareBy<DebugWeightPairRow> { it.packageName }
-                    .thenBy { it.channelId }
-            }
-            return filtered.sortedWith(comparator)
+            return filtered.sortedWith(compareBy({ it.packageName }, { it.channelId }))
         }
 
         private fun headerMatches(row: DebugWeightPairRow, needle: String): Boolean =

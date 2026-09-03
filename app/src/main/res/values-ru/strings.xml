@@ -188,25 +188,20 @@
     <string name="debug_tab_weights">Веса</string>
     <string name="debug_weights_empty">Пока нет affinity или pair-весов</string>
     <string name="debug_weights_search_placeholder">Пакет, канал, шаблон</string>
-    <string name="debug_weights_sort_recent">Свежие</string>
-    <string name="debug_weights_sort_affinity">Affinity</string>
-    <string name="debug_weights_sort_updates">Updates</string>
-    <string name="debug_weights_sort_package">Пакет</string>
     <string name="debug_weights_global_title">Глобальная модель</string>
     <string name="debug_weights_updated_at">обновлено: %1$s</string>
     <string name="debug_weights_never">никогда</string>
     <string name="debug_weights_coef">%1$s: %2$s</string>
     <string name="debug_weights_score">affinity score: %1$s</string>
-    <string name="debug_weights_opens_dismissals">opens %1$s / dismissals %2$s</string>
+    <string name="debug_weights_opens_dismissals">opens: %1$s / dismissals: %2$s</string>
     <string name="debug_weights_channel_confidence">уверенность канала: %1$d%% (effective %2$d%%)</string>
     <string name="debug_weights_affinity_none">channel affinity: нет</string>
     <string name="debug_weights_pair_none">pair-веса: нет (идёт глобальная)</string>
     <string name="debug_weights_pair_updates">pair updates: %1$d (%2$d%% порога)</string>
     <string name="debug_weights_templates_count">шаблоны: %1$d</string>
-    <string name="debug_weights_templates_empty">Нет промоутнутых шаблонов для этой связки</string>
     <string name="debug_weights_template_no_preview">(без превью)</string>
     <string name="debug_weights_template_id">id: %1$s</string>
-    <string name="debug_weights_template_stats">score %1$s · opens %2$s / dismissals %3$s · confidence %4$d%%</string>
+    <string name="debug_weights_template_stats">score: %1$s · open: %2$s · dism: %3$s · conf: %4$d%%</string>
     <string name="debug_weights_copied">Скопировано в буфер</string>
 
     <!-- Правила -->

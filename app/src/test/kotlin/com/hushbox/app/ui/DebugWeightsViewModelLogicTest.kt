@@ -122,12 +122,7 @@ class DebugWeightsViewModelLogicTest {
             content = emptyList(),
         )
 
-        val filtered = DebugWeightsViewModel.filterAndSort(
-            rows,
-            query = "",
-            packageName = "com.b",
-            sort = DebugWeightsSort.PACKAGE,
-        )
+        val filtered = DebugWeightsViewModel.filterAndSort(rows, query = "", packageName = "com.b")
 
         assertEquals(listOf("com.b"), filtered.map { it.packageName })
     }
@@ -143,67 +138,31 @@ class DebugWeightsViewModelLogicTest {
             ),
         )
 
-        val byChannel = DebugWeightsViewModel.filterAndSort(
-            rows,
-            query = "promo",
-            packageName = null,
-            sort = DebugWeightsSort.PACKAGE,
-        )
+        val byChannel = DebugWeightsViewModel.filterAndSort(rows, query = "promo", packageName = null)
         assertEquals(1, byChannel.size)
         assertEquals(2, byChannel.single().templates.size)
 
-        val byPreview = DebugWeightsViewModel.filterAndSort(
-            rows,
-            query = "sale",
-            packageName = null,
-            sort = DebugWeightsSort.PACKAGE,
-        )
+        val byPreview = DebugWeightsViewModel.filterAndSort(rows, query = "sale", packageName = null)
         assertEquals(1, byPreview.size)
         assertEquals(listOf("sale-id"), byPreview.single().templates.map { it.entity.templateId })
     }
 
     @Test
-    fun `sort by recent updateCount affinity strength and package`() {
+    fun `sort is always by package then channel`() {
         val rows = DebugWeightsViewModel.joinRows(
             affinities = listOf(
-                affinity("com.z", "a", opens = 9.0, dismissals = 1.0, score = 0.9, updatedAt = 10L),
-                affinity("com.a", "b", opens = 1.0, dismissals = 1.0, score = 0.5, updatedAt = 50L),
+                affinity("com.z", "a", updatedAt = 10L),
+                affinity("com.a", "b", updatedAt = 50L),
+                affinity("com.a", "a", updatedAt = 1L),
             ),
-            pairWeights = listOf(
-                pair("com.z", "a", updateCount = 10, updatedAt = 10L),
-                pair("com.a", "b", updateCount = 1, updatedAt = 50L),
-            ),
+            pairWeights = emptyList(),
             content = emptyList(),
         )
 
         assertEquals(
-            listOf("com.a", "com.z"),
-            DebugWeightsViewModel.filterAndSort(rows, "", null, DebugWeightsSort.RECENT).map { it.packageName },
+            listOf("com.a/a", "com.a/b", "com.z/a"),
+            DebugWeightsViewModel.filterAndSort(rows, "", null).map { "${it.packageName}/${it.channelId}" },
         )
-        assertEquals(
-            listOf("com.z", "com.a"),
-            DebugWeightsViewModel.filterAndSort(rows, "", null, DebugWeightsSort.AFFINITY_STRENGTH).map { it.packageName },
-        )
-        assertEquals(
-            listOf("com.z", "com.a"),
-            DebugWeightsViewModel.filterAndSort(rows, "", null, DebugWeightsSort.UPDATE_COUNT).map { it.packageName },
-        )
-        assertEquals(
-            listOf("com.a", "com.z"),
-            DebugWeightsViewModel.filterAndSort(rows, "", null, DebugWeightsSort.PACKAGE).map { it.packageName },
-        )
-    }
-
-    @Test
-    fun `affinity strength puts rows without affinity last`() {
-        val rows = DebugWeightsViewModel.joinRows(
-            affinities = listOf(affinity("com.has", "ch", score = 0.8, opens = 4.0, dismissals = 1.0)),
-            pairWeights = listOf(pair("com.none", "ch", updateCount = 2)),
-            content = emptyList(),
-        )
-
-        val ordered = DebugWeightsViewModel.filterAndSort(rows, "", null, DebugWeightsSort.AFFINITY_STRENGTH)
-        assertEquals(listOf("com.has", "com.none"), ordered.map { it.packageName })
     }
 
     @Test
