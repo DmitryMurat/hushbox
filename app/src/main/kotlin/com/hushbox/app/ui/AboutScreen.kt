@@ -55,8 +55,13 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
             )
         }
         Text(
-            // Название приложения + текущая версия из настроек сборки (versionName), напр. "Hushbox v1.2"
-            text = "${stringResource(R.string.about_title)} v${BuildConfig.VERSION_NAME}",
+            // Название + versionName; в debug — суффикс "+", напр. "Hushbox v1.3+"
+            text = buildString {
+                append(stringResource(R.string.about_title))
+                append(" v")
+                append(BuildConfig.VERSION_NAME)
+                if (BuildConfig.DEBUG) append('+')
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp),
