@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
-/** Снимок глобальной модели и уже отфильтрованных связок (сорт — по пакету, затем каналу). */
+/** Снимок глобальной модели и уже отфильтрованных связок.
+ *  Сортировка по отображаемому имени и скрытие удалённых приложений — в UI
+ *  ([DebugWeightsPane]), где есть доступ к [AppIconCache]/PackageManager. */
 data class DebugWeightsSnapshot(
     val global: ClassifierWeightsEntity,
     val pairs: List<DebugWeightPairRow>,
@@ -67,7 +69,7 @@ class DebugWeightsViewModel @Inject constructor(
         .combine(selectedPackage) { (joined, q), pkg ->
             DebugWeightsSnapshot(
                 global = joined.global,
-                pairs = filterAndSort(joined.rows, q, pkg),
+                pairs = filter(joined.rows, q, pkg),
                 availablePackages = joined.rows.map { it.packageName }.distinct().sorted(),
             )
         }
@@ -144,13 +146,13 @@ class DebugWeightsViewModel @Inject constructor(
             }
         }
 
-        fun filterAndSort(
+        fun filter(
             rows: List<DebugWeightPairRow>,
             query: String,
             packageName: String?,
         ): List<DebugWeightPairRow> {
             val needle = query.trim()
-            val filtered = rows.mapNotNull { row ->
+            return rows.mapNotNull { row ->
                 if (packageName != null && row.packageName != packageName) return@mapNotNull null
                 if (needle.isEmpty()) return@mapNotNull row
                 val headerMatches = headerMatches(row, needle)
@@ -161,7 +163,6 @@ class DebugWeightsViewModel @Inject constructor(
                     else -> null
                 }
             }
-            return filtered.sortedWith(compareBy({ it.packageName }, { it.channelId }))
         }
 
         private fun headerMatches(row: DebugWeightPairRow, needle: String): Boolean =

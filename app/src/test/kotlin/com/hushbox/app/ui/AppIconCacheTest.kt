@@ -59,4 +59,13 @@ class AppIconCacheTest {
         assertEquals(first, second)
         assertEquals(first, AppIconCache.peekLabel(packageName))
     }
+
+    @Test
+    fun `isInstalled is true for the app under test and false for a missing package`() = runTest {
+        val missing = uniquePackageName("gone")
+
+        assertEquals(true, AppIconCache.isInstalled(context, context.packageName))
+        assertEquals(false, AppIconCache.isInstalled(context, missing))
+        assertEquals(false, AppIconCache.peekInstalled(missing))
+    }
 }

@@ -122,7 +122,7 @@ class DebugWeightsViewModelLogicTest {
             content = emptyList(),
         )
 
-        val filtered = DebugWeightsViewModel.filterAndSort(rows, query = "", packageName = "com.b")
+        val filtered = DebugWeightsViewModel.filter(rows, query = "", packageName = "com.b")
 
         assertEquals(listOf("com.b"), filtered.map { it.packageName })
     }
@@ -138,31 +138,24 @@ class DebugWeightsViewModelLogicTest {
             ),
         )
 
-        val byChannel = DebugWeightsViewModel.filterAndSort(rows, query = "promo", packageName = null)
+        val byChannel = DebugWeightsViewModel.filter(rows, query = "promo", packageName = null)
         assertEquals(1, byChannel.size)
         assertEquals(2, byChannel.single().templates.size)
 
-        val byPreview = DebugWeightsViewModel.filterAndSort(rows, query = "sale", packageName = null)
+        val byPreview = DebugWeightsViewModel.filter(rows, query = "sale", packageName = null)
         assertEquals(1, byPreview.size)
         assertEquals(listOf("sale-id"), byPreview.single().templates.map { it.entity.templateId })
     }
 
     @Test
-    fun `sort is always by package then channel`() {
+    fun `filter without query keeps all rows`() {
         val rows = DebugWeightsViewModel.joinRows(
-            affinities = listOf(
-                affinity("com.z", "a", updatedAt = 10L),
-                affinity("com.a", "b", updatedAt = 50L),
-                affinity("com.a", "a", updatedAt = 1L),
-            ),
+            affinities = listOf(affinity("com.z", "a"), affinity("com.a", "b")),
             pairWeights = emptyList(),
             content = emptyList(),
         )
 
-        assertEquals(
-            listOf("com.a/a", "com.a/b", "com.z/a"),
-            DebugWeightsViewModel.filterAndSort(rows, "", null).map { "${it.packageName}/${it.channelId}" },
-        )
+        assertEquals(2, DebugWeightsViewModel.filter(rows, "", null).size)
     }
 
     @Test

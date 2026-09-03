@@ -22,10 +22,13 @@ object AppIconCache {
     // (например, уже удалённые) кэшируются отдельным сетом, а не значением null в icons.
     private val missingIcons = ConcurrentHashMap.newKeySet<String>()
     private val labels = ConcurrentHashMap<String, String>()
+    private val installed = ConcurrentHashMap<String, Boolean>()
 
     fun peekIcon(packageName: String): ImageBitmap? = icons[packageName]
 
     fun peekLabel(packageName: String): String? = labels[packageName]
+
+    fun peekInstalled(packageName: String): Boolean? = installed[packageName]
 
     suspend fun icon(context: Context, packageName: String): ImageBitmap? {
         icons[packageName]?.let { return it }
@@ -48,6 +51,20 @@ object AppIconCache {
             }.getOrDefault(packageName)
             labels[packageName] = resolved
             resolved
+        }
+    }
+
+    /** Есть ли пакет на устройстве (с учётом package visibility). Удалённые приложения —
+     *  `false`; результат кэшируется. */
+    suspend fun isInstalled(context: Context, packageName: String): Boolean {
+        installed[packageName]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val present = runCatching {
+                context.packageManager.getApplicationInfo(packageName, 0)
+                true
+            }.getOrDefault(false)
+            installed[packageName] = present
+            present
         }
     }
 }

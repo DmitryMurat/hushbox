@@ -28,8 +28,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,7 +66,8 @@ fun DebugWeightsPane(
     val copiedMessage = stringResource(R.string.debug_weights_copied)
 
     val snapshot = snapshotState.valueOrNull()
-    val pairs = snapshot?.pairs.orEmpty()
+    val rawPairs = snapshot?.pairs.orEmpty()
+    val (visiblePairs, availableApps) = rememberInstalledSortedWeights(rawPairs)
     val isLoading = snapshotState is LoadState.Loading
 
     fun copy(text: String) {
@@ -77,7 +81,7 @@ fun DebugWeightsPane(
         listState = listState,
         query = query,
         selectedPackage = selectedPackage,
-        itemCount = { pairs.size },
+        itemCount = { visiblePairs.size },
     )
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -88,7 +92,7 @@ fun DebugWeightsPane(
                 NotificationFilterBar(
                     query = query,
                     onQueryChange = viewModel::setQuery,
-                    availableApps = snapshot.availablePackages,
+                    availableApps = availableApps,
                     selectedPackage = selectedPackage,
                     onPackageSelected = viewModel::setSelectedPackage,
                     searchPlaceholder = stringResource(R.string.debug_weights_search_placeholder),
@@ -98,7 +102,7 @@ fun DebugWeightsPane(
                         item(key = "global") {
                             GlobalWeightsCard(global = snapshot.global)
                         }
-                        if (pairs.isEmpty()) {
+                        if (visiblePairs.isEmpty()) {
                             item(key = "empty") {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -106,7 +110,7 @@ fun DebugWeightsPane(
                                 ) {
                                     EmptyState(
                                         text = stringResource(
-                                            if (snapshot.availablePackages.isEmpty()) {
+                                            if (availableApps.isEmpty() && query.isBlank() && selectedPackage == null) {
                                                 R.string.debug_weights_empty
                                             } else {
                                                 R.string.nothing_found
@@ -118,7 +122,7 @@ fun DebugWeightsPane(
                             }
                         } else {
                             items(
-                                items = pairs,
+                                items = visiblePairs,
                                 key = { "${it.packageName}\u0000${it.channelId}" },
                             ) { row ->
                                 WeightPairCard(row = row, onCopy = ::copy)
@@ -128,6 +132,50 @@ fun DebugWeightsPane(
                 }
             }
         }
+    }
+}
+
+/**
+ * Прячет связки удалённых приложений и сортирует оставшиеся по отображаемому имени
+ * (затем по каналу). Пока PackageManager ещё не ответил, строка остаётся видимой —
+ * исчезает только после подтверждённого `isInstalled == false`.
+ */
+@Composable
+private fun rememberInstalledSortedWeights(
+    pairs: List<DebugWeightPairRow>,
+): Pair<List<DebugWeightPairRow>, List<String>> {
+    val context = LocalContext.current
+    var version by remember { mutableIntStateOf(0) }
+    val installed = remember { mutableStateMapOf<String, Boolean>() }
+    val labels = remember { mutableStateMapOf<String, String>() }
+
+    LaunchedEffect(pairs) {
+        pairs.map { it.packageName }.distinct().forEach { packageName ->
+            if (packageName !in installed) {
+                installed[packageName] = AppIconCache.isInstalled(context, packageName)
+            }
+            if (installed[packageName] == true && packageName !in labels) {
+                labels[packageName] = AppIconCache.label(context, packageName)
+            }
+        }
+        version++
+    }
+
+    return remember(pairs, version) {
+        val visible = pairs
+            .filter { installed[it.packageName] != false }
+            .sortedWith(
+                compareBy<DebugWeightPairRow, String>(String.CASE_INSENSITIVE_ORDER) {
+                    labels[it.packageName] ?: AppIconCache.peekLabel(it.packageName) ?: it.packageName
+                }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.channelId },
+            )
+        val apps = visible.map { it.packageName }.distinct()
+            .sortedWith(
+                compareBy(String.CASE_INSENSITIVE_ORDER) {
+                    labels[it] ?: AppIconCache.peekLabel(it) ?: it
+                },
+            )
+        visible to apps
     }
 }
 
@@ -247,10 +295,6 @@ private fun WeightPairCard(row: DebugWeightPairRow, onCopy: (String) -> Unit) {
                     wAffinity = pair.wAffinity,
                 )
             }
-            Text(
-                text = stringResource(R.string.debug_weights_templates_count, row.templates.size),
-                style = MaterialTheme.typography.bodySmall,
-            )
             if (hasTemplates && expanded) {
                 row.templates.forEachIndexed { index, template ->
                     if (index > 0) {
@@ -314,16 +358,16 @@ private fun WeightCoefficients(
     wCategoryPrior: Double,
     wAffinity: Double,
 ) {
-    Text(text = stringResource(R.string.debug_weights_coef, "wBias", wBias.formatWeight()), style = MaterialTheme.typography.bodySmall)
     Text(
-        text = stringResource(R.string.debug_weights_coef, "wChannelImportance", wChannelImportance.formatWeight()),
+        text = stringResource(
+            R.string.debug_weights_coefs,
+            wBias.formatWeight(),
+            wChannelImportance.formatWeight(),
+            wCategoryPrior.formatWeight(),
+            wAffinity.formatWeight(),
+        ),
         style = MaterialTheme.typography.bodySmall,
     )
-    Text(
-        text = stringResource(R.string.debug_weights_coef, "wCategoryPrior", wCategoryPrior.formatWeight()),
-        style = MaterialTheme.typography.bodySmall,
-    )
-    Text(text = stringResource(R.string.debug_weights_coef, "wAffinity", wAffinity.formatWeight()), style = MaterialTheme.typography.bodySmall)
 }
 
 private fun formatUpdatedAt(updatedAt: Long, neverLabel: String): String {
