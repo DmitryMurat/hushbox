@@ -32,6 +32,7 @@ class ScrollUpToUnreadAboveFocusEffectTest {
 
     private val isCurrentPage = mutableStateOf(false)
     private val fakeItems = mutableStateOf(List(50) { FakeItem(it, unread = false) })
+    private val revisitTrigger = mutableStateOf<Any?>(null)
     private lateinit var listState: LazyListState
 
     private fun setContent() {
@@ -42,6 +43,7 @@ class ScrollUpToUnreadAboveFocusEffectTest {
                 isCurrentPage = isCurrentPage.value,
                 items = { fakeItems.value },
                 isUnread = { it.unread },
+                revisitTrigger = revisitTrigger.value,
             )
             LazyColumn(state = listState, modifier = Modifier.height(200.dp)) {
                 items(fakeItems.value, key = { it.id }) { item -> Text("item ${item.id}", modifier = Modifier.height(50.dp)) }
@@ -121,6 +123,52 @@ class ScrollUpToUnreadAboveFocusEffectTest {
         composeRule.waitForIdle()
 
         fakeItems.value = List(50) { FakeItem(it, unread = it == 3) }
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `scrolls up on revisit trigger while tab is already current`() {
+        setContent()
+        isCurrentPage.value = true
+        fakeItems.value = List(50) { FakeItem(it, unread = it == 3) }
+        scrollTo(10)
+
+        revisitTrigger.value = "open-from-shade"
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `does not scroll on revisit trigger when no unread is above focus`() {
+        setContent()
+        isCurrentPage.value = true
+        fakeItems.value = List(50) { FakeItem(it, unread = it == 20) }
+        scrollTo(10)
+
+        revisitTrigger.value = "open-from-shade"
+        composeRule.waitForIdle()
+
+        assertEquals(10, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `scrolls up again on a later revisit trigger`() {
+        setContent()
+        isCurrentPage.value = true
+        fakeItems.value = List(50) { FakeItem(it, unread = it == 3) }
+        scrollTo(10)
+
+        revisitTrigger.value = 1
+        composeRule.waitForIdle()
+        assertEquals(0, listState.firstVisibleItemIndex)
+
+        scrollTo(10)
+        fakeItems.value = List(50) { FakeItem(it, unread = it == 3 || it == 1) }
+
+        revisitTrigger.value = 2
         composeRule.waitForIdle()
 
         assertEquals(0, listState.firstVisibleItemIndex)

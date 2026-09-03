@@ -138,9 +138,9 @@ fun TodayScreen(
         derivedStateOf { groupNotificationsByPriority(notificationsState.valueOrNull().orEmpty()) }
     }
     // Отдельный LazyListState на каждую вкладку (а не общий rememberLazyListState() по умолчанию
-    // внутри NotificationCardList) — нужен, чтобы вкладка «Скрытые» могла быть проскроллена к
-    // началу списка снаружи (см. ScrollToTopOnOpenEffect ниже), не завися от того, скомпонована
-    // ли она сейчас.
+    // внутри NotificationCardList) — нужен, чтобы вкладка могла быть проскроллена к началу списка
+    // снаружи через ScrollUpToUnreadAboveFocusEffect(revisitTrigger = openToken), не завися от того,
+    // скомпонована ли она сейчас.
     val listStates = remember { TABS.associate { it.priority to LazyListState() } }
     val unreadCounts by remember {
         derivedStateOf {
@@ -232,6 +232,9 @@ fun TodayScreen(
                     isCurrentPage = pagerState.currentPage == page,
                     items = { notificationsByPriority[pagePriority] },
                     isUnread = { item -> !item.notification.isRead },
+                    // openToken уникален для каждого тапа по шторке; передаём только целевой вкладке,
+                    // иначе при открытии на «Скрытые» соседняя вкладка тоже получит триггер.
+                    revisitTrigger = if (pagePriority == initialPriority) openToken else null,
                 )
                 TabNotificationScreen(
                     items = notificationsByPriority[pagePriority] ?: emptyList(),
