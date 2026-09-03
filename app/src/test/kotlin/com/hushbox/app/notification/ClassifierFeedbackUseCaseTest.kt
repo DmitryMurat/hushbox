@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
@@ -9,6 +10,7 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.contentTemplatePromoter
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
@@ -47,9 +49,9 @@ class ClassifierFeedbackUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
+        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
         val repository = NotificationRepositoryImpl(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
-        useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
+        useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
     }
 
     @After
@@ -568,7 +570,8 @@ class ClassifierFeedbackUseCaseTest {
         useCase.correctPriority(id2, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
 
         val storedTemplate = database.contentAffinityDao().find("com.example.app", "push", templateId)
-        assertEquals(1.0, storedTemplate?.opens ?: -1.0, 0.0001)
+        // id1 уже был помечен IMPORTANT раньше — backfill учитывает его MARKED_IMPORTANT + текущий id2.
+        assertEquals(2.0, storedTemplate?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, storedTemplate?.dismissals ?: -1.0, 0.0001)
 
         val affinity = database.appAffinityDao().find("com.example.app", "push")!!
@@ -849,6 +852,7 @@ class ClassifierFeedbackUseCaseTest {
             repository,
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             throwing,
+            database.contentTemplatePromoter(),
             database,
         )
         val features = sampleFeatures(notificationId = TEST_NOTIFICATION_ID, channelId = "messages")
@@ -882,6 +886,7 @@ class ClassifierFeedbackUseCaseTest {
             repository,
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             throwing,
+            database.contentTemplatePromoter(),
             database,
         )
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
@@ -921,6 +926,7 @@ class ClassifierFeedbackUseCaseTest {
             ),
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             throwing,
+            database.contentTemplatePromoter(),
             database,
         )
 
@@ -935,6 +941,122 @@ class ClassifierFeedbackUseCaseTest {
         assertEquals(Priority.LOW, notification.correctedPriority)
         assertTrue(database.notificationEventDao().observeFor(id).first().none { it.eventType == NotificationEventType.CORRECTION_REVERTED })
     }
+
+    @Test
+    fun `correctPriority to IMPORTANT on third auto-hidden NPS seeds dismissals from earlier siblings`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(
+            hiddenNotification(key = "key-1", postedAt = 0),
+        )
+        val id2 = database.notificationDao().upsert(
+            hiddenNotification(key = "key-2", postedAt = 20_000),
+        )
+        val id3 = database.notificationDao().upsert(
+            hiddenNotification(key = "key-3", postedAt = 40_000),
+        )
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+        database.notificationFeatureDao().upsert(sampleFeatures(id2, "push", templateId))
+        database.notificationFeatureDao().upsert(sampleFeatures(id3, "push", templateId))
+
+        useCase.correctPriority(id3, "com.example.app", Priority.IMPORTANT, timestamp = 50_000)
+
+        val stored = database.contentAffinityDao().find("com.example.app", "push", templateId)
+        assertEquals(2.0, stored?.dismissals ?: -1.0, 0.0001)
+        assertEquals(1.0, stored?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `correctPriority to IMPORTANT does not promote a unique template with only one card in the window`() = runTest {
+        val templateId = "tpl-unique"
+        val id = database.notificationDao().upsert(hiddenNotification(key = "key-1", postedAt = 1_000))
+        database.notificationFeatureDao().upsert(sampleFeatures(id, "push", templateId))
+
+        useCase.correctPriority(id, "com.example.app", Priority.IMPORTANT, timestamp = 2_000)
+
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+    }
+
+    @Test
+    fun `revertCorrection removes content_affinity promoted via IMPORTANT backfill`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(hiddenNotification("key-1", postedAt = 0))
+        val id2 = database.notificationDao().upsert(hiddenNotification("key-2", postedAt = 20_000))
+        val id3 = database.notificationDao().upsert(hiddenNotification("key-3", postedAt = 40_000))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+        database.notificationFeatureDao().upsert(sampleFeatures(id2, "push", templateId))
+        database.notificationFeatureDao().upsert(sampleFeatures(id3, "push", templateId))
+
+        val snapshot = useCase.correctPriority(id3, "com.example.app", Priority.IMPORTANT, timestamp = 50_000)
+        assertEquals(2.0, database.contentAffinityDao().find("com.example.app", "push", templateId)?.dismissals ?: -1.0, 0.0001)
+
+        useCase.revertCorrection(id3, priorCorrectedPriority = null, priorScoreAfter = null, snapshot = snapshot, timestamp = 60_000)
+
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+    }
+
+    @Test
+    fun `the second dismiss seeds implicit dismissals from earlier auto-hidden siblings`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(hiddenNotification("key-1", postedAt = 0))
+        val id2 = database.notificationDao().upsert(hiddenNotification("key-2", postedAt = 20_000))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+        val features2 = sampleFeatures(id2, "push", templateId)
+        database.notificationFeatureDao().upsert(features2)
+
+        useCase.apply(id2, "com.example.app", features2, affinityLabel = 0, sgdLabel = 0, timestamp = 30_000)
+
+        val stored = database.contentAffinityDao().find("com.example.app", "push", templateId)
+        assertEquals(2.0, stored?.dismissals ?: -1.0, 0.0001)
+        assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `template promotion ignores notifications older than the retention window`() = runTest {
+        val retentionUseCase = useCaseWithRetentionDays(7)
+        val templateId = "tpl-nps"
+        val anchor = 10 * DAY_MS
+        val idOld = database.notificationDao().upsert(
+            hiddenNotification("key-old", postedAt = 2 * DAY_MS),
+        )
+        val idFresh = database.notificationDao().upsert(
+            hiddenNotification("key-fresh", postedAt = 9 * DAY_MS),
+        )
+        database.notificationFeatureDao().upsert(sampleFeatures(idOld, "push", templateId))
+        database.notificationFeatureDao().upsert(sampleFeatures(idFresh, "push", templateId))
+
+        retentionUseCase.correctPriority(idFresh, "com.example.app", Priority.IMPORTANT, timestamp = anchor)
+
+        assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+    }
+
+    private fun useCaseWithRetentionDays(days: Int): ClassifierFeedbackUseCase {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("hushbox_retention", Context.MODE_PRIVATE).edit().clear().commit()
+        val retentionStore = RetentionStore(context)
+        retentionStore.setRetentionDays(days)
+        val repository = NotificationRepositoryImpl(
+            database.notificationDao(),
+            database.notificationEventDao(),
+            database.notificationFeatureDao(),
+            classifierDataRepository,
+        )
+        return ClassifierFeedbackUseCase(
+            repository,
+            NotificationEventRepositoryImpl(database.notificationEventDao()),
+            classifierDataRepository,
+            ContentTemplatePromoter(classifierDataRepository, retentionStore),
+            database,
+        )
+    }
+
+    private fun hiddenNotification(key: String, postedAt: Long) = NotificationEntity(
+        notificationKey = key,
+        packageName = "com.example.app",
+        title = "Вам понравился заказ?",
+        text = null,
+        postedAt = postedAt,
+        classifiedPriority = Priority.LOW,
+    )
 
     private fun sampleNotification(key: String) = NotificationEntity(
         notificationKey = key,
@@ -957,5 +1079,6 @@ class ClassifierFeedbackUseCaseTest {
 
     private companion object {
         const val TEST_NOTIFICATION_ID = 999L
+        const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }

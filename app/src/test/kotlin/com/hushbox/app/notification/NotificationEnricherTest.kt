@@ -57,6 +57,7 @@ class NotificationEnricherTest {
         enricher = NotificationEnricher(
             classifierDataRepository = ClassifierDataRepositoryImpl(
                 notificationFeatureDao = database.notificationFeatureDao(),
+                notificationEventDao = database.notificationEventDao(),
                 appAffinityDao = database.appAffinityDao(),
                 classifierWeightsDao = database.classifierWeightsDao(),
                 classifierWeightsPairDao = database.classifierWeightsPairDao(),

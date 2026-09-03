@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.contentTemplatePromoter
+
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppAffinityEntity
@@ -47,6 +49,7 @@ class NotificationEventRecorderTest {
             .build()
         classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -62,6 +65,7 @@ class NotificationEventRecorderTest {
             repository,
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
+            database.contentTemplatePromoter(),
             database,
         )
         recorder = NotificationEventRecorder(repository, classifierDataRepository, classifierFeedback)
@@ -171,6 +175,7 @@ class NotificationEventRecorderTest {
                 repository,
                 NotificationEventRepositoryImpl(database.notificationEventDao()),
                 counting,
+                database.contentTemplatePromoter(),
                 database,
             ),
         )

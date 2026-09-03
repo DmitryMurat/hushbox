@@ -71,7 +71,7 @@ class BackupSnapshotRunnerTest {
             backupSettingsStore,
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
-            ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao()),
+            ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao()),
             context,
         )
         runner = BackupSnapshotRunner(repository, backupSettingsStore, backupCodeStore, context, CoroutineScope(SupervisorJob()))

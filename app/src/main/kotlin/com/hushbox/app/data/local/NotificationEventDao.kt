@@ -79,6 +79,20 @@ interface NotificationEventDao {
     )
     fun observeEventCountsByRule(sinceTimestamp: Long): Flow<List<RuleEventCountRow>>
 
+    /** Обучающие и коррекционные события по списку уведомлений — для сидирования шаблонной affinity. */
+    @Query(
+        """
+        SELECT * FROM notification_events
+        WHERE notificationId IN (:notificationIds)
+          AND eventType IN (
+            'OPENED', 'DISMISSED', 'MARKED_IMPORTANT', 'MARKED_NORMAL',
+            'READ_IMPORTANT', 'READ_HIDDEN'
+          )
+        ORDER BY timestamp ASC
+        """,
+    )
+    suspend fun findTrainingEventsFor(notificationIds: List<Long>): List<NotificationEventEntity>
+
     @Query("DELETE FROM notification_events")
     suspend fun deleteAll()
 }

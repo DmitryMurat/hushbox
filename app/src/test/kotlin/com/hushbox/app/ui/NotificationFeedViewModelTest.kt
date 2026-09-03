@@ -1,4 +1,5 @@
 package com.hushbox.app.ui
+import com.hushbox.app.data.local.contentTemplatePromoter
 
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -93,6 +94,7 @@ class NotificationFeedViewModelTest {
             .build()
         classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -104,7 +106,7 @@ class NotificationFeedViewModelTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
         eventRecorder = NotificationEventRecorder(repository, classifierDataRepository, classifierFeedback)
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())

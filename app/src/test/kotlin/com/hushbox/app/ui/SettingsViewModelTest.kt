@@ -52,6 +52,7 @@ class SettingsViewModelTest {
             .build()
         val classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),

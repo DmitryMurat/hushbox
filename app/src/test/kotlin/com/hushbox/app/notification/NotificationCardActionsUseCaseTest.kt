@@ -1,4 +1,5 @@
 package com.hushbox.app.notification
+import com.hushbox.app.data.local.contentTemplatePromoter
 
 import android.app.AlarmManager
 import androidx.room.Room
@@ -62,6 +63,7 @@ class NotificationCardActionsUseCaseTest {
             .build()
         classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -73,7 +75,7 @@ class NotificationCardActionsUseCaseTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
         cancellationBus = NotificationCancellationBus()
         schedulerScope = CoroutineScope(SupervisorJob())
         snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)

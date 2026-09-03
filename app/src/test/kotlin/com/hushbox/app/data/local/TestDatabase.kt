@@ -2,6 +2,8 @@ package com.hushbox.app.data.local
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.notification.ContentTemplatePromoter
+import com.hushbox.app.notification.RetentionStore
 
 /**
  * In-memory [AppDatabase] для DAO-тестов. Room's default invalidation-tracker executor — реальный
@@ -21,8 +23,16 @@ fun createInMemoryTestDatabase(): AppDatabase =
 fun AppDatabase.classifierDataRepository() =
     com.hushbox.app.data.repository.ClassifierDataRepositoryImpl(
         notificationFeatureDao(),
+        notificationEventDao(),
         appAffinityDao(),
         classifierWeightsDao(),
         classifierWeightsPairDao(),
         contentAffinityDao(),
     )
+
+/** [ContentTemplatePromoter] с дефолтным ретеншном 30 дней для тестов feedback/шаблонов. */
+fun AppDatabase.contentTemplatePromoter(): ContentTemplatePromoter {
+    val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    return ContentTemplatePromoter(classifierDataRepository(), RetentionStore(context))
+}

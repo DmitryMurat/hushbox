@@ -1,4 +1,5 @@
 package com.hushbox.app.ui
+import com.hushbox.app.data.local.contentTemplatePromoter
 
 import androidx.paging.testing.asSnapshot
 import androidx.room.Room
@@ -62,6 +63,7 @@ class FavoritesViewModelTest {
             .build()
         val classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -73,7 +75,7 @@ class FavoritesViewModelTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        val classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database)
+        val classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
         val eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         val criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())

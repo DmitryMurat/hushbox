@@ -1,4 +1,5 @@
 package com.hushbox.app.notification
+import com.hushbox.app.data.local.contentTemplatePromoter
 
 import android.app.NotificationManager
 import androidx.room.Room
@@ -40,6 +41,7 @@ class TemplateAffinityIntegrationTest {
             .build()
         val classifierDataRepository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -62,7 +64,7 @@ class TemplateAffinityIntegrationTest {
             database,
             context,
         )
-        feedback = ClassifierFeedbackUseCase(repository, eventRepository, classifierDataRepository, database)
+        feedback = ClassifierFeedbackUseCase(repository, eventRepository, classifierDataRepository, database.contentTemplatePromoter(), database)
     }
 
     @After

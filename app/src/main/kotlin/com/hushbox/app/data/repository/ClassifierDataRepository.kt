@@ -10,6 +10,9 @@ import com.hushbox.app.data.local.ContentAffinityDao
 import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.NotificationEventDao
+import com.hushbox.app.data.local.NotificationEventEntity
+import com.hushbox.app.data.local.TemplateNotificationRow
 import com.hushbox.app.data.local.TemplateUniquenessCounts
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -72,8 +75,30 @@ interface ClassifierDataRepository {
     /** Сколько карточек пары пакет+канал имеют этот [templateId] (включая текущую). */
     suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int
 
+    /** Как [countByTemplate], но только в окне ретеншна с [sincePostedAt]. */
+    suspend fun countByTemplateSince(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        sincePostedAt: Long,
+    ): Int
+
     /** Всего уведомлений пары и сколько различных templateId — для [com.hushbox.app.notification.ContentTemplatePolicy]. */
     suspend fun templateUniqueness(packageName: String, channelId: String): TemplateUniquenessCounts
+
+    /** Как [templateUniqueness], но только в окне с [sincePostedAt]. */
+    suspend fun templateUniquenessSince(packageName: String, channelId: String, sincePostedAt: Long): TemplateUniquenessCounts
+
+    /** Карточки с [templateId] в окне — для backfill шаблонной affinity. */
+    suspend fun findTemplateNotificationsSince(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        sincePostedAt: Long,
+    ): List<TemplateNotificationRow>
+
+    /** Обучающие события по id уведомлений — для backfill шаблонной affinity. */
+    suspend fun findTrainingEventsForNotifications(notificationIds: List<Long>): List<NotificationEventEntity>
 
     suspend fun getWeights(): ClassifierWeightsEntity
 
@@ -158,6 +183,7 @@ interface ClassifierDataRepository {
 @Singleton
 class ClassifierDataRepositoryImpl @Inject constructor(
     private val notificationFeatureDao: NotificationFeatureDao,
+    private val notificationEventDao: NotificationEventDao,
     private val appAffinityDao: AppAffinityDao,
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
@@ -273,6 +299,30 @@ class ClassifierDataRepositoryImpl @Inject constructor(
 
     override suspend fun templateUniqueness(packageName: String, channelId: String): TemplateUniquenessCounts =
         notificationFeatureDao.templateUniqueness(packageName, channelId)
+
+    override suspend fun countByTemplateSince(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        sincePostedAt: Long,
+    ): Int = notificationFeatureDao.countByTemplateSince(packageName, channelId, templateId, sincePostedAt)
+
+    override suspend fun templateUniquenessSince(
+        packageName: String,
+        channelId: String,
+        sincePostedAt: Long,
+    ): TemplateUniquenessCounts = notificationFeatureDao.templateUniquenessSince(packageName, channelId, sincePostedAt)
+
+    override suspend fun findTemplateNotificationsSince(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        sincePostedAt: Long,
+    ): List<TemplateNotificationRow> =
+        notificationFeatureDao.findTemplateNotificationsSince(packageName, channelId, templateId, sincePostedAt)
+
+    override suspend fun findTrainingEventsForNotifications(notificationIds: List<Long>): List<NotificationEventEntity> =
+        if (notificationIds.isEmpty()) emptyList() else notificationEventDao.findTrainingEventsFor(notificationIds)
 
     override suspend fun getWeights(): ClassifierWeightsEntity =
         weightsCache ?: (classifierWeightsDao.get() ?: ClassifierWeightsEntity.DEFAULT).also { weightsCache = it }

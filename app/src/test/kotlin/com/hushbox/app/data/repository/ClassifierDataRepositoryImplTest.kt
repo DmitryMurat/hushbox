@@ -45,6 +45,7 @@ class ClassifierDataRepositoryImplTest {
             .build()
         repository = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
@@ -138,7 +139,7 @@ class ClassifierDataRepositoryImplTest {
     @Test
     fun `getWeights only queries the dao once, second call hits the cache`() = runTest {
         val countingDao = CountingClassifierWeightsDao(database.classifierWeightsDao())
-        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), countingDao, database.classifierWeightsPairDao(), database.contentAffinityDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), countingDao, database.classifierWeightsPairDao(), database.contentAffinityDao())
 
         // Ни одной строки classifier_weights ещё нет — первый вызов промахивается мимо кэша,
         // читает DAO (получает null, откатывается на DEFAULT) и кэширует именно DEFAULT.
@@ -151,7 +152,7 @@ class ClassifierDataRepositoryImplTest {
     @Test
     fun `getPairWeights only queries the dao once for the same pair, including a confirmed absence`() = runTest {
         val countingDao = CountingClassifierWeightsPairDao(database.classifierWeightsPairDao())
-        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.appAffinityDao(), database.classifierWeightsDao(), countingDao, database.contentAffinityDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), countingDao, database.contentAffinityDao())
 
         // Пара без строки — самый частый случай (большинство пар редко используемые); подтверждённое
         // отсутствие тоже должно кэшироваться, а не читаться из БД заново на каждое уведомление.
@@ -164,7 +165,7 @@ class ClassifierDataRepositoryImplTest {
     @Test
     fun `getAffinity only queries the dao once for the same pair, including a confirmed absence`() = runTest {
         val countingDao = CountingAppAffinityDao(database.appAffinityDao())
-        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), countingDao, database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
+        val repo = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), countingDao, database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
 
         assertNull(repo.getAffinity("com.example.app", "messages"))
         assertNull(repo.getAffinity("com.example.app", "messages"))
@@ -183,6 +184,7 @@ class ClassifierDataRepositoryImplTest {
         val pairCount = 64
         val repo = ClassifierDataRepositoryImpl(
             database.notificationFeatureDao(),
+        database.notificationEventDao(),
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),

@@ -47,6 +47,24 @@ interface NotificationFeatureDao {
     )
     suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int
 
+    /** Как [countByTemplate], но только с [postedAt] не раньше [sincePostedAt] (окно ретеншна). */
+    @Query(
+        """
+        SELECT COUNT(*) FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND f.templateId = :templateId
+          AND n.postedAt >= :sincePostedAt
+        """,
+    )
+    suspend fun countByTemplateSince(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        sincePostedAt: Long,
+    ): Int
+
     /** Всего уведомлений пары и сколько среди них различных ненулевых templateId. */
     @Query(
         """
@@ -58,4 +76,45 @@ interface NotificationFeatureDao {
         """,
     )
     suspend fun templateUniqueness(packageName: String, channelId: String): TemplateUniquenessCounts
+
+    /** Как [templateUniqueness], но только в окне [sincePostedAt]..∞ по [NotificationEntity.postedAt]. */
+    @Query(
+        """
+        SELECT COUNT(*) AS total,
+               COUNT(DISTINCT f.templateId) AS distinctTemplates
+        FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND n.postedAt >= :sincePostedAt
+        """,
+    )
+    suspend fun templateUniquenessSince(
+        packageName: String,
+        channelId: String,
+        sincePostedAt: Long,
+    ): TemplateUniquenessCounts
+
+    /** Все карточки с [templateId] в окне — источник для backfill [ContentAffinityEntity]. */
+    @Query(
+        """
+        SELECT n.id AS notificationId,
+               n.postedAt AS postedAt,
+               n.classifiedPriority AS classifiedPriority,
+               n.correctedPriority AS correctedPriority
+        FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND f.templateId = :templateId
+          AND n.postedAt >= :sincePostedAt
+        ORDER BY n.postedAt ASC
+        """,
+    )
+    suspend fun findTemplateNotificationsSince(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        sincePostedAt: Long,
+    ): List<TemplateNotificationRow>
 }

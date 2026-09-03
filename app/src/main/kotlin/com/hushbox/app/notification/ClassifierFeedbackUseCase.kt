@@ -91,6 +91,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationRepository: NotificationRepository,
     private val notificationEventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
+    private val contentTemplatePromoter: ContentTemplatePromoter,
     private val database: AppDatabase,
 ) {
     /**
@@ -152,7 +153,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         }
 
         if (features == null) return
-        applyContentAffinityIfTracked(packageName, features, affinityLabel, timestamp, magnitude)
+        applyContentAffinityIfTracked(notificationId, packageName, features, affinityLabel, timestamp, magnitude)
 
         val affinity = classifierDataRepository.getAffinity(packageName, channelId)
         val opens = affinity?.opens ?: 0.0
@@ -212,6 +213,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * высокоэнтропийный. Уникальные тексты (чат, разовая рассылка) не получают строки.
      */
     private suspend fun applyContentAffinityIfTracked(
+        notificationId: Long,
         packageName: String,
         features: NotificationFeatureEntity,
         affinityLabel: Int,
@@ -220,19 +222,18 @@ class ClassifierFeedbackUseCase @Inject constructor(
     ) {
         val templateId = features.templateId ?: return
         val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        val alreadyPromoted = classifierDataRepository.getContentAffinity(packageName, channelId, templateId) != null
-        val uniqueness = classifierDataRepository.templateUniqueness(packageName, channelId)
-        val count = classifierDataRepository.countByTemplate(packageName, channelId, templateId)
-        if (!ContentTemplatePolicy.shouldTrackTemplate(
-                alreadyPromoted = alreadyPromoted,
-                notificationsWithThisTemplate = count,
-                totalInChannel = uniqueness.total,
-                distinctTemplates = uniqueness.distinctTemplates,
+        val preview = features.templatePreview.orEmpty()
+        if (!contentTemplatePromoter.seedFromHistoryIfNeeded(
+                packageName,
+                channelId,
+                templateId,
+                preview,
+                timestamp,
+                excludeNotificationId = notificationId,
             )
         ) {
             return
         }
-        val preview = features.templatePreview.orEmpty()
         if (affinityLabel == 1) {
             classifierDataRepository.incrementContentAffinityOpen(
                 packageName, channelId, templateId, preview, timestamp, magnitude,
