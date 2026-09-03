@@ -257,6 +257,31 @@ class NotificationRepositoryImplTest {
         assertTrue("существующее вложение не трогаем, если экстрактор ничего не дал", File(pathA).exists())
     }
 
+    @Test
+    fun `updateAttachmentPathForKey writes the path and deletes the previous attachment file`() = runTest {
+        val oldPath = writeAttachmentFile("old.jpg")
+        val id = repository.upsert(sampleNotification(key = "key-1").copy(attachmentPath = oldPath))
+        val newPath = writeAttachmentFile("new.jpg")
+
+        val updated = repository.updateAttachmentPathForKey("key-1", newPath)
+
+        assertTrue(updated)
+        assertEquals(newPath, repository.findById(id)?.attachmentPath)
+        assertFalse("вытесненный старый файл вложения должен быть удалён", File(oldPath).exists())
+        assertTrue(File(newPath).exists())
+    }
+
+    @Test
+    fun `updateAttachmentPathForKey returns false when the row does not exist`() = runTest {
+        val path = writeAttachmentFile("orphan.jpg")
+
+        // Не бросает — просто сообщает, что строки с таким key нет.
+        val updated = repository.updateAttachmentPathForKey("never-posted", path)
+
+        assertFalse(updated)
+        assertTrue(File(path).exists())
+    }
+
     /** Записывает файл-заглушку в каталог вложений приложения (см. [NotificationAttachmentStore])
      *  и возвращает его абсолютный путь — для этих тестов важно только само существование файла на
      *  диске, не его реальное содержимое. */

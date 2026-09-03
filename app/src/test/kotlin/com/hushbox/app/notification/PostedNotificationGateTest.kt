@@ -245,4 +245,112 @@ class PostedNotificationGateTest {
         val storedId = database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().id
         assertEquals(storedId, result.matchedRuleId)
     }
+
+    @Test
+    fun `blacklist without textPattern sets matchedBlacklistHasTextPattern false`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.spammy",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.spammy",
+            channelId = "promo",
+            title = "Title",
+            text = "Text",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertTrue(result.isBlacklisted)
+        assertFalse(result.matchedBlacklistHasTextPattern)
+    }
+
+    @Test
+    fun `blacklist with matching textPattern sets matchedBlacklistHasTextPattern true`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.spammy",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+                textPattern = "реклама",
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.spammy",
+            channelId = "promo",
+            title = "Большая реклама",
+            text = "Скидки",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertTrue(result.isBlacklisted)
+        assertTrue(result.matchedBlacklistHasTextPattern)
+    }
+
+    @Test
+    fun `whitelist without textPattern sets matchedWhitelistHasTextPattern false`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.WHITELIST,
+                packageName = "com.example.app",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.IMPORTANT,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.app",
+            channelId = "promo",
+            title = "Title",
+            text = "Text",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertEquals(Priority.IMPORTANT, result.rawRulePriority)
+        assertFalse(result.matchedWhitelistHasTextPattern)
+    }
+
+    @Test
+    fun `whitelist with matching textPattern sets matchedWhitelistHasTextPattern true`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.WHITELIST,
+                packageName = "com.example.app",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.IMPORTANT,
+                enabled = true,
+                createdAt = 0,
+                textPattern = "код",
+            ),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.example.app",
+            channelId = "otp",
+            title = "Ваш код",
+            text = "1234",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertEquals(Priority.IMPORTANT, result.rawRulePriority)
+        assertTrue(result.matchedWhitelistHasTextPattern)
+    }
 }

@@ -892,6 +892,9 @@ class NotificationIngestionUseCaseTest {
 
     @Test
     fun `persist invokes afterRowWritten after the notification row exists and before features are saved`() = runTest {
+        // На сервисе cancelNotification теперь вызывается ДО persist (early hide-path).
+        // afterRowWritten остаётся опциональным колбэком для тестов/редких побочных эффектов —
+        // не контракт «сюда обязательно класть cancel».
         val decision = useCase.decide(
             notificationKey = "key-1",
             packageName = "com.example.app",

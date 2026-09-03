@@ -1,7 +1,9 @@
 package com.hushbox.app.notification
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -64,7 +66,8 @@ class NotificationHideFastPathTest {
 
     @Before
     fun setUp() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
         quietMode = QuietModeStateStore(context, cache)
         fastPath = NotificationHideFastPath(cache, quietMode)
     }
@@ -104,6 +107,51 @@ class NotificationHideFastPathTest {
     }
 
     @Test
+    fun `quiet mode active is early hide`() {
+        quietMode.enableManual()
+        val outcome = fastPath.resolve("com.chat", "msgs", gate())
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Hide)
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs"))
+    }
+
+    @Test
+    fun `whitelist IMPORTANT is early show`() {
+        val outcome = fastPath.resolve(
+            "com.chat",
+            "msgs",
+            gate(rawRulePriority = Priority.IMPORTANT),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Show)
+        assertEquals(CachedHideDecision.SHOW, cache.get("com.chat", "msgs"))
+    }
+
+    @Test
+    fun `quiet plus respectWhitelist whitelist falls through to show not early quiet hide`() {
+        // Порядок в resolve: quiet проверяется до whitelist, но isQuietModeMuted
+        // возвращает false при whitelisted && respectWhitelist — quiet-ветка не срабатывает,
+        // дальше whitelist даёт Show.
+        quietMode.enableManual()
+        assertTrue(quietMode.respectWhitelist.value)
+        val outcome = fastPath.resolve(
+            "com.chat",
+            "msgs",
+            gate(rawRulePriority = Priority.IMPORTANT),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Show)
+    }
+
+    @Test
+    fun `call or alarm category is early show`() {
+        val outcome = fastPath.resolve(
+            "com.voip",
+            "calls",
+            gate(isCallOrAlarm = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Show)
+        assertEquals(CachedHideDecision.SHOW, cache.get("com.voip", "calls"))
+    }
+
+    @Test
     fun `cached hide is returned on second resolve`() {
         cache.put("com.chat", "msgs", CachedHideDecision.HIDE)
         val outcome = fastPath.resolve("com.chat", "msgs", gate())
@@ -115,5 +163,95 @@ class NotificationHideFastPathTest {
         fastPath.rememberDecision("com.chat", "msgs", shouldHide = true, templateId = "t1")
         assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs"))
         assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs", "t1"))
+    }
+}
+
+/** Юнит-тесты [isQuietModeMuted] — общая логика early-exit и decide. */
+@RunWith(RobolectricTestRunner::class)
+class QuietModeMuteHelperTest {
+
+    private lateinit var quietMode: QuietModeStateStore
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        quietMode = QuietModeStateStore(context)
+    }
+
+    @Test
+    fun `critical emergency and call-alarm are never muted even when quiet is active`() {
+        quietMode.enableManual()
+        assertFalse(
+            isQuietModeMuted(
+                quietModeStateStore = quietMode,
+                isWhitelisted = false,
+                isCriticalPackage = true,
+                isEmergencyPackage = false,
+                isCallOrAlarmCategory = false,
+            ),
+        )
+        assertFalse(
+            isQuietModeMuted(
+                quietModeStateStore = quietMode,
+                isWhitelisted = false,
+                isCriticalPackage = false,
+                isEmergencyPackage = true,
+                isCallOrAlarmCategory = false,
+            ),
+        )
+        assertFalse(
+            isQuietModeMuted(
+                quietModeStateStore = quietMode,
+                isWhitelisted = false,
+                isCriticalPackage = false,
+                isEmergencyPackage = false,
+                isCallOrAlarmCategory = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `whitelist with respectWhitelist is not muted`() {
+        quietMode.enableManual()
+        assertTrue(quietMode.respectWhitelist.value)
+        assertFalse(
+            isQuietModeMuted(
+                quietModeStateStore = quietMode,
+                isWhitelisted = true,
+                isCriticalPackage = false,
+                isEmergencyPackage = false,
+                isCallOrAlarmCategory = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `whitelist with respectWhitelist false is muted when quiet is active`() {
+        quietMode.enableManual()
+        quietMode.setRespectWhitelist(false)
+        assertTrue(
+            isQuietModeMuted(
+                quietModeStateStore = quietMode,
+                isWhitelisted = true,
+                isCriticalPackage = false,
+                isEmergencyPackage = false,
+                isCallOrAlarmCategory = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `quiet active with no exemptions is muted`() {
+        quietMode.enableManual()
+        assertTrue(
+            isQuietModeMuted(
+                quietModeStateStore = quietMode,
+                isWhitelisted = false,
+                isCriticalPackage = false,
+                isEmergencyPackage = false,
+                isCallOrAlarmCategory = false,
+            ),
+        )
     }
 }

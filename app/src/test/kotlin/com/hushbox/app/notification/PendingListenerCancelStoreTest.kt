@@ -56,4 +56,36 @@ class PendingListenerCancelStoreTest {
             ),
         )
     }
+
+    @Test
+    fun `flush after persist keeps deferred removal even after clearPending`() {
+        // Сценарий сервиса: markPending → early cancel → onNotificationRemoved defer →
+        // persist → clearPending → takeDeferred (flush события в БД).
+        store.markPending("k1")
+        assertTrue(
+            store.deferRemovalIfPending(
+                notificationKey = "k1",
+                eventType = NotificationEventType.REMOVED,
+                timestamp = 99L,
+                reasonCode = 8,
+            ),
+        )
+        store.clearPending("k1")
+
+        val deferred = store.takeDeferredRemoval("k1")
+        assertEquals(NotificationEventType.REMOVED, deferred?.eventType)
+        assertEquals(99L, deferred?.timestamp)
+        assertEquals(8, deferred?.reasonCode)
+
+        // После clearPending новые deferrals не принимаются, а уже забранный deferred исчезает.
+        assertFalse(
+            store.deferRemovalIfPending(
+                notificationKey = "k1",
+                eventType = NotificationEventType.REMOVED,
+                timestamp = 100L,
+                reasonCode = 8,
+            ),
+        )
+        assertNull(store.takeDeferredRemoval("k1"))
+    }
 }
