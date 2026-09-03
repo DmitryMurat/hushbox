@@ -296,6 +296,7 @@ private fun WeightPairCard(row: DebugWeightPairRow, onCopy: (String) -> Unit) {
                 )
             }
             if (hasTemplates && expanded) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 row.templates.forEachIndexed { index, template ->
                     if (index > 0) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -317,7 +318,6 @@ private fun TemplateRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
             .combinedClickable(
                 onClick = {},
                 onLongClick = {
