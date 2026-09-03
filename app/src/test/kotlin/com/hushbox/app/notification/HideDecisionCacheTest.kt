@@ -1,9 +1,13 @@
 package com.hushbox.app.notification
 
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 class HideDecisionCacheTest {
 
@@ -31,6 +35,7 @@ class HideDecisionCacheTest {
     }
 }
 
+@RunWith(RobolectricTestRunner::class)
 class NotificationHideFastPathTest {
 
     private val cache = HideDecisionCache()
@@ -57,9 +62,9 @@ class NotificationHideFastPathTest {
         matchedWhitelistHasTextPattern = whitelistText,
     )
 
-    @org.junit.Before
+    @Before
     fun setUp() {
-        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         quietMode = QuietModeStateStore(context, cache)
         fastPath = NotificationHideFastPath(cache, quietMode)
     }
