@@ -78,6 +78,22 @@ class NotificationHideFastPath @Inject constructor(
         return Outcome.Unknown
     }
 
+    /**
+     * Lookup кэша hide **до** гейта и extras: повторный spam-канал можно снять из шторки
+     * без правил и PackageManager. Не прячет call/alarm (категория не в ключе кэша) и
+     * ongoing/no-clear (cancel на них no-op, а pending испортил бы removal).
+     */
+    fun peekCachedHide(
+        packageName: String,
+        channelId: String?,
+        isCallOrAlarm: Boolean,
+        isUnhideable: Boolean = false,
+    ): Boolean = shouldPeekCancelCachedHide(
+        cached = hideDecisionCache.get(packageName, channelId),
+        isCallOrAlarm = isCallOrAlarm,
+        isUnhideable = isUnhideable,
+    )
+
     fun rememberDecision(
         packageName: String,
         channelId: String?,
@@ -92,6 +108,13 @@ class NotificationHideFastPath @Inject constructor(
         }
     }
 }
+
+/** Стражи peek-cancel по кэшу HIDE — без гейта и без текста. */
+internal fun shouldPeekCancelCachedHide(
+    cached: CachedHideDecision?,
+    isCallOrAlarm: Boolean,
+    isUnhideable: Boolean,
+): Boolean = !isUnhideable && !isCallOrAlarm && cached == CachedHideDecision.HIDE
 
 /**
  * Та же логика тихого режима, что в [NotificationIngestionUseCase] — вынесена, чтобы

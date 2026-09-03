@@ -37,6 +37,48 @@ class HideDecisionCacheTest {
     }
 }
 
+class ShouldPeekCancelCachedHideTest {
+
+    @Test
+    fun `only cached HIDE on a hideable non-call notification peeks cancel`() {
+        assertTrue(
+            shouldPeekCancelCachedHide(
+                cached = CachedHideDecision.HIDE,
+                isCallOrAlarm = false,
+                isUnhideable = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekCancelCachedHide(
+                cached = CachedHideDecision.SHOW,
+                isCallOrAlarm = false,
+                isUnhideable = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekCancelCachedHide(
+                cached = null,
+                isCallOrAlarm = false,
+                isUnhideable = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekCancelCachedHide(
+                cached = CachedHideDecision.HIDE,
+                isCallOrAlarm = true,
+                isUnhideable = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekCancelCachedHide(
+                cached = CachedHideDecision.HIDE,
+                isCallOrAlarm = false,
+                isUnhideable = true,
+            ),
+        )
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 class NotificationHideFastPathTest {
 
@@ -163,6 +205,29 @@ class NotificationHideFastPathTest {
         fastPath.rememberDecision("com.chat", "msgs", shouldHide = true, templateId = "t1")
         assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs"))
         assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs", "t1"))
+    }
+
+    @Test
+    fun `peekCachedHide is true only for cached HIDE without call-alarm or unhideable`() {
+        cache.put("com.spam", "promo", CachedHideDecision.HIDE)
+        assertTrue(fastPath.peekCachedHide("com.spam", "promo", isCallOrAlarm = false))
+        assertFalse(fastPath.peekCachedHide("com.spam", "promo", isCallOrAlarm = true))
+        assertFalse(
+            fastPath.peekCachedHide("com.spam", "promo", isCallOrAlarm = false, isUnhideable = true),
+        )
+    }
+
+    @Test
+    fun `peekCachedHide ignores SHOW and empty cache`() {
+        assertFalse(fastPath.peekCachedHide("com.chat", "msgs", isCallOrAlarm = false))
+        cache.put("com.chat", "msgs", CachedHideDecision.SHOW)
+        assertFalse(fastPath.peekCachedHide("com.chat", "msgs", isCallOrAlarm = false))
+    }
+
+    @Test
+    fun `peekCachedHide does not hide a call even when the channel is cached HIDE`() {
+        cache.put("com.voip", "calls", CachedHideDecision.HIDE)
+        assertFalse(fastPath.peekCachedHide("com.voip", "calls", isCallOrAlarm = true))
     }
 }
 

@@ -90,15 +90,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
 
         // Cancel вне IngestLimiter: скрытие шторки не ждёт очередь persist.
-        // Decide вне limiter только пока hide неизвестен; после early-hide/show — в хвосте.
+        // Кэш-HIDE: cancel до extras/гейта. Decide вне limiter только пока hide неизвестен.
         applicationScope.launch {
             ingestPosted(sbn, rankingMap, isUnhideableNotification)
         }
     }
 
     /**
-     * Posted-пайплайн: гейт → fast-path cancel вне очереди; [NotificationIngestionUseCase.decide]
-     * до limiter только при [NotificationHideFastPath.Outcome.Unknown]. Hide/Show: decide+persist
+     * Posted-пайплайн: при кэш-HIDE — cancel до extras/гейта; иначе гейт → fast-path cancel.
+     * [NotificationIngestionUseCase.decide] до limiter только при Unknown. Hide/Show: decide+persist
      * под [IngestLimiter]. Ошибки хвоста глотаются — процесс не падает.
      */
     private suspend fun ingestPosted(
@@ -106,43 +106,51 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         rankingMap: RankingMap,
         isUnhideableNotification: Boolean,
     ) {
-        // SystemPackageResolver.isSystemPackage — PackageManager IPC, дорогой только на первое
-        // уведомление от каждого нового пакета за время жизни процесса, дальше кэшируется.
-        val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
-        // Недискардируемое уведомление стороннего (не системного) пакета — это постоянный статус
-        // foreground-сервиса (VPN, плеер, навигация), а не уведомление о событии. Такое не может
-        // обработать ни классификатор, ни cancelNotification() — пропускаем целиком, не сохраняя.
-        if (isUnhideableNotification && !isSystemPackage) return
-
-        val extras = sbn.notification.extras
-        var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-        var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
         val channelId = sbn.notification.channelId
+        val notificationCategory = sbn.notification.category
+        val isCallOrAlarm = isCallOrAlarmCategory(notificationCategory)
 
-        // publicVersion — урезанная версия для экрана блокировки, а не обход sensitive-редактирования,
-        // но иногда там остаётся хоть заголовок приложения/канала — подставляем как fallback, если есть.
-        if (NotificationRedaction.isHidden(title, text)) {
-            val publicExtras = sbn.notification.publicVersion?.extras
-            val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-            val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-            if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) title = publicTitle
-            if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) text = publicText
+        if (isUnhideableNotification) {
+            val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
+            // Недискардируемое уведомление стороннего (не системного) пакета — постоянный статус
+            // foreground-сервиса (VPN, плеер, навигация), не событие. Классификатор и cancel
+            // его не обработают — пропускаем целиком, не сохраняя.
+            if (!isSystemPackage) return
+            ingestPostedWithGate(sbn, rankingMap, isUnhideableNotification, isSystemPackage, notificationCategory)
+            return
         }
 
-        val notificationCategory = sbn.notification.category
+        // Повторный hide-канал: cancel до extras, redact, PackageManager и гейта.
+        if (hideFastPath.peekCachedHide(sbn.packageName, channelId, isCallOrAlarm)) {
+            pendingListenerCancelStore.markPending(sbn.key)
+            cancelNotification(sbn.key)
+            persistPostedTail(
+                sbn = sbn,
+                rankingMap = rankingMap,
+                isUnhideableNotification = isUnhideableNotification,
+                isSystemPackage = null,
+                notificationCategory = notificationCategory,
+                fields = null,
+                precomputed = null,
+            )
+            return
+        }
 
-        val gateResult = gate.resolve(
-            packageName = sbn.packageName,
-            channelId = channelId,
-            title = title,
-            text = text,
-            notificationCategory = notificationCategory,
-            isUnhideableNotification = isUnhideableNotification,
-            isSystemPackage = isSystemPackage,
-        )
+        val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
+        ingestPostedWithGate(sbn, rankingMap, isUnhideableNotification, isSystemPackage, notificationCategory)
+    }
+
+    private suspend fun ingestPostedWithGate(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap,
+        isUnhideableNotification: Boolean,
+        isSystemPackage: Boolean,
+        notificationCategory: String?,
+    ) {
+        val fields = collectPostedFields(sbn, isUnhideableNotification, isSystemPackage)
 
         // Early hide/show + кэш — cancel до полного decide, когда ответ уже известен.
-        val fast = hideFastPath.resolve(sbn.packageName, channelId, gateResult)
+        val fast = hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
         var cancelled = false
         if (fast is NotificationHideFastPath.Outcome.Hide) {
             pendingListenerCancelStore.markPending(sbn.key)
@@ -151,15 +159,16 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         val precomputed = if (shouldDecideBeforeLimiter(fast)) {
-            val decision = decidePosted(sbn, rankingMap, gateResult, title, text, notificationCategory)
+            val decision = decidePosted(
+                sbn, rankingMap, fields.gateResult, fields.title, fields.text, notificationCategory,
+            )
             if (decision.shouldHide && !cancelled) {
                 pendingListenerCancelStore.markPending(sbn.key)
                 cancelNotification(sbn.key)
             }
-            // Полный decide заполняет кэш для повторных постов того же канала/шаблона.
             hideFastPath.rememberDecision(
                 packageName = sbn.packageName,
-                channelId = channelId,
+                channelId = sbn.notification.channelId,
                 shouldHide = decision.shouldHide,
                 templateId = decision.features?.templateId,
             )
@@ -168,7 +177,58 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             null
         }
 
-        persistPostedTail(sbn, rankingMap, gateResult, title, text, notificationCategory, precomputed)
+        persistPostedTail(
+            sbn = sbn,
+            rankingMap = rankingMap,
+            isUnhideableNotification = isUnhideableNotification,
+            isSystemPackage = isSystemPackage,
+            notificationCategory = notificationCategory,
+            fields = fields,
+            precomputed = precomputed,
+        )
+    }
+
+    private data class PostedIngestFields(
+        val title: String?,
+        val text: String?,
+        val gateResult: PostedNotificationGateResult,
+    )
+
+    private suspend fun collectPostedFields(
+        sbn: StatusBarNotification,
+        isUnhideableNotification: Boolean,
+        isSystemPackage: Boolean,
+    ): PostedIngestFields {
+        val (title, text) = extractPostedTitleText(sbn)
+        val gateResult = gate.resolve(
+            packageName = sbn.packageName,
+            channelId = sbn.notification.channelId,
+            title = title,
+            text = text,
+            notificationCategory = sbn.notification.category,
+            isUnhideableNotification = isUnhideableNotification,
+            isSystemPackage = isSystemPackage,
+        )
+        return PostedIngestFields(title, text, gateResult)
+    }
+
+    /** Title/text из extras; при sensitive-редакции — fallback на publicVersion. */
+    private fun extractPostedTitleText(sbn: StatusBarNotification): Pair<String?, String?> {
+        val extras = sbn.notification.extras
+        var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+        if (NotificationRedaction.isHidden(title, text)) {
+            val publicExtras = sbn.notification.publicVersion?.extras
+            val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+            if (!publicTitle.isNullOrBlank() && !NotificationRedaction.isHidden(publicTitle, null)) {
+                title = publicTitle
+            }
+            if (!publicText.isNullOrBlank() && !NotificationRedaction.isHidden(null, publicText)) {
+                text = publicText
+            }
+        }
+        return title to text
     }
 
     private suspend fun decidePosted(
@@ -198,27 +258,36 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     )
 
     /**
-     * Хвост после cancel (или после решения Show): persist и вложение под [IngestLimiter].
+     * Хвост после cancel (или Show): persist и вложение под [IngestLimiter].
+     * [fields] == null — extras/гейт ещё не брали (peek-HIDE); собираем внутри permit.
      * [precomputed] — уже посчитанный decide для Unknown; иначе decide внутри permit.
      */
     private suspend fun persistPostedTail(
         sbn: StatusBarNotification,
         rankingMap: RankingMap,
-        gateResult: PostedNotificationGateResult,
-        title: String?,
-        text: String?,
+        isUnhideableNotification: Boolean,
+        isSystemPackage: Boolean?,
         notificationCategory: String?,
+        fields: PostedIngestFields?,
         precomputed: NotificationIngestionUseCase.Decision?,
     ) {
         ingestLimiter.withPermit {
             try {
+                val resolved = fields ?: collectPostedFields(
+                    sbn,
+                    isUnhideableNotification,
+                    isSystemPackage ?: SystemPackageResolver.isSystemPackage(
+                        applicationContext,
+                        sbn.packageName,
+                    ),
+                )
                 val decision = precomputed ?: decidePosted(
-                    sbn, rankingMap, gateResult, title, text, notificationCategory,
+                    sbn, rankingMap, resolved.gateResult, resolved.title, resolved.text, notificationCategory,
                 )
                 ingestionUseCase.persist(decision)
 
                 // Декод JPEG/URI — после decide/cancel: не блокирует скрытие шторки.
-                if (shouldExtractAttachment(gateResult.isSystemNotification, title, text)) {
+                if (shouldExtractAttachment(resolved.gateResult.isSystemNotification, resolved.title, resolved.text)) {
                     val attachmentPath = NotificationAttachmentExtractor.extract(
                         applicationContext,
                         sbn.notification,
