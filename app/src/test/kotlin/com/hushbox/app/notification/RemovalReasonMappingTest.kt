@@ -24,14 +24,18 @@ class RemovalReasonMappingTest {
     }
 
     @Test
+    fun `clear-all reason maps to DISMISSED`() {
+        assertEquals(
+            NotificationEventType.DISMISSED,
+            removalReasonToEventType(NotificationListenerService.REASON_CANCEL_ALL),
+        )
+    }
+
+    @Test
     fun `app-initiated and other reasons fall back to generic REMOVED`() {
         assertEquals(
             NotificationEventType.REMOVED,
             removalReasonToEventType(NotificationListenerService.REASON_APP_CANCEL),
-        )
-        assertEquals(
-            NotificationEventType.REMOVED,
-            removalReasonToEventType(NotificationListenerService.REASON_CANCEL_ALL),
         )
     }
 

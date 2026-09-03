@@ -214,13 +214,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
  * смахнул» (`REASON_CANCEL`) — а без этого различения implicit-обучение в Фазе 3 нереализуемо.
  * `REASON_GROUP_SUMMARY_CANCELED` приравнивается к `REASON_CANCEL` — сводное уведомление группы
  * система убирает по свайпу того же summary-элемента, это тот же пользовательский свайп, просто
- * применённый ко всей группе разом. Остальные reason-коды (приложение само убрало уведомление,
- * канал забанен и т.п.) не несут сигнала о намерении пользователя — пишем как раньше обобщённый
- * `REMOVED`.
+ * применённый ко всей группе разом. `REASON_CANCEL_ALL` — кнопка «Закрыть»/крестик в шторке,
+ * снимающая все уведомления разом; по смыслу это массовый dismiss. Остальные reason-коды
+ * (приложение само убрало уведомление, канал забанен и т.п.) не несут сигнала о намерении
+ * пользователя — пишем как раньше обобщённый `REMOVED`.
  */
 internal fun removalReasonToEventType(reason: Int): NotificationEventType = when (reason) {
     NotificationListenerService.REASON_CLICK -> NotificationEventType.OPENED
     NotificationListenerService.REASON_CANCEL,
+    NotificationListenerService.REASON_CANCEL_ALL,
     NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED,
     -> NotificationEventType.DISMISSED
     else -> NotificationEventType.REMOVED
