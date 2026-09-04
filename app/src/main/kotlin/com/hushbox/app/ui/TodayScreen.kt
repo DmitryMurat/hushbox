@@ -53,6 +53,7 @@ import com.hushbox.app.permission.ExactAlarmPermission
 import com.hushbox.app.permission.ExactAlarmPermissionDialog
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 private data class MainTab(val priority: Priority, val labelRes: Int, val icon: ImageVector)
 
@@ -88,6 +89,7 @@ fun TodayScreen(
     // отличие от initialPriority, не совпадает у двух подряд идущих открытий на одну и ту же
     // вкладку, поэтому именно по нему (а не по initialPriority) ключуются эффекты ниже.
     openToken: Any? = null,
+    onOpenConsumed: (token: Any) -> Unit = {},
     onTabSelected: (Priority) -> Unit = {},
     onMenuClick: () -> Unit,
 ) {
@@ -108,6 +110,12 @@ fun TodayScreen(
             ?.takeIf { it >= 0 }
         if (targetPage != null) {
             pagerState.scrollToPage(targetPage)
+        }
+        // После scrollToPage вкладка уже в композиции; yield даёт дочернему
+        // ScrollUpToUnreadAboveFocusEffect запомнить openToken до consume.
+        if (openToken != null) {
+            yield()
+            onOpenConsumed(openToken)
         }
     }
     // Запоминаем последнюю выбранную вкладку (свайп или тап по NavigationBar) — используется

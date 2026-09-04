@@ -173,4 +173,66 @@ class ScrollUpToUnreadAboveFocusEffectTest {
 
         assertEquals(0, listState.firstVisibleItemIndex)
     }
+
+    // Регрессия: MainScreen обнуляет launchTarget сразу после навигации. Эффект должен
+    // запомнить токен и проскроллить даже когда к следующему кадру revisitTrigger уже null.
+    @Test
+    fun `scrolls up when a one-frame revisit trigger is cleared after being captured`() {
+        setContent()
+        isCurrentPage.value = true
+        fakeItems.value = List(50) { FakeItem(it, unread = it == 0) }
+        scrollTo(10)
+
+        revisitTrigger.value = 7
+        composeRule.waitForIdle()
+        revisitTrigger.value = null
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    // Регрессия: LazyColumn с key сохраняет вьюпорт на старом элементе, когда сверху
+    // вставляются новые непрочитанные (приложение было на «Скрытых», пришли новые, тап по шторке).
+    @Test
+    fun `scrolls up after new unread items are inserted above a key-preserved viewport`() {
+        setContent()
+        isCurrentPage.value = true
+        fakeItems.value = List(50) { FakeItem(id = it + 10, unread = false) }
+        scrollTo(10)
+        assertEquals(10, listState.firstVisibleItemIndex)
+
+        fakeItems.value = List(10) { FakeItem(id = it, unread = true) } +
+            List(50) { FakeItem(id = it + 10, unread = false) }
+        composeRule.waitForIdle()
+        assertEquals(20, listState.firstVisibleItemIndex)
+
+        revisitTrigger.value = "open-from-shade"
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `a consumed shade token does not scroll later but a new token after the list is ready does`() {
+        fakeItems.value = emptyList()
+        setContent()
+        isCurrentPage.value = true
+        composeRule.waitForIdle()
+
+        revisitTrigger.value = 3
+        composeRule.waitForIdle()
+        revisitTrigger.value = null
+        composeRule.waitForIdle()
+
+        fakeItems.value = List(50) { FakeItem(it, unread = it == 0) }
+        composeRule.waitForIdle()
+        scrollTo(10)
+
+        // Токен уже сгорел, а список появился позже — без повторного тапа скролла нет.
+        // Повторный тап (новый токен) после загрузки должен сработать.
+        revisitTrigger.value = 4
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
 }

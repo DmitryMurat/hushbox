@@ -1,8 +1,10 @@
 package com.hushbox.app.ui
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -161,6 +163,55 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
         assertEquals(HushboxDestination.Main.routeId, lastScreenStore.getLastRoute())
         assertEquals(Priority.LOW, lastScreenStore.getLastTabPriority())
         composeRule.onNodeWithTag(SCREEN_TITLE_TEST_TAG).assertIsDisplayed().assert(hasText("Today"))
+    }
+
+    // Регрессия: NavDisplay кэширует NavEntry по back stack, поэтому тап по шторке, пока
+    // «Сегодня» уже на экране (onNewIntent), не должен терять launchTarget. Иначе вкладка
+    // «Скрытые» не открывается, а повторный тап на уже открытой «Скрытые» не скроллит.
+    @Test
+    fun `launch target after composition switches to the Hidden tab`() {
+        lastScreenStore.setLastTabPriority(Priority.IMPORTANT)
+        val launchTarget = mutableStateOf<LaunchTarget?>(null)
+
+        composeRule.setContent {
+            HushboxTheme {
+                MainScreen(
+                    launchTarget = launchTarget.value,
+                    onLaunchTargetConsumed = { launchTarget.value = null },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(string(R.string.tab_important)) and hasClickAction()).assertIsSelected()
+
+        launchTarget.value = LaunchTarget(HushboxDestination.Main, priority = Priority.LOW, id = 1)
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText(string(R.string.tab_low)) and hasClickAction()).assertIsSelected()
+        assertEquals(Priority.LOW, lastScreenStore.getLastTabPriority())
+    }
+
+    @Test
+    fun `launch target to Hidden while Hidden is already selected keeps the Hidden tab`() {
+        lastScreenStore.setLastTabPriority(Priority.LOW)
+        val launchTarget = mutableStateOf<LaunchTarget?>(null)
+
+        composeRule.setContent {
+            HushboxTheme {
+                MainScreen(
+                    launchTarget = launchTarget.value,
+                    onLaunchTargetConsumed = { launchTarget.value = null },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(string(R.string.tab_low)) and hasClickAction()).assertIsSelected()
+
+        launchTarget.value = LaunchTarget(HushboxDestination.Main, priority = Priority.LOW, id = 2)
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText(string(R.string.tab_low)) and hasClickAction()).assertIsSelected()
+        assertEquals(Priority.LOW, lastScreenStore.getLastTabPriority())
     }
 
     @Test

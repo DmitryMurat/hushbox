@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.EntryProviderScope
@@ -17,7 +18,7 @@ import com.hushbox.app.ui.nav.HushboxDestination
  */
 internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     backStack: NavBackStack<NavKey>,
-    launchTarget: LaunchTarget?,
+    launchTarget: State<LaunchTarget?>,
     feedViewModel: NotificationFeedViewModel,
     settingsViewModel: SettingsViewModel,
     settingsQuietModeViewModel: SettingsQuietModeViewModel,
@@ -29,14 +30,23 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     onOpenFeedback: () -> Unit,
 ) {
     entry<HushboxDestination.Main> {
+        // Читаем snapshot-state внутри контента NavEntry: rememberDecoratedNavEntries кэширует
+        // сам NavEntry по back stack, и захваченный launchTarget с первой композиции (обычно null)
+        // больше не обновляется при тапе по шторке.
+        val target = launchTarget.value
         TodayScreen(
             viewModel = feedViewModel,
-            initialPriority = launchTarget?.priority ?: mainViewModel.lastTabPriority,
+            initialPriority = target?.priority
+                ?: mainViewModel.shadeOpenPriority
+                ?: mainViewModel.lastTabPriority,
             // launchTarget.id уникален для каждого события открытия из шторки — в
             // отличие от initialPriority, который при двух подряд идущих открытиях на
             // одну и ту же вкладку («Скрытые») не меняется и не заставит эффекты в
             // TodayScreen (переключение страницы, скролл к началу) перезапуститься.
-            openToken = launchTarget?.id,
+            openToken = target?.id ?: mainViewModel.shadeOpenToken,
+            onOpenConsumed = { token ->
+                (token as? Int)?.let { mainViewModel.consumeShadeOpen(it) }
+            },
             onTabSelected = { priority -> mainViewModel.recordTab(priority) },
             onMenuClick = onOpenDrawer,
         )

@@ -125,6 +125,9 @@ fun MainScreen(
     var showDisableConfirm by rememberSaveable { mutableStateOf(false) }
 
     val currentDestination = backStack.lastOrNull() as? HushboxDestination
+    // State, а не значение: entryProvider кэшируется вместе с NavEntry, а .value читается
+    // уже внутри композиции TodayScreen при каждом кадре.
+    val currentLaunchTarget = rememberUpdatedState(launchTarget)
 
     // Порядок пунктов бокового меню (см. drawerContent ниже) — задаёт направление слайда при
     // переходе между разделами: вниз по списку "вперёд" (справа), вверх "назад" (слева), вместо
@@ -147,13 +150,18 @@ fun MainScreen(
     // (последним открытым экраном мог быть, например, «Настройки») — если решение пришло уже
     // после первой композиции back stack (запрос к БД асинхронный), переключаемся на него явно,
     // тем же паттерном clear+add, что и navigateFromDrawer.
-    // launchTarget — одноразовый сигнал: применили (навигация + запись вкладки) и тут же просим
-    // MainActivity сбросить его в null. Иначе launchTarget?.priority ниже в entry(MAIN) навсегда
-    // перебивал бы mainViewModel.lastTabPriority при каждом возврате на экран в течение всей
-    // сессии Activity, даже после того как пользователь сам переключил вкладку.
+    // launchTarget — одноразовый сигнал: применили (навигация + запись вкладки + notifyShadeOpen)
+    // и тут же просим MainActivity сбросить его в null. Иначе при каждом возврате на MAIN в течение
+    // сессии Activity захваченный параметром priority перебивал бы выбранную пользователем вкладку.
+    // Сам тап по шторке TodayScreen читает из snapshot-полей MainViewModel: NavDisplay кэширует
+    // NavEntry и не обновляет лямбду контента, пока не сменится back stack.
     LaunchedEffect(launchTarget) {
         val target = launchTarget ?: return@LaunchedEffect
         target.priority?.let { mainViewModel.recordTab(it) }
+        // Пишем сигнал в ViewModel до consume: NavDisplay кэширует NavEntry по back stack и
+        // не подхватит новый launchTarget параметром, а snapshot-поля MainViewModel читаются
+        // уже внутри композиции TodayScreen.
+        mainViewModel.notifyShadeOpen(target.priority, target.id)
         if (target.destination != currentDestination) {
             backStack.clear()
             backStack.add(target.destination)
@@ -283,7 +291,7 @@ fun MainScreen(
             entryProvider = entryProvider {
                 mainScreenNavEntries(
                     backStack = backStack,
-                    launchTarget = launchTarget,
+                    launchTarget = currentLaunchTarget,
                     feedViewModel = feedViewModel,
                     settingsViewModel = settingsViewModel,
                     settingsQuietModeViewModel = settingsQuietModeViewModel,
