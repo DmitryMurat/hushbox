@@ -81,6 +81,52 @@ class AppBlacklistRuleRepositoryImplTest {
     }
 
     @Test
+    fun `findUnconditionalMatchingRule ignores text-pattern rules`() = runTest {
+        repository.upsertRule(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.app",
+                channelId = "messages",
+                enabled = true,
+                createdAt = 1_000,
+                textPattern = "промо",
+            ),
+        )
+        repository.upsertRule(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.app",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 1_000,
+            ),
+        )
+
+        val matched = repository.findUnconditionalMatchingRule("com.example.app", "messages")
+        assertEquals(AppRuleEntity.ALL_CHANNELS_ID, matched?.channelId)
+        assertEquals(null, matched?.textPattern)
+        assertFalse(repository.hasTextPatternRuleCandidate("com.other", "messages"))
+        assertTrue(repository.hasTextPatternRuleCandidate("com.example.app", "messages"))
+    }
+
+    @Test
+    fun `findUnconditionalMatchingRule is null for text-pattern-only package`() = runTest {
+        repository.upsertRule(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.app",
+                channelId = "messages",
+                enabled = true,
+                createdAt = 1_000,
+                textPattern = "промо",
+                isNegated = true,
+            ),
+        )
+
+        assertEquals(null, repository.findUnconditionalMatchingRule("com.example.app", "messages"))
+    }
+
+    @Test
     fun `a rule with a textPattern only applies when the title or text contains it, case-insensitively`() = runTest {
         repository.upsertRule(
             AppRuleEntity(kind = RuleKind.BLACKLIST, packageName = "com.example.app", channelId = "messages", enabled = true, createdAt = 1_000, textPattern = "промо"),

@@ -6,12 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -19,7 +21,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * HideDecisionCache должен сбрасываться при смене правил, тихого режима и весов классификатора —
+ * HideDecisionCache должен сбрасываться при смене правил, тихого режима и общих весов
+ * классификатора (целиком) и точечно при обучении affinity/pair-весов —
  * иначе early-hide продолжит применять устаревшее решение.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -126,5 +129,51 @@ class HideDecisionCacheInvalidationTest {
         repo.saveWeights(ClassifierWeightsEntity.DEFAULT.copy(wBias = -0.5, updatedAt = 1_000))
 
         assertNull(cache.get("com.chat", "msgs"))
+    }
+
+    @Test
+    fun `affinity increment clears hide cache only for that pair`() = runTest {
+        cache.put("com.chat", "msgs", CachedHideDecision.HIDE)
+        cache.put("com.spam", "promo", CachedHideDecision.HIDE)
+        val repo = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.notificationEventDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
+            cache,
+        )
+
+        repo.incrementAffinityDismiss("com.chat", "msgs", timestamp = 1_000)
+
+        assertNull(cache.get("com.chat", "msgs"))
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
+    }
+
+    @Test
+    fun `savePairWeights clears hide cache only for that pair`() = runTest {
+        cache.put("com.chat", "msgs", CachedHideDecision.HIDE)
+        cache.put("com.spam", "promo", CachedHideDecision.HIDE)
+        val repo = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.notificationEventDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
+            cache,
+        )
+
+        repo.savePairWeights(
+            ClassifierWeightsPairEntity.seedFrom(
+                ClassifierWeightsEntity.DEFAULT,
+                packageName = "com.chat",
+                channelId = "msgs",
+            ),
+        )
+
+        assertNull(cache.get("com.chat", "msgs"))
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
     }
 }

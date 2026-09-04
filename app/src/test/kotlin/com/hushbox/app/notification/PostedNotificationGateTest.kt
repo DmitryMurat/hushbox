@@ -353,4 +353,54 @@ class PostedNotificationGateTest {
         assertEquals(Priority.IMPORTANT, result.rawRulePriority)
         assertTrue(result.matchedWhitelistHasTextPattern)
     }
+
+    @Test
+    fun `contentFreeHints sees unconditional blacklist and ignores text-pattern blacklist`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.spam",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.other",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+                textPattern = "промо",
+            ),
+        )
+
+        val hints = gate.contentFreeHints("com.spam", "promo", notificationCategory = null)
+
+        assertTrue(hints.hasUnconditionalBlacklist)
+        assertFalse(hints.hasTextPatternWhitelistCandidate)
+        assertFalse(hints.isEmergencyPackage)
+        assertFalse(hints.isCallOrAlarmCategory)
+    }
+
+    @Test
+    fun `contentFreeHints flags text-pattern whitelist candidate without matching title`() = runTest {
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.WHITELIST,
+                packageName = "com.chat",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.IMPORTANT,
+                enabled = true,
+                createdAt = 0,
+                textPattern = "код",
+            ),
+        )
+
+        val hints = gate.contentFreeHints("com.chat", "msgs", notificationCategory = null)
+
+        assertTrue(hints.hasTextPatternWhitelistCandidate)
+        assertFalse(hints.hasUnconditionalWhitelist)
+    }
 }

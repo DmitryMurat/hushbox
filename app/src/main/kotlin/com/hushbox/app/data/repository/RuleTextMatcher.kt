@@ -31,6 +31,46 @@ internal fun findMatchingRuleInMemory(
 }
 
 /**
+ * Совпавшее правило **без** текстового условия — для hide до чтения extras.
+ * Нельзя звать [findMatchingRuleInMemory] с пустыми title/text: negated-pattern
+ * на пустом haystack ложно сматчится.
+ */
+internal fun findUnconditionalMatchingRuleInMemory(
+    rules: List<AppRuleEntity>,
+    packageName: String?,
+    channelId: String?,
+): AppRuleEntity? {
+    if (packageName == null) return null
+    val effectiveChannelId = channelId ?: AppRuleEntity.ALL_CHANNELS_ID
+    return rules
+        .asSequence()
+        .filter {
+            it.enabled &&
+                it.packageName == packageName &&
+                (it.channelId == effectiveChannelId || it.channelId == AppRuleEntity.ALL_CHANNELS_ID) &&
+                it.textPattern.isNullOrBlank()
+        }
+        .sortedByDescending { it.channelId == effectiveChannelId }
+        .firstOrNull()
+}
+
+/** Есть ли включённое правило с непустым textPattern на этот пакет+канал (или «Все каналы»). */
+internal fun hasTextPatternRuleCandidateInMemory(
+    rules: List<AppRuleEntity>,
+    packageName: String?,
+    channelId: String?,
+): Boolean {
+    if (packageName == null) return false
+    val effectiveChannelId = channelId ?: AppRuleEntity.ALL_CHANNELS_ID
+    return rules.any {
+        it.enabled &&
+            it.packageName == packageName &&
+            (it.channelId == effectiveChannelId || it.channelId == AppRuleEntity.ALL_CHANNELS_ID) &&
+            !it.textPattern.isNullOrBlank()
+    }
+}
+
+/**
  * Общая проверка текстового условия правил (см. `AppRuleEntity.textPattern` — одно поле на оба
  * kind, WHITELIST и BLACKLIST) — регистронезависимое вхождение подстроки в заголовок
  * или текст уведомления (ищем по объединению обоих полей, а не по каждому отдельно: пользователю

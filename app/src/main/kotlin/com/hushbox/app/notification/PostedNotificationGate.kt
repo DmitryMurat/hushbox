@@ -7,6 +7,19 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * Подсказки для hide до extras: пакет/канал/категория, без title/text.
+ * Нужны [NotificationHideFastPath.resolveWithoutContent].
+ */
+data class ContentFreeHideHints(
+    val isEmergencyPackage: Boolean,
+    val isCriticalPackage: Boolean,
+    val isCallOrAlarmCategory: Boolean,
+    val hasUnconditionalBlacklist: Boolean,
+    val hasUnconditionalWhitelist: Boolean,
+    val hasTextPatternWhitelistCandidate: Boolean,
+)
+
+/**
  * Результат гейтинга [HushboxNotificationListenerService.onNotificationPosted] — всё, что
  * [NotificationIngestionUseCase.ingest] не может определить сам по значениям
  * `StatusBarNotification`/`RankingMap`, а требует похода в [CriticalPackageRepository]/
@@ -83,6 +96,32 @@ class PostedNotificationGate @Inject constructor(
             matchedRuleId = whitelistRule?.id ?: blacklistRule?.id,
             matchedBlacklistHasTextPattern = !blacklistRule?.textPattern.isNullOrBlank(),
             matchedWhitelistHasTextPattern = !whitelistRule?.textPattern.isNullOrBlank(),
+        )
+    }
+
+    /**
+     * Гейт без title/text — для `cancelNotification` до unparcel extras.
+     * Не читает содержимое уведомления; negated/textPattern-правила сюда не входят.
+     */
+    suspend fun contentFreeHints(
+        packageName: String,
+        channelId: String?,
+        notificationCategory: String?,
+    ): ContentFreeHideHints {
+        val appType = criticalPackageRepository.lookup(packageName)
+        val isEmergencyPackage = appType == CriticalAppType.EMERGENCY
+        val isClockPackage = appType == CriticalAppType.CLOCK
+        val isCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
+        return ContentFreeHideHints(
+            isEmergencyPackage = isEmergencyPackage,
+            isCriticalPackage = isCriticalPackage,
+            isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory),
+            hasUnconditionalBlacklist =
+                appBlacklistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
+            hasUnconditionalWhitelist =
+                appWhitelistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
+            hasTextPatternWhitelistCandidate =
+                appWhitelistRuleRepository.hasTextPatternRuleCandidate(packageName, channelId),
         )
     }
 }

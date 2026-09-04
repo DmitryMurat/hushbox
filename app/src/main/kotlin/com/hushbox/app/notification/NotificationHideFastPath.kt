@@ -79,6 +79,23 @@ class NotificationHideFastPath @Inject constructor(
     }
 
     /**
+     * Hide по пакету+каналу+категории, без extras.
+     * Unconditional blacklist и тихий режим (когда whitelist без текста уже ясен).
+     * Emergency бьёт blacklist. Critical/call не quiet-hide: text-pattern blacklist ещё неизвестен.
+     */
+    fun resolveWithoutContent(
+        packageName: String,
+        channelId: String?,
+        hints: ContentFreeHideHints,
+    ): Outcome = resolveHideWithoutContent(
+        packageName = packageName,
+        channelId = channelId,
+        hints = hints,
+        hideDecisionCache = hideDecisionCache,
+        quietModeStateStore = quietModeStateStore,
+    )
+
+    /**
      * Lookup кэша hide **до** гейта и extras: повторный spam-канал можно снять из шторки
      * без правил и PackageManager. Не прячет call/alarm (категория не в ключе кэша) и
      * ongoing/no-clear (cancel на них no-op, а pending испортил бы removal).
@@ -115,6 +132,51 @@ internal fun shouldPeekCancelCachedHide(
     isCallOrAlarm: Boolean,
     isUnhideable: Boolean,
 ): Boolean = !isUnhideable && !isCallOrAlarm && cached == CachedHideDecision.HIDE
+
+/**
+ * Hide до extras: только решения, которым не нужен title/text.
+ */
+internal fun resolveHideWithoutContent(
+    packageName: String,
+    channelId: String?,
+    hints: ContentFreeHideHints,
+    hideDecisionCache: HideDecisionCache,
+    quietModeStateStore: QuietModeStateStore,
+): NotificationHideFastPath.Outcome {
+    if (hints.isEmergencyPackage) {
+        hideDecisionCache.put(packageName, channelId, CachedHideDecision.SHOW)
+        return NotificationHideFastPath.Outcome.Show(cacheable = true)
+    }
+
+    if (hints.hasUnconditionalBlacklist) {
+        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+        return NotificationHideFastPath.Outcome.Hide(cacheable = true)
+    }
+
+    // Critical/звонок: text-pattern blacklist ещё может скрыть — extras обязательны.
+    if (hints.isCriticalPackage || hints.isCallOrAlarmCategory) {
+        return NotificationHideFastPath.Outcome.Unknown
+    }
+
+    val respectWhitelist = quietModeStateStore.respectWhitelist.value
+    if (respectWhitelist && hints.hasTextPatternWhitelistCandidate) {
+        return NotificationHideFastPath.Outcome.Unknown
+    }
+
+    if (isQuietModeMuted(
+            quietModeStateStore = quietModeStateStore,
+            isWhitelisted = hints.hasUnconditionalWhitelist,
+            isCriticalPackage = false,
+            isEmergencyPackage = false,
+            isCallOrAlarmCategory = false,
+        )
+    ) {
+        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+        return NotificationHideFastPath.Outcome.Hide(cacheable = true)
+    }
+
+    return NotificationHideFastPath.Outcome.Unknown
+}
 
 /**
  * Та же логика тихого режима, что в [NotificationIngestionUseCase] — вынесена, чтобы

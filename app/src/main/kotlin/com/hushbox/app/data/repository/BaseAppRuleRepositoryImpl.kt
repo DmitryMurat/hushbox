@@ -62,14 +62,21 @@ abstract class BaseAppRuleRepositoryImpl(
         hideDecisionCache?.invalidateAll()
     }
 
+    private suspend fun loadedRules(): List<AppRuleEntity> =
+        rulesCache ?: appRuleDao.observeAll(kind).first().also { rulesCache = it }
+
     /**
      * Общий поиск совпавшего правила для [AppWhitelistRuleRepositoryImpl]/[AppBlacklistRuleRepositoryImpl] —
      * по [rulesCache] (лениво прогревается на первое обращение), матчинг — [findMatchingRuleInMemory].
      */
-    override suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? {
-        val cached = rulesCache ?: appRuleDao.observeAll(kind).first().also { rulesCache = it }
-        return findMatchingRuleInMemory(cached, packageName, channelId, title, text)
-    }
+    override suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String?, text: String?): AppRuleEntity? =
+        findMatchingRuleInMemory(loadedRules(), packageName, channelId, title, text)
+
+    override suspend fun findUnconditionalMatchingRule(packageName: String?, channelId: String?): AppRuleEntity? =
+        findUnconditionalMatchingRuleInMemory(loadedRules(), packageName, channelId)
+
+    override suspend fun hasTextPatternRuleCandidate(packageName: String?, channelId: String?): Boolean =
+        hasTextPatternRuleCandidateInMemory(loadedRules(), packageName, channelId)
 
     override suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, isNegated: Boolean, excludeId: Long): Boolean {
         val normalized = normalizeTextPattern(textPattern)

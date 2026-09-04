@@ -96,27 +96,44 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (hasSibling) return
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
+        val isCallOrAlarm = isCallOrAlarmCategory(sbn.notification.category)
 
-        // Cancel вне IngestLimiter: скрытие шторки не ждёт очередь persist.
-        // Кэш-HIDE: cancel до extras/гейта. Decide вне limiter только пока hide неизвестен.
+        // Peek-HIDE на binder-потоке: cancel не ждёт Dispatchers.IO.
+        val binderPeekHide = hideFastPath.peekCachedHide(
+            packageName = sbn.packageName,
+            channelId = sbn.notification.channelId,
+            isCallOrAlarm = isCallOrAlarm,
+            isUnhideable = isUnhideableNotification,
+        )
+        if (binderPeekHide) {
+            cancelPosted(sbn.key)
+        }
+
         applicationScope.launch {
-            ingestPosted(sbn, rankingMap, isUnhideableNotification)
+            ingestPosted(sbn, rankingMap, isUnhideableNotification, alreadyCancelled = binderPeekHide)
         }
     }
 
     /**
-     * Posted-пайплайн: при кэш-HIDE — cancel до extras/гейта; иначе гейт → fast-path cancel.
-     * [NotificationIngestionUseCase.decide] до limiter только при Unknown. Hide/Show: decide+persist
-     * под [IngestLimiter]. Ошибки хвоста глотаются — процесс не падает.
+     * Posted-пайплайн: binder уже мог снять по кэш-HIDE ([alreadyCancelled]). Иначе — peek,
+     * hide без extras, затем гейт → fast-path cancel. [NotificationIngestionUseCase.decide]
+     * до limiter только при Unknown. Hide/Show: decide+persist под [IngestLimiter].
+     * Ошибки хвоста глотаются — процесс не падает.
      */
     private suspend fun ingestPosted(
         sbn: StatusBarNotification,
         rankingMap: RankingMap,
         isUnhideableNotification: Boolean,
+        alreadyCancelled: Boolean,
     ) {
         val channelId = sbn.notification.channelId
         val notificationCategory = sbn.notification.category
         val isCallOrAlarm = isCallOrAlarmCategory(notificationCategory)
+
+        if (alreadyCancelled) {
+            persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+            return
+        }
 
         if (isUnhideableNotification) {
             val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
@@ -128,19 +145,22 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        // Повторный hide-канал: cancel до extras, redact, PackageManager и гейта.
+        // Повторный hide-канал: кэш мог прогреться, пока корутина ждала IO-поток.
         if (hideFastPath.peekCachedHide(sbn.packageName, channelId, isCallOrAlarm)) {
-            pendingListenerCancelStore.markPending(sbn.key)
-            cancelNotification(sbn.key)
-            persistPostedTail(
-                sbn = sbn,
-                rankingMap = rankingMap,
-                isUnhideableNotification = isUnhideableNotification,
-                isSystemPackage = null,
-                notificationCategory = notificationCategory,
-                fields = null,
-                precomputed = null,
-            )
+            cancelPosted(sbn.key)
+            persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+            return
+        }
+
+        // Blacklist без текста / тихий режим — cancel до extras и PackageManager.
+        val withoutContent = hideFastPath.resolveWithoutContent(
+            packageName = sbn.packageName,
+            channelId = channelId,
+            hints = gate.contentFreeHints(sbn.packageName, channelId, notificationCategory),
+        )
+        if (withoutContent is NotificationHideFastPath.Outcome.Hide) {
+            cancelPosted(sbn.key)
+            persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
             return
         }
 
@@ -161,8 +181,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val fast = hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
         var cancelled = false
         if (fast is NotificationHideFastPath.Outcome.Hide) {
-            pendingListenerCancelStore.markPending(sbn.key)
-            cancelNotification(sbn.key)
+            cancelPosted(sbn.key)
             cancelled = true
         }
 
@@ -171,8 +190,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 sbn, rankingMap, fields.gateResult, fields.title, fields.text, notificationCategory,
             )
             if (decision.shouldHide && !cancelled) {
-                pendingListenerCancelStore.markPending(sbn.key)
-                cancelNotification(sbn.key)
+                cancelPosted(sbn.key)
             }
             hideFastPath.rememberDecision(
                 packageName = sbn.packageName,
@@ -263,6 +281,28 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         isBlacklisted = gateResult.isBlacklisted,
         attachmentPath = null,
         ruleId = gateResult.matchedRuleId,
+    )
+
+    /** Снять из шторки и пометить key pending — до upsert, из-за гонки с onNotificationRemoved. */
+    private fun cancelPosted(notificationKey: String) {
+        pendingListenerCancelStore.markPending(notificationKey)
+        cancelNotification(notificationKey)
+    }
+
+    /** Хвост peek/content-free hide: extras и гейт ещё не брали. */
+    private suspend fun persistPostedTailWithoutFields(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap,
+        isUnhideableNotification: Boolean,
+        notificationCategory: String?,
+    ) = persistPostedTail(
+        sbn = sbn,
+        rankingMap = rankingMap,
+        isUnhideableNotification = isUnhideableNotification,
+        isSystemPackage = null,
+        notificationCategory = notificationCategory,
+        fields = null,
+        precomputed = null,
     )
 
     /**

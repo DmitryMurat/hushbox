@@ -35,6 +35,32 @@ class HideDecisionCacheTest {
         cache.invalidateAll()
         assertNull(cache.get("com.chat", "msgs"))
     }
+
+    @Test
+    fun `invalidateFor clears package-channel and template keys only`() {
+        cache.put("com.chat", "msgs", CachedHideDecision.HIDE)
+        cache.put("com.chat", "msgs", CachedHideDecision.HIDE, templateId = "tpl-a")
+        cache.put("com.chat", "other", CachedHideDecision.SHOW)
+        cache.put("com.spam", "promo", CachedHideDecision.HIDE)
+
+        cache.invalidateFor("com.chat", "msgs")
+
+        assertNull(cache.get("com.chat", "msgs"))
+        assertNull(cache.get("com.chat", "msgs", "tpl-a"))
+        assertEquals(CachedHideDecision.SHOW, cache.get("com.chat", "other"))
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
+    }
+
+    @Test
+    fun `invalidateFor does not treat channel name as a string prefix`() {
+        cache.put("com.app", "chan", CachedHideDecision.HIDE)
+        cache.put("com.app", "channel", CachedHideDecision.SHOW)
+
+        cache.invalidateFor("com.app", "chan")
+
+        assertNull(cache.get("com.app", "chan"))
+        assertEquals(CachedHideDecision.SHOW, cache.get("com.app", "channel"))
+    }
 }
 
 class ShouldPeekCancelCachedHideTest {
@@ -229,6 +255,110 @@ class NotificationHideFastPathTest {
         cache.put("com.voip", "calls", CachedHideDecision.HIDE)
         assertFalse(fastPath.peekCachedHide("com.voip", "calls", isCallOrAlarm = true))
     }
+
+    @Test
+    fun `unconditional blacklist hides without extras and is cacheable`() {
+        val outcome = fastPath.resolveWithoutContent(
+            "com.spam",
+            "promo",
+            hints(blacklist = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Hide)
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
+    }
+
+    @Test
+    fun `emergency beats unconditional blacklist without extras`() {
+        val outcome = fastPath.resolveWithoutContent(
+            "com.wea",
+            "alert",
+            hints(emergency = true, blacklist = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Show)
+        assertEquals(CachedHideDecision.SHOW, cache.get("com.wea", "alert"))
+    }
+
+    @Test
+    fun `quiet mode hides without extras when whitelist is not needed`() {
+        quietMode.enableManual()
+        val outcome = fastPath.resolveWithoutContent("com.chat", "msgs", hints())
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Hide)
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs"))
+    }
+
+    @Test
+    fun `quiet plus unconditional whitelist with respectWhitelist does not hide without extras`() {
+        quietMode.enableManual()
+        assertTrue(quietMode.respectWhitelist.value)
+        val outcome = fastPath.resolveWithoutContent(
+            "com.chat",
+            "msgs",
+            hints(whitelist = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Unknown)
+        assertNull(cache.get("com.chat", "msgs"))
+    }
+
+    @Test
+    fun `quiet plus text-pattern whitelist candidate waits for extras`() {
+        quietMode.enableManual()
+        val outcome = fastPath.resolveWithoutContent(
+            "com.chat",
+            "msgs",
+            hints(textWhitelist = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Unknown)
+    }
+
+    @Test
+    fun `quiet hides whitelisted package when respectWhitelist is off`() {
+        quietMode.enableManual()
+        quietMode.setRespectWhitelist(false)
+        val outcome = fastPath.resolveWithoutContent(
+            "com.chat",
+            "msgs",
+            hints(whitelist = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Hide)
+    }
+
+    @Test
+    fun `critical and call stay Unknown without extras so text-pattern blacklist can still hide`() {
+        assertTrue(
+            fastPath.resolveWithoutContent("com.bank", "otp", hints(critical = true))
+                is NotificationHideFastPath.Outcome.Unknown,
+        )
+        assertTrue(
+            fastPath.resolveWithoutContent("com.voip", "calls", hints(call = true))
+                is NotificationHideFastPath.Outcome.Unknown,
+        )
+    }
+
+    @Test
+    fun `critical with unconditional blacklist hides without extras`() {
+        val outcome = fastPath.resolveWithoutContent(
+            "com.bank",
+            "otp",
+            hints(critical = true, blacklist = true),
+        )
+        assertTrue(outcome is NotificationHideFastPath.Outcome.Hide)
+    }
+
+    private fun hints(
+        emergency: Boolean = false,
+        critical: Boolean = false,
+        call: Boolean = false,
+        blacklist: Boolean = false,
+        whitelist: Boolean = false,
+        textWhitelist: Boolean = false,
+    ) = ContentFreeHideHints(
+        isEmergencyPackage = emergency,
+        isCriticalPackage = critical,
+        isCallOrAlarmCategory = call,
+        hasUnconditionalBlacklist = blacklist,
+        hasUnconditionalWhitelist = whitelist,
+        hasTextPatternWhitelistCandidate = textWhitelist,
+    )
 }
 
 /** Юнит-тесты [isQuietModeMuted] — общая логика early-exit и decide. */

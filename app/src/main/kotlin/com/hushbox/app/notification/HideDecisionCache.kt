@@ -9,8 +9,8 @@ enum class CachedHideDecision { HIDE, SHOW }
 
 /**
  * Быстрый кэш hide-решений на пути [HushboxNotificationListenerService.onNotificationPosted].
- * Ключ — package + channel + optional templateId. Инвалидируется при смене правил, тихого
- * режима и персонализации классификатора.
+ * Ключ — package + channel + optional templateId. Правила и тихий режим сбрасывают кэш
+ * целиком; affinity/pair-веса — только затронутую пару ([invalidateFor]).
  */
 @Singleton
 class HideDecisionCache @Inject constructor() {
@@ -34,6 +34,15 @@ class HideDecisionCache @Inject constructor() {
 
     fun invalidateAll() {
         cache.clear()
+    }
+
+    /**
+     * Сбрасывает решения только этой пары пакет+канал (включая ключи с templateId).
+     * Обучение affinity/pair-весов не должно гасить peek-HIDE у остальных приложений.
+     */
+    fun invalidateFor(packageName: String, channelId: String?) {
+        val prefix = key(packageName, channelId, templateId = null)
+        cache.keys.removeIf { it.startsWith(prefix) }
     }
 
     companion object {

@@ -41,4 +41,13 @@ interface AppRuleRepository {
      * вместо повторных сканирований того же кэша (см. [com.hushbox.app.notification.PostedNotificationGate]).
      */
     suspend fun findMatchingRule(packageName: String?, channelId: String?, title: String? = null, text: String? = null): AppRuleEntity?
+
+    /**
+     * Включённое правило без textPattern на (packageName, channelId) — hide/show до extras.
+     * Не использует title/text; negated-pattern сюда не попадает.
+     */
+    suspend fun findUnconditionalMatchingRule(packageName: String?, channelId: String?): AppRuleEntity?
+
+    /** Есть ли включённое правило с непустым textPattern на этот пакет+канал. */
+    suspend fun hasTextPatternRuleCandidate(packageName: String?, channelId: String?): Boolean
 }

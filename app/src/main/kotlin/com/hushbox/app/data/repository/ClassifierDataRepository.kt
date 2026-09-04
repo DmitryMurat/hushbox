@@ -235,19 +235,19 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private suspend fun refreshAffinityCache(packageName: String, channelId: String) {
         val key = AffinityKey(packageName, channelId)
         affinityCache[key] = CacheEntry(appAffinityDao.find(packageName, channelId))
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(packageName, channelId)
     }
 
     override suspend fun saveAffinity(entity: AppAffinityEntity) {
         appAffinityDao.upsert(entity)
         affinityCache[AffinityKey(entity.packageName, entity.channelId)] = CacheEntry(entity)
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(entity.packageName, entity.channelId)
     }
 
     override suspend fun deleteAffinityFor(packageName: String, channelId: String) {
         appAffinityDao.deleteFor(packageName, channelId)
         affinityCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(packageName, channelId)
     }
 
     override suspend fun getContentAffinity(packageName: String, channelId: String, templateId: String): ContentAffinityEntity? {
@@ -287,19 +287,19 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private suspend fun refreshContentAffinityCache(packageName: String, channelId: String, templateId: String) {
         val key = ContentAffinityKey(packageName, channelId, templateId)
         contentAffinityCache[key] = CacheEntry(contentAffinityDao.find(packageName, channelId, templateId))
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(packageName, channelId)
     }
 
     override suspend fun saveContentAffinity(entity: ContentAffinityEntity) {
         contentAffinityDao.upsert(entity)
         contentAffinityCache[ContentAffinityKey(entity.packageName, entity.channelId, entity.templateId)] = CacheEntry(entity)
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(entity.packageName, entity.channelId)
     }
 
     override suspend fun deleteContentAffinityFor(packageName: String, channelId: String, templateId: String) {
         contentAffinityDao.deleteFor(packageName, channelId, templateId)
         contentAffinityCache[ContentAffinityKey(packageName, channelId, templateId)] = CacheEntry(null)
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(packageName, channelId)
     }
 
     override suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int =
@@ -360,13 +360,13 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun savePairWeights(entity: ClassifierWeightsPairEntity) {
         classifierWeightsPairDao.upsert(entity)
         pairWeightsCache[AffinityKey(entity.packageName, entity.channelId)] = CacheEntry(entity)
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(entity.packageName, entity.channelId)
     }
 
     override suspend fun deletePairWeightsFor(packageName: String, channelId: String) {
         classifierWeightsPairDao.deleteFor(packageName, channelId)
         pairWeightsCache[AffinityKey(packageName, channelId)] = CacheEntry(null)
-        hideDecisionCache.invalidateAll()
+        hideDecisionCache.invalidateFor(packageName, channelId)
     }
 
     override suspend fun clearPairWeights() {
