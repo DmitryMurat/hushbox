@@ -1,5 +1,6 @@
 package com.hushbox.app.data.local
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.getkeepsafe.relinker.ReLinker
 import java.io.File
@@ -76,6 +77,8 @@ object SqlCipherNative {
         "native_library_dir" to { ctx -> loadFromNativeLibraryDir(ctx) },
     )
 
+    /** Последний fallback после ReLinker/`loadLibrary`: файл из `nativeLibraryDir` APK, не произвольный путь. */
+    @SuppressLint("UnsafeDynamicallyLoadedCode")
     private fun loadFromNativeLibraryDir(context: Context) {
         val libDir = context.applicationInfo.nativeLibraryDir
             ?: throw UnsatisfiedLinkError("nativeLibraryDir is null")

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- PNG только в xxxhdpi (превью виджетов — xxhdpi); система уменьшает сама.
+         Копии mdpi/hdpi/xhdpi раздуют APK без заметного выигрыша. -->
+    <issue id="IconDensities" severity="ignore" />
+    <issue id="IconMissingDensityFolder" severity="ignore" />
+</lint>
