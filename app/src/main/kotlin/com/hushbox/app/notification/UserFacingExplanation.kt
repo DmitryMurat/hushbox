@@ -14,7 +14,7 @@ enum class ExplanationReason {
     SENSITIVE_KEYWORD,
     /** Notification.category CALL/ALARM. */
     CALL_OR_ALARM,
-    /** Пакет из seed-списка критичных (банк, SMS…). */
+    /** Пакет из seed-списка критичных (банк, SMS, аутентификатор…). */
     CRITICAL_PACKAGE,
     /** Белый список. */
     RULE_IMPORTANT,

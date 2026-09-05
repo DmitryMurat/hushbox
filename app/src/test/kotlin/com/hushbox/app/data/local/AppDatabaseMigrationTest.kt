@@ -409,6 +409,44 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 41 to 42 seeds authenticator packages without changing schema`() {
+        val dbV41 = helper.createDatabase(TEST_DB, 41)
+        dbV41.execSQL(
+            "INSERT INTO critical_packages (packageName, appType) VALUES ('com.google.android.calendar', 'CALENDAR')",
+        )
+        dbV41.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 42, true, *Migrations.ALL)
+
+        val calendarCursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName = 'com.google.android.calendar'",
+        )
+        try {
+            org.junit.Assert.assertTrue(calendarCursor.moveToFirst())
+            org.junit.Assert.assertEquals("CALENDAR", calendarCursor.getString(0))
+        } finally {
+            calendarCursor.close()
+        }
+
+        val seededCursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName IN " +
+                "('com.google.android.apps.authenticator2', 'com.azure.authenticator', 'ru.yandex.key') " +
+                "ORDER BY packageName",
+        )
+        try {
+            org.junit.Assert.assertEquals(3, seededCursor.count)
+            seededCursor.moveToFirst()
+            org.junit.Assert.assertEquals("AUTH", seededCursor.getString(0))
+            seededCursor.moveToNext()
+            org.junit.Assert.assertEquals("AUTH", seededCursor.getString(0))
+            seededCursor.moveToNext()
+            org.junit.Assert.assertEquals("AUTH", seededCursor.getString(0))
+        } finally {
+            seededCursor.close()
+        }
+    }
+
     private fun insertV39Notification(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         key: String,

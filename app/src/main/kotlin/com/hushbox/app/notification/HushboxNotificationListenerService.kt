@@ -533,7 +533,7 @@ internal fun isUnhideable(flags: Int): Boolean =
  * пакет часов системный — он должен дойти до классификатора и стать CRITICAL через
  * [isCallOrAlarmCategory], а не молча уйти в SYSTEM.
  *
- * `!isCriticalPackage` исключает предустановленные OEM-приложения календаря/SMS/телефона/банкинга:
+ * `!isCriticalPackage` исключает предустановленные OEM-приложения календаря/SMS/телефона/банкинга/аутентификаторов:
  * они часто лежат в `/system` и потому проходят [SystemPackageResolver.isSystemPackage], но по смыслу
  * это критические пакеты — они должны дойти до классификатора и стать CRITICAL, а не молча уйти
  * в SYSTEM в обход [NotificationClassifier].

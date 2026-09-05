@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Жёсткий CRITICAL-оверрайд по пакету (календари/SMS/телефон/банки) — см. [CriticalPackageEntity].
+/** Жёсткий CRITICAL-оверрайд по пакету (календари/SMS/телефон/банки/аутентификаторы) — см. [CriticalPackageEntity].
  * Часы обрабатываются отдельно через [isClockPackage] — их уведомления всегда SYSTEM, а не CRITICAL.
  * Emergency (Cell Broadcast/WEA) — отдельно через [isEmergencyPackage]: это единственный тип, который
  * должен побеждать даже ручную коррекцию пользователя, см. [com.hushbox.app.notification.NotificationClassifier]. */

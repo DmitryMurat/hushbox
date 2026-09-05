@@ -5,7 +5,7 @@ import androidx.room.PrimaryKey
 import com.hushbox.app.notification.CriticalAppType
 
 /**
- * Пакеты с особой, не-ML обработкой уведомлений. Для CALENDAR/SMS/PHONE/BANKING — жёсткий CRITICAL-оверрайд,
+ * Пакеты с особой, не-ML обработкой уведомлений. Для CALENDAR/SMS/PHONE/BANKING/AUTH — жёсткий CRITICAL-оверрайд,
  * как и `hasSensitiveKeyword` в [com.hushbox.app.notification.NotificationClassifier]: события
  * календаря и SMS/звонков нельзя приглушить персонализацией/ML, даже если пользователь массово
  * смахивает их. Для CLOCK — наоборот, уведомления всегда уходят в SYSTEM (см.

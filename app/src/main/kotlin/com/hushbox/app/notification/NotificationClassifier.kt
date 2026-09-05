@@ -43,7 +43,7 @@ data class PostedNotificationDecision(val priority: Priority, val score: Double,
  * `hasSensitiveKeyword` / `isCallOrAlarmCategory` / `isCriticalPackage` (см.
  * [com.hushbox.app.data.local.CriticalPackageEntity]) — жёсткие оверрайды в CRITICAL **вне обучаемой
  * модели**: коды подтверждения, звонки/будильники (по `Notification.category`, независимо от пакета)
- * и события календаря/будильника/SMS из seed-списка не должны пропадать из-за
+ * события календаря/SMS/аутентификаторов из seed-списка не должны пропадать из-за
  * персонализации, даже если пользователь массово смахивает уведомления этого приложения. Иначе —
  * [OnlineLogisticRegression.predict]
  * по текущим весам, порог 0.5 → IMPORTANT/LOW. Дефолтные веса ([ClassifierWeightsEntity.DEFAULT])

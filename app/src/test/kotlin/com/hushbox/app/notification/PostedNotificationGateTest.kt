@@ -107,6 +107,27 @@ class PostedNotificationGateTest {
     }
 
     @Test
+    fun `an AUTH package is treated as critical, not SYSTEM`() = runTest {
+        database.criticalPackageDao().upsert(
+            CriticalPackageEntity("com.google.android.apps.authenticator2", CriticalAppType.AUTH),
+        )
+
+        val result = gate.resolve(
+            packageName = "com.google.android.apps.authenticator2",
+            channelId = "approve",
+            title = "Approve sign-in",
+            text = null,
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+
+        assertFalse(result.isSystemNotification)
+        assertTrue(result.isCriticalPackage)
+        assertFalse(result.isEmergencyPackage)
+    }
+
+    @Test
     fun `an emergency package is never SYSTEM, even when unhideable and a system package`() = runTest {
         database.criticalPackageDao().upsert(CriticalPackageEntity("com.android.cellbroadcastreceiver", CriticalAppType.EMERGENCY))
 

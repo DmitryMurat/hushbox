@@ -99,6 +99,23 @@ class CriticalPackageDaoTest {
     }
 
     @Test
+    fun `seedDefaultCriticalPackages populates known authenticator packages as AUTH`() = runTest {
+        Migrations.seedDefaultCriticalPackages(database.openHelper.writableDatabase)
+
+        val all = dao.observeAll().first().associate { it.packageName to it.appType }
+        assertEquals(CriticalAppType.AUTH, all["com.google.android.apps.authenticator2"])
+        assertEquals(CriticalAppType.AUTH, all["com.azure.authenticator"])
+        assertEquals(CriticalAppType.AUTH, all["com.authy.authy"])
+        assertEquals(CriticalAppType.AUTH, all["ru.yandex.key"])
+        assertEquals(CriticalAppType.AUTH, all["com.beemdevelopment.aegis"])
+        assertEquals(CriticalAppType.AUTH, all["com.twofasapp"])
+        assertEquals(CriticalAppType.AUTH, all["com.duosecurity.duomobile"])
+        assertEquals(CriticalAppType.AUTH, all["com.okta.android.auth"])
+        assertEquals(CriticalAppType.AUTH, all["com.bitwarden.authenticator"])
+        assertEquals(CriticalAppType.AUTH, all["proton.android.authenticator"])
+    }
+
+    @Test
     fun `containsClock is true only for a CLOCK package, not other types`() = runTest {
         dao.upsert(CriticalPackageEntity("com.android.deskclock", CriticalAppType.CLOCK))
         dao.upsert(CriticalPackageEntity("com.google.android.calendar", CriticalAppType.CALENDAR))

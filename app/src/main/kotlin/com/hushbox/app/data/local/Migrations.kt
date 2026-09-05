@@ -224,6 +224,13 @@ object Migrations {
         }
     }
 
+    /** Досев аутентификаторов (`AUTH`). Схема не меняется — как [MIGRATION_40_41]. */
+    val MIGRATION_41_42: Migration = object : Migration(41, 42) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -236,6 +243,7 @@ object Migrations {
         MIGRATION_38_39,
         MIGRATION_39_40,
         MIGRATION_40_41,
+        MIGRATION_41_42,
     )
 
     /**
@@ -357,6 +365,18 @@ object Migrations {
             // Платёжные приложения: пуши об оплате по критичности как у банка.
             "ru.nspk.sbpay" to "BANKING",
             "ru.nspk.mirpay" to "BANKING",
+            // Аутентификаторы: push-to-approve и TOTP. Не менеджеры паролей — у тех слишком много
+            // промо и служебного шума, SMS-OTP и так ловится regex'ом.
+            "com.google.android.apps.authenticator2" to "AUTH",
+            "com.azure.authenticator" to "AUTH",
+            "com.authy.authy" to "AUTH",
+            "ru.yandex.key" to "AUTH",
+            "com.beemdevelopment.aegis" to "AUTH",
+            "com.twofasapp" to "AUTH",
+            "com.duosecurity.duomobile" to "AUTH",
+            "com.okta.android.auth" to "AUTH",
+            "com.bitwarden.authenticator" to "AUTH",
+            "proton.android.authenticator" to "AUTH",
             // Системный приёмник Cell Broadcast/WEA — публикует штормовые/эвакуационные оповещения
             // оператора как обычное Notification (в дополнение к полноэкранному алерту с сиреной).
             // См. EMERGENCY-оверрайд в NotificationClassifier: единственный тип, который не глушится
