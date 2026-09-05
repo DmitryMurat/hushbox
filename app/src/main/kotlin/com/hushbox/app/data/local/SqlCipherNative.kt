@@ -10,6 +10,11 @@ import java.io.File
  * [DatabaseEncryptionMigrator] — при сбое класс «отравлялся» навсегда (`NoClassDefFoundError`).
  * Здесь загрузка явная, идемпотентная и с fallback-цепочкой (ReLinker → System.loadLibrary →
  * абсолютный путь из nativeLibraryDir).
+ *
+ * Системные компоненты (NotificationListenerService, BroadcastReceiver, виджеты) обязаны
+ * вызывать [ensureLoaded] до резолва Hilt-зависимостей, которые тянут AppDatabase —
+ * иначе [com.hushbox.app.di.DatabaseModule.provideAppDatabase] бросит
+ * [DatabaseUnavailableException] и убьёт процесс.
  */
 object SqlCipherNative {
 

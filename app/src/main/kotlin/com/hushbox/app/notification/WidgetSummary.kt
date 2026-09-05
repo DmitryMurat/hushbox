@@ -11,4 +11,16 @@ data class WidgetSummary(
     val isNoisyDay: Boolean?,
     val calmStreakDays: Int?,
     val hasUnreadToday: Boolean,
-)
+) {
+    companion object {
+        /** Заглушка, пока native SQLCipher недоступен — виджет остаётся кликабельным и открывает приложение. */
+        val UNAVAILABLE = WidgetSummary(
+            hiddenToday = 0,
+            timeSavedMs = 0L,
+            changeVsYesterdayPercent = null,
+            isNoisyDay = null,
+            calmStreakDays = null,
+            hasUnreadToday = false,
+        )
+    }
+}

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
 
 /**
@@ -14,6 +15,7 @@ import com.hushbox.app.di.NotificationServiceEntryPoint
  */
 class NotificationDisableReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!SqlCipherNative.ensureLoaded(context)) return
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         entryPoint.processingStateStore().setEnabled(false)
         entryPoint.quietModeStateStore().syncManualWithScheduleIfActive()

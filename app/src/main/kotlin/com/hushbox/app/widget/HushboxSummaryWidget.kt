@@ -34,7 +34,6 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.hushbox.app.R
-import com.hushbox.app.di.AppEntryPoint
 import com.hushbox.app.notification.WidgetSummary
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
@@ -65,7 +64,7 @@ class HushboxSummaryWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val summary = AppEntryPoint.resolve(context).statusNotifier().widgetSummary()
+        val summary = loadWidgetSummary(context)
         provideContent {
             SummaryWidgetContent(summary)
         }

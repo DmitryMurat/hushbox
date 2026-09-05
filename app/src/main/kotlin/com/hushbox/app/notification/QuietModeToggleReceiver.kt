@@ -3,6 +3,7 @@ package com.hushbox.app.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
 
 /**
@@ -15,6 +16,7 @@ import com.hushbox.app.di.NotificationServiceEntryPoint
  */
 class QuietModeToggleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!SqlCipherNative.ensureLoaded(context)) return
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         entryPoint.quietModeStateStore().toggleManual()
     }

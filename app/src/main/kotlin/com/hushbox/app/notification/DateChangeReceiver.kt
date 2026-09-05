@@ -3,6 +3,7 @@ package com.hushbox.app.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import kotlinx.coroutines.launch
 
@@ -23,6 +24,7 @@ class DateChangeReceiver : BroadcastReceiver() {
         // Protected-broadcast + явный PendingIntent без action (будильник/sendBroadcast
         // из MidnightRolloverScheduler). Чужой action — no-op, см. UnsafeProtectedBroadcastReceiver.
         if (!isAcceptedDateChangeAction(intent.action)) return
+        if (!SqlCipherNative.ensureLoaded(context)) return
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         entryPoint.dateChangeSignal().notifyDateChanged()
         entryPoint.midnightRolloverScheduler().reschedule()

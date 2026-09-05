@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
@@ -30,9 +31,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var hideFastPath: NotificationHideFastPath
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
+    /** false, пока SQLCipher не загрузился — колбэки не трогают lateinit-зависимости. */
+    private var storageReady = false
 
     override fun onCreate() {
         super.onCreate()
+        // Hilt-резолв ниже тянет AppDatabase. При недоступном native provideAppDatabase бросает
+        // DatabaseUnavailableException и система убивает процесс — UI уже на экране восстановления.
+        if (!SqlCipherNative.ensureLoaded(this)) return
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
         notificationEventRecorder = entryPoint.notificationEventRecorder()
         gate = entryPoint.postedNotificationGate()
@@ -54,6 +60,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         cancellationJob = applicationScope.launch {
             cancellationBus.cancellations.collect { key -> cancelNotification(key) }
         }
+        storageReady = true
     }
 
     override fun onDestroy() {
@@ -69,10 +76,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      */
     override fun onInterruptionFilterChanged(interruptionFilter: Int) {
         super.onInterruptionFilterChanged(interruptionFilter)
+        if (!storageReady) return
         applySystemDndSync(quietModeStateStore, interruptionFilter)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        if (!storageReady) return
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
         // Сводное уведомление группы (например "5 новых сообщений от Васи") не несёт своего
@@ -373,6 +382,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         rankingMap: RankingMap,
         reason: Int,
     ) {
+        if (!storageReady) return
         if (isOwnNotification(sbn.packageName, packageName)) {
             if (shouldRefreshOwnNotification(sbn.id, reason)) {
                 applicationScope.launch { statusNotifier.refresh() }

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import kotlinx.coroutines.launch
 
@@ -26,6 +27,7 @@ class SnoozeAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val notificationId = intent.getLongExtra(EXTRA_SNOOZE_NOTIFICATION_ID, -1L)
         if (notificationId == -1L) return
+        if (!SqlCipherNative.ensureLoaded(context)) return
 
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         val pendingResult = goAsync()
