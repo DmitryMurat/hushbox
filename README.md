@@ -97,7 +97,7 @@ Hushbox — приложение для Android, которое наводит �
 Для тех, кому интересно, как это устроено внутри:
 
 - **Платформа:** нативное Android-приложение на Kotlin, UI — Jetpack Compose (Material You),
-  внедрение зависимостей — Hilt. `minSdk 26` / `targetSdk 35`.
+  внедрение зависимостей — Hilt. `minSdk 26` / `targetSdk 36` / `compileSdk 37`.
 - **Хранение данных:** локальная база данных на устройстве (Room/SQLite), зашифрованная
   средствами SQLCipher. Ключ шифрования БД сам обёрнут AES-256-GCM ключом, который хранится
   в Android Keystore и никогда не покидает защищённое хранилище системы.
@@ -117,4 +117,4 @@ Hushbox — приложение для Android, которое наводит �
 ./gradlew :app:assembleDebug
 ```
 
-Требуется Android SDK с platform 35.
+Требуется Android SDK с platform 37 (compileSdk).
