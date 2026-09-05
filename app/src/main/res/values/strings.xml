@@ -229,6 +229,7 @@
     <string name="msg_added_to_favorite">Added to favorites</string>
     <string name="msg_already_favorite">Notification is already in favorites</string>
     <string name="msg_moved_to_important">Moved to important</string>
+    <string name="msg_moved_to_hidden">Moved to hidden</string>
     <string name="cd_unread">Unread</string>
     <string name="cd_whitelisted_notification">Whitelisted</string>
     <string name="cd_blacklisted_notification">Blacklisted</string>
@@ -259,10 +260,12 @@
     <string name="explain_protection_body">Critical items (codes, calls, banking, emergencies) stay visible and are not lowered by learning.</string>
     <string name="explain_privacy_footer">Learning stays on this device. Notification content is not sent anywhere.</string>
     <string name="explain_hidden_reclassify_hint">If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.</string>
+    <string name="explain_important_reclassify_hint">If you disagree with this decision, use the \"%1$s\" menu item to update the notification weight.</string>
     <string name="cd_notification_attachment">Open attachment</string>
     <string name="msg_attachment_unavailable">Attachment unavailable</string>
     <string name="action_close">Close</string>
     <string name="action_mark_important">Move to important</string>
+    <string name="action_mark_hidden">Move to hidden</string>
     <string name="action_mute_sound">Mute sound</string>
     <string name="action_delete_from_list">Delete notification</string>
     <string name="action_open_app">Open app</string>

@@ -165,12 +165,35 @@ class NotificationCardActionsTest {
     }
 
     @Test
+    fun `mark hidden menu item invokes onReclassifyClick with LOW`() {
+        var target: Priority? = null
+        setCard(priority = Priority.IMPORTANT, onReclassifyClick = { target = it })
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+        composeRule.onNodeWithText("Move to hidden").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(Priority.LOW, target)
+    }
+
+    @Test
     fun `mark important menu item is hidden when already important`() {
         setCard(priority = Priority.IMPORTANT)
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
         composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+        composeRule.onNodeWithText("Move to hidden").assertExists()
+    }
+
+    @Test
+    fun `mark hidden menu item is hidden when already hidden`() {
+        setCard(priority = Priority.LOW)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
+        composeRule.onNodeWithText("Move to important").assertExists()
     }
 
     @Test
@@ -180,6 +203,7 @@ class NotificationCardActionsTest {
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
         composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
     }
 
     @Test
@@ -192,6 +216,15 @@ class NotificationCardActionsTest {
     }
 
     @Test
+    fun `mark hidden menu item is hidden on the favorites screen`() {
+        setCard(priority = Priority.IMPORTANT, favoritesScreen = true)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
+    }
+
+    @Test
     fun `mark important menu item is hidden when showReclassifyAction is false`() {
         setCard(priority = Priority.LOW, showReclassifyAction = false)
 
@@ -201,11 +234,29 @@ class NotificationCardActionsTest {
     }
 
     @Test
+    fun `mark hidden menu item is hidden when showReclassifyAction is false`() {
+        setCard(priority = Priority.IMPORTANT, showReclassifyAction = false)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
+    }
+
+    @Test
     fun `mark important menu item is hidden when the notification matches an allowlist rule`() {
         setCard(priority = Priority.LOW, matchesRule = true)
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
         composeRule.onNodeWithText("Move to important").assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark hidden menu item is hidden when the notification matches an allowlist rule`() {
+        setCard(priority = Priority.IMPORTANT, matchesRule = true)
+
+        composeRule.onNodeWithContentDescription("Notification actions").performClick()
+
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
     }
 }

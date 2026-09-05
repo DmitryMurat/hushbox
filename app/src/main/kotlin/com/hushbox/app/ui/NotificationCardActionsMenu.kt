@@ -171,21 +171,31 @@ internal fun NotificationCardActionsMenu(
                     // (см. вопрос про область ограничения в описании фичи "Избранное").
                     // Экран "История" тоже не показывает реклассификацию — там нет вкладок
                     // приоритета, к которым она привязана (showReclassifyAction = false).
-                    // На вкладке "Критичные" пункт "Пометить как важное" не показываем —
+                    // На вкладке "Критичные" пункты реклассификации не показываем —
                     // критичный приоритет задаётся жёстким оверрайдом пакета и не подлежит
-                    // ручной реклассификации. Уже важные уведомления тоже не предлагаем
-                    // пометить повторно.
-                    if (!favoritesScreen && showReclassifyAction &&
-                        item.priority != Priority.CRITICAL && item.priority != Priority.IMPORTANT && !item.matchesRule
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_mark_important)) },
-                            leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                onReclassifyClick(Priority.IMPORTANT)
-                            },
-                        )
+                    // ручной коррекции. Скрытые → «в важные», важные → «в скрытые»;
+                    // повторно в ту же вкладку не предлагаем. matchesRule — жёсткое
+                    // правило allow/deny, его тоже нельзя перебить ручной коррекцией.
+                    if (!favoritesScreen && showReclassifyAction && !item.matchesRule) {
+                        when (item.priority) {
+                            Priority.LOW -> DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_mark_important)) },
+                                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onReclassifyClick(Priority.IMPORTANT)
+                                },
+                            )
+                            Priority.IMPORTANT -> DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_mark_hidden)) },
+                                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onReclassifyClick(Priority.LOW)
+                                },
+                            )
+                            else -> Unit
+                        }
                     }
                 }
                 // Экран "Сегодня" не показывает этот пункт — там снятие пометки не нужно

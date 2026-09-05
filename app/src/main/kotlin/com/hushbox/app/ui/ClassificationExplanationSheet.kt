@@ -80,10 +80,20 @@ fun ClassificationExplanationSheet(
                 text = reasonParagraph,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (item.priority == Priority.LOW) {
+            // Подсказка про ручную коррекцию — только там, где в меню есть зеркальный
+            // пункт («в важные» / «в скрытые»). На Критичных и Системных его нет.
+            val reclassifyHint = when (item.priority) {
+                Priority.LOW -> stringResource(R.string.explain_hidden_reclassify_hint)
+                Priority.IMPORTANT -> stringResource(
+                    R.string.explain_important_reclassify_hint,
+                    stringResource(R.string.action_mark_hidden),
+                )
+                else -> null
+            }
+            if (reclassifyHint != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = stringResource(R.string.explain_hidden_reclassify_hint),
+                    text = reclassifyHint,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

@@ -255,6 +255,7 @@ private fun NotificationCardListScaffold(
     val alreadyFavoriteMessage = stringResource(R.string.msg_already_favorite)
     val removedFromFavoriteMessage = stringResource(R.string.msg_removed_from_favorite)
     val movedToImportantMessage = stringResource(R.string.msg_moved_to_important)
+    val movedToHiddenMessage = stringResource(R.string.msg_moved_to_hidden)
 
     Surface(modifier = modifier.fillMaxSize()) {
         val phase = when { isLoading -> "loading"; isEmpty -> "empty"; else -> "data" }
@@ -288,7 +289,14 @@ private fun NotificationCardListScaffold(
                     { item, priority ->
                         scope.launch {
                             val snapshot = onReclassify(item, priority)
-                            runUndoSnackbar(snackbarHostState, context, movedToImportantMessage, undoLabel) { onRevertCorrection(snapshot) }
+                            val message = if (priority == Priority.IMPORTANT) {
+                                movedToImportantMessage
+                            } else {
+                                movedToHiddenMessage
+                            }
+                            runUndoSnackbar(snackbarHostState, context, message, undoLabel) {
+                                onRevertCorrection(snapshot)
+                            }
                         }
                     },
                 )
