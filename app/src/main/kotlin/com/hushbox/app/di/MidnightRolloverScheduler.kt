@@ -11,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -77,9 +76,12 @@ class MidnightRolloverScheduler @Inject constructor(
 }
 
 /** Epoch ближайшей **следующей** полуночи в [zone]. Ровно в 00:00:00 это уже следующие сутки,
- *  а не «сейчас» — иначе только что сработавший будильник ставил бы себя в прошлое. */
+ *  а не «сейчас» — иначе только что сработавший будильник ставил бы себя в прошлое.
+ *  `LocalDate.ofInstant` — API 34, поэтому `Instant.atZone().toLocalDate()` (есть с API 26). */
 internal fun nextMidnightEpochMilli(nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
-    LocalDate.ofInstant(Instant.ofEpochMilli(nowMillis), zone)
+    Instant.ofEpochMilli(nowMillis)
+        .atZone(zone)
+        .toLocalDate()
         .plusDays(1)
         .atStartOfDay(zone)
         .toInstant()

@@ -10,6 +10,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -37,11 +38,12 @@ object NotificationAttachmentExtractor {
 
     suspend fun extract(context: Context, notification: Notification, notificationKey: String): String? =
         withContext(Dispatchers.IO) {
-            val bitmap = runCatching { extractBitmap(context, notification.extras) }.getOrNull() ?: return@withContext null
+            val bitmap = runCatching { extractBitmap(context, notification) }.getOrNull() ?: return@withContext null
             runCatching { save(context, bitmap, notificationKey) }.getOrNull()
         }
 
-    private fun extractBitmap(context: Context, extras: Bundle): Bitmap? {
+    private fun extractBitmap(context: Context, notification: Notification): Bitmap? {
+        val extras = notification.extras
         getParcelableCompat(extras, Notification.EXTRA_PICTURE, Bitmap::class.java)?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getParcelableCompat(extras, Notification.EXTRA_PICTURE_ICON, Icon::class.java)
@@ -50,11 +52,12 @@ object NotificationAttachmentExtractor {
         }
         // MessagingStyle: берём последнее (самое свежее) сообщение с картинкой — если в
         // уведомлении несколько сообщений подряд, но с изображением только одно из них.
-        @Suppress("DEPRECATION")
-        val messages = Notification.MessagingStyle.Message.getMessagesFromBundleArray(
-            extras.getParcelableArray(Notification.EXTRA_MESSAGES),
-        )
-        val imageUri = messages?.asReversed()?.firstNotNullOfOrNull { message ->
+        // NotificationCompat, а не Message.getMessagesFromBundleArray (API 30): minSdk 26.
+        val messages = NotificationCompat.MessagingStyle
+            .extractMessagingStyleFromNotification(notification)
+            ?.messages
+            .orEmpty()
+        val imageUri = messages.asReversed().firstNotNullOfOrNull { message ->
             message.dataUri?.takeIf { message.dataMimeType?.startsWith("image/") == true }
         }
         return imageUri?.let { loadFromUri(context, it) }

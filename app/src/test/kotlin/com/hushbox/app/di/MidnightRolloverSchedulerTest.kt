@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -79,6 +80,7 @@ class MidnightRolloverSchedulerTest {
         )
     }
 
+    @Config(sdk = [26, 30, 34])
     @Test
     fun `nextMidnightEpochMilli is one second after 23-59-59`() {
         val now = LocalDateTime.of(2026, 3, 15, 23, 59, 59).atZone(zone).toInstant().toEpochMilli()

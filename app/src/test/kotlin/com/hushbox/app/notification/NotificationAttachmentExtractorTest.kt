@@ -1,7 +1,6 @@
 package com.hushbox.app.notification
 
 import android.app.Notification
-import android.app.Person
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -15,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -57,17 +57,12 @@ class NotificationAttachmentExtractorTest {
         assertNull(path)
     }
 
+    @Config(sdk = [26, 30, 34])
     @Test
     fun `extracts the image from a MessagingStyle message's image attachment`() = runTest {
         val imageUri = Uri.parse("content://com.example.chat/image/1")
         shadowOf(context.contentResolver).registerInputStream(imageUri, ByteArrayInputStream(pngBytes(4, 4)))
-        val person = Person.Builder().setName("Alice").build()
-        val message = Notification.MessagingStyle.Message("photo", System.currentTimeMillis(), person)
-            .setData("image/png", imageUri)
-        val notification = Notification.Builder(context, "channel")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setStyle(Notification.MessagingStyle(person).addMessage(message))
-            .build()
+        val notification = messagingStyleNotification("image/png", imageUri)
 
         val path = NotificationAttachmentExtractor.extract(context, notification, notificationKey = "key-1")
 
@@ -75,15 +70,13 @@ class NotificationAttachmentExtractorTest {
         assertNotNull(BitmapFactory.decodeFile(path))
     }
 
+    @Config(sdk = [26, 30, 34])
     @Test
     fun `ignores a MessagingStyle message whose attachment is not an image`() = runTest {
-        val person = Person.Builder().setName("Alice").build()
-        val message = Notification.MessagingStyle.Message("video", System.currentTimeMillis(), person)
-            .setData("video/mp4", Uri.parse("content://com.example.chat/video/1"))
-        val notification = Notification.Builder(context, "channel")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setStyle(Notification.MessagingStyle(person).addMessage(message))
-            .build()
+        val notification = messagingStyleNotification(
+            "video/mp4",
+            Uri.parse("content://com.example.chat/video/1"),
+        )
 
         val path = NotificationAttachmentExtractor.extract(context, notification, notificationKey = "key-1")
 
@@ -171,17 +164,12 @@ class NotificationAttachmentExtractorTest {
         assertEquals(50, bitmap.height)
     }
 
+    @Config(sdk = [26, 30, 34])
     @Test
     fun `extract still saves a MessagingStyle image after bounded decode`() = runTest {
         val imageUri = Uri.parse("content://com.example.chat/image/bounded")
         shadowOf(context.contentResolver).registerInputStream(imageUri, ByteArrayInputStream(pngBytes(32, 24)))
-        val person = Person.Builder().setName("Alice").build()
-        val message = Notification.MessagingStyle.Message("photo", System.currentTimeMillis(), person)
-            .setData("image/png", imageUri)
-        val notification = Notification.Builder(context, "channel")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setStyle(Notification.MessagingStyle(person).addMessage(message))
-            .build()
+        val notification = messagingStyleNotification("image/png", imageUri)
 
         val path = NotificationAttachmentExtractor.extract(context, notification, notificationKey = "key-bounded")
 
@@ -189,6 +177,17 @@ class NotificationAttachmentExtractorTest {
         val decoded = BitmapFactory.decodeFile(path)
         assertNotNull(decoded)
         assertTrue(maxOf(decoded!!.width, decoded.height) <= MAX_ATTACHMENT_DIMENSION_PX)
+    }
+
+    /** Конструкторы API 24 (CharSequence sender), чтобы тест жил на minSdk 26 без Person (API 28). */
+    @Suppress("DEPRECATION")
+    private fun messagingStyleNotification(mime: String, uri: Uri): Notification {
+        val message = Notification.MessagingStyle.Message("photo", System.currentTimeMillis(), "Alice")
+            .setData(mime, uri)
+        return Notification.Builder(context, "channel")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setStyle(Notification.MessagingStyle("Me").addMessage(message))
+            .build()
     }
 
     private fun solidBitmap(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
