@@ -1,6 +1,5 @@
 package com.hushbox.app.di
 
-import android.app.AlarmManager
 import android.app.NotificationManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +10,9 @@ import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.testutil.peekNext
+import com.hushbox.app.testutil.scheduledTriggerAtMs
+import com.hushbox.app.testutil.shadowAlarmManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -73,8 +75,8 @@ class SnoozeAlarmSchedulerTest {
     fun `schedule sets an exact-and-allow-while-idle alarm at the given time`() {
         scheduler.schedule(notificationId = 42L, until = 123_456L)
 
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
-        assertEquals(123_456L, alarm.triggerAtTime)
+        val alarm = context.shadowAlarmManager().peekNext()!!
+        assertEquals(123_456L, alarm.triggerAtMs)
         assertTrue(alarm.isAllowWhileIdle)
     }
 
@@ -84,7 +86,7 @@ class SnoozeAlarmSchedulerTest {
 
         scheduler.cancel(notificationId = 42L)
 
-        assertNull(shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm)
+        assertNull(context.shadowAlarmManager().peekNext())
     }
 
     @Test
@@ -93,7 +95,7 @@ class SnoozeAlarmSchedulerTest {
 
         scheduler.cancel(notificationId = 43L)
 
-        assertEquals(123_456L, shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!.triggerAtTime)
+        assertEquals(123_456L, context.shadowAlarmManager().peekNext()!!.triggerAtMs)
     }
 
     @Test
@@ -106,8 +108,7 @@ class SnoozeAlarmSchedulerTest {
 
         scheduler.rescheduleAllPending(now = 5_000L)
 
-        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
-        assertEquals(setOf(10_000L, 20_000L), alarms.map { it.triggerAtTime }.toSet())
+        assertEquals(setOf(10_000L, 20_000L), context.shadowAlarmManager().scheduledTriggerAtMs().toSet())
     }
 
     @Test
@@ -123,8 +124,7 @@ class SnoozeAlarmSchedulerTest {
         val shadowNm = shadowOf(context.getSystemService(NotificationManager::class.java))
         assertNotNull(shadowNm.getNotification(SNOOZE_REMINDER_NOTIFICATION_ID_OFFSET + expiredId.toInt()))
         assertNull(repository.findById(expiredId)?.snoozedUntil)
-        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
-        assertEquals(setOf(100_000L), alarms.map { it.triggerAtTime }.toSet())
+        assertEquals(setOf(100_000L), context.shadowAlarmManager().scheduledTriggerAtMs().toSet())
         assertNotNull(repository.findById(futureId)?.snoozedUntil)
     }
 

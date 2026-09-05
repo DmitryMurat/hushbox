@@ -1,9 +1,10 @@
 package com.hushbox.app.di
 
-import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.QuietModeStateStore
+import com.hushbox.app.testutil.peekNext
+import com.hushbox.app.testutil.shadowAlarmManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -14,7 +15,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class QuietModeScheduleEndSchedulerTest {
@@ -41,7 +41,7 @@ class QuietModeScheduleEndSchedulerTest {
     fun `reschedule does nothing when the schedule is disabled`() {
         scheduler.reschedule()
 
-        assertNull(shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm)
+        assertNull(context.shadowAlarmManager().peekNext())
     }
 
     @Test
@@ -51,7 +51,7 @@ class QuietModeScheduleEndSchedulerTest {
 
         scheduler.reschedule()
 
-        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        val alarms = context.shadowAlarmManager().scheduledAlarms
         assertTrue(alarms.size == 2)
         assertTrue(alarms.all { it.isAllowWhileIdle })
     }
@@ -64,6 +64,6 @@ class QuietModeScheduleEndSchedulerTest {
         scheduler.reschedule()
         scheduler.reschedule()
 
-        assertTrue(shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.size == 2)
+        assertTrue(context.shadowAlarmManager().scheduledAlarms.size == 2)
     }
 }

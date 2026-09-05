@@ -1,7 +1,6 @@
 package com.hushbox.app.notification
 import com.hushbox.app.data.local.contentTemplatePromoter
 
-import android.app.AlarmManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -13,6 +12,8 @@ import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.di.SnoozeAlarmScheduler
+import com.hushbox.app.testutil.peekNext
+import com.hushbox.app.testutil.shadowAlarmManager
 import com.hushbox.app.ui.NotificationListItem
 import com.hushbox.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -312,8 +313,8 @@ class NotificationCardActionsUseCaseTest {
 
         useCase.snooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT), until = 5_000L)
 
-        val alarmManager = shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(AlarmManager::class.java))
-        assertEquals(5_000L, alarmManager.nextScheduledAlarm?.triggerAtTime)
+        val alarmManager = ApplicationProvider.getApplicationContext<android.content.Context>().shadowAlarmManager()
+        assertEquals(5_000L, alarmManager.peekNext()?.triggerAtMs)
     }
 
     @Test
@@ -323,8 +324,8 @@ class NotificationCardActionsUseCaseTest {
 
         useCase.cancelSnooze(sampleItem(id, isRead = false, priority = Priority.IMPORTANT))
 
-        val alarmManager = shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(AlarmManager::class.java))
-        assertNull(alarmManager.nextScheduledAlarm)
+        val alarmManager = ApplicationProvider.getApplicationContext<android.content.Context>().shadowAlarmManager()
+        assertNull(alarmManager.peekNext())
     }
 
     @Test

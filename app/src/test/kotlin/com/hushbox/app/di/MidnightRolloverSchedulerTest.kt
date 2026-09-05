@@ -1,9 +1,11 @@
 package com.hushbox.app.di
 
-import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.DateChangeReceiver
+import com.hushbox.app.testutil.pendingIntent
+import com.hushbox.app.testutil.peekNext
+import com.hushbox.app.testutil.shadowAlarmManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -45,12 +47,12 @@ class MidnightRolloverSchedulerTest {
 
         scheduler.reschedule(nowMillis = now, zone = zone)
 
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
-        assertEquals(expected, alarm.triggerAtTime)
+        val alarm = context.shadowAlarmManager().peekNext()!!
+        assertEquals(expected, alarm.triggerAtMs)
         assertTrue(alarm.isAllowWhileIdle)
         assertEquals(
             DateChangeReceiver::class.java.name,
-            shadowOf(alarm.operation).savedIntent.component?.className,
+            shadowOf(alarm.pendingIntent).savedIntent.component?.className,
         )
     }
 
@@ -61,7 +63,7 @@ class MidnightRolloverSchedulerTest {
 
         scheduler.reschedule(nowMillis = now, zone = zone)
 
-        assertEquals(expected, shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!.triggerAtTime)
+        assertEquals(expected, context.shadowAlarmManager().peekNext()!!.triggerAtMs)
     }
 
     @Test
@@ -72,11 +74,11 @@ class MidnightRolloverSchedulerTest {
         scheduler.reschedule(nowMillis = evening, zone = zone)
         scheduler.reschedule(nowMillis = later, zone = zone)
 
-        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        val alarms = context.shadowAlarmManager().scheduledAlarms
         assertEquals(1, alarms.size)
         assertEquals(
             LocalDateTime.of(2026, 3, 16, 0, 0).atZone(zone).toInstant().toEpochMilli(),
-            alarms.single().triggerAtTime,
+            alarms.single().triggerAtMs,
         )
     }
 
