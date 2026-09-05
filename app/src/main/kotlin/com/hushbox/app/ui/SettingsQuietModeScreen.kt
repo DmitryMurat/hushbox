@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import java.util.Locale
 
 /** Теги переключателей экрана — используются в UI-тестах (SettingsSwitchRow не кликабелен целиком,
  *  клик засчитывается только по самому Switch, см. SettingsComponents.kt). */
@@ -59,7 +60,7 @@ private fun quietModeDayLabels(): List<String> = listOf(
 )
 
 /** [minute] — минуты от начала суток (0..1439). */
-private fun formatTime(minute: Int): String = String.format("%02d:%02d", minute / 60, minute % 60)
+private fun formatTime(minute: Int): String = String.format(Locale.ROOT, "%02d:%02d", minute / 60, minute % 60)
 
 /** Экран «Настройки → Тихий режим» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsQuietMode]):
  * повторяющееся расписание тихих часов, исключение для белого списка и синхронизация с системным

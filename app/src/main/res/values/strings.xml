@@ -212,8 +212,6 @@
     <string name="rule_form_title_edit">Editing a rule</string>
     <string name="rule_form_title_new">Creating a rule</string>
     <string name="rule_duplicate_error">This rule already exists</string>
-    <string name="label_naming">Application</string>
-    <string name="label_channel">Channel</string>
     <string name="label_text_pattern_positive_word">Contains</string>
     <string name="label_text_pattern_negative_word">Not contains</string>
     <string name="label_optional">optional</string>
@@ -225,7 +223,6 @@
 
     <!-- Notification cards -->
     <string name="tab_empty_all">No notifications yet</string>
-    <string name="tab_empty_unread">No unread notifications</string>
     <string name="action_undo">Undo</string>
     <string name="msg_notification_deleted">Notification deleted</string>
     <string name="msg_removed_from_favorite">Removed from favorites</string>

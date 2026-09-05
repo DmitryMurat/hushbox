@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,8 +44,8 @@ fun AppLockScreen(
 ) {
     var currentInput by remember { mutableStateOf("") }
     var showWrongPinError by remember { mutableStateOf(false) }
-    var shakeTrigger by remember { mutableStateOf(0) }
-    var cooldownMillisLeft by remember { mutableStateOf(cooldownRemainingMillis()) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
+    var cooldownMillisLeft by remember { mutableLongStateOf(cooldownRemainingMillis()) }
     var isVerifying by remember { mutableStateOf(false) }
     val isCooldown = cooldownMillisLeft > 0
     val inputBlocked = isCooldown || isVerifying

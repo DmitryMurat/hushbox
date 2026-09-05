@@ -218,8 +218,6 @@
     <string name="rule_form_title_edit">Изменение правила</string>
     <string name="rule_form_title_new">Создание правила</string>
     <string name="rule_duplicate_error">Такое правило уже было создано</string>
-    <string name="label_naming">Приложение</string>
-    <string name="label_channel">Канал</string>
     <string name="label_text_pattern_positive_word">Содержит</string>
     <string name="label_text_pattern_negative_word">Не содержит</string>
     <string name="label_optional">необязательно</string>
@@ -231,7 +229,6 @@
 
     <!-- Карточки уведомлений -->
     <string name="tab_empty_all">Уведомления пока отсутствуют</string>
-    <string name="tab_empty_unread">Непрочитанные уведомления отсутствуют</string>
     <string name="action_undo">Отменить</string>
     <string name="msg_notification_deleted">Уведомление удалено</string>
     <string name="msg_removed_from_favorite">Убрано из избранного</string>
