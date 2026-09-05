@@ -70,6 +70,17 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `findIdAndPackageByKey returns id and package of the most recent row`() = runTest {
+        dao.upsert(sampleNotification(key = "key-1", title = "First message"))
+        val secondId = dao.upsert(sampleNotification(key = "key-1", title = "Second message", postedAt = 2_000))
+
+        val row = dao.findIdAndPackageByKey("key-1")
+        assertEquals(secondId, row?.id)
+        assertEquals("com.example.app", row?.packageName)
+        assertNull(dao.findIdAndPackageByKey("does-not-exist"))
+    }
+
+    @Test
     fun `upsert leaves the previous row's isRead untouched when a new message is inserted`() = runTest {
         val id = dao.insert(sampleNotification(key = "key-1").copy(isRead = true))
 

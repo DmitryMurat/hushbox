@@ -225,18 +225,16 @@ class NotificationRepositoryImpl @Inject constructor(
         notificationDao.clearCorrectedPriority(notificationId, classifiedPriority)
 
     override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?): RecordedNotificationEvent? {
-        val notificationId = notificationDao.findIdByKey(notificationKey) ?: return null
+        val row = notificationDao.findIdAndPackageByKey(notificationKey) ?: return null
         notificationEventDao.insert(
             NotificationEventEntity(
-                notificationId = notificationId,
+                notificationId = row.id,
                 eventType = eventType,
                 timestamp = timestamp,
                 reasonCode = reasonCode,
             ),
         )
-
-        val packageName = notificationDao.findPackageNameByKey(notificationKey) ?: return null
-        return RecordedNotificationEvent(notificationId, packageName)
+        return RecordedNotificationEvent(row.id, row.packageName)
     }
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)

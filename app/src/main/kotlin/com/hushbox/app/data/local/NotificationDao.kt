@@ -24,6 +24,9 @@ data class NotificationWithFeatures(
 /** Строка [observeTopPackageCounts] — топ приложений для экрана «Статистика». */
 data class PackageCountRow(val packageName: String, val count: Int)
 
+/** id + packageName самой свежей строки по ключу — для [findIdAndPackageByKey]. */
+data class NotificationIdPackageRow(val id: Long, val packageName: String)
+
 /** Строка [observeHiddenLowCountsByDay] — число «скрытых» за календарный день (`YYYY-MM-DD` local). */
 data class DayCountRow(val day: String, val count: Int)
 
@@ -76,8 +79,15 @@ interface NotificationDao {
     @Query("SELECT title, text, postedAt FROM notifications WHERE id = :id LIMIT 1")
     suspend fun findContentById(id: Long): NotificationContent?
 
-    @Query("SELECT packageName FROM notifications WHERE notificationKey = :key ORDER BY id DESC LIMIT 1")
-    suspend fun findPackageNameByKey(key: String): String?
+    /** Один SELECT `(id, packageName)` для горячего пути OPENED/DISMISSED ([recordEventForKey]). */
+    @Query(
+        """
+        SELECT id, packageName FROM notifications
+        WHERE notificationKey = :key
+        ORDER BY id DESC LIMIT 1
+        """,
+    )
+    suspend fun findIdAndPackageByKey(key: String): NotificationIdPackageRow?
 
     /**
      * Иногда приложение перевыпускает уведомление с новым `tag`/`id` (а значит и новым

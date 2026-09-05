@@ -93,7 +93,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // уведомление, а не выбросить вникуда.
         if (isGroupSummary(sbn.notification.flags)) {
             val current = sbn.toActiveNotificationInfo()
-            val hasSibling = activeNotifications?.any { other ->
+            // Сначала отсекаем чужие пакеты — не трогаем notification.group/flags у всего шума шторки.
+            val hasSibling = current.groupKey != null && activeNotifications?.any { other ->
+                if (other.key == current.key || other.packageName != current.packageName) return@any false
                 isSiblingGroupChild(
                     current = current,
                     otherKey = other.key,
