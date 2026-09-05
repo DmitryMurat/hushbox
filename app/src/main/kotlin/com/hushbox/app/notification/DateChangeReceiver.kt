@@ -20,6 +20,9 @@ import kotlinx.coroutines.launch
  */
 class DateChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Protected-broadcast + явный PendingIntent без action (будильник/sendBroadcast
+        // из MidnightRolloverScheduler). Чужой action — no-op, см. UnsafeProtectedBroadcastReceiver.
+        if (!isAcceptedDateChangeAction(intent.action)) return
         val entryPoint = NotificationServiceEntryPoint.resolve(context)
         entryPoint.dateChangeSignal().notifyDateChanged()
         entryPoint.midnightRolloverScheduler().reschedule()
@@ -37,3 +40,13 @@ class DateChangeReceiver : BroadcastReceiver() {
         }
     }
 }
+
+/** `null` — явный PendingIntent/sendBroadcast без action от [com.hushbox.app.di.MidnightRolloverScheduler]. */
+internal fun isAcceptedDateChangeAction(action: String?): Boolean =
+    action == null || action in ACCEPTED_DATE_CHANGE_ACTIONS
+
+private val ACCEPTED_DATE_CHANGE_ACTIONS = setOf(
+    Intent.ACTION_DATE_CHANGED,
+    Intent.ACTION_TIME_CHANGED,
+    Intent.ACTION_TIMEZONE_CHANGED,
+)
