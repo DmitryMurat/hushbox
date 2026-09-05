@@ -251,7 +251,7 @@
     <string name="explain_reason_emergency">Экстренное оповещение (WEA / Cell Broadcast).</string>
     <string name="explain_reason_sensitive_keyword">Похоже на код подтверждения / OTP.</string>
     <string name="explain_reason_call_or_alarm">Похоже на звонок или будильник.</string>
-    <string name="explain_reason_critical_package">Приложение из защищённого списка критичных (банк, SMS и т.п.).</string>
+    <string name="explain_reason_critical_package">Приложение из защищённого списка критичных (банк, телефон, SMS, календарь и т.п.).</string>
     <string name="explain_reason_rule_important">Правило белого списка: всегда считать важным.</string>
     <string name="explain_reason_rule_low">Правило чёрного списка: всегда скрывать.</string>
     <string name="explain_reason_manual">Ручная правка приоритета для этого уведомления.</string>
