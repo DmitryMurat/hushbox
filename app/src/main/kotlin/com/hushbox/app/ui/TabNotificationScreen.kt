@@ -325,92 +325,90 @@ internal fun NotificationCard(
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clickable(onClick = onClick),
     ) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f)) {
-                // Иконка выровнена по центру блока «приложение + время»; заголовок и текст ниже
-                // с тем же отступом, что и эти две строки.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIconImage(icon = iconBitmap, size = 40.dp)
-                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val whitelisted = showListStatusIcon && notification.isWhitelisted
-                            val blacklisted = showListStatusIcon && notification.isBlacklisted
-                            Text(
-                                text = appLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (whitelisted) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Filled.Adjust,
-                                    contentDescription = stringResource(R.string.cd_whitelisted_notification),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
-                                )
-                            } else if (blacklisted) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Filled.Block,
-                                    contentDescription = stringResource(R.string.cd_blacklisted_notification),
-                                    tint = Color(0xFFD32F2F),
-                                    modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
-                                )
-                            }
-                        }
+        Column(modifier = Modifier.padding(12.dp)) {
+            // Иконка + «приложение / время» + меню в одном ряду; заголовок и текст ниже
+            // на всю ширину блока — от правого края иконки до правого края карточки.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIconImage(icon = iconBitmap, size = 40.dp)
+                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val whitelisted = showListStatusIcon && notification.isWhitelisted
+                        val blacklisted = showListStatusIcon && notification.isBlacklisted
                         Text(
-                            text = relativeTime.toString(),
-                            style = MaterialTheme.typography.labelSmall,
+                            text = appLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 52.dp), // 40.dp иконка + 12.dp зазор
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (showUnreadIndicator && !notification.isRead) {
-                        Icon(
-                            Icons.Filled.Circle,
-                            contentDescription = stringResource(R.string.cd_unread),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(14.dp)
-                                .padding(end = 6.dp),
-                        )
+                        if (whitelisted) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                Icons.Filled.Adjust,
+                                contentDescription = stringResource(R.string.cd_whitelisted_notification),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
+                            )
+                        } else if (blacklisted) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                Icons.Filled.Block,
+                                contentDescription = stringResource(R.string.cd_blacklisted_notification),
+                                tint = Color(0xFFD32F2F),
+                                modifier = Modifier.align(Alignment.CenterVertically).size(16.dp / 1.5f),
+                            )
+                        }
                     }
                     Text(
-                        text = notification.title ?: stringResource(R.string.notification_no_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        text = relativeTime.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                NotificationCardActionsMenu(
+                    item = item,
+                    favoritesScreen = favoritesScreen,
+                    showReclassifyAction = showReclassifyAction,
+                    showWhyAction = showWhyAction,
+                    onReclassifyClick = onReclassifyClick,
+                    onDeleteClick = onDeleteClick,
+                    onAddToFavoritesClick = onAddToFavoritesClick,
+                    onRemoveFromFavoritesClick = onRemoveFromFavoritesClick,
+                    onSnoozeClick = onSnoozeClick,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 52.dp), // 40.dp иконка + 12.dp зазор
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showUnreadIndicator && !notification.isRead) {
+                    Icon(
+                        Icons.Filled.Circle,
+                        contentDescription = stringResource(R.string.cd_unread),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .padding(end = 6.dp),
                     )
                 }
                 Text(
-                    text = notification.text ?: stringResource(R.string.notification_no_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 52.dp),
+                    text = notification.title ?: stringResource(R.string.notification_no_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            NotificationCardActionsMenu(
-                item = item,
-                favoritesScreen = favoritesScreen,
-                showReclassifyAction = showReclassifyAction,
-                showWhyAction = showWhyAction,
-                onReclassifyClick = onReclassifyClick,
-                onDeleteClick = onDeleteClick,
-                onAddToFavoritesClick = onAddToFavoritesClick,
-                onRemoveFromFavoritesClick = onRemoveFromFavoritesClick,
-                onSnoozeClick = onSnoozeClick,
+            Text(
+                text = notification.text ?: stringResource(R.string.notification_no_text),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 52.dp),
             )
         }
     }

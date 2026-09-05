@@ -1,6 +1,5 @@
 package com.hushbox.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +25,7 @@ import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.UserFacingExplanation
 
 /**
- * Bottom sheet «Почему здесь?» — вердикт, 1–2 причины и блок страховки для CRITICAL.
+ * Bottom sheet «Почему здесь?» — шапка, чип вкладки и один абзац причин.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +37,13 @@ fun ClassificationExplanationSheet(
     val explanation = item.explanation ?: return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val (iconBitmap, _) = rememberAppIcon(item.notification.packageName)
+    val primaryReason = stringResource(explanationReasonRes(explanation.primary))
+    val secondaryReason = explanation.secondary?.let { stringResource(explanationReasonRes(it)) }
+    val reasonParagraph = if (secondaryReason == null) {
+        primaryReason
+    } else {
+        "$primaryReason $secondaryReason"
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -70,46 +76,9 @@ fun ClassificationExplanationSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = stringResource(explanationVerdictRes(item.priority, explanation)),
-                style = MaterialTheme.typography.titleSmall,
+                text = reasonParagraph,
+                style = MaterialTheme.typography.bodyMedium,
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "• ${stringResource(explanationReasonRes(explanation.primary))}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                explanation.secondary?.let { secondary ->
-                    Text(
-                        text = "• ${stringResource(explanationReasonRes(secondary))}",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-
-            if (explanation.isProtection && item.priority == Priority.CRITICAL) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.explain_protection_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.explain_protection_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(

@@ -40,7 +40,7 @@ class ClassificationExplanationSheetTest {
     )
 
     @Test
-    fun `info icon opens explanation sheet with protection copy`() {
+    fun `info icon opens explanation sheet with reason paragraph`() {
         composeRule.setContent {
             NotificationCard(
                 item = itemWithExplanation(),
@@ -51,9 +51,9 @@ class ClassificationExplanationSheetTest {
         }
 
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
-        composeRule.onNodeWithText("Protected as critical — always visible.").assertExists()
-        composeRule.onNodeWithText("Looks like a confirmation / OTP code.", substring = true).assertExists()
-        composeRule.onNodeWithText("This is protection, not a guess").assertExists()
+        composeRule.onNodeWithText("Looks like a confirmation / OTP code.").assertExists()
+        composeRule.onNodeWithText("Protected as critical — always visible.").assertDoesNotExist()
+        composeRule.onNodeWithText("This is protection, not a guess").assertDoesNotExist()
     }
 
     @Test
@@ -91,18 +91,17 @@ class ClassificationExplanationSheetTest {
     }
 
     @Test
-    fun `blocklist explanation sheet has no protection banner`() {
-        val hiddenByRule = itemWithExplanation().copy(
-            priority = Priority.LOW,
-            explanation = UserFacingExplanation(ExplanationReason.RULE_LOW),
-            notification = itemWithExplanation().notification.copy(
-                title = "Promo",
-                text = "Sale today",
+    fun `secondary reason is joined into one paragraph without bullets`() {
+        val withSecondary = itemWithExplanation().copy(
+            priority = Priority.IMPORTANT,
+            explanation = UserFacingExplanation(
+                ExplanationReason.LEARNING_IMPORTANT,
+                secondary = ExplanationReason.OFTEN_OPENS,
             ),
         )
         composeRule.setContent {
             NotificationCard(
-                item = hiddenByRule,
+                item = withSecondary,
                 onClick = {},
                 onReclassifyClick = {},
                 onDeleteClick = {},
@@ -110,8 +109,10 @@ class ClassificationExplanationSheetTest {
         }
 
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
-        composeRule.onNodeWithText("Hidden by your blocklist rule.").assertExists()
-        composeRule.onNodeWithText("Blocklist rule: always hide.", substring = true).assertExists()
-        composeRule.onNodeWithText("This is protection, not a guess").assertDoesNotExist()
+        composeRule.onNodeWithText(
+            "Sorted as important from your reactions and app signals. " +
+                "You often open notifications from this app or channel.",
+        ).assertExists()
+        composeRule.onNodeWithText("Marked important based on your habits.").assertDoesNotExist()
     }
 }
