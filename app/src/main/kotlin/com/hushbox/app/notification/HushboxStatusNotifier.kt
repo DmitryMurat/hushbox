@@ -19,6 +19,7 @@ import com.hushbox.app.ui.MainActivity
 import com.hushbox.app.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -83,6 +84,7 @@ class HushboxStatusNotifier @Inject constructor(
     @Volatile
     private var cachedWidgetSummary: WidgetSummary? = null
 
+    @OptIn(FlowPreview::class)
     fun start() {
         applicationScope.launch {
             combine(

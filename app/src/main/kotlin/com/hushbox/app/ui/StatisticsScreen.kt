@@ -19,8 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +63,7 @@ private data class StatsTab(val labelRes: Int, val icon: ImageVector)
 
 private val STATS_TABS = listOf(
     StatsTab(R.string.stats_tab_usefulness, Icons.Filled.Star),
-    StatsTab(R.string.stats_tab_rules, Icons.Filled.Rule),
+    StatsTab(R.string.stats_tab_rules, Icons.AutoMirrored.Filled.Rule),
     StatsTab(R.string.stats_tab_hidden, Icons.Filled.BarChart),
 )
 

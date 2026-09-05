@@ -9,8 +9,8 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import androidx.core.app.NotificationCompat
+import androidx.core.os.BundleCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -44,9 +44,9 @@ object NotificationAttachmentExtractor {
 
     private fun extractBitmap(context: Context, notification: Notification): Bitmap? {
         val extras = notification.extras
-        getParcelableCompat(extras, Notification.EXTRA_PICTURE, Bitmap::class.java)?.let { return it }
+        BundleCompat.getParcelable(extras, Notification.EXTRA_PICTURE, Bitmap::class.java)?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getParcelableCompat(extras, Notification.EXTRA_PICTURE_ICON, Icon::class.java)
+            BundleCompat.getParcelable(extras, Notification.EXTRA_PICTURE_ICON, Icon::class.java)
                 ?.let { loadFromIcon(context, it) }
                 ?.let { return it }
         }
@@ -62,14 +62,6 @@ object NotificationAttachmentExtractor {
         }
         return imageUri?.let { loadFromUri(context, it) }
     }
-
-    private fun <T> getParcelableCompat(extras: Bundle, key: String, clazz: Class<T>): T? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            extras.getParcelable(key, clazz)
-        } else {
-            @Suppress("DEPRECATION")
-            extras.getParcelable(key) as? T
-        }
 
     private fun loadFromIcon(context: Context, icon: Icon): Bitmap? =
         runCatching { icon.loadDrawable(context) }.getOrNull()?.let { bitmapFromDrawableBounded(it) }

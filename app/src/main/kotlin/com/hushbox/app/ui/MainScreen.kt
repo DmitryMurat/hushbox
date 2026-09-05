@@ -201,12 +201,14 @@ fun MainScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Штатная анимация открытия/закрытия drawerState.open()/close() показалась слишком быстрой —
-    // замедляем её явным tween (стандартная material-анимация занимает порядка 250-300мс).
+    // Штатная анимация open()/close() слишком быстрая (~250-300 мс). Кастомный tween(450)
+    // есть только у deprecated animateTo — у open/close AnimationSpec уже внутренний.
+    @Suppress("DEPRECATION")
     suspend fun openDrawerSlowly() {
         drawerState.animateTo(DrawerValue.Open, tween(durationMillis = 450))
     }
 
+    @Suppress("DEPRECATION")
     suspend fun closeDrawerSlowly() {
         drawerState.animateTo(DrawerValue.Closed, tween(durationMillis = 450))
     }
