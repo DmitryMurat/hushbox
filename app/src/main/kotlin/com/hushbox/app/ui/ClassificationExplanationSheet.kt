@@ -25,7 +25,8 @@ import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.UserFacingExplanation
 
 /**
- * Bottom sheet «Почему здесь?» — шапка, чип вкладки и один абзац причин.
+ * Bottom sheet «Почему здесь?» — шапка, чип вкладки, абзац причин;
+ * для скрытых — подсказка про «Перенести в важные».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +80,13 @@ fun ClassificationExplanationSheet(
                 text = reasonParagraph,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (item.priority == Priority.LOW) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.explain_hidden_reclassify_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(

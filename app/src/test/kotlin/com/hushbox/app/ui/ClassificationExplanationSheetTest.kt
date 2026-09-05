@@ -115,4 +115,42 @@ class ClassificationExplanationSheetTest {
         ).assertExists()
         composeRule.onNodeWithText("Marked important based on your habits.").assertDoesNotExist()
     }
+
+    @Test
+    fun `hidden sheet shows reclassify hint as a second paragraph`() {
+        val hidden = itemWithExplanation().copy(
+            priority = Priority.LOW,
+            explanation = UserFacingExplanation(ExplanationReason.LEARNING_HIDDEN),
+        )
+        composeRule.setContent {
+            NotificationCard(
+                item = hidden,
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Why is it here?").performClick()
+        composeRule.onNodeWithText(
+            "If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.",
+        ).assertExists()
+    }
+
+    @Test
+    fun `critical sheet does not show hidden reclassify hint`() {
+        composeRule.setContent {
+            NotificationCard(
+                item = itemWithExplanation(),
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Why is it here?").performClick()
+        composeRule.onNodeWithText(
+            "If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.",
+        ).assertDoesNotExist()
+    }
 }
