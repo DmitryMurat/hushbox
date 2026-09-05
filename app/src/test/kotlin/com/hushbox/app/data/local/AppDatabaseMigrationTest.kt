@@ -372,6 +372,43 @@ class AppDatabaseMigrationTest {
         assertClassifiedPriority(db, "null-score", "IMPORTANT")
     }
 
+    @Test
+    fun `migration 40 to 41 seeds additional critical packages without changing schema`() {
+        val dbV40 = helper.createDatabase(TEST_DB, 40)
+        dbV40.execSQL(
+            "INSERT INTO critical_packages (packageName, appType) VALUES ('com.google.android.calendar', 'CALENDAR')",
+        )
+        dbV40.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 41, true, *Migrations.ALL)
+
+        val calendarCursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName = 'com.google.android.calendar'",
+        )
+        try {
+            org.junit.Assert.assertTrue(calendarCursor.moveToFirst())
+            org.junit.Assert.assertEquals("CALENDAR", calendarCursor.getString(0))
+        } finally {
+            calendarCursor.close()
+        }
+
+        val seededCursor = db.query(
+            "SELECT appType FROM critical_packages WHERE packageName IN " +
+                "('ru.rshb.dbo', 'com.oplus.dialer', 'com.android.messaging') ORDER BY packageName",
+        )
+        try {
+            org.junit.Assert.assertEquals(3, seededCursor.count)
+            seededCursor.moveToFirst()
+            org.junit.Assert.assertEquals("SMS", seededCursor.getString(0))
+            seededCursor.moveToNext()
+            org.junit.Assert.assertEquals("PHONE", seededCursor.getString(0))
+            seededCursor.moveToNext()
+            org.junit.Assert.assertEquals("BANKING", seededCursor.getString(0))
+        } finally {
+            seededCursor.close()
+        }
+    }
+
     private fun insertV39Notification(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         key: String,

@@ -212,6 +212,18 @@ object Migrations {
         }
     }
 
+    /**
+     * Досев `critical_packages`: новые банки/платёжные приложения и дефолтные OEM-пакеты
+     * звонилок/SMS/календарей. Схема таблиц не меняется — миграция нужна, чтобы `INSERT OR IGNORE`
+     * из [seedDefaultCriticalPackages] отработал на уже существующих установках (Callback.onCreate
+     * срабатывает только на свежей БД).
+     */
+    val MIGRATION_40_41: Migration = object : Migration(40, 41) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -223,6 +235,7 @@ object Migrations {
         MIGRATION_37_38,
         MIGRATION_38_39,
         MIGRATION_39_40,
+        MIGRATION_40_41,
     )
 
     /**
@@ -300,6 +313,50 @@ object Migrations {
             "ru.rosbank.android" to "BANKING",
             "ru.homecredit.mobile" to "BANKING",
             "ru.psb.app" to "BANKING",
+            // ColorOS 12+ / OxygenOS: пакеты уехали с com.coloros.* / com.oneplus.* на com.oplus.*.
+            "com.oplus.calendar" to "CALENDAR",
+            "com.oplus.dialer" to "PHONE",
+            "com.oplus.mms" to "SMS",
+            "com.coloros.mms" to "SMS",
+            // AOSP Messaging (Motorola, Nokia/HMD, кастомные прошивки) — не путать с com.android.mms.
+            "com.android.messaging" to "SMS",
+            "com.motorola.messaging" to "SMS",
+            // Xiaomi/HyperOS Phone (контакты+звонилка) и Samsung InCallUI (пропущенные звонки).
+            "com.android.contacts" to "PHONE",
+            "com.samsung.android.incallui" to "PHONE",
+            "org.codeaurora.dialer" to "PHONE",
+            // Актуальные пакеты банков, у которых в сиде остался старый id (RuStore уже 404).
+            "ru.lewis.dbo" to "BANKING",
+            "ru.homecredit.mycredit" to "BANKING",
+            // Крупный ритейл и финтех, которых не было в исходном списке.
+            "ru.rshb.dbo" to "BANKING",
+            "ru.yoo.money" to "BANKING",
+            "com.yandex.bank" to "BANKING",
+            "ru.akbars.mobile" to "BANKING",
+            "ru.bankuralsib.mb.android" to "BANKING",
+            "ru.bspb" to "BANKING",
+            "ru.wildberries.bank" to "BANKING",
+            "ru.simpls.brs2.mobbank" to "BANKING",
+            "cz.bsc.rc" to "BANKING",
+            "com.bank.domrf.v2" to "BANKING",
+            "ru.skbbank.ib" to "BANKING",
+            "com.openbank" to "BANKING",
+            "cb.ibank" to "BANKING",
+            "com.bankffin.portfolio" to "BANKING",
+            "ru.mts.bank" to "BANKING",
+            // Бизнес-банки.
+            "ru.sberbank_sbbol" to "BANKING",
+            "ru.tinkoff.sme" to "BANKING",
+            "ru.alfabank.oavdo.amc" to "BANKING",
+            "ru.zhuck.webapp" to "BANKING",
+            "modulbank.ru.app" to "BANKING",
+            "wildberries.business" to "BANKING",
+            "ru.bspb.b2b" to "BANKING",
+            "ru.mtsbank.dbosme" to "BANKING",
+            "ru.ubrr.corporate" to "BANKING",
+            // Платёжные приложения: пуши об оплате по критичности как у банка.
+            "ru.nspk.sbpay" to "BANKING",
+            "ru.nspk.mirpay" to "BANKING",
             // Системный приёмник Cell Broadcast/WEA — публикует штормовые/эвакуационные оповещения
             // оператора как обычное Notification (в дополнение к полноэкранному алерту с сиреной).
             // См. EMERGENCY-оверрайд в NotificationClassifier: единственный тип, который не глушится

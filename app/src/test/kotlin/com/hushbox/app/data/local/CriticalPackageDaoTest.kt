@@ -81,6 +81,24 @@ class CriticalPackageDaoTest {
     }
 
     @Test
+    fun `seedDefaultCriticalPackages populates additional banks, ColorOS and AOSP defaults`() = runTest {
+        Migrations.seedDefaultCriticalPackages(database.openHelper.writableDatabase)
+
+        val all = dao.observeAll().first().associate { it.packageName to it.appType }
+        assertEquals(CriticalAppType.BANKING, all["ru.rshb.dbo"])
+        assertEquals(CriticalAppType.BANKING, all["ru.lewis.dbo"])
+        assertEquals(CriticalAppType.BANKING, all["com.yandex.bank"])
+        assertEquals(CriticalAppType.BANKING, all["ru.sberbank_sbbol"])
+        assertEquals(CriticalAppType.BANKING, all["ru.nspk.mirpay"])
+        assertEquals(CriticalAppType.CALENDAR, all["com.oplus.calendar"])
+        assertEquals(CriticalAppType.PHONE, all["com.oplus.dialer"])
+        assertEquals(CriticalAppType.PHONE, all["com.android.contacts"])
+        assertEquals(CriticalAppType.PHONE, all["com.samsung.android.incallui"])
+        assertEquals(CriticalAppType.SMS, all["com.android.messaging"])
+        assertEquals(CriticalAppType.SMS, all["com.oplus.mms"])
+    }
+
+    @Test
     fun `containsClock is true only for a CLOCK package, not other types`() = runTest {
         dao.upsert(CriticalPackageEntity("com.android.deskclock", CriticalAppType.CLOCK))
         dao.upsert(CriticalPackageEntity("com.google.android.calendar", CriticalAppType.CALENDAR))
