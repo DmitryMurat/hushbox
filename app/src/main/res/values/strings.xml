@@ -246,7 +246,7 @@
     <string name="explain_reason_emergency">Emergency alert (WEA / Cell Broadcast).</string>
     <string name="explain_reason_sensitive_keyword">Looks like a confirmation / OTP code.</string>
     <string name="explain_reason_call_or_alarm">Looks like a call or alarm.</string>
-    <string name="explain_reason_critical_package">This app is on the protected critical list (banking, phone, SMS, calendar, and similar).</string>
+    <string name="explain_reason_critical_package">This app is on the protected list (banking, phone, SMS, calendar, and similar).</string>
     <string name="explain_reason_rule_important">Allowlist rule: always treat as important.</string>
     <string name="explain_reason_rule_low">Blocklist rule: always hide.</string>
     <string name="explain_reason_manual">Manual priority change for this notification.</string>
