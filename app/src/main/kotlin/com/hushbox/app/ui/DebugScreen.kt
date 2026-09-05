@@ -68,7 +68,7 @@ private val DEBUG_TABS = listOf(
 fun DebugScreen(
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
-    feedViewModel: NotificationFeedViewModel = hiltViewModel(),
+    debugViewModel: DebugNotificationsViewModel = hiltViewModel(),
     weightsViewModel: DebugWeightsViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -79,7 +79,7 @@ fun DebugScreen(
     var notificationsQuery by remember { mutableStateOf("") }
     var notificationsPackage by remember { mutableStateOf<String?>(null) }
 
-    val exportState by feedViewModel.historyExportState.collectAsState()
+    val exportState by debugViewModel.historyExportState.collectAsState()
     val context = LocalContext.current
     val exportSuccessMessage = stringResource(R.string.debug_export_history_success)
     val exportErrorMessage = stringResource(R.string.debug_export_history_error)
@@ -88,11 +88,11 @@ fun DebugScreen(
         when (exportState) {
             AsyncOpState.SUCCESS -> {
                 runTimedSnackbar(snackbarHostState, context, exportSuccessMessage)
-                feedViewModel.resetHistoryExportState()
+                debugViewModel.resetHistoryExportState()
             }
             AsyncOpState.ERROR -> {
                 runTimedSnackbar(snackbarHostState, context, exportErrorMessage)
-                feedViewModel.resetHistoryExportState()
+                debugViewModel.resetHistoryExportState()
             }
             else -> Unit
         }
@@ -106,7 +106,7 @@ fun DebugScreen(
             // Только на вкладке «Уведомления» и только в debug-сборке.
             if (com.hushbox.app.BuildConfig.DEBUG && pagerState.currentPage == 0) {
                 IconButton(
-                    onClick = { feedViewModel.exportHistoryDump() },
+                    onClick = { debugViewModel.exportHistoryDump() },
                     enabled = exportState != AsyncOpState.IN_PROGRESS,
                 ) {
                     Icon(
@@ -125,7 +125,7 @@ fun DebugScreen(
             ) { page ->
                 when (page) {
                     0 -> DebugNotificationsPane(
-                        viewModel = feedViewModel,
+                        viewModel = debugViewModel,
                         query = notificationsQuery,
                         onQueryChange = { notificationsQuery = it },
                         selectedPackage = notificationsPackage,
@@ -155,7 +155,7 @@ fun DebugScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DebugNotificationsPane(
-    viewModel: NotificationFeedViewModel,
+    viewModel: DebugNotificationsViewModel,
     query: String,
     onQueryChange: (String) -> Unit,
     selectedPackage: String?,
@@ -168,7 +168,7 @@ private fun DebugNotificationsPane(
     val listState = rememberLazyListState()
 
     val filteredNotifications = remember(notifications, query, selectedPackage) {
-        NotificationFeedViewModel.filterDebugNotifications(notifications, query, selectedPackage)
+        DebugNotificationsViewModel.filterDebugNotifications(notifications, query, selectedPackage)
     }
 
     FilterScrollResetEffect(

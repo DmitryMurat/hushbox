@@ -68,4 +68,33 @@ class AppIconCacheTest {
         assertEquals(false, AppIconCache.isInstalled(context, missing))
         assertEquals(false, AppIconCache.peekInstalled(missing))
     }
+
+    @Test
+    fun `downscaleIconBitmap shrinks a large bitmap to the requested size`() {
+        val source = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
+
+        val scaled = downscaleIconBitmap(source, sizePx = 64)
+
+        assertEquals(64, scaled.width)
+        assertEquals(64, scaled.height)
+        assertEquals(true, source.isRecycled)
+    }
+
+    @Test
+    fun `downscaleIconBitmap returns the same bitmap when already the target size`() {
+        val source = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+
+        val scaled = downscaleIconBitmap(source, sizePx = 64)
+
+        assertEquals(source, scaled)
+        assertEquals(false, source.isRecycled)
+    }
+
+    @Test
+    fun `icon returns null for a missing package and peeks as missing afterwards`() = runTest {
+        val missing = uniquePackageName("no-icon")
+
+        assertNull(AppIconCache.icon(context, missing))
+        assertNull(AppIconCache.peekIcon(missing))
+    }
 }

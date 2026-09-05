@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -8,12 +9,18 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Размер кэшируемой иконки в dp — чуть выше карточки (40 dp), с запасом под плотность. */
+internal const val APP_ICON_CACHE_SIZE_DP = 64
+
 /**
  * PackageManager.getApplicationIcon()/getApplicationLabel() — синхронные binder-вызовы с
  * декодированием drawable, которые раньше выполнялись прямо в remember{} на композиции карточки.
  * HorizontalPager по умолчанию не держит соседние страницы заранее скомпонованными, поэтому
  * каждое переключение вкладки заново вызывало их для всех видимых карточек на главном потоке —
  * отсюда подтормаживание при свайпе. Кэш живёт дольше composable и переживает пересоздание страниц.
+ *
+ * Иконки кладутся уже даунскейленными до [APP_ICON_CACHE_SIZE_DP] — полноразмерный launcher-icon
+ * в кэше не нужен (карточки/фильтры показывают 24–40 dp). LRU не заводим: объём — сотни пакетов.
  */
 object AppIconCache {
     private val icons = ConcurrentHashMap<String, ImageBitmap>()
@@ -34,8 +41,10 @@ object AppIconCache {
         icons[packageName]?.let { return it }
         if (missingIcons.contains(packageName)) return null
         return withContext(Dispatchers.IO) {
+            val sizePx = iconSizePx(context)
             val bitmap = runCatching {
-                context.packageManager.getApplicationIcon(packageName).toBitmap().asImageBitmap()
+                val source = context.packageManager.getApplicationIcon(packageName).toBitmap()
+                downscaleIconBitmap(source, sizePx).asImageBitmap()
             }.getOrNull()
             if (bitmap != null) icons[packageName] = bitmap else missingIcons.add(packageName)
             bitmap
@@ -66,5 +75,16 @@ object AppIconCache {
             installed[packageName] = present
             present
         }
+    }
+
+    private fun iconSizePx(context: Context): Int =
+        (APP_ICON_CACHE_SIZE_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+}
+
+/** Уменьшает launcher-bitmap до [sizePx]; исходник recycle'ится, если создана новая копия. */
+internal fun downscaleIconBitmap(source: Bitmap, sizePx: Int): Bitmap {
+    if (source.width == sizePx && source.height == sizePx) return source
+    return Bitmap.createScaledBitmap(source, sizePx, sizePx, true).also { scaled ->
+        if (scaled !== source) source.recycle()
     }
 }

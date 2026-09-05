@@ -24,7 +24,7 @@ object NotificationRawDumper {
     private const val HISTORY_FILE_NAME = "notification_history_dump.xml"
 
     /** Бросает исключение при неудаче (недоступно внешнее хранилище, ошибка записи) — вызывающая
-     * сторона ([com.hushbox.app.ui.NotificationFeedViewModel.exportHistoryDump]) сама решает, как
+     * сторона ([com.hushbox.app.ui.DebugNotificationsViewModel.exportHistoryDump]) сама решает, как
      * сообщить об этом пользователю, как и при отправке обратной связи (см. [FeedbackViewModel][com.hushbox.app.ui.FeedbackViewModel]). */
     fun exportHistory(context: Context, entries: List<Triple<String, String?, NotificationEntity>>) {
         if (!BuildConfig.DEBUG) return

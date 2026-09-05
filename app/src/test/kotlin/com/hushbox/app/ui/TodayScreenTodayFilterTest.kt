@@ -93,12 +93,9 @@ class TodayScreenTodayFilterTest {
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(
             repository,
-            classifierDataRepository,
-            eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
             DateChangeSignal(),
-            context,
         )
 
         // Уведомление вчерашнего дня, но заведомо в пределах прежнего скользящего окна 24 часа

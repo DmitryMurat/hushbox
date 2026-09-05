@@ -113,12 +113,9 @@ class TodayScreenSnoozeGateTest {
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(
             repository,
-            classifierDataRepository,
-            eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(SupervisorJob())),
             DateChangeSignal(),
-            context,
         )
 
         runBlocking {

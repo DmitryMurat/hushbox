@@ -6,11 +6,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Фильтр по тексту/пакету для экрана отладки ([NotificationFeedViewModel.filterDebugNotifications])
+ * Фильтр по тексту/пакету для экрана отладки ([DebugNotificationsViewModel.filterDebugNotifications])
  * — тот же критерий, что и SQL-фильтр истории ([com.hushbox.app.data.local.NotificationDao.pagingSource]),
  * но применяется к уже загруженному списку, поэтому проверяется без БД, чистой функцией.
  */
-class NotificationFeedViewModelFilterTest {
+class DebugNotificationsViewModelFilterTest {
 
     private fun item(id: Long, packageName: String, title: String?, text: String?) = NotificationListItem(
         notification = NotificationEntity(
@@ -38,7 +38,7 @@ class NotificationFeedViewModelFilterTest {
             item(2, "com.b", null, "World"),
         )
 
-        val result = NotificationFeedViewModel.filterDebugNotifications(items, query = "", packageName = null)
+        val result = DebugNotificationsViewModel.filterDebugNotifications(items, query = "", packageName = null)
 
         assertEquals(items, result)
     }
@@ -51,7 +51,7 @@ class NotificationFeedViewModelFilterTest {
             item(3, "com.c", "unrelated", "unrelated"),
         )
 
-        val result = NotificationFeedViewModel.filterDebugNotifications(items, query = "hello", packageName = null)
+        val result = DebugNotificationsViewModel.filterDebugNotifications(items, query = "hello", packageName = null)
 
         assertEquals(listOf(items[0], items[1]), result)
     }
@@ -63,7 +63,7 @@ class NotificationFeedViewModelFilterTest {
             item(2, "com.b", "two", null),
         )
 
-        val result = NotificationFeedViewModel.filterDebugNotifications(items, query = "", packageName = "com.b")
+        val result = DebugNotificationsViewModel.filterDebugNotifications(items, query = "", packageName = "com.b")
 
         assertEquals(listOf(items[1]), result)
     }
@@ -76,7 +76,7 @@ class NotificationFeedViewModelFilterTest {
             item(3, "com.b", "no", null),
         )
 
-        val result = NotificationFeedViewModel.filterDebugNotifications(items, query = "match", packageName = "com.b")
+        val result = DebugNotificationsViewModel.filterDebugNotifications(items, query = "match", packageName = "com.b")
 
         assertEquals(listOf(items[1]), result)
     }
@@ -85,7 +85,7 @@ class NotificationFeedViewModelFilterTest {
     fun `blank query does not filter out items with null title and text`() {
         val items = listOf(item(1, "com.a", null, null))
 
-        val result = NotificationFeedViewModel.filterDebugNotifications(items, query = "  ", packageName = null)
+        val result = DebugNotificationsViewModel.filterDebugNotifications(items, query = "  ", packageName = null)
 
         assertEquals(items, result)
     }
@@ -94,7 +94,7 @@ class NotificationFeedViewModelFilterTest {
     fun `non-blank query excludes items with null title and text`() {
         val items = listOf(item(1, "com.a", null, null))
 
-        val result = NotificationFeedViewModel.filterDebugNotifications(items, query = "hello", packageName = null)
+        val result = DebugNotificationsViewModel.filterDebugNotifications(items, query = "hello", packageName = null)
 
         assertEquals(emptyList<NotificationListItem>(), result)
     }

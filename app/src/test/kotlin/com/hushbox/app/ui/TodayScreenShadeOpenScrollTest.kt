@@ -113,8 +113,6 @@ class TodayScreenShadeOpenScrollTest {
         )
         viewModel = NotificationFeedViewModel(
             repository,
-            classifierDataRepository,
-            eventRepository,
             cardActions,
             NotificationEnricher(
                 classifierDataRepository,
@@ -125,7 +123,6 @@ class TodayScreenShadeOpenScrollTest {
                 CoroutineScope(SupervisorJob()),
             ),
             DateChangeSignal(),
-            context,
         )
         insertHiddenList()
     }

@@ -106,8 +106,6 @@ class TodayScreenTabSwitchTest {
         )
         viewModel = NotificationFeedViewModel(
             repository,
-            classifierDataRepository,
-            eventRepository,
             cardActions,
             NotificationEnricher(
                 classifierDataRepository,
@@ -118,7 +116,6 @@ class TodayScreenTabSwitchTest {
                 CoroutineScope(SupervisorJob()),
             ),
             DateChangeSignal(),
-            context,
         )
     }
 

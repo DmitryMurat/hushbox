@@ -43,7 +43,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,12 +120,9 @@ class NotificationFeedViewModelTest {
         cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(
             repository,
-            classifierDataRepository,
-            eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
             DateChangeSignal(),
-            context,
         )
     }
 
@@ -212,12 +208,9 @@ class NotificationFeedViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val dateChangeViewModel = NotificationFeedViewModel(
             countingRepository,
-            classifierDataRepository,
-            eventRepository,
             cardActions,
             NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
             signal,
-            context,
         )
 
         repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
@@ -236,23 +229,23 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
-    fun `debugNotifications keeps the rolling 24-hour window even when the main list is limited to today`() = runTest(mainDispatcher) {
-        // Регрессия: главный экран («Сегодня») и «Отладка» раньше делили один и тот же источник
-        // (recentWithContext, скользящее окно 24ч) — переход главного экрана на календарные сутки
-        // не должен был задеть «Отладку» (см. todayWithContext vs recentWithContext).
-        // Момент чуть раньше полуночи — попадает в 24-часовое окно «Отладки», но заведомо не
-        // сегодня по календарю.
-        val zoneId = java.time.ZoneId.systemDefault()
-        val yesterdayEnd = java.time.LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli() - 1
-        repository.upsert(
-            sampleNotification(key = "yesterday-late", packageName = "com.example.app", postedAt = yesterdayEnd),
+    fun `notifications does not compute debug-only fields`() = runTest(mainDispatcher) {
+        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
+        classifierDataRepository.saveFeatures(
+            com.hushbox.app.data.local.NotificationFeatureEntity(
+                notificationId = id,
+                appCategory = null,
+                channelId = "messages",
+                channelImportance = null,
+                hasSensitiveKeyword = false,
+                hourOfDay = 10,
+            ),
         )
 
-        val debugList = viewModel.debugNotifications.firstList { it.isNotEmpty() }
-        assertEquals(listOf("yesterday-late"), debugList.map { it.notification.notificationKey })
-
-        val mainList = viewModel.notifications.firstList { true }
-        assertEquals(emptyList<String>(), mainList.map { it.notification.notificationKey })
+        val mainItem = viewModel.notifications.firstList { it.isNotEmpty() }.single()
+        assertEquals(null, mainItem.currentScore)
+        assertEquals(null, mainItem.affinityConfidence)
+        assertEquals(emptyList<String>(), mainItem.reasons)
     }
 
     @Test
@@ -573,31 +566,6 @@ class NotificationFeedViewModelTest {
     }
 
     @Test
-    fun `notifications does not compute debug-only fields, debugNotifications does`() = runTest(mainDispatcher) {
-        val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        classifierDataRepository.saveFeatures(
-            com.hushbox.app.data.local.NotificationFeatureEntity(
-                notificationId = id,
-                appCategory = null,
-                channelId = "messages",
-                channelImportance = null,
-                hasSensitiveKeyword = false,
-                hourOfDay = 10,
-            ),
-        )
-
-        val mainItem = viewModel.notifications.firstList { it.isNotEmpty() }.single()
-        assertEquals(null, mainItem.currentScore)
-        assertEquals(null, mainItem.affinityConfidence)
-        assertEquals(emptyList<String>(), mainItem.reasons)
-
-        val debugItem = viewModel.debugNotifications.firstList { it.isNotEmpty() }.single()
-        assertTrue(debugItem.currentScore != null)
-        assertTrue(debugItem.affinityConfidence != null)
-        assertTrue(debugItem.reasons.isNotEmpty())
-    }
-
-    @Test
     fun `markRead on a first-read IMPORTANT item applies a weak positive affinity signal`() = runTest(mainDispatcher) {
         val id = repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
         classifierDataRepository.saveFeatures(
@@ -686,145 +654,6 @@ class NotificationFeedViewModelTest {
         assertEquals(weightsBeforeRead, classifierDataRepository.getWeights())
     }
 
-
-    // BuildConfig.DEBUG == true в testDebugUnitTest, поэтому NotificationRawDumper.exportHistory
-    // реально пишет файл — гоняем экспорт через настоящую реализацию, а не мок (в проекте нет
-    // mock-фреймворка, только реальные объекты/фейки, см. остальные тесты этого файла).
-    @Test
-    fun `exportHistoryDump exports current notifications and transitions to EXPORTED`() = runTest(mainDispatcher) {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.firstList { it.isNotEmpty() }
-
-        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
-        val exportViewModel = viewModelWithExportDir(exportDir)
-
-        exportViewModel.exportHistoryDump()
-        assertEquals(AsyncOpState.IN_PROGRESS, exportViewModel.historyExportState.value)
-        mainDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(AsyncOpState.SUCCESS, exportViewModel.historyExportState.value)
-        val dumpFile = java.io.File(exportDir, "notification_history_dump.xml")
-        assertTrue(dumpFile.exists())
-        assertTrue(dumpFile.readText().contains("com.example.app"))
-
-        exportViewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
-    }
-
-    @Test
-    fun `exportHistoryDump transitions to ERROR when the export itself fails`() = runTest(mainDispatcher) {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.firstList { it.isNotEmpty() }
-
-        // getExternalFilesDir(null) == null -> NotificationRawDumper.exportHistory бросает
-        // IllegalStateException("External files dir unavailable") -> ViewModel ловит его и
-        // переводит состояние в ERROR (кроме CancellationException — см. exportHistoryDump).
-        val exportViewModel = viewModelWithExportDir(null)
-
-        exportViewModel.exportHistoryDump()
-        mainDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(AsyncOpState.ERROR, exportViewModel.historyExportState.value)
-
-        exportViewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
-    }
-
-    @Test
-    fun `exportHistoryDump is a no-op while already EXPORTING`() = runTest(mainDispatcher) {
-        repository.upsert(sampleNotification(key = "key-1", packageName = "com.example.app"))
-        viewModel.notifications.firstList { it.isNotEmpty() }
-
-        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
-        val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)
-        val exportViewModel = NotificationFeedViewModel(
-            repository,
-            classifierDataRepository,
-            eventRepository,
-            cardActions,
-            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext, CoroutineScope(mainDispatcher)),
-            DateChangeSignal(),
-            trackingContext,
-        )
-
-        // Второй вызов — пока первый ещё EXPORTING (диспетчер ещё не продвинут) — не должен
-        // запускать второй экспорт: getExternalFilesDir() вызывается ровно один раз.
-        exportViewModel.exportHistoryDump()
-        exportViewModel.exportHistoryDump()
-        mainDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(AsyncOpState.SUCCESS, exportViewModel.historyExportState.value)
-        assertEquals(1, trackingContext.getExternalFilesDirCallCount)
-
-        exportViewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
-    }
-
-    @Test
-    fun `resetHistoryExportState returns to IDLE from EXPORTING`() = runTest(mainDispatcher) {
-        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
-        val exportViewModel = viewModelWithExportDir(exportDir)
-
-        exportViewModel.exportHistoryDump()
-        assertEquals(AsyncOpState.IN_PROGRESS, exportViewModel.historyExportState.value)
-
-        exportViewModel.resetHistoryExportState()
-
-        assertEquals(AsyncOpState.IDLE, exportViewModel.historyExportState.value)
-
-        mainDispatcher.scheduler.advanceUntilIdle()
-        exportViewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
-    }
-
-    @Test
-    fun `resetHistoryExportState returns to IDLE from EXPORTED`() = runTest(mainDispatcher) {
-        val exportDir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export-${System.nanoTime()}").apply { mkdirs() }
-        val exportViewModel = viewModelWithExportDir(exportDir)
-
-        exportViewModel.exportHistoryDump()
-        mainDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(AsyncOpState.SUCCESS, exportViewModel.historyExportState.value)
-
-        exportViewModel.resetHistoryExportState()
-
-        assertEquals(AsyncOpState.IDLE, exportViewModel.historyExportState.value)
-        exportViewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
-    }
-
-    @Test
-    fun `resetHistoryExportState returns to IDLE from ERROR`() = runTest(mainDispatcher) {
-        val exportViewModel = viewModelWithExportDir(null)
-
-        exportViewModel.exportHistoryDump()
-        mainDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(AsyncOpState.ERROR, exportViewModel.historyExportState.value)
-
-        exportViewModel.resetHistoryExportState()
-
-        assertEquals(AsyncOpState.IDLE, exportViewModel.historyExportState.value)
-        exportViewModel.viewModelScope.cancel()
-        mainDispatcher.scheduler.advanceUntilIdle()
-    }
-
-    /** ViewModel с тем же repository/бинами, что и основной [viewModel] в setUp(), но с appContext,
-     * чей `getExternalFilesDir(null)` подменён на [exportDir] (или на `null`, чтобы форсировать
-     * ошибку в [NotificationRawDumper.exportHistory]) — единственный способ детерминированно
-     * управлять целевой директорией экспорта без mock-фреймворка. */
-    private fun viewModelWithExportDir(exportDir: java.io.File?): NotificationFeedViewModel {
-        val trackingContext = ExternalFilesDirTrackingContext(ApplicationProvider.getApplicationContext(), exportDir)
-        return NotificationFeedViewModel(
-            repository,
-            classifierDataRepository,
-            eventRepository,
-            cardActions,
-            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, trackingContext, CoroutineScope(mainDispatcher)),
-            DateChangeSignal(),
-            trackingContext,
-        )
-    }
-
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
     // DUPLICATE_CONTENT_WINDOW_MS), и тесты, ожидающие несколько отдельных строк, зависают.
@@ -835,24 +664,6 @@ class NotificationFeedViewModelTest {
         text = "Text",
         postedAt = postedAt,
     )
-}
-
-/** Оборачивает реальный Context, подменяя только `getExternalFilesDir(null)` — так тесты
- * exportHistoryDump могут детерминированно направлять [NotificationRawDumper] в тестовую
- * директорию или форсировать ошибку "внешнее хранилище недоступно" передав `null`, а заодно
- * посчитать, сколько раз [com.hushbox.app.debug.NotificationRawDumper] реально пытался писать
- * файл (для проверки, что повторный exportHistoryDump() во время EXPORTING — no-op). */
-private class ExternalFilesDirTrackingContext(
-    base: android.content.Context,
-    private val filesDir: java.io.File?,
-) : android.content.ContextWrapper(base) {
-    var getExternalFilesDirCallCount = 0
-        private set
-
-    override fun getExternalFilesDir(type: String?): java.io.File? {
-        getExternalFilesDirCallCount++
-        return filesDir
-    }
 }
 
 /** Оборачивает реальный [NotificationRepository], считая только обращения к [observeToday] — так
