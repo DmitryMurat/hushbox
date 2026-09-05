@@ -186,14 +186,18 @@ class NotificationEnricher @Inject constructor(
                 channelImportance = features?.channelImportance,
                 removalReasonLabel = removalReasonLabel,
                 channelId = features?.channelId,
+                explanation = null,
             )
         }
 
         if (features == null) {
             val rulePriority = resolveRulePriority(ctx, packageName, null, title, text)
+            val priority = correctedPriority ?: rulePriority ?: Priority.IMPORTANT
+            val isEmergencyPackage = packageName in ctx.emergencyPackages
+            val isCriticalPackage = packageName in ctx.criticalPackages
             return NotificationListItem(
                 notification = this,
-                priority = correctedPriority ?: rulePriority ?: Priority.IMPORTANT,
+                priority = priority,
                 affinityScore = affinityScore,
                 reasons = emptyList(),
                 isPinned = correctedPriority != null || rulePriority != null,
@@ -202,6 +206,16 @@ class NotificationEnricher @Inject constructor(
                 removalReasonLabel = removalReasonLabel,
                 channelId = null,
                 matchesRule = rulePriority != null,
+                explanation = UserFacingExplanationResolver.resolve(
+                    priority = priority,
+                    correctedPriority = correctedPriority,
+                    rulePriority = rulePriority,
+                    isEmergencyPackage = isEmergencyPackage,
+                    isCriticalPackage = isCriticalPackage,
+                    features = null,
+                    opens = opens,
+                    dismissals = dismissals,
+                ),
             )
         }
 
@@ -279,6 +293,16 @@ class NotificationEnricher @Inject constructor(
             currentScore = currentScore,
             affinityConfidence = affinityConfidence,
             notificationCategory = features.notificationCategory,
+            explanation = UserFacingExplanationResolver.resolve(
+                priority = priority,
+                correctedPriority = correctedPriority,
+                rulePriority = rulePriority,
+                isEmergencyPackage = isEmergencyPackage,
+                isCriticalPackage = isCriticalPackage,
+                features = features,
+                opens = opens,
+                dismissals = dismissals,
+            ),
         )
     }
 }

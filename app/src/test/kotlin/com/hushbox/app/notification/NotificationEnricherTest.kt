@@ -303,6 +303,23 @@ class NotificationEnricherTest {
         val result = enricher.toListItem(entity, ctx(), featureEntity, includeDebugFields = true)
 
         assertEquals(listOf("похоже на код подтверждения/OTP"), result.reasons)
+        assertEquals(ExplanationReason.SENSITIVE_KEYWORD, result.explanation!!.primary)
+    }
+
+    @Test
+    fun `user-facing explanation is populated even when debug fields are off`() {
+        val entity = notification(score = 0.1)
+        val featureEntity = features()
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.LOW))),
+            featureEntity,
+            includeDebugFields = false,
+        )
+
+        assertEquals(emptyList<String>(), result.reasons)
+        assertEquals(ExplanationReason.RULE_LOW, result.explanation!!.primary)
     }
 
     @Test

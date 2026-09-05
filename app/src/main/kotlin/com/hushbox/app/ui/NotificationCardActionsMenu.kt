@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -37,10 +38,11 @@ import com.hushbox.app.notification.Priority
 internal val NotificationCardMenuEndOffset = 12.dp
 
 /**
- * Скрепка вложения (если есть) + выпадающее меню действий над карточкой [item] — вынесено из
- * [NotificationCard], который занимался и телом карточки, и этим меню в одном composable.
- * Состояние диалога вложения ([AttachmentViewerDialog]) и самого меню — локальные здесь же, а не
- * подняты выше: наружу нужны только конечные действия (колбэки), а не факт того, открыто ли меню.
+ * Скрепка вложения (если есть) + пояснение «почему здесь» + выпадающее меню действий над
+ * карточкой [item] — вынесено из [NotificationCard], который занимался и телом карточки, и этим
+ * меню в одном composable. Состояние диалога вложения ([AttachmentViewerDialog]), sheet
+ * пояснения и самого меню — локальные здесь же, а не подняты выше: наружу нужны только конечные
+ * действия (колбэки), а не факт того, открыто ли меню.
  */
 @Composable
 internal fun NotificationCardActionsMenu(
@@ -53,14 +55,24 @@ internal fun NotificationCardActionsMenu(
     onRemoveFromFavoritesClick: () -> Unit,
     onSnoozeClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showWhyAction: Boolean = true,
 ) {
     val notification = item.notification
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
     var showAttachment by remember { mutableStateOf(false) }
+    var showWhySheet by remember { mutableStateOf(false) }
     val attachmentPath = notification.attachmentPath
     if (showAttachment && attachmentPath != null) {
         AttachmentViewerDialog(path = attachmentPath, onDismiss = { showAttachment = false })
+    }
+    if (showWhySheet && item.explanation != null) {
+        val (_, appLabel) = rememberAppIcon(notification.packageName)
+        ClassificationExplanationSheet(
+            item = item,
+            appLabel = appLabel,
+            onDismiss = { showWhySheet = false },
+        )
     }
     Row(modifier = modifier.offset(x = NotificationCardMenuEndOffset)) {
         if (attachmentPath != null) {
@@ -73,6 +85,16 @@ internal fun NotificationCardActionsMenu(
                     // Уменьшена с дефолтных 24.dp — скрепка визуально выглядит крупнее MoreVert при одинаковом размере
                     modifier = Modifier.size(20.dp),
                     contentDescription = stringResource(R.string.cd_notification_attachment),
+                )
+            }
+        }
+        // Info слева от ⋮: «Сегодня» и «История»; на Избранном и для SYSTEM скрыто.
+        if (showWhyAction && item.explanation != null) {
+            IconButton(onClick = { showWhySheet = true }, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Outlined.Info,
+                    modifier = Modifier.size(20.dp),
+                    contentDescription = stringResource(R.string.cd_why_here),
                 )
             }
         }

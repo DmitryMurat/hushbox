@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.notification.UserFacingExplanation
 
 /**
  * Уведомление, обогащённое до состояния, готового для отображения в списке (главный экран,
@@ -32,6 +33,8 @@ data class NotificationListItem(
     val affinityConfidence: Double? = null,
     /** Сырое значение `Notification.category` (например "call", "alarm") — только для экрана отладки. */
     val notificationCategory: String? = null,
+    /** Пояснение «почему здесь» для основного UI; `null` у SYSTEM. */
+    val explanation: UserFacingExplanation? = null,
 )
 
 /** Фильтр по пакету/тексту, общий для постраничных списков (история, избранное). */
