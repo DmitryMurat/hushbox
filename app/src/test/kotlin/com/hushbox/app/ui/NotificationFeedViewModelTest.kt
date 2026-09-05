@@ -1,4 +1,6 @@
 package com.hushbox.app.ui
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
 
 import androidx.lifecycle.viewModelScope
@@ -113,8 +115,8 @@ class NotificationFeedViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        processingStateStore = ProcessingStateStore(context)
+        context.resetHushboxSettingsStorage()
+        processingStateStore = context.processingStateStore()
         cancellationBus = NotificationCancellationBus()
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
         cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)

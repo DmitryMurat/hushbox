@@ -1,5 +1,8 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.resetHushboxBackupStorage
 import android.net.Uri
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -68,9 +71,9 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
     fun setUpSettings() {
         RuntimeEnvironment.setQualifiers("+w360dp-h1600dp")
         val context = composeRule.activity.applicationContext
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage(processingStateStore = processingStateStore)
+        context.resetHushboxRetentionStorage(retentionStore = retentionStore)
+        context.resetHushboxBackupStorage(backupSettingsStore = backupSettingsStore)
         context.getSharedPreferences("hushbox_backup_code_store", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         viewModel = SettingsViewModel(
             processingStateStore,

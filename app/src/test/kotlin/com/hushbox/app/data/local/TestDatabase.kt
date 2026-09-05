@@ -1,5 +1,7 @@
 package com.hushbox.app.data.local
 
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.retentionStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.ContentTemplatePromoter
@@ -33,6 +35,6 @@ fun AppDatabase.classifierDataRepository() =
 /** [ContentTemplatePromoter] с дефолтным ретеншном 30 дней для тестов feedback/шаблонов. */
 fun AppDatabase.contentTemplatePromoter(): ContentTemplatePromoter {
     val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-    return ContentTemplatePromoter(classifierDataRepository(), RetentionStore(context))
+    context.resetHushboxRetentionStorage()
+    return ContentTemplatePromoter(classifierDataRepository(), context.retentionStore())
 }

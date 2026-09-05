@@ -1,4 +1,6 @@
 package com.hushbox.app.notification
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
 
 import android.app.NotificationManager
@@ -55,12 +57,12 @@ class TemplateAffinityIntegrationTest {
         )
         val eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
         ingestion = NotificationIngestionUseCase(
             repository,
             eventRepository,
             classifierDataRepository,
-            QuietModeStateStore(context),
+            context.quietModeStateStore(),
             database,
             context,
         )

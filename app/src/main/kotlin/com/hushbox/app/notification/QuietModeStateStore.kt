@@ -1,30 +1,38 @@
 package com.hushbox.app.notification
 
 import android.content.Context
-import androidx.core.content.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import com.hushbox.app.data.local.hushboxSettingsDataStore
+import com.hushbox.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val PREFS_NAME = "hushbox_settings"
-private const val KEY_QUIET_MODE_MANUAL_ENABLED = "quiet_mode_manual_enabled"
-private const val KEY_QUIET_MODE_MANUAL_UNTIL = "quiet_mode_manual_until"
-private const val KEY_QUIET_MODE_SCHEDULE_ENABLED = "quiet_mode_schedule_enabled"
-private const val KEY_QUIET_MODE_SCHEDULE_START_MINUTE = "quiet_mode_schedule_start_minute"
-private const val KEY_QUIET_MODE_SCHEDULE_END_MINUTE = "quiet_mode_schedule_end_minute"
-private const val KEY_QUIET_MODE_SCHEDULE_DAYS_MASK = "quiet_mode_schedule_days_mask"
-private const val KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL = "quiet_mode_schedule_suppressed_until"
-private const val KEY_QUIET_MODE_RESPECT_WHITELIST = "quiet_mode_respect_whitelist"
-private const val KEY_QUIET_MODE_SYNC_SYSTEM = "quiet_mode_sync_system"
-private const val KEY_QUIET_MODE_QUEUE_IMPORTANT = "quiet_mode_queue_important"
+private val KEY_QUIET_MODE_MANUAL_ENABLED = booleanPreferencesKey("quiet_mode_manual_enabled")
+private val KEY_QUIET_MODE_MANUAL_UNTIL = longPreferencesKey("quiet_mode_manual_until")
+private val KEY_QUIET_MODE_SCHEDULE_ENABLED = booleanPreferencesKey("quiet_mode_schedule_enabled")
+private val KEY_QUIET_MODE_SCHEDULE_START_MINUTE = intPreferencesKey("quiet_mode_schedule_start_minute")
+private val KEY_QUIET_MODE_SCHEDULE_END_MINUTE = intPreferencesKey("quiet_mode_schedule_end_minute")
+private val KEY_QUIET_MODE_SCHEDULE_DAYS_MASK = intPreferencesKey("quiet_mode_schedule_days_mask")
+private val KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL = longPreferencesKey("quiet_mode_schedule_suppressed_until")
+private val KEY_QUIET_MODE_RESPECT_WHITELIST = booleanPreferencesKey("quiet_mode_respect_whitelist")
+private val KEY_QUIET_MODE_SYNC_SYSTEM = booleanPreferencesKey("quiet_mode_sync_system")
+private val KEY_QUIET_MODE_QUEUE_IMPORTANT = booleanPreferencesKey("quiet_mode_queue_important")
 
 /** Маска всех 7 дней недели — дефолт расписания тихого режима до первого явного выбора пользователем (см.
  *  [QuietModeStateStore.scheduleDaysMask]). Бит i — (DayOfWeek.value - 1), т.е. бит 0 = понедельник. */
@@ -37,52 +45,57 @@ private const val DEFAULT_SCHEDULE_START_MINUTE = 22 * 60
 private const val DEFAULT_SCHEDULE_END_MINUTE = 8 * 60
 
 /**
- * Настройки функции "Тихий режим" — SharedPreferences-стор по тому же паттерну, что и
- * [ProcessingStateStore]. Два источника активности: ручной тумблер (с опциональным
- * таймером истечения) и одно повторяющееся расписание "тихих часов" (набор дней недели + время
- * начала/конца, может переходить через полночь). Итоговое состояние — [isActiveNow]: обычно
- * ручной флаг и расписание складываются по ИЛИ, но явное выключение кнопкой во время активного
- * окна расписания дополнительно подавляет расписание до конца этого окна (см. [toggleManual],
- * [suppressScheduleUntilWindowEnds]) — иначе ручной флаг не мог бы реально выключить то, что уже
- * включено расписанием.
+ * Настройки функции "Тихий режим" — DataStore-стор по тому же паттерну, что и
+ * [ProcessingStateStore], с общим файлом [hushboxSettingsDataStore]. Два источника активности:
+ * ручной тумблер (с опциональным таймером истечения) и одно повторяющееся расписание "тихих
+ * часов" (набор дней недели + время начала/конца, может переходить через полночь). Итоговое
+ * состояние — [isActiveNow]: обычно ручной флаг и расписание складываются по ИЛИ, но явное
+ * выключение кнопкой во время активного окна расписания дополнительно подавляет расписание до
+ * конца этого окна (см. [toggleManual], [suppressScheduleUntilWindowEnds]) — иначе ручной флаг не
+ * мог бы реально выключить то, что уже включено расписанием.
  *
- * Область действия тихого режима (что именно приглушается, пока активен) определяется вызывающей стороной —
- * см. [NotificationIngestionUseCase.ingest]: критичные уведомления (звонки/будильники/экстренные)
- * всегда проходят, whitelist-уведомления пропускаются, если включён [respectWhitelist].
+ * Область действия тихого режима (что именно приглушается, пока активен) определяется вызывающей
+ * стороной — см. [NotificationIngestionUseCase.ingest]: критичные уведомления (звонки/будильники/
+ * экстренные) всегда проходят, whitelist-уведомления пропускаются, если включён [respectWhitelist].
  */
 @Singleton
 class QuietModeStateStore @Inject constructor(
     @ApplicationContext private val context: Context,
+    @ApplicationScope private val scope: CoroutineScope,
     private val hideDecisionCache: HideDecisionCache = HideDecisionCache(),
 ) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val dataStore = context.hushboxSettingsDataStore
+    private val initialPrefs = runBlocking { dataStore.data.first() }
 
     private fun invalidateHideCache() {
         hideDecisionCache.invalidateAll()
     }
 
-    private val _manualEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false))
+    private val _manualEnabled = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_MANUAL_ENABLED] ?: false)
     val manualEnabled: StateFlow<Boolean> = _manualEnabled.asStateFlow()
 
     /** 0 — бессрочно (пока не выключат вручную), иначе epoch millis, до которого действует ручное включение.
      *  Наружу не отдаётся: единственный потребитель — [isManualActiveNow] (автоистечение). */
-    private val _manualUntil = MutableStateFlow(prefs.getLong(KEY_QUIET_MODE_MANUAL_UNTIL, 0L))
+    private val _manualUntil = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_MANUAL_UNTIL] ?: 0L)
 
     /** Включает ручной тихий режим ([untilMillis] == null — бессрочно, до явного [disableManual]). */
     fun enableManual(untilMillis: Long? = null) {
-        prefs.edit {
-            putBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, true)
-            putLong(KEY_QUIET_MODE_MANUAL_UNTIL, untilMillis ?: 0L)
-        }
+        val until = untilMillis ?: 0L
         _manualEnabled.value = true
-        _manualUntil.value = untilMillis ?: 0L
+        _manualUntil.value = until
+        scope.launch {
+            dataStore.edit {
+                it[KEY_QUIET_MODE_MANUAL_ENABLED] = true
+                it[KEY_QUIET_MODE_MANUAL_UNTIL] = until
+            }
+        }
         invalidateHideCache()
     }
 
     fun disableManual() {
         val wasEnabled = _manualEnabled.value
-        prefs.edit { putBoolean(KEY_QUIET_MODE_MANUAL_ENABLED, false) }
         _manualEnabled.value = false
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_MANUAL_ENABLED] = false } }
         invalidateHideCache()
         if (wasEnabled) _manualQuietModeEnded.tryEmit(Unit)
     }
@@ -102,12 +115,12 @@ class QuietModeStateStore @Inject constructor(
         }
     }
 
-    private val _scheduleEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_SCHEDULE_ENABLED, false))
+    private val _scheduleEnabled = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_SCHEDULE_ENABLED] ?: false)
     val scheduleEnabled: StateFlow<Boolean> = _scheduleEnabled.asStateFlow()
 
     fun setScheduleEnabled(value: Boolean) {
-        prefs.edit { putBoolean(KEY_QUIET_MODE_SCHEDULE_ENABLED, value) }
         _scheduleEnabled.value = value
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_SCHEDULE_ENABLED] = value } }
         invalidateHideCache()
     }
 
@@ -135,41 +148,49 @@ class QuietModeStateStore @Inject constructor(
 
     // Минуты от начала суток (0..1439, кратно 60 — экран Настроек выбирает только целый час).
     // scheduleEndMinute < scheduleStartMinute означает переход через полночь (напр. 23:00–07:00).
-    private val _scheduleStartMinute = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_START_MINUTE, DEFAULT_SCHEDULE_START_MINUTE))
+    private val _scheduleStartMinute = MutableStateFlow(
+        initialPrefs[KEY_QUIET_MODE_SCHEDULE_START_MINUTE] ?: DEFAULT_SCHEDULE_START_MINUTE,
+    )
     val scheduleStartMinute: StateFlow<Int> = _scheduleStartMinute.asStateFlow()
 
-    private val _scheduleEndMinute = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_END_MINUTE, DEFAULT_SCHEDULE_END_MINUTE))
+    private val _scheduleEndMinute = MutableStateFlow(
+        initialPrefs[KEY_QUIET_MODE_SCHEDULE_END_MINUTE] ?: DEFAULT_SCHEDULE_END_MINUTE,
+    )
     val scheduleEndMinute: StateFlow<Int> = _scheduleEndMinute.asStateFlow()
 
     fun setScheduleWindow(startMinute: Int, endMinute: Int) {
-        prefs.edit {
-            putInt(KEY_QUIET_MODE_SCHEDULE_START_MINUTE, startMinute)
-            putInt(KEY_QUIET_MODE_SCHEDULE_END_MINUTE, endMinute)
-        }
         _scheduleStartMinute.value = startMinute
         _scheduleEndMinute.value = endMinute
+        scope.launch {
+            dataStore.edit {
+                it[KEY_QUIET_MODE_SCHEDULE_START_MINUTE] = startMinute
+                it[KEY_QUIET_MODE_SCHEDULE_END_MINUTE] = endMinute
+            }
+        }
         invalidateHideCache()
     }
 
     // Бит i = (DayOfWeek.value - 1) — расписание активно в этот день недели.
-    private val _scheduleDaysMask = MutableStateFlow(prefs.getInt(KEY_QUIET_MODE_SCHEDULE_DAYS_MASK, QUIET_MODE_ALL_DAYS_MASK))
+    private val _scheduleDaysMask = MutableStateFlow(
+        initialPrefs[KEY_QUIET_MODE_SCHEDULE_DAYS_MASK] ?: QUIET_MODE_ALL_DAYS_MASK,
+    )
     val scheduleDaysMask: StateFlow<Int> = _scheduleDaysMask.asStateFlow()
 
     fun setScheduleDaysMask(mask: Int) {
-        prefs.edit { putInt(KEY_QUIET_MODE_SCHEDULE_DAYS_MASK, mask) }
         _scheduleDaysMask.value = mask
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_SCHEDULE_DAYS_MASK] = mask } }
         invalidateHideCache()
     }
 
     // Тумблер "Не глушить белый список" на экране Настроек → Тихий режим. По умолчанию включено —
     // правила белого списка (AppRuleEntity/RuleKind.WHITELIST) уже явно помечены пользователем как
     // важные для себя, и тихий режим не должен их перекрывать без явного отключения этой опции.
-    private val _respectWhitelist = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_RESPECT_WHITELIST, true))
+    private val _respectWhitelist = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_RESPECT_WHITELIST] ?: true)
     val respectWhitelist: StateFlow<Boolean> = _respectWhitelist.asStateFlow()
 
     fun setRespectWhitelist(value: Boolean) {
-        prefs.edit { putBoolean(KEY_QUIET_MODE_RESPECT_WHITELIST, value) }
         _respectWhitelist.value = value
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_RESPECT_WHITELIST] = value } }
         invalidateHideCache()
     }
 
@@ -177,12 +198,12 @@ class QuietModeStateStore @Inject constructor(
     // (см. HushboxNotificationListenerService.onInterruptionFilterChanged) зеркалируется в ручной
     // тихий режим Hushbox. Однонаправленно: Hushbox только читает системный DND, но не включает его
     // сам (это требует отдельного разрешения ACCESS_NOTIFICATION_POLICY).
-    private val _syncSystemDnd = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_SYNC_SYSTEM, false))
+    private val _syncSystemDnd = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_SYNC_SYSTEM] ?: false)
     val syncSystemDnd: StateFlow<Boolean> = _syncSystemDnd.asStateFlow()
 
     fun setSyncSystemDnd(value: Boolean) {
-        prefs.edit { putBoolean(KEY_QUIET_MODE_SYNC_SYSTEM, value) }
         _syncSystemDnd.value = value
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_SYNC_SYSTEM] = value } }
     }
 
     // Тумблер "Важные уведомления" — при включении, важные уведомления (Priority.IMPORTANT),
@@ -191,19 +212,19 @@ class QuietModeStateStore @Inject constructor(
     // NotificationIngestionUseCase.ingest через NotificationEntity.queuedForQuietMode). По
     // умолчанию выключено — это дополнительное, не всегда желаемое поведение поверх обычного
     // приглушения.
-    private val _queueImportantEnabled = MutableStateFlow(prefs.getBoolean(KEY_QUIET_MODE_QUEUE_IMPORTANT, false))
+    private val _queueImportantEnabled = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_QUEUE_IMPORTANT] ?: false)
     val queueImportantEnabled: StateFlow<Boolean> = _queueImportantEnabled.asStateFlow()
 
     fun setQueueImportantEnabled(value: Boolean) {
-        prefs.edit { putBoolean(KEY_QUIET_MODE_QUEUE_IMPORTANT, value) }
         _queueImportantEnabled.value = value
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_QUEUE_IMPORTANT] = value } }
     }
 
     // Событие "ручной тихий режим только что закончился" — эмитится из disableManual(), единой
     // точки, где ручной режим переходит в выключенное состояние (явное выключение кнопкой/тумблером
     // и автоистечение таймера в isManualActiveNow() идут через один и тот же метод). Слушает
     // QueuedImportantNotifier, чтобы показать накопленные важные уведомления — сам стор не тянет
-    // зависимости на репозиторий/уведомления, чтобы остаться простым SharedPreferences-хранилищем.
+    // зависимости на репозиторий/уведомления, чтобы остаться простым хранилищем настроек.
     // replay = 1 (а не extraBufferCapacity) — событие не должно теряться, если оно приходит раньше,
     // чем QueuedImportantNotifier.start() успевает подписаться (например, ресивер разбудил только
     // что созданный процесс приложения): поздний подписчик всё равно получит последнее событие.
@@ -214,7 +235,9 @@ class QuietModeStateStore @Inject constructor(
 
     /** До какого момента (epoch millis, 0 — не подавлено) расписание игнорируется в [isActiveNow],
      *  даже если формально попадает в своё окно — см. [suppressScheduleUntilWindowEnds]. */
-    private val _scheduleSuppressedUntil = MutableStateFlow(prefs.getLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L))
+    private val _scheduleSuppressedUntil = MutableStateFlow(
+        initialPrefs[KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL] ?: 0L,
+    )
 
     /** true, если тихий режим активен прямо сейчас — по ручному тумблеру (с учётом истечения
      *  таймера) или по повторяющемуся расписанию (если оно не подавлено явным выключением, см.
@@ -262,15 +285,15 @@ class QuietModeStateStore @Inject constructor(
      *  стартует в тихом режиме", даже если пользователь только что явно его выключил. */
     private fun suppressScheduleUntilWindowEnds(now: LocalDateTime) {
         val untilMillis = nextScheduleEndMillis(now)
-        prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, untilMillis) }
         _scheduleSuppressedUntil.value = untilMillis
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL] = untilMillis } }
         invalidateHideCache()
     }
 
     private fun clearScheduleSuppression() {
         if (_scheduleSuppressedUntil.value == 0L) return
-        prefs.edit { putLong(KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL, 0L) }
         _scheduleSuppressedUntil.value = 0L
+        scope.launch { dataStore.edit { it[KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL] = 0L } }
         invalidateHideCache()
     }
 
@@ -325,4 +348,20 @@ class QuietModeStateStore @Inject constructor(
     }
 
     private fun dayBit(isoDayOfWeek: Int): Int = 1 shl (isoDayOfWeek - 1)
+
+    /** Перечитывает in-memory StateFlow из DataStore — для изоляции Robolectric-тестов после сброса prefs. */
+    internal fun reloadFromDataStore() {
+        val prefs = runBlocking { dataStore.data.first() }
+        _manualEnabled.value = prefs[KEY_QUIET_MODE_MANUAL_ENABLED] ?: false
+        _manualUntil.value = prefs[KEY_QUIET_MODE_MANUAL_UNTIL] ?: 0L
+        _scheduleEnabled.value = prefs[KEY_QUIET_MODE_SCHEDULE_ENABLED] ?: false
+        _scheduleStartMinute.value = prefs[KEY_QUIET_MODE_SCHEDULE_START_MINUTE] ?: DEFAULT_SCHEDULE_START_MINUTE
+        _scheduleEndMinute.value = prefs[KEY_QUIET_MODE_SCHEDULE_END_MINUTE] ?: DEFAULT_SCHEDULE_END_MINUTE
+        _scheduleDaysMask.value = prefs[KEY_QUIET_MODE_SCHEDULE_DAYS_MASK] ?: QUIET_MODE_ALL_DAYS_MASK
+        _respectWhitelist.value = prefs[KEY_QUIET_MODE_RESPECT_WHITELIST] ?: true
+        _syncSystemDnd.value = prefs[KEY_QUIET_MODE_SYNC_SYSTEM] ?: false
+        _queueImportantEnabled.value = prefs[KEY_QUIET_MODE_QUEUE_IMPORTANT] ?: false
+        _scheduleSuppressedUntil.value = prefs[KEY_QUIET_MODE_SCHEDULE_SUPPRESSED_UNTIL] ?: 0L
+        invalidateHideCache()
+    }
 }

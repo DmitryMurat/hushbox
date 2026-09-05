@@ -1,19 +1,27 @@
 package com.hushbox.app.backup
 
 import android.content.Context
-import androidx.core.content.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import com.hushbox.app.data.local.hushboxBackupDataStore
+import com.hushbox.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val PREFS_NAME = "hushbox_backup"
-private const val KEY_INTERVAL_HOURS = "interval_hours"
-private const val KEY_BACKUP_ENABLED = "backup_enabled"
-private const val KEY_LAST_SNAPSHOT_AT = "last_snapshot_at"
-private const val KEY_LAST_RESTORED_SNAPSHOT_AT = "last_restored_snapshot_at"
+private val KEY_INTERVAL_HOURS = intPreferencesKey("interval_hours")
+private val KEY_BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
+private val KEY_LAST_SNAPSHOT_AT = longPreferencesKey("last_snapshot_at")
+private val KEY_LAST_RESTORED_SNAPSHOT_AT = longPreferencesKey("last_restored_snapshot_at")
 
 /** Дефолтный интервал обновления локального снапшота (см. [BackupSnapshotRunner]) — настраивается
  *  на экране «Настройки». */
@@ -31,7 +39,7 @@ const val BACKUP_INTERVAL_MANUAL = 0
 val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(3, 6, 12, 24, 72, 168)
 
 /**
- * Настройки автоматического бэкапа — отдельный файл SharedPreferences, а не запись в
+ * Настройки автоматического бэкапа — отдельный DataStore, а не запись в
  * [com.hushbox.app.notification.ProcessingStateStore]: логически не связано с перехватом/языком.
  * Ни одно из полей не исключено из Android Auto Backup — `intervalHours` это обычная
  * пользовательская настройка, которой уместно переноситься вместе с остальными; таймстампы
@@ -39,46 +47,59 @@ val BACKUP_INTERVAL_HOURS_OPTIONS = listOf(3, 6, 12, 24, 72, 168)
  * случае один раз отложат следующую запись снапшота — не проблема (см. [BackupSnapshotRunner]).
  */
 @Singleton
-class BackupSettingsStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+class BackupSettingsStore @Inject constructor(
+    @ApplicationContext context: Context,
+    @ApplicationScope private val scope: CoroutineScope,
+) {
+    private val dataStore = context.hushboxBackupDataStore
+    private val initialPrefs = runBlocking { dataStore.data.first() }
 
-    private val _intervalHours = MutableStateFlow(prefs.getInt(KEY_INTERVAL_HOURS, DEFAULT_BACKUP_INTERVAL_HOURS))
+    private val _intervalHours = MutableStateFlow(initialPrefs[KEY_INTERVAL_HOURS] ?: DEFAULT_BACKUP_INTERVAL_HOURS)
     val intervalHours: StateFlow<Int> = _intervalHours.asStateFlow()
 
     fun setIntervalHours(hours: Int) {
-        prefs.edit { putInt(KEY_INTERVAL_HOURS, hours) }
         _intervalHours.value = hours
+        scope.launch { dataStore.edit { it[KEY_INTERVAL_HOURS] = hours } }
     }
 
     /** Тумблер «Резервная копия» на экране «Настройки» — выключен по умолчанию. Пока выключен,
      *  [BackupSnapshotRunner] не пишет периодический снапшот и пункт «Частота копирования»
      *  недоступен, даже если [intervalHours] хранит осмысленное значение. */
-    private val _backupEnabled = MutableStateFlow(prefs.getBoolean(KEY_BACKUP_ENABLED, false))
+    private val _backupEnabled = MutableStateFlow(initialPrefs[KEY_BACKUP_ENABLED] ?: false)
     val backupEnabled: StateFlow<Boolean> = _backupEnabled.asStateFlow()
 
     fun setBackupEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_BACKUP_ENABLED, enabled) }
         _backupEnabled.value = enabled
+        scope.launch { dataStore.edit { it[KEY_BACKUP_ENABLED] = enabled } }
     }
 
     /** Момент последней успешной записи локального снапшота [BackupSnapshotRunner] — 0, если ещё
      *  ни разу не запускался. Отображается на экране «Настройки». */
-    private val _lastSnapshotAt = MutableStateFlow(prefs.getLong(KEY_LAST_SNAPSHOT_AT, 0L))
+    private val _lastSnapshotAt = MutableStateFlow(initialPrefs[KEY_LAST_SNAPSHOT_AT] ?: 0L)
     val lastSnapshotAt: StateFlow<Long> = _lastSnapshotAt.asStateFlow()
 
     fun setLastSnapshotAt(value: Long) {
-        prefs.edit { putLong(KEY_LAST_SNAPSHOT_AT, value) }
         _lastSnapshotAt.value = value
+        scope.launch { dataStore.edit { it[KEY_LAST_SNAPSHOT_AT] = value } }
     }
 
     /** `createdAt` последнего снапшота, восстановленного [BackupSnapshotRunner] при обнаружении
      *  свежей установки — 0, если авто-восстановление ещё не срабатывало. Чисто информационное
      *  поле для UI, в решении «восстанавливаться ли» не участвует (см. [BackupRepository.hasAnyUserData]). */
-    private val _lastRestoredSnapshotAt = MutableStateFlow(prefs.getLong(KEY_LAST_RESTORED_SNAPSHOT_AT, 0L))
+    private val _lastRestoredSnapshotAt = MutableStateFlow(initialPrefs[KEY_LAST_RESTORED_SNAPSHOT_AT] ?: 0L)
     val lastRestoredSnapshotAt: StateFlow<Long> = _lastRestoredSnapshotAt.asStateFlow()
 
     fun setLastRestoredSnapshotAt(value: Long) {
-        prefs.edit { putLong(KEY_LAST_RESTORED_SNAPSHOT_AT, value) }
         _lastRestoredSnapshotAt.value = value
+        scope.launch { dataStore.edit { it[KEY_LAST_RESTORED_SNAPSHOT_AT] = value } }
+    }
+
+    /** Перечитывает in-memory StateFlow из DataStore — для изоляции Robolectric-тестов после сброса prefs. */
+    internal fun reloadFromDataStore() {
+        val prefs = runBlocking { dataStore.data.first() }
+        _intervalHours.value = prefs[KEY_INTERVAL_HOURS] ?: DEFAULT_BACKUP_INTERVAL_HOURS
+        _backupEnabled.value = prefs[KEY_BACKUP_ENABLED] ?: false
+        _lastSnapshotAt.value = prefs[KEY_LAST_SNAPSHOT_AT] ?: 0L
+        _lastRestoredSnapshotAt.value = prefs[KEY_LAST_RESTORED_SNAPSHOT_AT] ?: 0L
     }
 }

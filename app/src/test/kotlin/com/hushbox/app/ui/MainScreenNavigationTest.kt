@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxNavigationStateStorage
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,8 +43,8 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
     fun clearSharedPreferences() {
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестами.
         val context = composeRule.activity.applicationContext
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_navigation_state", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage(processingStateStore = processingStateStore)
+        context.resetHushboxNavigationStateStorage(lastScreenStore = lastScreenStore)
     }
 
     private fun setContent() {

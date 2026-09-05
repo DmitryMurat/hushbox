@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,8 +51,8 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
     fun setUpSettings() {
         RuntimeEnvironment.setQualifiers("+w360dp-h1600dp")
         val context = composeRule.activity.applicationContext
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage(processingStateStore = processingStateStore)
+        context.resetHushboxRetentionStorage(retentionStore = retentionStore)
         viewModel = SettingsViewModel(
             processingStateStore,
             quietModeStateStore,

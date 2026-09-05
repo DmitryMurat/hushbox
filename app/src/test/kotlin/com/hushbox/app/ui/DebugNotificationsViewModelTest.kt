@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.processingStateStore
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -92,8 +94,8 @@ class DebugNotificationsViewModelTest {
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        processingStateStore = ProcessingStateStore(context)
+        context.resetHushboxSettingsStorage()
+        processingStateStore = context.processingStateStore()
         cardActions = NotificationCardActionsUseCase(
             repository,
             classifierDataRepository,

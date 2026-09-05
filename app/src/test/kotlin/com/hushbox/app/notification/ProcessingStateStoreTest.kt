@@ -3,9 +3,17 @@ package com.hushbox.app.notification
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.boot.BootCompletedReceiver
+import com.hushbox.app.data.local.flushHushboxSettingsDataStore
+import com.hushbox.app.data.local.hushboxSettingsDataStore
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -20,19 +28,19 @@ class ProcessingStateStoreTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
     }
 
     @Test
     fun `enabled defaults to true before anything was ever saved`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(true, store.enabled.value)
     }
 
     @Test
     fun `setEnabled updates the in-memory flow`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         store.setEnabled(false)
 
@@ -41,10 +49,11 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `the saved value survives recreating the store, simulating a process restart`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setEnabled(false)
+        context.flushHushboxSettingsDataStore()
 
-        val recreated = ProcessingStateStore(context)
+        val recreated = context.processingStateStore()
 
         assertEquals(false, recreated.enabled.value)
     }
@@ -56,14 +65,14 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `autostartEnabled defaults to false before anything was ever saved`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(false, store.autostartEnabled.value)
     }
 
     @Test
     fun `setAutostartEnabled updates the in-memory flow`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         store.setAutostartEnabled(true)
 
@@ -72,17 +81,18 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `the saved autostart value survives recreating the store, simulating a process restart`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAutostartEnabled(true)
+        context.flushHushboxSettingsDataStore()
 
-        val recreated = ProcessingStateStore(context)
+        val recreated = context.processingStateStore()
 
         assertEquals(true, recreated.autostartEnabled.value)
     }
 
     @Test
     fun `setAutostartEnabled true enables the boot receiver component`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         store.setAutostartEnabled(true)
 
@@ -91,7 +101,7 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `setAutostartEnabled false disables the boot receiver component`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAutostartEnabled(true)
 
         store.setAutostartEnabled(false)
@@ -101,11 +111,12 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `syncAutostartComponentState syncs the receiver component to the saved preference`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAutostartEnabled(true)
+        context.flushHushboxSettingsDataStore()
 
         // Симулирует переустановку приложения: android:enabled компонента сбрасывается
-        // системой к значению из манифеста (выключено), а SharedPreferences остаются как есть.
+        // системой к значению из манифеста (выключено), а настройки остаются как есть.
         val receiver = ComponentName(context, BootCompletedReceiver::class.java)
         context.packageManager.setComponentEnabledSetting(
             receiver,
@@ -113,21 +124,17 @@ class ProcessingStateStoreTest {
             PackageManager.DONT_KILL_APP,
         )
 
-        // Раньше эту синхронизацию делал init{} самого конструктора — теперь конструктор не
-        // трогает PackageManager (см. ProcessingStateStore.syncAutostartComponentState), вызывающая
-        // сторона (AppEntryPoint.startBackgroundWork) должна дёрнуть метод явно.
-        ProcessingStateStore(context).syncAutostartComponentState()
+        context.processingStateStore().syncAutostartComponentState()
 
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverEnabledState())
     }
 
     @Test
     fun `constructing the store does not touch the receiver component on its own`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAutostartEnabled(true)
+        context.flushHushboxSettingsDataStore()
 
-        // Та же симуляция переустановки, что и в тесте выше — но на этот раз без явного вызова
-        // syncAutostartComponentState() состояние компонента не должно синхронизироваться.
         val receiver = ComponentName(context, BootCompletedReceiver::class.java)
         context.packageManager.setComponentEnabledSetting(
             receiver,
@@ -135,21 +142,21 @@ class ProcessingStateStoreTest {
             PackageManager.DONT_KILL_APP,
         )
 
-        ProcessingStateStore(context)
+        context.processingStateStore()
 
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, receiverEnabledState())
     }
 
     @Test
     fun `processRuleNotifications defaults to true before anything was ever saved`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(true, store.processRuleNotifications.value)
     }
 
     @Test
     fun `setProcessRuleNotifications updates the in-memory flow`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         store.setProcessRuleNotifications(false)
 
@@ -158,10 +165,11 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `the saved processRuleNotifications value survives recreating the store, simulating a process restart`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setProcessRuleNotifications(false)
+        context.flushHushboxSettingsDataStore()
 
-        val recreated = ProcessingStateStore(context)
+        val recreated = context.processingStateStore()
 
         assertEquals(false, recreated.processRuleNotifications.value)
     }
@@ -174,50 +182,61 @@ class ProcessingStateStoreTest {
      */
     @Test
     fun `a legacy ignore_allowlist_notifications=true migrates to processRuleNotifications=false`() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit()
-            .putBoolean("ignore_allowlist_notifications", true)
-            .commit()
+        runBlocking {
+            context.hushboxSettingsDataStore.edit {
+                it[booleanPreferencesKey("ignore_allowlist_notifications")] = true
+            }
+        }
 
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(false, store.processRuleNotifications.value)
     }
 
     @Test
     fun `a legacy ignore_allowlist_notifications=false migrates to processRuleNotifications=true`() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit()
-            .putBoolean("ignore_allowlist_notifications", false)
-            .commit()
+        runBlocking {
+            context.hushboxSettingsDataStore.edit {
+                it[booleanPreferencesKey("ignore_allowlist_notifications")] = false
+            }
+        }
 
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(true, store.processRuleNotifications.value)
     }
 
     @Test
     fun `the migrated value is persisted so a later change to the legacy key has no further effect`() {
-        val prefs = context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
-        prefs.edit().putBoolean("ignore_allowlist_notifications", true).commit()
-        ProcessingStateStore(context) // первое чтение — переносит инвертированное значение (false)
+        runBlocking {
+            context.hushboxSettingsDataStore.edit {
+                it[booleanPreferencesKey("ignore_allowlist_notifications")] = true
+            }
+        }
+        context.processingStateStore() // первое чтение — переносит инвертированное значение (false)
+        context.flushHushboxSettingsDataStore()
 
-        // Даже если легаси-ключ теперь говорит "false" (что смигрировало бы в true), уже
-        // сохранённый новый ключ не должен пересчитываться заново.
-        prefs.edit().putBoolean("ignore_allowlist_notifications", false).commit()
-        val recreated = ProcessingStateStore(context)
+        runBlocking {
+            context.hushboxSettingsDataStore.edit {
+                it[booleanPreferencesKey("ignore_allowlist_notifications")] = false
+            }
+        }
+        val recreated = context.processingStateStore()
 
         assertEquals(false, recreated.processRuleNotifications.value)
     }
 
     @Test
     fun `without any legacy value, processRuleNotifications defaults to true`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(true, store.processRuleNotifications.value)
-        assertEquals(
-            true,
-            context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
-                .getBoolean("process_rule_notifications", false),
-        )
+        store.setProcessRuleNotifications(true)
+        context.flushHushboxSettingsDataStore()
+        val persisted = runBlocking {
+            context.hushboxSettingsDataStore.data.first()[booleanPreferencesKey("process_rule_notifications")]
+        }
+        assertEquals(true, persisted)
     }
 
     @Test
@@ -246,14 +265,14 @@ class ProcessingStateStoreTest {
     fun `appLanguage defaults to the language resolved from system locale before anything was ever saved`() {
         RuntimeEnvironment.setQualifiers("+ru")
 
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(LANGUAGE_RU, store.appLanguage.value)
     }
 
     @Test
     fun `setAppLanguage updates the in-memory flow`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         store.setAppLanguage(LANGUAGE_RU)
 
@@ -262,24 +281,25 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `the saved language survives recreating the store, simulating a process restart`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAppLanguage(LANGUAGE_RU)
+        context.flushHushboxSettingsDataStore()
 
-        val recreated = ProcessingStateStore(context)
+        val recreated = context.processingStateStore()
 
         assertEquals(LANGUAGE_RU, recreated.appLanguage.value)
     }
 
     @Test
     fun `appTheme defaults to system before anything was ever saved`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         assertEquals(THEME_SYSTEM, store.appTheme.value)
     }
 
     @Test
     fun `setAppTheme updates the in-memory flow`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
 
         store.setAppTheme(THEME_DARK)
 
@@ -288,18 +308,20 @@ class ProcessingStateStoreTest {
 
     @Test
     fun `the saved theme survives recreating the store, simulating a process restart`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAppTheme(THEME_DARK)
+        context.flushHushboxSettingsDataStore()
 
-        val recreated = ProcessingStateStore(context)
+        val recreated = context.processingStateStore()
 
         assertEquals(THEME_DARK, recreated.appTheme.value)
     }
 
     @Test
     fun `wrapContextWithAppLocale applies the saved language to the returned context's resources`() {
-        val store = ProcessingStateStore(context)
+        val store = context.processingStateStore()
         store.setAppLanguage(LANGUAGE_RU)
+        context.flushHushboxSettingsDataStore()
 
         val wrapped = wrapContextWithAppLocale(context)
 

@@ -1,5 +1,12 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.resetHushboxBackupStorage
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.quietModeStateStore
+import com.hushbox.app.data.local.retentionStore
+import com.hushbox.app.data.local.backupSettingsStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.backup.BackupCodeStore
@@ -93,12 +100,12 @@ class BackupViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled"/интервал бэкапа протекало бы из предыдущего теста.
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
+        context.resetHushboxRetentionStorage()
+        context.resetHushboxBackupStorage()
         context.getSharedPreferences("hushbox_backup_code_store", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        processingStateStore = ProcessingStateStore(context)
-        val retentionStore = RetentionStore(context)
+        processingStateStore = context.processingStateStore()
+        val retentionStore = context.retentionStore()
         statusNotifierScope = CoroutineScope(SupervisorJob())
         val statusNotifier = HushboxStatusNotifier(
             context,
@@ -112,11 +119,11 @@ class BackupViewModelTest {
                 CoroutineScope(mainDispatcher),
             ),
             processingStateStore,
-            com.hushbox.app.notification.QuietModeStateStore(context),
+            context.quietModeStateStore(),
             NoOpWidgetUpdater,
             statusNotifierScope,
         )
-        backupSettingsStore = BackupSettingsStore(context)
+        backupSettingsStore = context.backupSettingsStore()
         backupCodeStore = FakeBackupCodeStore(context)
         backupRepository = BackupRepositoryImpl(
             database.appRuleDao(),

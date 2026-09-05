@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.QuietModeStateStore
@@ -23,8 +25,8 @@ class SettingsQuietModeViewModelTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
-        quietModeStateStore = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        quietModeStateStore = context.quietModeStateStore()
         viewModel = SettingsQuietModeViewModel(quietModeStateStore)
     }
 

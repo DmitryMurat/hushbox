@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.testApplicationScope
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -35,7 +37,7 @@ class HideDecisionCacheInvalidationTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
         cache = HideDecisionCache()
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -102,7 +104,7 @@ class HideDecisionCacheInvalidationTest {
 
     @Test
     fun `quiet mode enableManual and disableManual clear hide decision cache`() {
-        val quiet = QuietModeStateStore(context, cache)
+        val quiet = QuietModeStateStore(context, testApplicationScope(), cache)
 
         seedCache()
         quiet.enableManual()

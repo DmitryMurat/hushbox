@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,7 +29,7 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
     fun setUpQuietMode() {
         RuntimeEnvironment.setQualifiers("+w360dp-h1600dp")
         val context = composeRule.activity.applicationContext
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage(quietModeStateStore = quietModeStateStore)
         viewModel = SettingsQuietModeViewModel(quietModeStateStore)
     }
 

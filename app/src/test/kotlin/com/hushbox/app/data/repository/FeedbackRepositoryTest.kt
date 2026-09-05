@@ -1,5 +1,11 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.retentionStore
+import com.hushbox.app.data.local.backupSettingsStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.resetHushboxBackupStorage
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.notification.LANGUAGE_EN
@@ -26,10 +32,14 @@ class FeedbackRepositoryTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        processingStateStore = ProcessingStateStore(context)
-        retentionStore = RetentionStore(context)
+        context.resetHushboxSettingsStorage()
+        context.resetHushboxRetentionStorage()
+        context.resetHushboxBackupStorage()
+        context.getSharedPreferences("hushbox_app_lock", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        processingStateStore = context.processingStateStore()
+        retentionStore = context.retentionStore()
         appLockStore = AppLockStore(context)
-        backupSettingsStore = BackupSettingsStore(context)
+        backupSettingsStore = context.backupSettingsStore()
     }
 
     @Test

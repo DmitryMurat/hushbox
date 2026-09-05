@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import android.app.NotificationManager
 import android.content.Context
 import androidx.room.Room
@@ -43,7 +45,7 @@ class IngestHidePathContractTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(Runnable::run)
@@ -67,7 +69,7 @@ class IngestHidePathContractTest {
             repository,
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
-            QuietModeStateStore(context),
+            context.quietModeStateStore(),
             database,
             context,
         )

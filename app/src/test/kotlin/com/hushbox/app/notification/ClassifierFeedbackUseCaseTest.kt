@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.retentionStore
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -1031,8 +1033,8 @@ class ClassifierFeedbackUseCaseTest {
 
     private fun useCaseWithRetentionDays(days: Int): ClassifierFeedbackUseCase {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        context.getSharedPreferences("hushbox_retention", Context.MODE_PRIVATE).edit().clear().commit()
-        val retentionStore = RetentionStore(context)
+        context.resetHushboxRetentionStorage()
+        val retentionStore = context.retentionStore()
         retentionStore.setRetentionDays(days)
         val repository = NotificationRepositoryImpl(
             database.notificationDao(),

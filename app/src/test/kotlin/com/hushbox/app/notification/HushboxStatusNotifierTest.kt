@@ -1,5 +1,8 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.quietModeStateStore
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
@@ -101,9 +104,9 @@ class HushboxStatusNotifierTest {
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        processingStateStore = ProcessingStateStore(context)
-        quietModeStateStore = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        processingStateStore = context.processingStateStore()
+        quietModeStateStore = context.quietModeStateStore()
         notifierScope = CoroutineScope(SupervisorJob())
         notifier = createNotifier(NoOpWidgetUpdater)
         shadowNotificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))

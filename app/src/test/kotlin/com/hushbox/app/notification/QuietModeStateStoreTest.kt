@@ -2,6 +2,8 @@ package com.hushbox.app.notification
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.quietModeStateStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -21,12 +23,12 @@ class QuietModeStateStoreTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
     }
 
     @Test
     fun `manual toggle enables indefinitely and is active regardless of time`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         store.toggleManual()
 
@@ -36,7 +38,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `manual toggle twice returns to disabled`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         store.toggleManual()
         store.toggleManual()
@@ -46,7 +48,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `manual enable with a future timer is active before expiry and clears itself after`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         val now = LocalDateTime.of(2026, 1, 1, 12, 0)
         val untilMillis = now.plusMinutes(30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         store.enableManual(untilMillis)
@@ -59,7 +61,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `schedule within the same day is active only inside the window on enabled days`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(1 shl (DayOfWeek.MONDAY.value - 1))
@@ -74,7 +76,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `schedule crossing midnight is active on both sides of the boundary`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -93,7 +95,7 @@ class QuietModeStateStoreTest {
         // Отдельно от предыдущего теста (который использует QUIET_MODE_ALL_DAYS_MASK и не может отличить
         // правильный расчёт "дня начала интервала" от полностью сломанного) — маска только на
         // пятницу должна распространяться на утро субботы, но не на утро воскресенья.
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
         store.setScheduleDaysMask(1 shl (DayOfWeek.FRIDAY.value - 1))
@@ -111,7 +113,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `schedule window end is exclusive, both within the same day and crossing midnight`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
 
         store.setScheduleEnabled(true)
@@ -124,7 +126,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `a zero-length schedule window never activates`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 9 * 60)
@@ -135,35 +137,35 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `schedule disabled by default and does not activate on its own`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         assertFalse(store.isActiveNow(LocalDateTime.of(2026, 1, 1, 0, 0)))
     }
 
     @Test
     fun `respectWhitelist defaults to true`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         assertEquals(true, store.respectWhitelist.value)
     }
 
     @Test
     fun `syncSystemDnd defaults to false`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         assertEquals(false, store.syncSystemDnd.value)
     }
 
     @Test
     fun `queueImportantEnabled defaults to false`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         assertEquals(false, store.queueImportantEnabled.value)
     }
 
     @Test
     fun `disableManual emits manualQuietModeEnded only when it was actually enabled`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         // Не был включён — выключение не должно эмитить событие.
         store.disableManual()
@@ -176,7 +178,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `manual timer expiry emits manualQuietModeEnded`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         val now = LocalDateTime.of(2026, 1, 1, 12, 0)
         val untilMillis = now.plusMinutes(30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         store.enableManual(untilMillis)
@@ -188,7 +190,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `syncManualWithScheduleIfActive does nothing when schedule is not active`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
 
         store.syncManualWithScheduleIfActive(LocalDateTime.of(2026, 1, 5, 12, 0))
 
@@ -197,7 +199,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `syncManualWithScheduleIfActive does nothing when manual is already enabled`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -211,7 +213,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `syncManualWithScheduleIfActive enables manual with expiry at the end of a same-day window`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -227,7 +229,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `syncManualWithScheduleIfActive during the evening half of a midnight-crossing window expires the next day`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -241,7 +243,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `syncManualWithScheduleIfActive during the morning tail of a midnight-crossing window expires the same day`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -257,7 +259,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `toggling manual off during an active schedule window suppresses the schedule until it ends`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -278,7 +280,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `schedule suppression does not bleed into the next schedule window`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -295,7 +297,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `syncManualWithScheduleIfActive does not re-enable manual while schedule is suppressed`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -313,7 +315,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `toggling manual off when schedule is not active does not create a suppression`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -327,7 +329,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `setScheduleEnabledByUser turns on quiet mode immediately if now is already inside the window`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
         val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
@@ -341,7 +343,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `setScheduleEnabledByUser turns off quiet mode immediately if it was active only via the schedule`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
         val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)
@@ -356,7 +358,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `setScheduleEnabledByUser disabling schedule does not touch an explicit indefinite manual override`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleEnabled(true)
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
@@ -372,7 +374,7 @@ class QuietModeStateStoreTest {
 
     @Test
     fun `setScheduleEnabledByUser re-enabling clears a leftover suppression from a previous disable`() {
-        val store = QuietModeStateStore(context)
+        val store = context.quietModeStateStore()
         store.setScheduleWindow(startMinute = 9 * 60, endMinute = 18 * 60)
         store.setScheduleDaysMask(QUIET_MODE_ALL_DAYS_MASK)
         val duringWindow = LocalDateTime.of(2026, 1, 5, 12, 0)

@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.retentionStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -54,8 +56,8 @@ class NotificationRetentionRunnerTest {
             classifierDataRepository,
         )
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        retentionStore = RetentionStore(context)
+        context.resetHushboxRetentionStorage()
+        retentionStore = context.retentionStore()
         runner = NotificationRetentionRunner(repository, classifierDataRepository, retentionStore, CoroutineScope(SupervisorJob()))
     }
 

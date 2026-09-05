@@ -1,5 +1,7 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.retentionStore
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -80,8 +82,8 @@ class StatisticsViewModelTest {
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         appBlacklistRuleRepository = AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        retentionStore = RetentionStore(context)
+        context.resetHushboxRetentionStorage()
+        retentionStore = context.retentionStore()
         viewModel = StatisticsViewModel(
             repository,
             classifierDataRepository,

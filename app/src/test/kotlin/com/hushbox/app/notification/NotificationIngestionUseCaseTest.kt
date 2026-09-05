@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import android.app.NotificationManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -118,8 +120,8 @@ class NotificationIngestionUseCaseTest {
         )
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        quietModeStateStore = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        quietModeStateStore = context.quietModeStateStore()
         useCase = NotificationIngestionUseCase(
             repository,
             eventRepository,
@@ -730,7 +732,7 @@ class NotificationIngestionUseCaseTest {
             racyRepository,
             eventRepository,
             classifierDataRepository,
-            QuietModeStateStore(ApplicationProvider.getApplicationContext()),
+            ApplicationProvider.getApplicationContext<android.content.Context>().quietModeStateStore(),
             database,
             ApplicationProvider.getApplicationContext(),
         )
@@ -785,7 +787,7 @@ class NotificationIngestionUseCaseTest {
             racyRepository,
             eventRepository,
             classifierDataRepository,
-            QuietModeStateStore(ApplicationProvider.getApplicationContext()),
+            ApplicationProvider.getApplicationContext<android.content.Context>().quietModeStateStore(),
             database,
             ApplicationProvider.getApplicationContext(),
         )

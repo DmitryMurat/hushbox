@@ -1,5 +1,11 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.resetHushboxBackupStorage
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.retentionStore
+import com.hushbox.app.data.local.backupSettingsStore
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.room.Room
@@ -51,13 +57,13 @@ class BackupRepositoryTest {
             .setTransactionExecutor(Runnable::run)
             .build()
         context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
+        context.resetHushboxRetentionStorage()
+        context.resetHushboxBackupStorage()
         NotificationAttachmentStore.dir(context).listFiles()?.forEach { it.delete() }
-        retentionStore = RetentionStore(context)
-        processingStateStore = ProcessingStateStore(context)
-        backupSettingsStore = BackupSettingsStore(context)
+        retentionStore = context.retentionStore()
+        processingStateStore = context.processingStateStore()
+        backupSettingsStore = context.backupSettingsStore()
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
             database.notificationDao(),

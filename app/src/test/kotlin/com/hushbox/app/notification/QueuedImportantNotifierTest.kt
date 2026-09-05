@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import android.app.Notification
 import android.app.NotificationManager
 import androidx.room.Room
@@ -63,8 +65,8 @@ class QueuedImportantNotifierTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        quietModeStateStore = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        quietModeStateStore = context.quietModeStateStore()
         notifierScope = CoroutineScope(SupervisorJob())
         notifier = QueuedImportantNotifier(context, repository, quietModeStateStore, notifierScope)
 

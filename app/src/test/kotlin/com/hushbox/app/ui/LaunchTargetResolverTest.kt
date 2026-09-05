@@ -1,5 +1,9 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxNavigationStateStorage
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.quietModeStateStore
+import com.hushbox.app.data.local.lastScreenStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -45,13 +49,13 @@ class LaunchTargetResolverTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_navigation_state", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxNavigationStateStorage()
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        lastScreenStore = LastScreenStore(context)
+        lastScreenStore = context.lastScreenStore()
         statusNotifierScope = CoroutineScope(SupervisorJob())
         classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
         val repository = NotificationRepositoryImpl(
@@ -60,7 +64,7 @@ class LaunchTargetResolverTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        val processingStateStore = ProcessingStateStore(context)
+        val processingStateStore = context.processingStateStore()
         statusNotifier = HushboxStatusNotifier(
             context,
             repository,
@@ -73,7 +77,7 @@ class LaunchTargetResolverTest {
                 CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
             ),
             processingStateStore,
-            com.hushbox.app.notification.QuietModeStateStore(context),
+            context.quietModeStateStore(),
             NoOpWidgetUpdater,
             statusNotifierScope,
         )

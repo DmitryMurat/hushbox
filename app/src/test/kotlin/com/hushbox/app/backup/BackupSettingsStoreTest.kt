@@ -1,6 +1,8 @@
 package com.hushbox.app.backup
 
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.backupSettingsStore
+import com.hushbox.app.data.local.resetHushboxBackupStorage
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,12 +16,12 @@ import org.robolectric.RobolectricTestRunner
 class BackupSettingsStoreTest {
 
     private lateinit var store: BackupSettingsStore
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Before
     fun setUp() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        store = BackupSettingsStore(context)
+        context.resetHushboxBackupStorage()
+        store = context.backupSettingsStore()
     }
 
     @Test

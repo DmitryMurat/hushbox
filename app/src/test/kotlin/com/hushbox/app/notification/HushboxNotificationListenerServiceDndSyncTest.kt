@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import android.content.Context
 import android.service.notification.NotificationListenerService
 import androidx.test.core.app.ApplicationProvider
@@ -25,8 +27,8 @@ class HushboxNotificationListenerServiceDndSyncTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
-        quietModeStateStore = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        quietModeStateStore = context.quietModeStateStore()
     }
 
     @Test

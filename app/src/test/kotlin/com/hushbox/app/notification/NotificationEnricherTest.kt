@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.processingStateStore
 import android.app.NotificationManager
 import android.content.Context
 import androidx.room.Room
@@ -69,7 +70,7 @@ class NotificationEnricherTest {
                 notificationDao = database.notificationDao(),
                 notificationFeatureDao = database.notificationFeatureDao(),
             ),
-            processingStateStore = ProcessingStateStore(context),
+            processingStateStore = context.processingStateStore(),
             context = context,
             appScope = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         )

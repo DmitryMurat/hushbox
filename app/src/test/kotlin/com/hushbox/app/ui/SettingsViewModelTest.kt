@@ -1,5 +1,10 @@
 package com.hushbox.app.ui
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.quietModeStateStore
+import com.hushbox.app.data.local.retentionStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -67,14 +72,14 @@ class SettingsViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        processingStateStore = ProcessingStateStore(context)
-        retentionStore = RetentionStore(context)
+        context.resetHushboxSettingsStorage()
+        context.resetHushboxRetentionStorage()
+        processingStateStore = context.processingStateStore()
+        retentionStore = context.retentionStore()
         statusNotifierScope = CoroutineScope(SupervisorJob())
         val appWhitelistRuleRepository = com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val criticalPackageRepository = com.hushbox.app.data.repository.CriticalPackageRepositoryImpl(database.criticalPackageDao())
-        val quietModeStateStore = com.hushbox.app.notification.QuietModeStateStore(context)
+        val quietModeStateStore = context.quietModeStateStore()
         val statusNotifier = HushboxStatusNotifier(
             context,
             repository,

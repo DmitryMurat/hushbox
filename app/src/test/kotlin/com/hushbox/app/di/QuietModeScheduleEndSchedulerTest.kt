@@ -1,5 +1,7 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.notification.QuietModeStateStore
@@ -26,8 +28,8 @@ class QuietModeScheduleEndSchedulerTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
-        quietModeStateStore = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        quietModeStateStore = context.quietModeStateStore()
         schedulerScope = CoroutineScope(SupervisorJob())
         scheduler = QuietModeScheduleEndScheduler(context, quietModeStateStore, schedulerScope)
     }

@@ -1,4 +1,6 @@
 package com.hushbox.app.ui
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
 
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -107,8 +109,8 @@ class TodayScreenSnoozeGateTest {
         val criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         val appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        val processingStateStore = ProcessingStateStore(context)
+        context.resetHushboxSettingsStorage()
+        val processingStateStore = context.processingStateStore()
         val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(

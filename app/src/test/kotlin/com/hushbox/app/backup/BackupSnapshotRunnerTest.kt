@@ -1,5 +1,11 @@
 package com.hushbox.app.backup
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.resetHushboxRetentionStorage
+import com.hushbox.app.data.local.resetHushboxBackupStorage
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.retentionStore
+import com.hushbox.app.data.local.backupSettingsStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.backup.crypto.BackupCrypto
@@ -55,18 +61,18 @@ class BackupSnapshotRunnerTest {
             .setTransactionExecutor(Runnable::run)
             .build()
         context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences("hushbox_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_retention", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("hushbox_backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.resetHushboxSettingsStorage()
+        context.resetHushboxRetentionStorage()
+        context.resetHushboxBackupStorage()
         context.getSharedPreferences("hushbox_backup_code_store", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-        backupSettingsStore = BackupSettingsStore(context)
+        backupSettingsStore = context.backupSettingsStore()
         backupCodeStore = FakeBackupCodeStore(context)
-        processingStateStore = ProcessingStateStore(context)
+        processingStateStore = context.processingStateStore()
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
             database.notificationDao(),
             database,
-            RetentionStore(context),
+            context.retentionStore(),
             processingStateStore,
             backupSettingsStore,
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),

@@ -1,5 +1,8 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.quietModeStateStore
+import com.hushbox.app.data.local.testApplicationScope
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -135,8 +138,8 @@ class NotificationHideFastPathTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
-        quietMode = QuietModeStateStore(context, cache)
+        context.resetHushboxSettingsStorage()
+        quietMode = QuietModeStateStore(context, testApplicationScope(), cache)
         fastPath = NotificationHideFastPath(cache, quietMode)
     }
 
@@ -370,8 +373,8 @@ class QuietModeMuteHelperTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE).edit().clear().commit()
-        quietMode = QuietModeStateStore(context)
+        context.resetHushboxSettingsStorage()
+        quietMode = context.quietModeStateStore()
     }
 
     @Test
