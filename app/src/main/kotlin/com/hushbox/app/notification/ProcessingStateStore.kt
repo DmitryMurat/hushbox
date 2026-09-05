@@ -60,13 +60,34 @@ fun resolveEffectiveLanguage(stored: String?): String =
  * AppCompatDelegate здесь намеренно не используется: MainActivity — обычный ComponentActivity,
  * и статический вызов AppCompatDelegate.setApplicationLocales() у него не находит контекста
  * для применения — ни системный LocaleManager, ни ресурсы Activity фактически не обновлялись.
+ *
+ * Во время [Application.attachBaseContext] у переданного [base] ещё `applicationContext == null`,
+ * а делегат [preferencesDataStore] внутри ходит именно туда и падает с NPE. В этом окне читаем
+ * legacy SharedPreferences с тем же именем файла (до первой миграции в DataStore ключи ещё там;
+ * после миграции — пусто, и сработает [resolveEffectiveLanguage] по системе; правильный язык
+ * подхватит [MainActivity.attachBaseContext], где Application уже доступен).
  */
 fun wrapContextWithAppLocale(base: Context): Context {
-    val language = runBlocking {
-        val prefs = base.hushboxSettingsDataStore.data.first()
+    // Platform type: во время Application.attachBaseContext реально приходит null.
+    val appCtx: Context? = base.applicationContext
+    val language = readAppLanguageForLocaleWrap(base, appCtx)
+    return applyLocaleToContext(base, language)
+}
+
+/**
+ * Чтение языка для [wrapContextWithAppLocale]. [applicationContext] пробрасывается явно, чтобы
+ * ранний путь (null) можно было покрыть юнит-тестом без Robolectric-магии над Application.
+ */
+internal fun readAppLanguageForLocaleWrap(base: Context, applicationContext: Context?): String {
+    if (applicationContext == null) {
+        val legacy = base.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
+            .getString(KEY_APP_LANGUAGE.name, null)
+        return resolveEffectiveLanguage(legacy)
+    }
+    return runBlocking {
+        val prefs = applicationContext.hushboxSettingsDataStore.data.first()
         resolveEffectiveLanguage(prefs[KEY_APP_LANGUAGE])
     }
-    return applyLocaleToContext(base, language)
 }
 
 // AppBundleLocaleChanges — ложное срабатывание: приложение не использует Play Core

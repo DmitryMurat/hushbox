@@ -336,4 +336,27 @@ class ProcessingStateStoreTest {
 
         assertEquals(Locale.Builder().setLanguage(LANGUAGE_EN).build(), wrapped.resources.configuration.locales[0])
     }
+
+    @Test
+    fun `early attachBaseContext path reads language from legacy SharedPreferences without DataStore`() {
+        // Имитирует Application.attachBaseContext: applicationContext ещё null, DataStore-delegate
+        // недоступен. Язык берётся из SP с тем же именем файла, что и DataStore.
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
+            .edit()
+            .putString("app_language", LANGUAGE_EN)
+            .commit()
+
+        assertEquals(LANGUAGE_EN, readAppLanguageForLocaleWrap(context, applicationContext = null))
+    }
+
+    @Test
+    fun `early attachBaseContext path falls back to system locale when SharedPreferences are empty`() {
+        RuntimeEnvironment.setQualifiers("+de")
+        context.getSharedPreferences("hushbox_settings", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+
+        assertEquals(LANGUAGE_EN, readAppLanguageForLocaleWrap(context, applicationContext = null))
+    }
 }
