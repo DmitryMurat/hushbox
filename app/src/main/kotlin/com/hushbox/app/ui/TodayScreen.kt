@@ -99,12 +99,15 @@ fun TodayScreen(
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { TABS.size })
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    // Повторный тап по статус-уведомлению (onNewIntent, экран уже открыт) меняет initialPriority
-    // на уже существующем composable — rememberPagerState берёт initialPage только при первом
-    // создании, поэтому переключаем страницу явно. Ключ включает openToken: если два открытия
-    // подряд ведут на одну и ту же вкладку (initialPriority не меняется), эффект всё равно должен
-    // перезапуститься.
-    LaunchedEffect(initialPriority, openToken) {
+    // Внешнее переключение вкладки (тап по шторке / onNewIntent): rememberPagerState берёт
+    // initialPage только при первом создании, поэтому на уже живом экране скроллим явно.
+    // Ключ — только openToken, не initialPriority. В MainScreenEntries initialPriority живёт
+    // как lastTabPriority, а onTabSelected пишет туда же; если подписаться ещё и на
+    // initialPriority, промежуточные currentPage во время animateScrollToPage (Критичные →
+    // Системные проходит Скрытые) вызывают scrollToPage на −1 от цели и срывают анимацию.
+    // Два открытия подряд на одну вкладку меняют openToken, даже когда priority тот же.
+    LaunchedEffect(openToken) {
+        if (openToken == null) return@LaunchedEffect
         val targetPage = initialPriority
             ?.let { priority -> TABS.indexOfFirst { it.priority == priority } }
             ?.takeIf { it >= 0 }
@@ -113,18 +116,16 @@ fun TodayScreen(
         }
         // После scrollToPage вкладка уже в композиции; yield даёт дочернему
         // ScrollUpToUnreadAboveFocusEffect запомнить openToken до consume.
-        if (openToken != null) {
-            yield()
-            onOpenConsumed(openToken)
-        }
+        yield()
+        onOpenConsumed(openToken)
     }
-    // Запоминаем последнюю выбранную вкладку (свайп или тап по NavigationBar) — используется
-    // при следующем открытии из шторки, если на тот момент нет непрочитанных «Скрытых».
-    // drop(1) пропускает начальное значение currentPage при первой композиции — иначе на
-    // обычном запуске (initialPage всегда 0 = Критичные) эффект тут же перезаписывал бы
-    // сохранённую вкладку значением "Критичные", хотя пользователь её не выбирал.
+    // Запоминаем последнюю выбранную вкладку — при следующем открытии из шторки, если нет
+    // непрочитанных «Скрытых». settledPage, не currentPage: иначе во время анимации прыжка
+    // через несколько вкладок записалась бы промежуточная. drop(1) пропускает стартовое
+    // значение при первой композиции — иначе обычный запуск (initialPage 0 = Критичные)
+    // сразу перезаписал бы сохранённую вкладку, хотя пользователь её не выбирал.
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { pagerState.settledPage }
             .drop(1)
             .collect { page -> onTabSelected(TABS[page].priority) }
     }
