@@ -51,7 +51,7 @@ class ClassificationExplanationSheetTest {
         }
 
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
-        composeRule.onNodeWithText("Looks like a confirmation / OTP code.").assertExists()
+        composeRule.onNodeWithText("Looks like a confirmation / OTP code.", substring = true).assertExists()
         composeRule.onNodeWithText("Protected as critical — always visible.").assertDoesNotExist()
         composeRule.onNodeWithText("This is protection, not a guess").assertDoesNotExist()
     }
@@ -91,7 +91,7 @@ class ClassificationExplanationSheetTest {
     }
 
     @Test
-    fun `secondary reason is joined into one paragraph without bullets`() {
+    fun `secondary reason is joined into one bulleted paragraph`() {
         val withSecondary = itemWithExplanation().copy(
             priority = Priority.IMPORTANT,
             explanation = UserFacingExplanation(
@@ -110,7 +110,7 @@ class ClassificationExplanationSheetTest {
 
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
         composeRule.onNodeWithText(
-            "Sorted as important from your reactions and app signals. " +
+            "• Sorted as important from your reactions and app signals. " +
                 "You often open notifications from this app or channel.",
         ).assertExists()
         composeRule.onNodeWithText("Marked important based on your habits.").assertDoesNotExist()
@@ -134,6 +134,7 @@ class ClassificationExplanationSheetTest {
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
         composeRule.onNodeWithText(
             "If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.",
+            substring = true,
         ).assertExists()
     }
 
@@ -155,6 +156,7 @@ class ClassificationExplanationSheetTest {
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
         composeRule.onNodeWithText(
             "If you disagree with this decision, use the \"Move to hidden\" menu item to update the notification weight.",
+            substring = true,
         ).assertExists()
     }
 

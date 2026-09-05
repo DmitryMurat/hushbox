@@ -25,8 +25,8 @@ import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.UserFacingExplanation
 
 /**
- * Bottom sheet «Почему здесь?» — шапка, чип вкладки, абзац причин;
- * для скрытых — подсказка про «Перенести в важные».
+ * Bottom sheet «Почему здесь?» — шапка, чип вкладки, абзацы с буллетами;
+ * для скрытых/важных — подсказка про ручную коррекцию.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +77,7 @@ fun ClassificationExplanationSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = reasonParagraph,
+                text = "• $reasonParagraph",
                 style = MaterialTheme.typography.bodyMedium,
             )
             // Подсказка про ручную коррекцию — только там, где в меню есть зеркальный
@@ -93,7 +93,7 @@ fun ClassificationExplanationSheet(
             if (reclassifyHint != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = reclassifyHint,
+                    text = "• $reclassifyHint",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
