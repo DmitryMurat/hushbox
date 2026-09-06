@@ -2,6 +2,7 @@ package com.hushbox.app.data.local
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.hushbox.app.notification.NotificationTemplateFingerprint
 
 /**
  * Явные миграции схемы БД. История версий 3..30 (первые ~27 миграций разработки) схлопнута —
@@ -231,6 +232,19 @@ object Migrations {
         }
     }
 
+    /**
+     * Пересчёт `templateId`/`templatePreview`: в отпечаток теперь входят дни недели, месяцы
+     * и относительные даты, а не только цифры. Без backfill старые карточки Ozon-выдачи
+     * остались бы с хешами «до воскресенья, # сентября» и не склеились бы с новыми.
+     * `content_affinity` сбрасывается — [com.hushbox.app.notification.ContentTemplatePromoter]
+     * заново сидирует шаблоны из истории при следующем совпадении.
+     */
+    val MIGRATION_42_43: Migration = object : Migration(42, 43) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            recomputeTemplateFingerprints(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -244,7 +258,36 @@ object Migrations {
         MIGRATION_39_40,
         MIGRATION_40_41,
         MIGRATION_41_42,
+        MIGRATION_42_43,
     )
+
+    /**
+     * Пересчитывает отпечатки по сохранённым title/text и чистит шаблонный affinity.
+     * Схема не меняется — как [MIGRATION_40_41], но данные шаблонного слоя должны
+     * соответствовать актуальному [NotificationTemplateFingerprint].
+     */
+    fun recomputeTemplateFingerprints(db: SupportSQLiteDatabase) {
+        val cursor = db.query(
+            """
+            SELECT f.notificationId, n.title, n.text
+            FROM notification_features f
+            INNER JOIN notifications n ON n.id = f.notificationId
+            """.trimIndent(),
+        )
+        cursor.use {
+            while (it.moveToNext()) {
+                val notificationId = it.getLong(0)
+                val title = if (it.isNull(1)) null else it.getString(1)
+                val text = if (it.isNull(2)) null else it.getString(2)
+                val fingerprint = NotificationTemplateFingerprint.from(title, text)
+                db.execSQL(
+                    "UPDATE notification_features SET templateId = ?, templatePreview = ? WHERE notificationId = ?",
+                    arrayOf<Any>(fingerprint.templateId, fingerprint.preview, notificationId),
+                )
+            }
+        }
+        db.execSQL("DELETE FROM content_affinity")
+    }
 
     /**
      * Дефолтные строки `critical_packages` — используется и при апгрейде через будущие миграции, и

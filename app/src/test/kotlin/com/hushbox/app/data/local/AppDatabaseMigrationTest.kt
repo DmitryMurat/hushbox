@@ -3,6 +3,7 @@ package com.hushbox.app.data.local
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hushbox.app.notification.NotificationTemplateFingerprint
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -444,6 +445,61 @@ class AppDatabaseMigrationTest {
             org.junit.Assert.assertEquals("AUTH", seededCursor.getString(0))
         } finally {
             seededCursor.close()
+        }
+    }
+
+    @Test
+    fun `migration 42 to 43 recomputes template fingerprints and clears content affinity`() {
+        val dbV42 = helper.createDatabase(TEST_DB, 42)
+        dbV42.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, correctedPriority, classifiedPriority, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath, queuedForQuietMode)
+            VALUES
+                ('pickup-1', 'ru.ozon.app.android', 'Товары в пункте выдачи',
+                 'Заберите их до воскресенья, 20 сентября, до 22:00. К оплате при получении — 211 ₽.',
+                 1000, 0, NULL, 'LOW', 0.2, NULL, 0, 0, 0, 0, NULL, NULL, 0)
+            """.trimIndent(),
+        )
+        dbV42.execSQL(
+            """
+            INSERT INTO notification_features
+                (notificationId, appCategory, channelId, channelImportance, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory, notificationCategory, templateId, templatePreview)
+            VALUES
+                (1, NULL, 'push', 3, 0, 12, 0, NULL, 'old-digits-only', 'товары в пункте выдачи заберите их до воскресенья, # сентября, до #')
+            """.trimIndent(),
+        )
+        dbV42.execSQL(
+            """
+            INSERT INTO content_affinity
+                (packageName, channelId, templateId, preview, opens, dismissals, score, updatedAt)
+            VALUES
+                ('ru.ozon.app.android', 'push', 'old-digits-only', 'товары в пункте выдачи', 0, 2, 0.1, 1000)
+            """.trimIndent(),
+        )
+        dbV42.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 43, true, *Migrations.ALL)
+        val expected = NotificationTemplateFingerprint.from(
+            "Товары в пункте выдачи",
+            "Заберите их до воскресенья, 20 сентября, до 22:00. К оплате при получении — 211 ₽.",
+        )
+
+        val featureCursor = db.query("SELECT templateId, templatePreview FROM notification_features WHERE notificationId = 1")
+        try {
+            org.junit.Assert.assertTrue(featureCursor.moveToFirst())
+            org.junit.Assert.assertEquals(expected.templateId, featureCursor.getString(0))
+            org.junit.Assert.assertEquals(expected.preview, featureCursor.getString(1))
+        } finally {
+            featureCursor.close()
+        }
+
+        val affinityCursor = db.query("SELECT COUNT(*) FROM content_affinity")
+        try {
+            org.junit.Assert.assertTrue(affinityCursor.moveToFirst())
+            org.junit.Assert.assertEquals(0, affinityCursor.getInt(0))
+        } finally {
+            affinityCursor.close()
         }
     }
 

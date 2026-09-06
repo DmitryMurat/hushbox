@@ -75,4 +75,41 @@ class NotificationTemplateFingerprintTest {
         assertEquals(dollars.templateId, euros.templateId)
         assertEquals("скидка \$# на всё", dollars.preview)
     }
+
+    @Test
+    fun `pickup copy with different weekday month time and amount shares a template`() {
+        val sunday = NotificationTemplateFingerprint.from(
+            "Товары в пункте выдачи",
+            "Заберите их до воскресенья, 20 сентября, до 22:00. К оплате при получении — 211 ₽. Проверьте лимиты счёта в Ozon Банке",
+        )
+        val monday = NotificationTemplateFingerprint.from(
+            "Товары в пункте выдачи",
+            "Заберите их до понедельника, 3 октября, до 21:00. К оплате при получении — 50 ₽. Проверьте лимиты счёта в Ozon Банке",
+        )
+        assertEquals(sunday.templateId, monday.templateId)
+        assertEquals(
+            "товары в пункте выдачи заберите их до #, до #. к оплате при получении — # ₽. проверьте лимиты счёта в ozon банке",
+            NotificationTemplateFingerprint.normalize(
+                "Товары в пункте выдачи",
+                "Заберите их до воскресенья, 20 сентября, до 22:00. К оплате при получении — 211 ₽. Проверьте лимиты счёта в Ozon Банке",
+            ),
+        )
+    }
+
+    @Test
+    fun `relative days collapse like weekdays`() {
+        val today = NotificationTemplateFingerprint.from("Скидка только сегодня", null)
+        val tomorrow = NotificationTemplateFingerprint.from("Скидка только завтра", null)
+        assertEquals(today.templateId, tomorrow.templateId)
+        assertEquals("скидка только #", today.preview)
+    }
+
+    @Test
+    fun `date words are not replaced inside longer words`() {
+        val adjective = NotificationTemplateFingerprint.from("воскресенский собор", null)
+        val weekday = NotificationTemplateFingerprint.from("воскресенье", null)
+        assertNotEquals(adjective.templateId, weekday.templateId)
+        assertEquals("воскресенский собор", adjective.preview)
+        assertEquals("#", weekday.preview)
+    }
 }

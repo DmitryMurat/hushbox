@@ -97,6 +97,32 @@ class TemplateAffinityIntegrationTest {
     }
 
     @Test
+    fun `ozon pickup with different dates shares a template and hides after dismissals`() = runTest {
+        val pkg = "ru.ozon.app.android"
+        val channel = "push"
+        ingestAndReact(pkg, channel, "purchase-1", "Заказ №1847291 оплачен", opened = true, at = 1_000)
+        ingestAndReact(pkg, channel, "purchase-2", "Заказ №9901 оплачен", opened = true, at = 30_000)
+        ingestPickup(pkg, channel, "pickup-1", "воскресенья, 20 сентября", "22:00", "211", opened = false, at = 60_000)
+        ingestPickup(pkg, channel, "pickup-2", "понедельника, 3 октября", "21:00", "50", opened = false, at = 90_000)
+        ingestPickup(pkg, channel, "pickup-3", "среды, 15 ноября", "19:30", "1200", opened = false, at = 120_000)
+        ingestPickup(pkg, channel, "pickup-4", "пятницы, 2 января", "18:00", "80", opened = false, at = 150_000)
+
+        val nextPickupHidden = ingest(
+            pkg,
+            channel,
+            "pickup-5",
+            "Товары в пункте выдачи",
+            at = 180_000,
+            text = pickupText("субботы, 10 февраля", "20:00", "99"),
+        )
+        val nextPurchaseHidden = ingest(pkg, channel, "purchase-3", "Заказ №55102 оплачен", at = 210_000)
+
+        assertTrue(nextPickupHidden)
+        assertFalse(nextPurchaseHidden)
+        assertEquals(2, database.contentAffinityDao().observeAll().first().size)
+    }
+
+    @Test
     fun `unique clothing-store copy does not hide later unique pushes from a mixed channel`() = runTest {
         val pkg = "com.example.shop"
         val channel = "promo"
@@ -109,6 +135,30 @@ class TemplateAffinityIntegrationTest {
         assertFalse(nextHidden)
     }
 
+    private suspend fun ingestPickup(
+        packageName: String,
+        channelId: String,
+        key: String,
+        deadline: String,
+        time: String,
+        amount: String,
+        opened: Boolean,
+        at: Long,
+    ) {
+        ingestAndReact(
+            packageName,
+            channelId,
+            key,
+            "Товары в пункте выдачи",
+            opened,
+            at,
+            text = pickupText(deadline, time, amount),
+        )
+    }
+
+    private fun pickupText(deadline: String, time: String, amount: String): String =
+        "Заберите их до $deadline, до $time. К оплате при получении — $amount ₽. Проверьте лимиты счёта в Ozon Банке"
+
     private suspend fun ingestAndReact(
         packageName: String,
         channelId: String,
@@ -116,8 +166,9 @@ class TemplateAffinityIntegrationTest {
         title: String,
         opened: Boolean,
         at: Long,
+        text: String? = null,
     ) {
-        ingest(packageName, channelId, key, title, at)
+        ingest(packageName, channelId, key, title, at, text)
         val stored = database.notificationDao().observeAll().first().first { it.notificationKey == key }
         val features = database.notificationFeatureDao().findFor(stored.id)
         feedback.apply(
@@ -136,6 +187,7 @@ class TemplateAffinityIntegrationTest {
         key: String,
         title: String,
         at: Long,
+        text: String? = null,
     ): Boolean {
         val decision = ingestion.decide(
             notificationKey = key,
@@ -143,7 +195,7 @@ class TemplateAffinityIntegrationTest {
             channelId = channelId,
             postedAt = at,
             title = title,
-            text = null,
+            text = text,
             isSystemNotification = false,
             channelImportance = NotificationManager.IMPORTANCE_HIGH,
             rawRulePriority = null,
