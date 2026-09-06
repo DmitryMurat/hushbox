@@ -245,6 +245,17 @@ object Migrations {
         }
     }
 
+    /**
+     * Английские дни недели, месяцы и today/tomorrow/yesterday в том же отпечатке.
+     * Установки, уже прошедшие 42→43 с только русской нормализацией, иначе не
+     * склеили бы «Sunday, September 20» с «Monday, October 3».
+     */
+    val MIGRATION_43_44: Migration = object : Migration(43, 44) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            recomputeTemplateFingerprints(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -259,6 +270,7 @@ object Migrations {
         MIGRATION_40_41,
         MIGRATION_41_42,
         MIGRATION_42_43,
+        MIGRATION_43_44,
     )
 
     /**

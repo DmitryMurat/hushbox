@@ -503,6 +503,61 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 43 to 44 recomputes fingerprints so english date words collapse`() {
+        val dbV43 = helper.createDatabase(TEST_DB, 43)
+        dbV43.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, correctedPriority, classifiedPriority, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath, queuedForQuietMode)
+            VALUES
+                ('pickup-en', 'com.amazon.mShop.android.shopping', 'Your order is ready',
+                 'Pick it up by Sunday, September 20, until 10:00 PM.',
+                 1000, 0, NULL, 'LOW', 0.2, NULL, 0, 0, 0, 0, NULL, NULL, 0)
+            """.trimIndent(),
+        )
+        dbV43.execSQL(
+            """
+            INSERT INTO notification_features
+                (notificationId, appCategory, channelId, channelImportance, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory, notificationCategory, templateId, templatePreview)
+            VALUES
+                (1, NULL, 'push', 3, 0, 12, 0, NULL, 'old-english-dates', 'your order is ready pick it up by sunday, #, until #')
+            """.trimIndent(),
+        )
+        dbV43.execSQL(
+            """
+            INSERT INTO content_affinity
+                (packageName, channelId, templateId, preview, opens, dismissals, score, updatedAt)
+            VALUES
+                ('com.amazon.mShop.android.shopping', 'push', 'old-english-dates', 'your order is ready', 0, 2, 0.1, 1000)
+            """.trimIndent(),
+        )
+        dbV43.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 44, true, *Migrations.ALL)
+        val expected = NotificationTemplateFingerprint.from(
+            "Your order is ready",
+            "Pick it up by Sunday, September 20, until 10:00 PM.",
+        )
+
+        val featureCursor = db.query("SELECT templateId, templatePreview FROM notification_features WHERE notificationId = 1")
+        try {
+            org.junit.Assert.assertTrue(featureCursor.moveToFirst())
+            org.junit.Assert.assertEquals(expected.templateId, featureCursor.getString(0))
+            org.junit.Assert.assertEquals(expected.preview, featureCursor.getString(1))
+        } finally {
+            featureCursor.close()
+        }
+
+        val affinityCursor = db.query("SELECT COUNT(*) FROM content_affinity")
+        try {
+            org.junit.Assert.assertTrue(affinityCursor.moveToFirst())
+            org.junit.Assert.assertEquals(0, affinityCursor.getInt(0))
+        } finally {
+            affinityCursor.close()
+        }
+    }
+
     private fun insertV39Notification(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         key: String,

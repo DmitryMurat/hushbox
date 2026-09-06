@@ -112,4 +112,46 @@ class NotificationTemplateFingerprintTest {
         assertEquals("воскресенский собор", adjective.preview)
         assertEquals("#", weekday.preview)
     }
+
+    @Test
+    fun `english pickup copy with different weekday month time and amount shares a template`() {
+        val sunday = NotificationTemplateFingerprint.from(
+            "Your order is ready",
+            "Pick it up by Sunday, September 20, until 10:00 PM. Pay $12 on delivery.",
+        )
+        val monday = NotificationTemplateFingerprint.from(
+            "Your order is ready",
+            "Pick it up by Monday, October 3, until 9:00 PM. Pay $5 on delivery.",
+        )
+        assertEquals(sunday.templateId, monday.templateId)
+        assertEquals(
+            "your order is ready pick it up by #, until # pm. pay $# on delivery.",
+            NotificationTemplateFingerprint.normalize(
+                "Your order is ready",
+                "Pick it up by Sunday, September 20, until 10:00 PM. Pay $12 on delivery.",
+            ),
+        )
+    }
+
+    @Test
+    fun `english abbreviations and relative days collapse like full names`() {
+        val abbreviated = NotificationTemplateFingerprint.from("Pickup Mon, Sep 20", null)
+        val full = NotificationTemplateFingerprint.from("Pickup Friday, October 3", null)
+        assertEquals(abbreviated.templateId, full.templateId)
+        assertEquals("pickup #", abbreviated.preview)
+
+        val today = NotificationTemplateFingerprint.from("Sale ends today", null)
+        val tomorrow = NotificationTemplateFingerprint.from("Sale ends tomorrow", null)
+        assertEquals(today.templateId, tomorrow.templateId)
+        assertEquals("sale ends #", today.preview)
+    }
+
+    @Test
+    fun `english date words are not replaced inside longer words`() {
+        val maybe = NotificationTemplateFingerprint.from("You maybe later", null)
+        val may = NotificationTemplateFingerprint.from("Sale in May", null)
+        assertNotEquals(maybe.templateId, may.templateId)
+        assertEquals("you maybe later", maybe.preview)
+        assertEquals("sale in #", may.preview)
+    }
 }
