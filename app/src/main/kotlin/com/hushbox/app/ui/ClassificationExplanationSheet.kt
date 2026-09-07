@@ -1,5 +1,6 @@
 package com.hushbox.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,7 +27,7 @@ import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.UserFacingExplanation
 
 /**
- * Bottom sheet «Почему здесь?» — шапка, чип вкладки, абзацы с буллетами;
+ * Bottom sheet «Почему здесь?» — шапка, чипы вкладки и веса, абзацы с буллетами;
  * для скрытых/важных — подсказка про ручную коррекцию.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +75,13 @@ fun ClassificationExplanationSheet(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            PriorityChip(priority = item.priority)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PriorityChip(priority = item.priority)
+                WeightChip(priority = item.priority, score = item.notification.scoreAfter ?: item.notification.score)
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -118,17 +126,43 @@ private fun PriorityChip(priority: Priority) {
             Priority.SYSTEM -> R.string.tab_system
         },
     )
+    ExplanationChip(text = label, color = explanationChipColor(priority))
+}
+
+@Composable
+private fun WeightChip(priority: Priority, score: Double?) {
+    ExplanationChip(
+        text = stringResource(R.string.explain_weight, score.formatWeight()),
+        color = explanationChipColor(priority),
+    )
+}
+
+@Composable
+private fun ExplanationChip(text: String, color: Color) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = color,
         shape = MaterialTheme.shapes.small,
     ) {
         Text(
-            text = label,
+            text = text,
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
+
+@Composable
+private fun explanationChipColor(priority: Priority): Color = when (priority) {
+    // Полупрозрачный оверлей, чтобы плашка оставалась блеклой и на светлой, и на тёмной теме.
+    Priority.IMPORTANT -> ImportantWeightChipColor
+    Priority.LOW -> HiddenWeightChipColor
+    else -> MaterialTheme.colorScheme.surfaceVariant
+}
+
+private fun Double?.formatWeight(): String = if (this == null) "—" else "%.2f".format(this)
+
+private val ImportantWeightChipColor = Color(0xFF4CAF50).copy(alpha = 0.22f)
+private val HiddenWeightChipColor = Color(0xFFEF5350).copy(alpha = 0.22f)
 
 internal fun explanationVerdictRes(priority: Priority, explanation: UserFacingExplanation): Int =
     when (explanation.primary) {

@@ -259,6 +259,7 @@
     <string name="explain_protection_title">This is protection, not a guess</string>
     <string name="explain_protection_body">Critical items (codes, calls, banking, emergencies) stay visible and are not lowered by learning.</string>
     <string name="explain_privacy_footer">Learning stays on this device. Notification content is not sent anywhere.</string>
+    <string name="explain_weight">Weight: %1$s</string>
     <string name="explain_hidden_reclassify_hint">If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.</string>
     <string name="explain_important_reclassify_hint">If you disagree with this decision, use the \"%1$s\" menu item to update the notification weight.</string>
     <string name="cd_notification_attachment">Open attachment</string>

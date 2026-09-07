@@ -179,4 +179,62 @@ class ClassificationExplanationSheetTest {
             "If you disagree with this decision, use the \"Move to hidden\" menu item to update the notification weight.",
         ).assertDoesNotExist()
     }
+
+    @Test
+    fun `important sheet shows weight chip with stored score`() {
+        val important = itemWithExplanation().copy(
+            priority = Priority.IMPORTANT,
+            explanation = UserFacingExplanation(ExplanationReason.LEARNING_IMPORTANT),
+            notification = itemWithExplanation().notification.copy(score = 0.73),
+        )
+        composeRule.setContent {
+            NotificationCard(
+                item = important,
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Why is it here?").performClick()
+        composeRule.onNodeWithText("Weight: ${"%.2f".format(0.73)}").assertExists()
+        composeRule.onNodeWithText("Important").assertExists()
+    }
+
+    @Test
+    fun `hidden sheet prefers scoreAfter over score on the weight chip`() {
+        val hidden = itemWithExplanation().copy(
+            priority = Priority.LOW,
+            explanation = UserFacingExplanation(ExplanationReason.LEARNING_HIDDEN),
+            notification = itemWithExplanation().notification.copy(score = 0.20, scoreAfter = 0.41),
+        )
+        composeRule.setContent {
+            NotificationCard(
+                item = hidden,
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Why is it here?").performClick()
+        composeRule.onNodeWithText("Weight: ${"%.2f".format(0.41)}").assertExists()
+        composeRule.onNodeWithText("Weight: ${"%.2f".format(0.20)}").assertDoesNotExist()
+        composeRule.onNodeWithText("Hidden").assertExists()
+    }
+
+    @Test
+    fun `sheet shows em dash when notification has no score`() {
+        composeRule.setContent {
+            NotificationCard(
+                item = itemWithExplanation(),
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Why is it here?").performClick()
+        composeRule.onNodeWithText("Weight: —").assertExists()
+    }
 }

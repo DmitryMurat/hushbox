@@ -265,6 +265,7 @@
     <string name="explain_protection_title">Это защита, не догадка</string>
     <string name="explain_protection_body">Критичные (коды, звонки, банк, экстренные) остаются на виду и не понижаются обучением.</string>
     <string name="explain_privacy_footer">Обучение только на этом устройстве. Содержимое уведомлений никуда не отправляется.</string>
+    <string name="explain_weight">Вес: %1$s</string>
     <string name="explain_hidden_reclassify_hint">Если Вы не согласны с решением, то используйте меню \"Перенести в важные\" для обновления веса уведомления.</string>
     <string name="explain_important_reclassify_hint">Если Вы не согласны с решением, то используйте меню «%1$s» для обновления веса уведомления.</string>
     <string name="cd_notification_attachment">Открыть вложение</string>
