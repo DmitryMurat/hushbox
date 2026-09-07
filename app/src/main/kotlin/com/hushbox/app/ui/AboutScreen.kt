@@ -55,7 +55,7 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
             )
         }
         Text(
-            // Название + versionName; в debug — суффикс "+", напр. "Hushbox v1.3+"
+            // Название + versionName; в debug — суффикс "+", напр. "Hushbox v1.4+"
             text = buildString {
                 append(stringResource(R.string.about_title))
                 append(" v")
