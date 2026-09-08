@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.core.content.getSystemService
 import com.hushbox.app.notification.QuietModeScheduleEndReceiver
 import com.hushbox.app.notification.QuietModeStateStore
+import com.hushbox.app.permission.setExactAndAllowWhileIdleOrFallback
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
@@ -62,7 +63,7 @@ class QuietModeScheduleEndScheduler @Inject constructor(
         if (!next.isAfter(now)) next = next.plusDays(1)
         val triggerAt = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent(requestCode, boundary))
+        alarmManager.setExactAndAllowWhileIdleOrFallback(triggerAt, pendingIntent(requestCode, boundary))
     }
 
     private fun cancel() {

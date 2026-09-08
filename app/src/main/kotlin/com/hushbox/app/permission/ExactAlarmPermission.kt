@@ -1,6 +1,7 @@
 package com.hushbox.app.permission
 
 import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -32,4 +33,20 @@ object ExactAlarmPermission {
     @Suppress("InlinedApi")
     fun settingsIntent(context: Context): Intent =
         Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri())
+}
+
+/**
+ * Точный будильник, если разрешение есть; иначе [AlarmManager.setAndAllowWhileIdle], чтобы
+ * фоновые планировщики не падали с [SecurityException] на Android 12+, когда пользователь
+ * не выдал или отозвал "Будильники и напоминания".
+ */
+internal fun AlarmManager.setExactAndAllowWhileIdleOrFallback(
+    triggerAtMillis: Long,
+    operation: PendingIntent,
+) {
+    try {
+        setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+    } catch (_: SecurityException) {
+        setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+    }
 }

@@ -9,6 +9,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.EXTRA_SNOOZE_NOTIFICATION_ID
 import com.hushbox.app.notification.SnoozeAlarmReceiver
 import com.hushbox.app.notification.showSnoozeReminder
+import com.hushbox.app.permission.setExactAndAllowWhileIdleOrFallback
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ class SnoozeAlarmScheduler @Inject constructor(
 
     fun schedule(notificationId: Long, until: Long) {
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, until, pendingIntent(notificationId))
+        alarmManager.setExactAndAllowWhileIdleOrFallback(until, pendingIntent(notificationId))
     }
 
     fun cancel(notificationId: Long) {

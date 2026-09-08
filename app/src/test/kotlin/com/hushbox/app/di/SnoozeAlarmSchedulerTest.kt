@@ -27,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
 class SnoozeAlarmSchedulerTest {
@@ -73,6 +75,18 @@ class SnoozeAlarmSchedulerTest {
 
     @Test
     fun `schedule sets an exact-and-allow-while-idle alarm at the given time`() {
+        scheduler.schedule(notificationId = 42L, until = 123_456L)
+
+        val alarm = context.shadowAlarmManager().peekNext()!!
+        assertEquals(123_456L, alarm.triggerAtMs)
+        assertTrue(alarm.isAllowWhileIdle)
+    }
+
+    @Config(sdk = [android.os.Build.VERSION_CODES.S])
+    @Test
+    fun `schedule falls back to an inexact alarm when exact alarms are denied`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+
         scheduler.schedule(notificationId = 42L, until = 123_456L)
 
         val alarm = context.shadowAlarmManager().peekNext()!!

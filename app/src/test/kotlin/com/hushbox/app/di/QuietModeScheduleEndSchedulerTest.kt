@@ -17,6 +17,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
 class QuietModeScheduleEndSchedulerTest {
@@ -67,5 +69,19 @@ class QuietModeScheduleEndSchedulerTest {
         scheduler.reschedule()
 
         assertTrue(context.shadowAlarmManager().scheduledAlarms.size == 2)
+    }
+
+    @Config(sdk = [android.os.Build.VERSION_CODES.S])
+    @Test
+    fun `reschedule falls back to an inexact alarm when exact alarms are denied`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        quietModeStateStore.setScheduleEnabled(true)
+        quietModeStateStore.setScheduleWindow(startMinute = 23 * 60, endMinute = 7 * 60)
+
+        scheduler.reschedule()
+
+        val alarms = context.shadowAlarmManager().scheduledAlarms
+        assertTrue(alarms.size == 2)
+        assertTrue(alarms.all { it.isAllowWhileIdle })
     }
 }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.getSystemService
 import com.hushbox.app.notification.DateChangeReceiver
+import com.hushbox.app.permission.setExactAndAllowWhileIdleOrFallback
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -55,14 +56,9 @@ class MidnightRolloverScheduler @Inject constructor(
     ) {
         val triggerAt = nextMidnightEpochMilli(nowMillis, zone)
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
-        val pending = pendingIntent()
-        try {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        } catch (_: SecurityException) {
-            // SCHEDULE_EXACT_ALARM отозван (Android 12+) — неточный будильник всё же разбудит
-            // процесс; живой процесс дополнительно страхует корутина в [start].
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        }
+        // Без разрешения точных будильников — неточный fallback; живой процесс дополнительно
+        // страхует корутина в [start].
+        alarmManager.setExactAndAllowWhileIdleOrFallback(triggerAt, pendingIntent())
     }
 
     private fun pendingIntent(): PendingIntent {
