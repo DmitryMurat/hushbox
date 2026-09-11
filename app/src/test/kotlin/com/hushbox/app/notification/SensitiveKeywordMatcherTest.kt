@@ -45,4 +45,30 @@ class SensitiveKeywordMatcherTest {
         assertTrue(SensitiveKeywordMatcher.matches(null, "Ваш трек-номер RA123456789RU"))
         assertTrue(SensitiveKeywordMatcher.matches("Order number 12345 shipped", null))
     }
+
+    @Test
+    fun `matches OTP and auth phrases used in SMS`() {
+        assertTrue(SensitiveKeywordMatcher.matches(null, "Никому не сообщайте код 1234"))
+        assertTrue(SensitiveKeywordMatcher.matches(null, "Никому не говорите код 9773! Вы платите"))
+        assertTrue(SensitiveKeywordMatcher.matches(null, "Сохраните ваши одноразовые пароли"))
+        assertTrue(SensitiveKeywordMatcher.matches(null, "Обратите внимание! Для Вашей учетной записи было проведено изменение пароля."))
+        assertTrue(
+            SensitiveKeywordMatcher.matches(
+                null,
+                "На вашу учётную запись зарегистрировано устройство Find N5.",
+            ),
+        )
+    }
+
+    @Test
+    fun `does not treat promo code wording as OTP`() {
+        assertFalse(SensitiveKeywordMatcher.matches(null, "Для Вас скидка 7% по промокоду PRTCN87ACA"))
+        assertFalse(SensitiveKeywordMatcher.matches(null, "подвеска по коду s95w до 04.09"))
+        assertFalse(
+            SensitiveKeywordMatcher.matches(
+                "SUNLIGHT",
+                "Вам подарок ко Дню Рождения! Скидки до 80%",
+            ),
+        )
+    }
 }

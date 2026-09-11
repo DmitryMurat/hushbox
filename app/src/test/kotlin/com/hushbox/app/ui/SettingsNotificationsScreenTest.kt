@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import com.hushbox.app.R
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.notification.HideDecisionCache
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QuietModeStateStore
@@ -59,6 +60,7 @@ class SettingsNotificationsScreenTest : HiltComposeScreenTest() {
             retentionStore,
             repository,
             statusNotifier,
+            HideDecisionCache(),
         )
     }
 

@@ -237,6 +237,40 @@ class NotificationHideFastPathTest {
     }
 
     @Test
+    fun `rememberDecision does not cache HIDE for SMS packages`() {
+        fastPath.rememberDecision(
+            "com.google.android.apps.messaging",
+            "bugle_default_channel",
+            shouldHide = true,
+            templateId = "tpl",
+            isSmsPackage = true,
+        )
+        assertNull(cache.get("com.google.android.apps.messaging", "bugle_default_channel"))
+        assertNull(cache.get("com.google.android.apps.messaging", "bugle_default_channel", "tpl"))
+    }
+
+    @Test
+    fun `peekCachedHide returns false for SMS even when channel is cached HIDE`() {
+        cache.put("com.google.android.apps.messaging", "bugle_default_channel", CachedHideDecision.HIDE)
+        assertFalse(
+            fastPath.peekCachedHide(
+                "com.google.android.apps.messaging",
+                "bugle_default_channel",
+                isCallOrAlarm = false,
+                isSmsPackage = true,
+            ),
+        )
+        assertTrue(
+            fastPath.peekCachedHide(
+                "com.google.android.apps.messaging",
+                "bugle_default_channel",
+                isCallOrAlarm = false,
+                isSmsPackage = false,
+            ),
+        )
+    }
+
+    @Test
     fun `peekCachedHide is true only for cached HIDE without call-alarm or unhideable`() {
         cache.put("com.spam", "promo", CachedHideDecision.HIDE)
         assertTrue(fastPath.peekCachedHide("com.spam", "promo", isCallOrAlarm = false))

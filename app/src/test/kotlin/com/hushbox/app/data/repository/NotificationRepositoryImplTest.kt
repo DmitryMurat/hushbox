@@ -1,4 +1,7 @@
 package com.hushbox.app.data.repository
+
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
 
 import androidx.room.Room
@@ -57,7 +60,7 @@ class NotificationRepositoryImplTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), CriticalPackageRepositoryImpl(database.criticalPackageDao()), ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(), database)
     }
 
     @After

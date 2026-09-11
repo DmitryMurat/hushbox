@@ -32,6 +32,7 @@ class PostedNotificationGateTest {
 
     private lateinit var database: AppDatabase
     private lateinit var gate: PostedNotificationGate
+    private lateinit var processingStateStore: ProcessingStateStore
 
     @Before
     fun setUp() {
@@ -42,11 +43,13 @@ class PostedNotificationGateTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        processingStateStore = context.processingStateStore()
         gate = PostedNotificationGate(
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
-            ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(),
+            processingStateStore,
         )
     }
 
@@ -425,5 +428,40 @@ class PostedNotificationGateTest {
 
         assertTrue(hints.hasTextPatternWhitelistCandidate)
         assertFalse(hints.hasUnconditionalWhitelist)
+    }
+
+    @Test
+    fun `SMS package is soft-critical when processing is enabled and hard when disabled`() = runTest {
+        database.criticalPackageDao().upsert(
+            CriticalPackageEntity("com.google.android.apps.messaging", CriticalAppType.SMS),
+        )
+        processingStateStore.setSmsProcessingEnabled(true)
+
+        val soft = gate.resolve(
+            packageName = "com.google.android.apps.messaging",
+            channelId = "bugle_default_channel",
+            title = "SUNLIGHT",
+            text = "Скидки до 80%",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+        assertTrue(soft.isSmsPackage)
+        assertFalse(soft.isCriticalPackage)
+
+        processingStateStore.setSmsProcessingEnabled(false)
+        val hard = gate.resolve(
+            packageName = "com.google.android.apps.messaging",
+            channelId = "bugle_default_channel",
+            title = "SUNLIGHT",
+            text = "Скидки до 80%",
+            notificationCategory = null,
+            isUnhideableNotification = false,
+            isSystemPackage = false,
+        )
+        assertTrue(hard.isSmsPackage)
+        assertTrue(hard.isCriticalPackage)
+
+        processingStateStore.setSmsProcessingEnabled(true)
     }
 }

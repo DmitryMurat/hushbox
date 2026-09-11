@@ -84,6 +84,8 @@ class TodayScreenTabSwitchTest {
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
             database.contentTemplatePromoter(),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(),
             database,
         )
         val eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())

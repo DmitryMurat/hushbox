@@ -8,6 +8,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
@@ -80,7 +81,7 @@ class NotificationCardActionsUseCaseTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
-        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
+        classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), CriticalPackageRepositoryImpl(database.criticalPackageDao()), ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(), database)
         cancellationBus = NotificationCancellationBus()
         schedulerScope = CoroutineScope(SupervisorJob())
         snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, context.processingStateStore(), schedulerScope)

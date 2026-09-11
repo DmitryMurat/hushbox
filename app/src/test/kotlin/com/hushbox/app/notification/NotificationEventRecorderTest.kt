@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
 
 import androidx.room.Room
@@ -9,6 +10,7 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
@@ -66,6 +68,8 @@ class NotificationEventRecorderTest {
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
             database.contentTemplatePromoter(),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(),
             database,
         )
         recorder = NotificationEventRecorder(repository, classifierDataRepository, classifierFeedback)
@@ -176,6 +180,8 @@ class NotificationEventRecorderTest {
                 NotificationEventRepositoryImpl(database.notificationEventDao()),
                 counting,
                 database.contentTemplatePromoter(),
+                CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+                ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(),
                 database,
             ),
         )

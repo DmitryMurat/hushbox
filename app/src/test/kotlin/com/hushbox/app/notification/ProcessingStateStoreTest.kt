@@ -148,6 +148,24 @@ class ProcessingStateStoreTest {
     }
 
     @Test
+    fun `smsProcessingEnabled defaults to true before anything was ever saved`() {
+        val store = context.processingStateStore()
+
+        assertEquals(true, store.smsProcessingEnabled.value)
+    }
+
+    @Test
+    fun `the saved smsProcessingEnabled value survives recreating the store, simulating a process restart`() {
+        val store = context.processingStateStore()
+        store.setSmsProcessingEnabled(false)
+        context.flushHushboxSettingsDataStore()
+
+        val recreated = context.processingStateStore()
+
+        assertEquals(false, recreated.smsProcessingEnabled.value)
+    }
+
+    @Test
     fun `processRuleNotifications defaults to true before anything was ever saved`() {
         val store = context.processingStateStore()
 

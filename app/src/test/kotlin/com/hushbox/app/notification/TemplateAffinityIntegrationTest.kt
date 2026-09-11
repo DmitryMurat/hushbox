@@ -1,4 +1,5 @@
 package com.hushbox.app.notification
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.data.local.quietModeStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
@@ -8,6 +9,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import kotlinx.coroutines.flow.first
@@ -66,7 +68,15 @@ class TemplateAffinityIntegrationTest {
             database,
             context,
         )
-        feedback = ClassifierFeedbackUseCase(repository, eventRepository, classifierDataRepository, database.contentTemplatePromoter(), database)
+        feedback = ClassifierFeedbackUseCase(
+            repository,
+            eventRepository,
+            classifierDataRepository,
+            database.contentTemplatePromoter(),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            context.processingStateStore(),
+            database,
+        )
     }
 
     @After

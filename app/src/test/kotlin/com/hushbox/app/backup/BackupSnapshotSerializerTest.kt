@@ -184,8 +184,32 @@ class BackupSnapshotSerializerTest {
         assertEquals(true, restored.settings.processingEnabled)
         assertEquals(false, restored.settings.autostartEnabled)
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
+        assertEquals(true, restored.settings.smsProcessingEnabled)
         assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)
         assertEquals(emptyList<ContentAffinitySnapshot>(), restored.contentAffinities)
+    }
+
+    @Test
+    fun `fromJson defaults smsProcessingEnabled to true when the key is absent`() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {
+                "retentionDays": 14,
+                "processRuleNotifications": false
+              }
+            }
+        """.trimIndent()
+
+        val restored = BackupSnapshotSerializer.fromJson(legacyJson)
+
+        assertEquals(true, restored.settings.smsProcessingEnabled)
+        assertEquals(false, restored.settings.processRuleNotifications)
     }
 
     @Test

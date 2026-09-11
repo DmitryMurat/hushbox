@@ -99,7 +99,15 @@ class DebugNotificationsViewModelTest {
         cardActions = NotificationCardActionsUseCase(
             repository,
             classifierDataRepository,
-            ClassifierFeedbackUseCase(repository, eventRepository, classifierDataRepository, database.contentTemplatePromoter(), database),
+            ClassifierFeedbackUseCase(
+                repository,
+                eventRepository,
+                classifierDataRepository,
+                database.contentTemplatePromoter(),
+                CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+                processingStateStore,
+                database,
+            ),
             NotificationCancellationBus(),
             SnoozeAlarmScheduler(context, repository, processingStateStore, CoroutineScope(SupervisorJob())),
             NoOpWidgetUpdater,
