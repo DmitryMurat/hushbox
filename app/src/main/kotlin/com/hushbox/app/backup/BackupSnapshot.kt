@@ -103,6 +103,7 @@ data class ContentAffinitySnapshot(
 data class SettingsSnapshot(
     val retentionDays: Int,
     val processRuleNotifications: Boolean,
+    val smsProcessingEnabled: Boolean = true,
     val appLanguage: String?,
     val processingEnabled: Boolean,
     val autostartEnabled: Boolean,

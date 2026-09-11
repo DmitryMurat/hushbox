@@ -30,6 +30,7 @@ import javax.inject.Singleton
 private val KEY_PROCESSING_ENABLED = booleanPreferencesKey("processing_enabled")
 private val KEY_IGNORE_ALLOWLIST_NOTIFICATIONS = booleanPreferencesKey("ignore_allowlist_notifications")
 private val KEY_PROCESS_RULE_NOTIFICATIONS = booleanPreferencesKey("process_rule_notifications")
+private val KEY_SMS_PROCESSING_ENABLED = booleanPreferencesKey("sms_processing_enabled")
 private val KEY_AUTOSTART_ENABLED = booleanPreferencesKey("autostart_enabled")
 private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
 private val KEY_APP_THEME = stringPreferencesKey("app_theme")
@@ -159,11 +160,34 @@ class ProcessingStateStore @Inject constructor(
         return migrated
     }
 
+    // Тумблер «Обработка SMS»: независимые веса по отправителям. По умолчанию включено —
+    // после обновления со старой версии (ключа нет) сразу включаем новый путь, без молчаливого
+    // сохранения «весь SMS = CRITICAL».
+    private val _smsProcessingEnabled = MutableStateFlow(readInitialSmsProcessingEnabled(initialPrefs))
+    val smsProcessingEnabled: StateFlow<Boolean> = _smsProcessingEnabled.asStateFlow()
+
+    fun setSmsProcessingEnabled(value: Boolean) {
+        _smsProcessingEnabled.value = value
+        scope.launch { dataStore.edit { it[KEY_SMS_PROCESSING_ENABLED] = value } }
+    }
+
+    private fun readSmsProcessingEnabledFromPrefs(prefs: Preferences): Boolean =
+        prefs[KEY_SMS_PROCESSING_ENABLED] ?: true
+
+    private fun readInitialSmsProcessingEnabled(prefs: Preferences): Boolean {
+        val value = readSmsProcessingEnabledFromPrefs(prefs)
+        if (!prefs.contains(KEY_SMS_PROCESSING_ENABLED)) {
+            scope.launch { dataStore.edit { it[KEY_SMS_PROCESSING_ENABLED] = value } }
+        }
+        return value
+    }
+
     /** Перечитывает in-memory StateFlow из DataStore — для изоляции Robolectric-тестов после сброса prefs. */
     internal fun reloadFromDataStore() {
         val prefs = runBlocking { dataStore.data.first() }
         _enabled.value = prefs[KEY_PROCESSING_ENABLED] ?: true
         _processRuleNotifications.value = readProcessRuleNotificationsFromPrefs(prefs)
+        _smsProcessingEnabled.value = readSmsProcessingEnabledFromPrefs(prefs)
         _autostartEnabled.value = prefs[KEY_AUTOSTART_ENABLED] ?: false
         explicitAppLanguage = prefs.contains(KEY_APP_LANGUAGE)
         _appLanguage.value = resolveEffectiveLanguage(prefs[KEY_APP_LANGUAGE])

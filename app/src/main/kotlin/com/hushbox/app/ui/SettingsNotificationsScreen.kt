@@ -24,6 +24,9 @@ import com.hushbox.app.notification.RETENTION_DAYS_OPTIONS
 /** Тег переключателя «Обработка правил» — используется в UI-тестах. */
 const val SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG = "settings_process_rules_switch"
 
+/** Тег переключателя «Обработка SMS» — используется в UI-тестах. */
+const val SETTINGS_SMS_PROCESSING_SWITCH_TEST_TAG = "settings_sms_processing_switch"
+
 /** Экран «Настройки → Уведомления» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.SettingsNotifications]):
  * обработка правил, горизонт хранения истории и очистка данных. */
 @Composable
@@ -32,6 +35,7 @@ fun SettingsNotificationsScreen(
     onBackClick: () -> Unit,
 ) {
     val processRuleNotifications by viewModel.processRuleNotifications.collectAsState()
+    val smsProcessingEnabled by viewModel.smsProcessingEnabled.collectAsState()
     val retentionDays by viewModel.retentionDays.collectAsState()
     var showRetentionDialog by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
@@ -53,6 +57,13 @@ fun SettingsNotificationsScreen(
                 checked = processRuleNotifications,
                 onCheckedChange = { viewModel.setProcessRuleNotifications(it) },
                 modifier = Modifier.testTag(SETTINGS_PROCESS_RULES_SWITCH_TEST_TAG),
+            )
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_sms_processing_title),
+                description = stringResource(R.string.settings_sms_processing_description),
+                checked = smsProcessingEnabled,
+                onCheckedChange = { viewModel.setSmsProcessingEnabled(it) },
+                modifier = Modifier.testTag(SETTINGS_SMS_PROCESSING_SWITCH_TEST_TAG),
             )
             SettingsClickableRow(
                 title = stringResource(R.string.settings_retention_title),

@@ -38,6 +38,7 @@ internal fun collectDeviceStats(
         "screenDensityDpi" to displayMetrics.densityDpi,
         "processingEnabled" to processingStateStore.enabled.value,
         "processRuleNotifications" to processingStateStore.processRuleNotifications.value,
+        "smsProcessingEnabled" to processingStateStore.smsProcessingEnabled.value,
         "autostartEnabled" to processingStateStore.autostartEnabled.value,
         "retentionDays" to retentionStore.retentionDays.value,
         "lockEnabled" to appLockStore.lockEnabled.value,

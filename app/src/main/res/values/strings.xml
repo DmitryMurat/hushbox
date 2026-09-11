@@ -77,6 +77,8 @@
 
     <string name="settings_process_rules_title">Rule application</string>
     <string name="settings_process_rules_description">Show notifications from the allowlist and blocklist in notification history</string>
+    <string name="settings_sms_processing_title">SMS processing</string>
+    <string name="settings_sms_processing_description">Compute independent weights for different SMS senders</string>
 
     <string name="settings_retention_title">Notification history</string>
     <plurals name="settings_retention_subtitle">

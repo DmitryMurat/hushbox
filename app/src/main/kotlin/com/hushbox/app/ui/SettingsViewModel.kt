@@ -43,6 +43,13 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setProcessRuleNotifications(enabled)
     }
 
+    /** Переключатель «Обработка SMS» — независимые веса по отправителям Messages. */
+    val smsProcessingEnabled: StateFlow<Boolean> = processingStateStore.smsProcessingEnabled
+
+    fun setSmsProcessingEnabled(enabled: Boolean) {
+        processingStateStore.setSmsProcessingEnabled(enabled)
+    }
+
     /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */
     val autostartEnabled: StateFlow<Boolean> = processingStateStore.autostartEnabled
 
