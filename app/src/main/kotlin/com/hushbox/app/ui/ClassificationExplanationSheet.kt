@@ -27,8 +27,8 @@ import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.UserFacingExplanation
 
 /**
- * Bottom sheet «Почему здесь?» — шапка, чипы вкладки и веса, абзацы с буллетами;
- * для скрытых/важных — подсказка про ручную коррекцию.
+ * Bottom sheet «Почему здесь?» — шапка, чип вкладки и (кроме критичных) чип веса,
+ * абзацы с буллетами; для скрытых/важных — подсказка про ручную коррекцию.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +80,13 @@ fun ClassificationExplanationSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PriorityChip(priority = item.priority)
-                WeightChip(priority = item.priority, score = item.notification.scoreAfter ?: item.notification.score)
+                // У критичных вес модели не влияет на вкладку — плашка только вводит в заблуждение.
+                if (item.priority != Priority.CRITICAL) {
+                    WeightChip(
+                        priority = item.priority,
+                        score = item.notification.scoreAfter ?: item.notification.score,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

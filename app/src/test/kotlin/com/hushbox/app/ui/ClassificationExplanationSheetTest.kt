@@ -225,9 +225,14 @@ class ClassificationExplanationSheetTest {
 
     @Test
     fun `sheet shows em dash when notification has no score`() {
+        val important = itemWithExplanation().copy(
+            priority = Priority.IMPORTANT,
+            explanation = UserFacingExplanation(ExplanationReason.LEARNING_IMPORTANT),
+            notification = itemWithExplanation().notification.copy(score = null),
+        )
         composeRule.setContent {
             NotificationCard(
-                item = itemWithExplanation(),
+                item = important,
                 onClick = {},
                 onReclassifyClick = {},
                 onDeleteClick = {},
@@ -236,5 +241,24 @@ class ClassificationExplanationSheetTest {
 
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
         composeRule.onNodeWithText("Weight: —").assertExists()
+    }
+
+    @Test
+    fun `critical sheet does not show weight chip`() {
+        composeRule.setContent {
+            NotificationCard(
+                item = itemWithExplanation().copy(
+                    notification = itemWithExplanation().notification.copy(score = 0.91),
+                ),
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Why is it here?").performClick()
+        composeRule.onNodeWithText("Critical").assertExists()
+        composeRule.onNodeWithText("Weight: ${"%.2f".format(0.91)}").assertDoesNotExist()
+        composeRule.onNodeWithText("Weight: —").assertDoesNotExist()
     }
 }
