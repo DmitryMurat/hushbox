@@ -30,6 +30,7 @@ fun AppDatabase.classifierDataRepository() =
         classifierWeightsDao(),
         classifierWeightsPairDao(),
         contentAffinityDao(),
+        senderAffinityDao(),
     )
 
 /** [ContentTemplatePromoter] с дефолтным ретеншном 30 дней для тестов feedback/шаблонов. */

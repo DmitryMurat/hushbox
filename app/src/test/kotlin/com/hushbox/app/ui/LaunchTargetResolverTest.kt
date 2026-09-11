@@ -57,7 +57,7 @@ class LaunchTargetResolverTest {
             .build()
         lastScreenStore = context.lastScreenStore()
         statusNotifierScope = CoroutineScope(SupervisorJob())
-        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
+        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao(), database.senderAffinityDao())
         val repository = NotificationRepositoryImpl(
             database.notificationDao(),
             database.notificationEventDao(),

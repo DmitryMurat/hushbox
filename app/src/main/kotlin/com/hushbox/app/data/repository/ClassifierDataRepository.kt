@@ -8,6 +8,8 @@ import com.hushbox.app.data.local.ClassifierWeightsPairDao
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.ContentAffinityDao
 import com.hushbox.app.data.local.ContentAffinityEntity
+import com.hushbox.app.data.local.SenderAffinityDao
+import com.hushbox.app.data.local.SenderAffinityEntity
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -73,6 +75,25 @@ interface ClassifierDataRepository {
     suspend fun saveContentAffinity(entity: ContentAffinityEntity)
     suspend fun deleteContentAffinityFor(packageName: String, channelId: String, templateId: String)
 
+    suspend fun getSenderAffinity(packageName: String, channelId: String, senderId: String): SenderAffinityEntity?
+    fun observeSenderAffinities(): Flow<List<SenderAffinityEntity>>
+    suspend fun incrementSenderAffinityOpen(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        timestamp: Long,
+        magnitude: Double = 1.0,
+    )
+    suspend fun incrementSenderAffinityDismiss(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        timestamp: Long,
+        magnitude: Double = 1.0,
+    )
+    suspend fun saveSenderAffinity(entity: SenderAffinityEntity)
+    suspend fun deleteSenderAffinityFor(packageName: String, channelId: String, senderId: String)
+
     /** Сколько карточек пары пакет+канал имеют этот [templateId] (включая текущую). */
     suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int
 
@@ -90,11 +111,37 @@ interface ClassifierDataRepository {
     /** Как [templateUniqueness], но только в окне с [sincePostedAt]. */
     suspend fun templateUniquenessSince(packageName: String, channelId: String, sincePostedAt: Long): TemplateUniquenessCounts
 
+    /** Как [countByTemplateSince], scoped по отправителю SMS ([senderId] = title). */
+    suspend fun countByTemplateSinceForSender(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): Int
+
+    /** Как [templateUniquenessSince], scoped по отправителю SMS. */
+    suspend fun templateUniquenessSinceForSender(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): TemplateUniquenessCounts
+
     /** Карточки с [templateId] в окне — для backfill шаблонной affinity. */
     suspend fun findTemplateNotificationsSince(
         packageName: String,
         channelId: String,
         templateId: String,
+        sincePostedAt: Long,
+    ): List<TemplateNotificationRow>
+
+    /** Как [findTemplateNotificationsSince], scoped по отправителю SMS. */
+    suspend fun findTemplateNotificationsSinceForSender(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        senderId: String,
         sincePostedAt: Long,
     ): List<TemplateNotificationRow>
 
@@ -136,8 +183,8 @@ interface ClassifierDataRepository {
     suspend fun clearContentAffinities()
 
     /**
-     * Ретеншн персонализации: удаляет affinity, pair-веса и content_affinity с `updatedAt`
-     * старше [thresholdMillis], плюс однособытийные шаблоны. Не трогает избранное.
+     * Ретеншн персонализации: удаляет affinity, pair-веса, content_affinity и sender_affinity с
+     * `updatedAt` старше [thresholdMillis], плюс однособытийные шаблоны. Не трогает избранное.
      */
     suspend fun prunePersonalizationOlderThan(thresholdMillis: Long)
 
@@ -153,9 +200,10 @@ interface ClassifierDataRepository {
 
     /**
      * Полный сброс персонализации (см. [com.hushbox.app.data.repository.NotificationRepository.clearAllData]) —
-     * удаляет всю affinity, content_affinity и все pair-веса, общие веса возвращает к [ClassifierWeightsEntity.DEFAULT].
-     * Отдельный метод, а не построчный [deleteAffinityFor]/[deletePairWeightsFor] по каждой известной
-     * паре: массовая очистка таблиц целиком, плюс сброс кэша целиком, а не по ключам.
+     * удаляет всю affinity, content_affinity, sender_affinity и все pair-веса, общие веса возвращает к
+     * [ClassifierWeightsEntity.DEFAULT]. Отдельный метод, а не построчный [deleteAffinityFor]/
+     * [deletePairWeightsFor] по каждой известной паре: массовая очистка таблиц целиком, плюс сброс
+     * кэша целиком, а не по ключам.
      */
     suspend fun clearAll()
 }
@@ -189,17 +237,20 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private val classifierWeightsDao: ClassifierWeightsDao,
     private val classifierWeightsPairDao: ClassifierWeightsPairDao,
     private val contentAffinityDao: ContentAffinityDao,
+    private val senderAffinityDao: SenderAffinityDao,
     private val hideDecisionCache: HideDecisionCache = HideDecisionCache(),
 ) : ClassifierDataRepository {
 
     private data class AffinityKey(val packageName: String, val channelId: String)
     private data class ContentAffinityKey(val packageName: String, val channelId: String, val templateId: String)
+    private data class SenderAffinityKey(val packageName: String, val channelId: String, val senderId: String)
     private class CacheEntry<T>(val value: T?)
 
     @Volatile private var weightsCache: ClassifierWeightsEntity? = null
     private val affinityCache = ConcurrentHashMap<AffinityKey, CacheEntry<AppAffinityEntity>>()
     private val pairWeightsCache = ConcurrentHashMap<AffinityKey, CacheEntry<ClassifierWeightsPairEntity>>()
     private val contentAffinityCache = ConcurrentHashMap<ContentAffinityKey, CacheEntry<ContentAffinityEntity>>()
+    private val senderAffinityCache = ConcurrentHashMap<SenderAffinityKey, CacheEntry<SenderAffinityEntity>>()
 
     override suspend fun saveFeatures(entity: NotificationFeatureEntity) = notificationFeatureDao.upsert(entity)
 
@@ -302,6 +353,56 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         hideDecisionCache.invalidateFor(packageName, channelId)
     }
 
+    override suspend fun getSenderAffinity(packageName: String, channelId: String, senderId: String): SenderAffinityEntity? {
+        val key = SenderAffinityKey(packageName, channelId, senderId)
+        senderAffinityCache[key]?.let { return it.value }
+        val fresh = senderAffinityDao.find(packageName, channelId, senderId)
+        senderAffinityCache[key] = CacheEntry(fresh)
+        return fresh
+    }
+
+    override fun observeSenderAffinities(): Flow<List<SenderAffinityEntity>> = senderAffinityDao.observeAll()
+
+    override suspend fun incrementSenderAffinityOpen(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        timestamp: Long,
+        magnitude: Double,
+    ) {
+        senderAffinityDao.incrementOpen(packageName, channelId, senderId, timestamp, magnitude)
+        refreshSenderAffinityCache(packageName, channelId, senderId)
+    }
+
+    override suspend fun incrementSenderAffinityDismiss(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        timestamp: Long,
+        magnitude: Double,
+    ) {
+        senderAffinityDao.incrementDismiss(packageName, channelId, senderId, timestamp, magnitude)
+        refreshSenderAffinityCache(packageName, channelId, senderId)
+    }
+
+    private suspend fun refreshSenderAffinityCache(packageName: String, channelId: String, senderId: String) {
+        val key = SenderAffinityKey(packageName, channelId, senderId)
+        senderAffinityCache[key] = CacheEntry(senderAffinityDao.find(packageName, channelId, senderId))
+        hideDecisionCache.invalidateFor(packageName, channelId)
+    }
+
+    override suspend fun saveSenderAffinity(entity: SenderAffinityEntity) {
+        senderAffinityDao.upsert(entity)
+        senderAffinityCache[SenderAffinityKey(entity.packageName, entity.channelId, entity.senderId)] = CacheEntry(entity)
+        hideDecisionCache.invalidateFor(entity.packageName, entity.channelId)
+    }
+
+    override suspend fun deleteSenderAffinityFor(packageName: String, channelId: String, senderId: String) {
+        senderAffinityDao.deleteFor(packageName, channelId, senderId)
+        senderAffinityCache[SenderAffinityKey(packageName, channelId, senderId)] = CacheEntry(null)
+        hideDecisionCache.invalidateFor(packageName, channelId)
+    }
+
     override suspend fun countByTemplate(packageName: String, channelId: String, templateId: String): Int =
         notificationFeatureDao.countByTemplate(packageName, channelId, templateId)
 
@@ -321,6 +422,25 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         sincePostedAt: Long,
     ): TemplateUniquenessCounts = notificationFeatureDao.templateUniquenessSince(packageName, channelId, sincePostedAt)
 
+    override suspend fun countByTemplateSinceForSender(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): Int = notificationFeatureDao.countByTemplateSinceForSender(
+        packageName, channelId, templateId, senderId, sincePostedAt,
+    )
+
+    override suspend fun templateUniquenessSinceForSender(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): TemplateUniquenessCounts = notificationFeatureDao.templateUniquenessSinceForSender(
+        packageName, channelId, senderId, sincePostedAt,
+    )
+
     override suspend fun findTemplateNotificationsSince(
         packageName: String,
         channelId: String,
@@ -328,6 +448,17 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         sincePostedAt: Long,
     ): List<TemplateNotificationRow> =
         notificationFeatureDao.findTemplateNotificationsSince(packageName, channelId, templateId, sincePostedAt)
+
+    override suspend fun findTemplateNotificationsSinceForSender(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): List<TemplateNotificationRow> =
+        notificationFeatureDao.findTemplateNotificationsSinceForSender(
+            packageName, channelId, templateId, senderId, sincePostedAt,
+        )
 
     override suspend fun findTrainingEventsForNotifications(notificationIds: List<Long>): List<NotificationEventEntity> =
         if (notificationIds.isEmpty()) emptyList() else notificationEventDao.findTrainingEventsFor(notificationIds)
@@ -386,9 +517,11 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         classifierWeightsPairDao.deleteOlderThan(thresholdMillis)
         contentAffinityDao.deleteOlderThan(thresholdMillis)
         contentAffinityDao.deleteSingletonsOlderThan(thresholdMillis)
+        senderAffinityDao.deleteOlderThan(thresholdMillis)
         affinityCache.clear()
         pairWeightsCache.clear()
         contentAffinityCache.clear()
+        senderAffinityCache.clear()
         hideDecisionCache.invalidateAll()
     }
 
@@ -399,16 +532,19 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         affinityCache.clear()
         pairWeightsCache.clear()
         contentAffinityCache.clear()
+        senderAffinityCache.clear()
         hideDecisionCache.invalidateAll()
     }
 
     override suspend fun clearAll() {
         appAffinityDao.deleteAll()
         contentAffinityDao.deleteAll()
+        senderAffinityDao.deleteAll()
         classifierWeightsDao.upsert(ClassifierWeightsEntity.DEFAULT)
         classifierWeightsPairDao.deleteAll()
         affinityCache.clear()
         contentAffinityCache.clear()
+        senderAffinityCache.clear()
         weightsCache = ClassifierWeightsEntity.DEFAULT
         pairWeightsCache.clear()
         hideDecisionCache.invalidateAll()

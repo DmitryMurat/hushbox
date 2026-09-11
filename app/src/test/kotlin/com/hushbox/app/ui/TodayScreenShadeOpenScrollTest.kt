@@ -78,7 +78,7 @@ class TodayScreenShadeOpenScrollTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(),
+            database.contentAffinityDao(), database.senderAffinityDao(),
         )
         val repository = NotificationRepositoryImpl(
             database.notificationDao(),

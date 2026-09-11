@@ -117,4 +117,68 @@ interface NotificationFeatureDao {
         templateId: String,
         sincePostedAt: Long,
     ): List<TemplateNotificationRow>
+    /** Как [countByTemplateSince], но только для карточек с [notifications.title] = [senderId]. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND f.templateId = :templateId
+          AND n.title = :senderId
+          AND n.postedAt >= :sincePostedAt
+        """,
+    )
+    suspend fun countByTemplateSinceForSender(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): Int
+
+    /** Как [templateUniquenessSince], scoped по отправителю (title). */
+    @Query(
+        """
+        SELECT COUNT(*) AS total,
+               COUNT(DISTINCT f.templateId) AS distinctTemplates
+        FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND n.title = :senderId
+          AND n.postedAt >= :sincePostedAt
+        """,
+    )
+    suspend fun templateUniquenessSinceForSender(
+        packageName: String,
+        channelId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): TemplateUniquenessCounts
+
+    /** Как [findTemplateNotificationsSince], scoped по отправителю. */
+    @Query(
+        """
+        SELECT n.id AS notificationId,
+               n.postedAt AS postedAt,
+               n.classifiedPriority AS classifiedPriority,
+               n.correctedPriority AS correctedPriority
+        FROM notification_features f
+        INNER JOIN notifications n ON n.id = f.notificationId
+        WHERE n.packageName = :packageName
+          AND IFNULL(f.channelId, '') = :channelId
+          AND f.templateId = :templateId
+          AND n.title = :senderId
+          AND n.postedAt >= :sincePostedAt
+        ORDER BY n.postedAt ASC
+        """,
+    )
+    suspend fun findTemplateNotificationsSinceForSender(
+        packageName: String,
+        channelId: String,
+        templateId: String,
+        senderId: String,
+        sincePostedAt: Long,
+    ): List<TemplateNotificationRow>
 }

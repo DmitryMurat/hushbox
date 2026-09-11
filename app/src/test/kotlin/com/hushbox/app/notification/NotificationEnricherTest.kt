@@ -62,7 +62,7 @@ class NotificationEnricherTest {
                 appAffinityDao = database.appAffinityDao(),
                 classifierWeightsDao = database.classifierWeightsDao(),
                 classifierWeightsPairDao = database.classifierWeightsPairDao(),
-                contentAffinityDao = database.contentAffinityDao(),
+                contentAffinityDao = database.contentAffinityDao(), database.senderAffinityDao(),
             ),
             criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(

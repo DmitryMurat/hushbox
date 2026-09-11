@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.hushbox.app.data.local.AppAffinityDao
 import com.hushbox.app.data.local.ContentAffinityDao
+import com.hushbox.app.data.local.SenderAffinityDao
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.ClassifierWeightsDao
@@ -80,6 +81,10 @@ object DatabaseModule {
 
     @Provides
     fun provideContentAffinityDao(db: AppDatabase): ContentAffinityDao = db.contentAffinityDao()
+
+    @Provides
+    @Singleton
+    fun provideSenderAffinityDao(db: AppDatabase): SenderAffinityDao = db.senderAffinityDao()
 
     @Provides
     fun provideClassifierWeightsDao(db: AppDatabase): ClassifierWeightsDao = db.classifierWeightsDao()

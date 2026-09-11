@@ -256,6 +256,26 @@ object Migrations {
         }
     }
 
+    /** Affinity по отправителю SMS (title) — слой вместо channel app_affinity при soft SMS. */
+    val MIGRATION_44_45: Migration = object : Migration(44, 45) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS sender_affinity (
+                    packageName TEXT NOT NULL,
+                    channelId TEXT NOT NULL,
+                    senderId TEXT NOT NULL,
+                    opens REAL NOT NULL,
+                    dismissals REAL NOT NULL,
+                    score REAL NOT NULL,
+                    updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(packageName, channelId, senderId)
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -271,6 +291,7 @@ object Migrations {
         MIGRATION_41_42,
         MIGRATION_42_43,
         MIGRATION_43_44,
+        MIGRATION_44_45,
     )
 
     /**

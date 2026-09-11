@@ -72,7 +72,7 @@ class NotificationCardActionsUseCaseTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(),
+            database.contentAffinityDao(), database.senderAffinityDao(),
         )
         repository = NotificationRepositoryImpl(
             database.notificationDao(),

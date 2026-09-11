@@ -124,7 +124,7 @@ class HideDecisionCacheInvalidationTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(),
+            database.contentAffinityDao(), database.senderAffinityDao(),
             cache,
         )
 
@@ -143,7 +143,7 @@ class HideDecisionCacheInvalidationTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(),
+            database.contentAffinityDao(), database.senderAffinityDao(),
             cache,
         )
 
@@ -163,7 +163,7 @@ class HideDecisionCacheInvalidationTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(),
+            database.contentAffinityDao(), database.senderAffinityDao(),
             cache,
         )
 
