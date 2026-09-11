@@ -99,8 +99,15 @@ class NotificationEnricher @Inject constructor(
             criticalPackageRepository.observeCriticalPackages(),
             appWhitelistRuleRepository.observeRules(),
             processingStateStore.processRuleNotifications,
-        ) { criticalPackages, rules, processRuleNotifications ->
-            Triple(criticalPackages, rules, processRuleNotifications)
+            processingStateStore.smsProcessingEnabled,
+        ) { criticalPackages, rules, processRuleNotifications, smsProcessingEnabled ->
+            // Soft SMS: пакет остаётся в critical_packages, но UI/classifyFromScore не форсят CRITICAL.
+            val effectiveCritical = if (smsProcessingEnabled) {
+                criticalPackages.filterNot { it.appType == CriticalAppType.SMS }
+            } else {
+                criticalPackages
+            }
+            Triple(effectiveCritical, rules, processRuleNotifications)
         },
         classifierDataRepository.observeContentAffinities(),
     ) { affinitiesAndWeights, packagesAndRules, contentAffinities ->

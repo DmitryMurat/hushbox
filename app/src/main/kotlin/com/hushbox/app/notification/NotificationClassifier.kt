@@ -202,28 +202,36 @@ object NotificationClassifier {
         isBlacklisted: Boolean = false,
         pairWeights: ClassifierWeightsPairEntity? = null,
         contentAffinity: ContentAffinityEntity? = null,
+        /** Soft SMS: opens/dismissals отправителя вместо channel app_affinity. */
+        senderOpens: Double? = null,
+        senderDismissals: Double? = null,
     ): PostedNotificationDecision {
         val templateOpens = contentAffinity?.opens ?: 0.0
         val templateDismissals = contentAffinity?.dismissals ?: 0.0
+        // При soft SMS слой «канал» в бленде — статистика отправителя; иначе app_affinity.
+        val opens = senderOpens ?: (affinity?.opens ?: 0.0)
+        val dismissals = senderDismissals ?: (affinity?.dismissals ?: 0.0)
+        // Pair-модель завязана на канал Messages целиком — при soft SMS не подмешиваем.
+        val effectivePairWeights = if (senderOpens != null) null else pairWeights
         val priority = classify(
             features,
             weights,
-            affinity?.opens ?: 0.0,
+            opens,
             rulePriority,
-            affinity?.dismissals ?: 0.0,
+            dismissals,
             isCriticalPackage = isCriticalPackage,
             isEmergencyPackage = isEmergencyPackage,
             isBlacklisted = isBlacklisted,
-            pairWeights = pairWeights,
+            pairWeights = effectivePairWeights,
             templateOpens = templateOpens,
             templateDismissals = templateDismissals,
         )
         val score = score(
             features,
             weights,
-            affinity?.opens ?: 0.0,
-            affinity?.dismissals ?: 0.0,
-            pairWeights,
+            opens,
+            dismissals,
+            effectivePairWeights,
             templateOpens,
             templateDismissals,
         )

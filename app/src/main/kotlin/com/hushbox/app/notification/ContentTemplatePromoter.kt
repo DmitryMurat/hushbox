@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.TemplateUniquenessCounts
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +24,7 @@ class ContentTemplatePromoter @Inject constructor(
 
     /**
      * Если шаблон должен трекаться и строки ещё нет — создаёт [ContentAffinityEntity] из истории.
+     * @param smsSenderId не-null при soft SMS: энтропия и count ≥ 2 считаются внутри отправителя (T2/7A).
      * @return true, если шаблонный слой активен для этой тройки (уже был или только что промоутнут).
      */
     suspend fun seedFromHistoryIfNeeded(
@@ -32,20 +34,31 @@ class ContentTemplatePromoter @Inject constructor(
         preview: String,
         anchorTimestamp: Long,
         excludeNotificationId: Long,
+        smsSenderId: String? = null,
     ): Boolean {
         val sincePostedAt = windowSincePostedAt(anchorTimestamp)
-        if (!shouldTrackTemplate(packageName, channelId, templateId, sincePostedAt)) {
+        if (!shouldTrackTemplate(packageName, channelId, templateId, sincePostedAt, smsSenderId)) {
             return false
         }
         if (classifierDataRepository.getContentAffinity(packageName, channelId, templateId) != null) {
             return true
         }
-        val notifications = classifierDataRepository.findTemplateNotificationsSince(
-            packageName,
-            channelId,
-            templateId,
-            sincePostedAt,
-        )
+        val notifications = if (smsSenderId != null) {
+            classifierDataRepository.findTemplateNotificationsSinceForSender(
+                packageName,
+                channelId,
+                templateId,
+                smsSenderId,
+                sincePostedAt,
+            )
+        } else {
+            classifierDataRepository.findTemplateNotificationsSince(
+                packageName,
+                channelId,
+                templateId,
+                sincePostedAt,
+            )
+        }
         val events = classifierDataRepository.findTrainingEventsForNotifications(
             notifications.map { it.notificationId },
         )
@@ -68,10 +81,22 @@ class ContentTemplatePromoter @Inject constructor(
         channelId: String,
         templateId: String,
         sincePostedAt: Long,
+        smsSenderId: String? = null,
     ): Boolean {
         val alreadyPromoted = classifierDataRepository.getContentAffinity(packageName, channelId, templateId) != null
-        val count = classifierDataRepository.countByTemplateSince(packageName, channelId, templateId, sincePostedAt)
-        val uniqueness = classifierDataRepository.templateUniquenessSince(packageName, channelId, sincePostedAt)
+        val count: Int
+        val uniqueness: TemplateUniquenessCounts
+        if (smsSenderId != null) {
+            count = classifierDataRepository.countByTemplateSinceForSender(
+                packageName, channelId, templateId, smsSenderId, sincePostedAt,
+            )
+            uniqueness = classifierDataRepository.templateUniquenessSinceForSender(
+                packageName, channelId, smsSenderId, sincePostedAt,
+            )
+        } else {
+            count = classifierDataRepository.countByTemplateSince(packageName, channelId, templateId, sincePostedAt)
+            uniqueness = classifierDataRepository.templateUniquenessSince(packageName, channelId, sincePostedAt)
+        }
         return ContentTemplatePolicy.shouldTrackTemplate(
             alreadyPromoted = alreadyPromoted,
             notificationsWithThisTemplate = count,
@@ -85,8 +110,9 @@ class ContentTemplatePromoter @Inject constructor(
         channelId: String,
         templateId: String,
         anchorTimestamp: Long,
+        smsSenderId: String? = null,
     ): Boolean {
         val sincePostedAt = windowSincePostedAt(anchorTimestamp)
-        return shouldTrackTemplate(packageName, channelId, templateId, sincePostedAt)
+        return shouldTrackTemplate(packageName, channelId, templateId, sincePostedAt, smsSenderId)
     }
 }

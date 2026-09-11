@@ -36,7 +36,8 @@ class NotificationHideFastPath @Inject constructor(
         }
 
         if (gate.isBlacklisted) {
-            val cacheable = !gate.matchedBlacklistHasTextPattern
+            // 9B: для SMS никогда не кэшируем HIDE (peek не должен снимать по устаревшему hide).
+            val cacheable = !gate.matchedBlacklistHasTextPattern && !gate.isSmsPackage
             if (cacheable) {
                 hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
             }
@@ -57,8 +58,10 @@ class NotificationHideFastPath @Inject constructor(
                 isCallOrAlarmCategory = gate.isCallOrAlarmCategory,
             )
         ) {
-            hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
-            return Outcome.Hide(cacheable = true)
+            if (!gate.isSmsPackage) {
+                hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+            }
+            return Outcome.Hide(cacheable = !gate.isSmsPackage)
         }
 
         if (isWhitelisted) {
@@ -70,7 +73,11 @@ class NotificationHideFastPath @Inject constructor(
         }
 
         when (hideDecisionCache.get(packageName, channelId)) {
-            CachedHideDecision.HIDE -> return Outcome.Hide(cacheable = false)
+            CachedHideDecision.HIDE -> {
+                // 9B: даже если в кэше остался HIDE — для SMS не доверяем peek/early-hide.
+                if (gate.isSmsPackage) return Outcome.Unknown
+                return Outcome.Hide(cacheable = false)
+            }
             CachedHideDecision.SHOW -> return Outcome.Show(cacheable = false)
             null -> Unit
         }
@@ -99,24 +106,32 @@ class NotificationHideFastPath @Inject constructor(
      * Lookup кэша hide **до** гейта и extras: повторный spam-канал можно снять из шторки
      * без правил и PackageManager. Не прячет call/alarm (категория не в ключе кэша) и
      * ongoing/no-clear (cancel на них no-op, а pending испортил бы removal).
+     * [isSmsPackage] — 9B: peek-HIDE для SMS отключён.
      */
     fun peekCachedHide(
         packageName: String,
         channelId: String?,
         isCallOrAlarm: Boolean,
         isUnhideable: Boolean = false,
-    ): Boolean = shouldPeekCancelCachedHide(
-        cached = hideDecisionCache.get(packageName, channelId),
-        isCallOrAlarm = isCallOrAlarm,
-        isUnhideable = isUnhideable,
-    )
+        isSmsPackage: Boolean = false,
+    ): Boolean {
+        if (isSmsPackage) return false
+        return shouldPeekCancelCachedHide(
+            cached = hideDecisionCache.get(packageName, channelId),
+            isCallOrAlarm = isCallOrAlarm,
+            isUnhideable = isUnhideable,
+        )
+    }
 
     fun rememberDecision(
         packageName: String,
         channelId: String?,
         shouldHide: Boolean,
         templateId: String?,
+        isSmsPackage: Boolean = false,
     ) {
+        // 9B: для SMS не пишем HIDE в кэш (и не прогреваем peek).
+        if (shouldHide && isSmsPackage) return
         val decision = if (shouldHide) CachedHideDecision.HIDE else CachedHideDecision.SHOW
         // Без text-pattern правил кэшируем и «голый» pkg+channel, и ключ с template.
         hideDecisionCache.put(packageName, channelId, decision, templateId = null)
@@ -149,8 +164,10 @@ internal fun resolveHideWithoutContent(
     }
 
     if (hints.hasUnconditionalBlacklist) {
-        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
-        return NotificationHideFastPath.Outcome.Hide(cacheable = true)
+        if (!hints.isSmsPackage) {
+            hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+        }
+        return NotificationHideFastPath.Outcome.Hide(cacheable = !hints.isSmsPackage)
     }
 
     // Critical/звонок: text-pattern blacklist ещё может скрыть — extras обязательны.
@@ -171,8 +188,10 @@ internal fun resolveHideWithoutContent(
             isCallOrAlarmCategory = false,
         )
     ) {
-        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
-        return NotificationHideFastPath.Outcome.Hide(cacheable = true)
+        if (!hints.isSmsPackage) {
+            hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+        }
+        return NotificationHideFastPath.Outcome.Hide(cacheable = !hints.isSmsPackage)
     }
 
     return NotificationHideFastPath.Outcome.Unknown

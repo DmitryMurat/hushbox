@@ -101,6 +101,8 @@ class NotificationIngestionUseCase @Inject constructor(
         isBlacklisted: Boolean = false,
         attachmentPath: String? = null,
         ruleId: Long? = null,
+        isSmsPackage: Boolean = false,
+        smsProcessingEnabled: Boolean = false,
     ): Decision {
         val isWhitelisted = rawRulePriority == Priority.IMPORTANT
 
@@ -157,22 +159,38 @@ class NotificationIngestionUseCase @Inject constructor(
         // их классификацией — совпадение с IMPORTANT-правилом форсирует приоритет независимо от того,
         // показывается ли уведомление в общих вкладках или только на экране «Отладка».
         val resolvedChannelId = channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        val softSms = isSmsPackage && smsProcessingEnabled
         val weights = classifierDataRepository.getWeights()
-        val pairWeights = classifierDataRepository.getPairWeights(packageName, resolvedChannelId)
-        val affinity = classifierDataRepository.getAffinity(packageName, resolvedChannelId)
+        // Soft SMS: канал Messages не учим и не читаем для бленда — слой affinity = sender.
+        val pairWeights = if (softSms) {
+            null
+        } else {
+            classifierDataRepository.getPairWeights(packageName, resolvedChannelId)
+        }
+        val affinity = if (softSms) {
+            null
+        } else {
+            classifierDataRepository.getAffinity(packageName, resolvedChannelId)
+        }
+        val senderKey = if (softSms) SmsSenderKey.fromTitle(title) else null
+        val senderAffinity = senderKey?.let {
+            classifierDataRepository.getSenderAffinity(packageName, resolvedChannelId, it)
+        }
         val contentAffinity = features.templateId?.let { templateId ->
             classifierDataRepository.getContentAffinity(packageName, resolvedChannelId, templateId)
         }
         val classified = NotificationClassifier.decidePostedNotification(
-            features,
-            weights,
-            affinity,
-            rawRulePriority,
-            isCriticalPackage,
-            isEmergencyPackage,
-            isBlacklisted,
-            pairWeights,
-            contentAffinity,
+            features = features,
+            weights = weights,
+            affinity = affinity,
+            rulePriority = rawRulePriority,
+            isCriticalPackage = isCriticalPackage,
+            isEmergencyPackage = isEmergencyPackage,
+            isBlacklisted = isBlacklisted,
+            pairWeights = pairWeights,
+            contentAffinity = contentAffinity,
+            senderOpens = if (softSms) (senderAffinity?.opens ?: 0.0) else null,
+            senderDismissals = if (softSms) (senderAffinity?.dismissals ?: 0.0) else null,
         )
         val quietModeMuted = classified.priority != Priority.CRITICAL &&
             isQuietModeMuted(

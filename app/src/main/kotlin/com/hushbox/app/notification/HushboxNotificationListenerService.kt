@@ -208,6 +208,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 channelId = sbn.notification.channelId,
                 shouldHide = decision.shouldHide,
                 templateId = decision.features?.templateId,
+                isSmsPackage = fields.gateResult.isSmsPackage,
             )
             decision
         } else {
@@ -292,6 +293,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         isBlacklisted = gateResult.isBlacklisted,
         attachmentPath = null,
         ruleId = gateResult.matchedRuleId,
+        isSmsPackage = gateResult.isSmsPackage,
+        smsProcessingEnabled = processingStateStore.smsProcessingEnabled.value,
     )
 
     /** Снять из шторки и пометить key pending — до upsert, из-за гонки с onNotificationRemoved. */

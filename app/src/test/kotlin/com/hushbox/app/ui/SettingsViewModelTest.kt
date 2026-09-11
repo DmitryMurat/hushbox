@@ -15,6 +15,7 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.DEFAULT_RETENTION_DAYS
 import com.hushbox.app.notification.HushboxStatusNotifier
+import com.hushbox.app.notification.HideDecisionCache
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.widget.NoOpWidgetUpdater
@@ -61,7 +62,7 @@ class SettingsViewModelTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(),
+            database.contentAffinityDao(), database.senderAffinityDao(),
         )
         val repository: NotificationRepository = NotificationRepositoryImpl(
             database.notificationDao(),
@@ -102,6 +103,7 @@ class SettingsViewModelTest {
             retentionStore,
             repository,
             statusNotifier,
+            HideDecisionCache(),
         )
     }
 

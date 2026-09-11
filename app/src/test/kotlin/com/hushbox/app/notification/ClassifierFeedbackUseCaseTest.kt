@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.resetHushboxRetentionStorage
 import com.hushbox.app.data.local.retentionStore
 import android.content.Context
@@ -15,6 +16,7 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.contentTemplatePromoter
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
+import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import kotlinx.coroutines.flow.first
@@ -51,9 +53,9 @@ class ClassifierFeedbackUseCaseTest {
             .setQueryExecutor(Runnable::run)
             .setTransactionExecutor(Runnable::run)
             .build()
-        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao())
+        classifierDataRepository = ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao(), database.senderAffinityDao())
         val repository = NotificationRepositoryImpl(database.notificationDao(), database.notificationEventDao(), database.notificationFeatureDao(), classifierDataRepository)
-        useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
+        useCase = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), CriticalPackageRepositoryImpl(database.criticalPackageDao()), ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(), database)
     }
 
     @After
@@ -913,6 +915,8 @@ class ClassifierFeedbackUseCaseTest {
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             throwing,
             database.contentTemplatePromoter(),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ApplicationProvider.getApplicationContext<Context>().processingStateStore(),
             database,
         )
         val features = sampleFeatures(notificationId = TEST_NOTIFICATION_ID, channelId = "messages")
@@ -947,6 +951,8 @@ class ClassifierFeedbackUseCaseTest {
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             throwing,
             database.contentTemplatePromoter(),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ApplicationProvider.getApplicationContext<Context>().processingStateStore(),
             database,
         )
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
@@ -987,6 +993,8 @@ class ClassifierFeedbackUseCaseTest {
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             throwing,
             database.contentTemplatePromoter(),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ApplicationProvider.getApplicationContext<Context>().processingStateStore(),
             database,
         )
 
@@ -1107,6 +1115,8 @@ class ClassifierFeedbackUseCaseTest {
             NotificationEventRepositoryImpl(database.notificationEventDao()),
             classifierDataRepository,
             ContentTemplatePromoter(classifierDataRepository, retentionStore),
+            CriticalPackageRepositoryImpl(database.criticalPackageDao()),
+            ApplicationProvider.getApplicationContext<Context>().processingStateStore(),
             database,
         )
     }

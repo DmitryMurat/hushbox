@@ -9,7 +9,9 @@ import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.SenderAffinityEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import javax.inject.Inject
@@ -80,6 +82,8 @@ data class ClassifierAdjustmentSnapshot(
     val priorAffinity: AppAffinityEntity?,
     val priorContentAffinity: ContentAffinityEntity? = null,
     val templateId: String? = null,
+    val priorSenderAffinity: SenderAffinityEntity? = null,
+    val senderId: String? = null,
 )
 
 /**
@@ -97,6 +101,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
     private val notificationEventRepository: NotificationEventRepository,
     private val classifierDataRepository: ClassifierDataRepository,
     private val contentTemplatePromoter: ContentTemplatePromoter,
+    private val criticalPackageRepository: CriticalPackageRepository,
+    private val processingStateStore: ProcessingStateStore,
     private val database: AppDatabase,
 ) {
     /**
@@ -151,8 +157,14 @@ class ClassifierFeedbackUseCase @Inject constructor(
         weightMultiplier: Double,
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        // Сначала шаблон: если слой активен, канал и модели не учим — иначе один и тот же
-        // open/dismiss дважды двигает и content_affinity, и app_affinity/SGD пары.
+        val softSms = isSoftSmsPackage(packageName)
+        val senderId = if (softSms) {
+            SmsSenderKey.fromTitle(notificationRepository.findById(notificationId)?.title)
+        } else {
+            null
+        }
+        // Сначала шаблон: если слой активен, канал/sender и модели не учим — иначе один и тот же
+        // open/dismiss дважды двигает и content_affinity, и affinity/SGD.
         val templateLayerActive = features != null && applyContentAffinityIfTracked(
             notificationId,
             packageName,
@@ -160,10 +172,24 @@ class ClassifierFeedbackUseCase @Inject constructor(
             affinityLabel,
             timestamp,
             magnitude,
+            smsSenderId = senderId,
         )
 
         if (!templateLayerActive) {
-            if (affinityLabel == 1) {
+            if (softSms) {
+                // Soft SMS: только sender_affinity; app_affinity и SGD не трогаем.
+                if (senderId != null) {
+                    if (affinityLabel == 1) {
+                        classifierDataRepository.incrementSenderAffinityOpen(
+                            packageName, channelId, senderId, timestamp, magnitude,
+                        )
+                    } else {
+                        classifierDataRepository.incrementSenderAffinityDismiss(
+                            packageName, channelId, senderId, timestamp, magnitude,
+                        )
+                    }
+                }
+            } else if (affinityLabel == 1) {
                 classifierDataRepository.incrementAffinityOpen(packageName, channelId, timestamp, magnitude)
             } else {
                 classifierDataRepository.incrementAffinityDismiss(packageName, channelId, timestamp, magnitude)
@@ -172,9 +198,19 @@ class ClassifierFeedbackUseCase @Inject constructor(
 
         if (features == null) return
 
-        val affinity = classifierDataRepository.getAffinity(packageName, channelId)
-        val opens = affinity?.opens ?: 0.0
-        val dismissals = affinity?.dismissals ?: 0.0
+        val opens: Double
+        val dismissals: Double
+        if (softSms) {
+            val senderAffinity = senderId?.let {
+                classifierDataRepository.getSenderAffinity(packageName, channelId, it)
+            }
+            opens = senderAffinity?.opens ?: 0.0
+            dismissals = senderAffinity?.dismissals ?: 0.0
+        } else {
+            val affinity = classifierDataRepository.getAffinity(packageName, channelId)
+            opens = affinity?.opens ?: 0.0
+            dismissals = affinity?.dismissals ?: 0.0
+        }
         val contentAffinity = features.templateId?.let {
             classifierDataRepository.getContentAffinity(packageName, channelId, it)
         }
@@ -184,8 +220,9 @@ class ClassifierFeedbackUseCase @Inject constructor(
             ?: ClassifierWeightsPairEntity.seedFrom(globalWeights, packageName, channelId)
 
         val finalGlobalWeights: ClassifierWeightsEntity
-        val finalPairWeights: ClassifierWeightsPairEntity
-        val trainChannelModels = updateWeights && !templateLayerActive
+        val finalPairWeights: ClassifierWeightsPairEntity?
+        // Soft SMS и активный шаблон: SGD pair/global не учим.
+        val trainChannelModels = updateWeights && !templateLayerActive && !softSms
         if (trainChannelModels) {
             val vector = NotificationFeatureVector.from(features, opens, dismissals)
             val updatedGlobal = OnlineLogisticRegression.update(
@@ -211,7 +248,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
             finalPairWeights = updatedPairEntity
         } else {
             finalGlobalWeights = globalWeights
-            finalPairWeights = pairWeights
+            finalPairWeights = if (softSms) null else pairWeights
         }
 
         val scoreAfter = NotificationClassifier.score(
@@ -239,6 +276,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
         affinityLabel: Int,
         timestamp: Long,
         magnitude: Double,
+        smsSenderId: String? = null,
     ): Boolean {
         val templateId = features.templateId ?: return false
         val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
@@ -250,6 +288,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 preview,
                 timestamp,
                 excludeNotificationId = notificationId,
+                smsSenderId = smsSenderId,
             )
         ) {
             return false
@@ -336,6 +375,12 @@ class ClassifierFeedbackUseCase @Inject constructor(
         // Снимок — до любой записи, чтобы priorWeights/priorAffinity были состоянием ДО SGD-шага.
         val snapshot = features?.let {
             val templateId = it.templateId
+            val softSms = isSoftSmsPackage(packageName)
+            val senderId = if (softSms) {
+                SmsSenderKey.fromTitle(notificationRepository.findById(notificationId)?.title)
+            } else {
+                null
+            }
             ClassifierAdjustmentSnapshot(
                 packageName = packageName,
                 channelId = channelId,
@@ -348,6 +393,10 @@ class ClassifierFeedbackUseCase @Inject constructor(
                     classifierDataRepository.getContentAffinity(packageName, channelId, id)
                 },
                 templateId = templateId,
+                priorSenderAffinity = senderId?.let { id ->
+                    classifierDataRepository.getSenderAffinity(packageName, channelId, id)
+                },
+                senderId = senderId,
             )
         }
         val eventType = if (priority == Priority.IMPORTANT) NotificationEventType.MARKED_IMPORTANT else NotificationEventType.MARKED_NORMAL
@@ -442,6 +491,18 @@ class ClassifierFeedbackUseCase @Inject constructor(
                             )
                         }
                     }
+                    val senderId = snapshot.senderId
+                    if (senderId != null) {
+                        if (snapshot.priorSenderAffinity != null) {
+                            classifierDataRepository.saveSenderAffinity(snapshot.priorSenderAffinity)
+                        } else {
+                            classifierDataRepository.deleteSenderAffinityFor(
+                                snapshot.packageName,
+                                snapshot.channelId,
+                                senderId,
+                            )
+                        }
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -449,6 +510,11 @@ class ClassifierFeedbackUseCase @Inject constructor(
             throw t
         }
     }
+
+    /** Soft SMS: пакет типа SMS и тумблер «Обработка SMS» включён. */
+    private suspend fun isSoftSmsPackage(packageName: String): Boolean =
+        processingStateStore.smsProcessingEnabled.value &&
+            criticalPackageRepository.lookup(packageName) == CriticalAppType.SMS
 
     /** Итоговый приоритет без текущей ручной коррекции — для [clearCorrectedPriority] при откате
      *  к состоянию «коррекции не было». Правила с textPattern не подмешиваем: они live, а колонка
@@ -464,7 +530,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
             }
         val isEmergency = database.criticalPackageDao().containsEmergency(notification.packageName)
         val isClock = database.criticalPackageDao().containsClock(notification.packageName)
-        val isCritical = !isEmergency && !isClock &&
+        val softSms = isSoftSmsPackage(notification.packageName)
+        val isCritical = !isEmergency && !isClock && !softSms &&
             database.criticalPackageDao().contains(notification.packageName)
         return NotificationClassifier.classifyFromScore(
             features,
