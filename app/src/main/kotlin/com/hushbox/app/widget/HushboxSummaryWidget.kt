@@ -96,10 +96,10 @@ internal fun computeSummarySegmentWidthDp(availableWidthDp: Float): Float =
     ((availableWidthDp - 2 * HORIZONTAL_PADDING_DP) / 4f).coerceAtLeast(1f)
 
 internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
-    changeVsYesterdayPercent == null -> R.drawable.ic_widget_mode_standby
+    changeVsYesterdayPercent == null -> R.drawable.ic_widget_hourglass
     changeVsYesterdayPercent > 0 -> R.drawable.ic_widget_trend_up
     changeVsYesterdayPercent < 0 -> R.drawable.ic_widget_trend_down
-    else -> R.drawable.ic_widget_mode_standby
+    else -> R.drawable.ic_widget_hourglass
 }
 
 @Composable
