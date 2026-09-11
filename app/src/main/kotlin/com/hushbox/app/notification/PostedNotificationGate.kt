@@ -17,6 +17,8 @@ data class ContentFreeHideHints(
     val hasUnconditionalBlacklist: Boolean,
     val hasUnconditionalWhitelist: Boolean,
     val hasTextPatternWhitelistCandidate: Boolean,
+    /** Пакет из seed SMS — независимо от soft/hard CRITICAL. */
+    val isSmsPackage: Boolean = false,
 )
 
 /**
@@ -39,6 +41,8 @@ data class PostedNotificationGateResult(
     val matchedBlacklistHasTextPattern: Boolean = false,
     /** У совпавшего whitelist-правила есть textPattern — show нельзя кэшировать только по pkg+channel. */
     val matchedWhitelistHasTextPattern: Boolean = false,
+    /** Пакет из seed SMS — независимо от soft/hard CRITICAL ([isCriticalPackage]). */
+    val isSmsPackage: Boolean = false,
 )
 
 /**
@@ -53,6 +57,7 @@ class PostedNotificationGate @Inject constructor(
     private val criticalPackageRepository: CriticalPackageRepository,
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
+    private val processingStateStore: ProcessingStateStore,
 ) {
     suspend fun resolve(
         packageName: String,
@@ -73,14 +78,19 @@ class PostedNotificationGate @Inject constructor(
         // будильник во столько") и реально звонящий будильник (category=alarm). Первое уходит в
         // "Системные", второе — доходит до классификатора и становится CRITICAL через isCallOrAlarmCategory.
         val isRingingClockAlarm = isRingingClockAlarm(isClockPackage, notificationCategory)
-        val isCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
+        val isSmsPackage = appType == CriticalAppType.SMS
+        // Жёсткая критичность таблицы (включая SMS) — чтобы OEM Messages в /system не ушли в SYSTEM.
+        val hardCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
+        // Soft SMS: тумблер ON — не форсируем CRITICAL пакетом; OTP ловит SensitiveKeywordMatcher.
+        val isCriticalPackage = hardCriticalPackage &&
+            !(isSmsPackage && processingStateStore.smsProcessingEnabled.value)
         val isSystemNotification = isSystemNotification(
             isUnhideableNotification,
             isClockPackage,
             isRingingClockAlarm,
             isEmergencyPackage,
             isSystemPackage,
-            isCriticalPackage,
+            hardCriticalPackage,
         )
 
         val whitelistRule = appWhitelistRuleRepository.findMatchingRule(packageName, channelId, title, text)
@@ -96,6 +106,7 @@ class PostedNotificationGate @Inject constructor(
             matchedRuleId = whitelistRule?.id ?: blacklistRule?.id,
             matchedBlacklistHasTextPattern = !blacklistRule?.textPattern.isNullOrBlank(),
             matchedWhitelistHasTextPattern = !whitelistRule?.textPattern.isNullOrBlank(),
+            isSmsPackage = isSmsPackage,
         )
     }
 
@@ -111,7 +122,10 @@ class PostedNotificationGate @Inject constructor(
         val appType = criticalPackageRepository.lookup(packageName)
         val isEmergencyPackage = appType == CriticalAppType.EMERGENCY
         val isClockPackage = appType == CriticalAppType.CLOCK
-        val isCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
+        val isSmsPackage = appType == CriticalAppType.SMS
+        val hardCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
+        val isCriticalPackage = hardCriticalPackage &&
+            !(isSmsPackage && processingStateStore.smsProcessingEnabled.value)
         return ContentFreeHideHints(
             isEmergencyPackage = isEmergencyPackage,
             isCriticalPackage = isCriticalPackage,
@@ -122,6 +136,7 @@ class PostedNotificationGate @Inject constructor(
                 appWhitelistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
             hasTextPatternWhitelistCandidate =
                 appWhitelistRuleRepository.hasTextPatternRuleCandidate(packageName, channelId),
+            isSmsPackage = isSmsPackage,
         )
     }
 }

@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.CriticalPackageEntity
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
@@ -45,6 +46,7 @@ class PostedNotificationGateTest {
             CriticalPackageRepositoryImpl(database.criticalPackageDao()),
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
+            ApplicationProvider.getApplicationContext<android.content.Context>().processingStateStore(),
         )
     }
 
