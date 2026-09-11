@@ -101,7 +101,7 @@ class DebugNotificationsViewModelTest {
             classifierDataRepository,
             ClassifierFeedbackUseCase(repository, eventRepository, classifierDataRepository, database.contentTemplatePromoter(), database),
             NotificationCancellationBus(),
-            SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob())),
+            SnoozeAlarmScheduler(context, repository, processingStateStore, CoroutineScope(SupervisorJob())),
             NoOpWidgetUpdater,
             NoOpStatusNotifierRefresher,
         )

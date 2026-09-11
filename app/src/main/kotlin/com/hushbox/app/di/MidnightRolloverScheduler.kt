@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.getSystemService
 import com.hushbox.app.notification.DateChangeReceiver
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.permission.setExactAndAllowWhileIdleOrFallback
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ private const val MIDNIGHT_REQUEST_CODE = 1
 @Singleton
 class MidnightRolloverScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
@@ -48,9 +50,10 @@ class MidnightRolloverScheduler @Inject constructor(
         }
     }
 
-    /** Пересчитывает будильник на ближайшую локальную полночь — из [start] и из
-     *  [DateChangeReceiver] после срабатывания, чтобы цепочка не обрывалась. */
-    internal fun reschedule(
+    /** Пересчитывает будильник на ближайшую локальную полночь — из [start], из
+     *  [DateChangeReceiver] после срабатывания и из [ExactAlarmRescheduler] после выдачи
+     *  точных будильников. */
+    fun reschedule(
         nowMillis: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
     ) {
@@ -58,7 +61,11 @@ class MidnightRolloverScheduler @Inject constructor(
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
         // Без разрешения точных будильников — неточный fallback; живой процесс дополнительно
         // страхует корутина в [start].
-        alarmManager.setExactAndAllowWhileIdleOrFallback(triggerAt, pendingIntent())
+        alarmManager.setExactAndAllowWhileIdleOrFallback(
+            triggerAt,
+            pendingIntent(),
+            onExactDenied = processingStateStore::markExactAlarmPermissionNeeded,
+        )
     }
 
     private fun pendingIntent(): PendingIntent {

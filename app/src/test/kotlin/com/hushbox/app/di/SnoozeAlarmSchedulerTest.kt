@@ -5,11 +5,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.notification.ClassifierFeedbackUseCase
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.testutil.peekNext
 import com.hushbox.app.testutil.scheduledTriggerAtMs
 import com.hushbox.app.testutil.shadowAlarmManager
@@ -36,11 +39,13 @@ class SnoozeAlarmSchedulerTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var schedulerScope: CoroutineScope
     private lateinit var scheduler: SnoozeAlarmScheduler
 
     @Before
     fun setUp() {
+        context.resetHushboxSettingsStorage()
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(Runnable::run)
@@ -60,8 +65,9 @@ class SnoozeAlarmSchedulerTest {
             database.notificationFeatureDao(),
             classifierDataRepository,
         )
+        processingStateStore = context.processingStateStore()
         schedulerScope = CoroutineScope(SupervisorJob())
-        scheduler = SnoozeAlarmScheduler(context, repository, schedulerScope)
+        scheduler = SnoozeAlarmScheduler(context, repository, processingStateStore, schedulerScope)
         shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
             .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -92,6 +98,7 @@ class SnoozeAlarmSchedulerTest {
         val alarm = context.shadowAlarmManager().peekNext()!!
         assertEquals(123_456L, alarm.triggerAtMs)
         assertTrue(alarm.isAllowWhileIdle)
+        assertTrue(processingStateStore.exactAlarmPermissionNeeded.value)
     }
 
     @Test

@@ -33,12 +33,14 @@ import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.local.SqlCipherNative
+import com.hushbox.app.di.ExactAlarmRescheduler
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.THEME_DARK
 import com.hushbox.app.notification.THEME_LIGHT
 import com.hushbox.app.notification.wrapContextWithAppLocale
+import com.hushbox.app.permission.ExactAlarmPermission
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.HushboxTheme
@@ -76,6 +78,7 @@ class MainActivity : FragmentActivity() {
     // AppEntryPoint.startBackgroundWork), блокируя главный поток, если Hilt успевал первым.
     @Inject lateinit var launchTargetResolver: Lazy<LaunchTargetResolver>
     @Inject lateinit var processingStateStore: ProcessingStateStore
+    @Inject lateinit var exactAlarmRescheduler: ExactAlarmRescheduler
 
     private var isAccessGranted by mutableStateOf(false)
     private var isPostNotificationsGranted by mutableStateOf(false)
@@ -285,6 +288,24 @@ class MainActivity : FragmentActivity() {
         // только по явному тапу на соответствующем шаге (см. OnboardingScreen).
         if (isOnboardingCompleted && isAccessGranted) {
             requestPostNotificationsIfNeeded()
+        }
+        syncExactAlarmPermissionState()
+    }
+
+    /**
+     * Синхронизирует флаг диалога exact-alarm с реальной привилегией: после возврата из настроек
+     * переставляем будильники; при отзыве снова показываем диалог (даже если раньше dismiss'нули).
+     */
+    private fun syncExactAlarmPermissionState() {
+        if (ExactAlarmPermission.isGranted(this)) {
+            val needed = processingStateStore.exactAlarmPermissionNeeded.value
+            val firstSeenGrant = !processingStateStore.exactAlarmHadPermission.value
+            if (needed || firstSeenGrant) {
+                processingStateStore.noteExactAlarmGranted()
+                if (needed) exactAlarmRescheduler.rescheduleAll()
+            }
+        } else if (processingStateStore.exactAlarmHadPermission.value) {
+            processingStateStore.noteExactAlarmRevoked()
         }
     }
 

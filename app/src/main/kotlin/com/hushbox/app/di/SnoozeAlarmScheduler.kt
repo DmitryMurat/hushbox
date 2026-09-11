@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.core.content.getSystemService
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.EXTRA_SNOOZE_NOTIFICATION_ID
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.SnoozeAlarmReceiver
 import com.hushbox.app.notification.showSnoozeReminder
 import com.hushbox.app.permission.setExactAndAllowWhileIdleOrFallback
@@ -27,6 +28,7 @@ import javax.inject.Singleton
 class SnoozeAlarmScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NotificationRepository,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     /** Перерасставляет будильники для всех ещё отложенных уведомлений — вызывается на каждом
@@ -39,7 +41,11 @@ class SnoozeAlarmScheduler @Inject constructor(
 
     fun schedule(notificationId: Long, until: Long) {
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
-        alarmManager.setExactAndAllowWhileIdleOrFallback(until, pendingIntent(notificationId))
+        alarmManager.setExactAndAllowWhileIdleOrFallback(
+            until,
+            pendingIntent(notificationId),
+            onExactDenied = processingStateStore::markExactAlarmPermissionNeeded,
+        )
     }
 
     fun cancel(notificationId: Long) {

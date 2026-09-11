@@ -84,7 +84,7 @@ class FavoritesViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.resetHushboxSettingsStorage()
         val processingStateStore = context.processingStateStore()
-        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
+        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         val enricher = NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher))
         viewModel = FavoritesViewModel(repository, cardActions, enricher)

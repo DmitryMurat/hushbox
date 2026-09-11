@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
+import com.hushbox.app.permission.ExactAlarmPermission
+import com.hushbox.app.permission.ExactAlarmPermissionDialog
 import com.hushbox.app.security.AppLockViewModel
 import com.hushbox.app.ui.nav.HushboxDestination
 import com.hushbox.app.ui.theme.Motion
@@ -122,7 +125,9 @@ fun MainScreen(
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val processingEnabled by settingsViewModel.processingEnabled.collectAsState()
+    val exactAlarmPermissionNeeded by settingsViewModel.exactAlarmPermissionNeeded.collectAsState()
     var showDisableConfirm by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     val currentDestination = backStack.lastOrNull() as? HushboxDestination
     // State, а не значение: entryProvider кэшируется вместе с NavEntry, а .value читается
@@ -362,6 +367,16 @@ fun MainScreen(
                 showDisableConfirm = false
             },
             onDismiss = { showDisableConfirm = false },
+        )
+    }
+
+    if (exactAlarmPermissionNeeded) {
+        ExactAlarmPermissionDialog(
+            reason = stringResource(R.string.exact_alarm_reason_revoked),
+            onConfirm = {
+                context.startActivity(ExactAlarmPermission.settingsIntent(context))
+            },
+            onDismiss = { settingsViewModel.dismissExactAlarmPermissionPrompt() },
         )
     }
 }

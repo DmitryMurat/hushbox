@@ -1,9 +1,11 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.data.local.quietModeStateStore
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.testutil.peekNext
 import com.hushbox.app.testutil.shadowAlarmManager
@@ -25,6 +27,7 @@ class QuietModeScheduleEndSchedulerTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var quietModeStateStore: QuietModeStateStore
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var schedulerScope: CoroutineScope
     private lateinit var scheduler: QuietModeScheduleEndScheduler
 
@@ -32,8 +35,14 @@ class QuietModeScheduleEndSchedulerTest {
     fun setUp() {
         context.resetHushboxSettingsStorage()
         quietModeStateStore = context.quietModeStateStore()
+        processingStateStore = context.processingStateStore()
         schedulerScope = CoroutineScope(SupervisorJob())
-        scheduler = QuietModeScheduleEndScheduler(context, quietModeStateStore, schedulerScope)
+        scheduler = QuietModeScheduleEndScheduler(
+            context,
+            quietModeStateStore,
+            processingStateStore,
+            schedulerScope,
+        )
     }
 
     @After
@@ -83,5 +92,6 @@ class QuietModeScheduleEndSchedulerTest {
         val alarms = context.shadowAlarmManager().scheduledAlarms
         assertTrue(alarms.size == 2)
         assertTrue(alarms.all { it.isAllowWhileIdle })
+        assertTrue(processingStateStore.exactAlarmPermissionNeeded.value)
     }
 }

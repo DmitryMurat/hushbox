@@ -263,4 +263,20 @@ class MainScreenNavigationTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(PROCESSING_INDICATOR_TEST_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("🔴").assertIsDisplayed()
     }
+
+    @Test
+    fun `shows exact alarm permission dialog when the store flag is set and cancel dismisses it`() {
+        processingStateStore.markExactAlarmPermissionNeeded()
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.exact_alarm_permission_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.exact_alarm_reason_revoked)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.exact_alarm_permission_title)).assertIsNotDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            !processingStateStore.exactAlarmPermissionNeeded.value
+        }
+    }
 }

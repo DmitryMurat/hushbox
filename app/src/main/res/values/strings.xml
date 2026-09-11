@@ -286,6 +286,7 @@
     <string name="snooze_dialog_date_in_past">Pick a date in the future</string>
     <string name="exact_alarm_permission_title">Permission needed</string>
     <string name="exact_alarm_reason_snooze">To bring the notification back at exactly the chosen time, allow Hushbox to schedule exact alarms.</string>
+    <string name="exact_alarm_reason_revoked">Hushbox needs permission to schedule exact alarms for quiet mode, midnight refresh, and snoozed notifications. Allow it in system settings.</string>
     <string name="action_open_settings">Open settings</string>
 
     <!-- Permissions -->

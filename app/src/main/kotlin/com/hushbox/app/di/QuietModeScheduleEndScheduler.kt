@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.getSystemService
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QuietModeScheduleEndReceiver
 import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.permission.setExactAndAllowWhileIdleOrFallback
@@ -36,6 +37,7 @@ private const val SCHEDULE_START_REQUEST_CODE = 2
 class QuietModeScheduleEndScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val quietModeStateStore: QuietModeStateStore,
+    private val processingStateStore: ProcessingStateStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun start() {
@@ -49,8 +51,9 @@ class QuietModeScheduleEndScheduler @Inject constructor(
         }
     }
 
-    /** Пересчитывает оба будильника — из [start] и из [QuietModeScheduleEndReceiver] после срабатывания. */
-    internal fun reschedule() {
+    /** Пересчитывает оба будильника — из [start], из [QuietModeScheduleEndReceiver] после
+     *  срабатывания и из [ExactAlarmRescheduler] после выдачи точных будильников. */
+    fun reschedule() {
         cancel()
         if (!quietModeStateStore.scheduleEnabled.value) return
         scheduleNext(quietModeStateStore.scheduleStartMinute.value, SCHEDULE_START_REQUEST_CODE, QuietModeScheduleEndReceiver.BOUNDARY_START)
@@ -63,7 +66,11 @@ class QuietModeScheduleEndScheduler @Inject constructor(
         if (!next.isAfter(now)) next = next.plusDays(1)
         val triggerAt = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
-        alarmManager.setExactAndAllowWhileIdleOrFallback(triggerAt, pendingIntent(requestCode, boundary))
+        alarmManager.setExactAndAllowWhileIdleOrFallback(
+            triggerAt,
+            pendingIntent(requestCode, boundary),
+            onExactDenied = processingStateStore::markExactAlarmPermissionNeeded,
+        )
     }
 
     private fun cancel() {

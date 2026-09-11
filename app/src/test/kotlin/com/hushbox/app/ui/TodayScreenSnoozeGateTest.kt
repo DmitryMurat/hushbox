@@ -111,7 +111,7 @@ class TodayScreenSnoozeGateTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.resetHushboxSettingsStorage()
         val processingStateStore = context.processingStateStore()
-        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
+        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
         val cardActions = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, NotificationCancellationBus(), snoozeAlarmScheduler, com.hushbox.app.widget.NoOpWidgetUpdater, NoOpStatusNotifierRefresher)
         viewModel = NotificationFeedViewModel(
             repository,

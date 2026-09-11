@@ -39,14 +39,24 @@ object ExactAlarmPermission {
  * Точный будильник, если разрешение есть; иначе [AlarmManager.setAndAllowWhileIdle], чтобы
  * фоновые планировщики не падали с [SecurityException] на Android 12+, когда пользователь
  * не выдал или отозвал "Будильники и напоминания".
+ *
+ * [onExactDenied] — опциональный сигнал в UI (см. ProcessingStateStore.markExactAlarmPermissionNeeded),
+ * чтобы позже показать [ExactAlarmPermissionDialog], а не молча жить на неточном alarm.
  */
 internal fun AlarmManager.setExactAndAllowWhileIdleOrFallback(
     triggerAtMillis: Long,
     operation: PendingIntent,
+    onExactDenied: (() -> Unit)? = null,
 ) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExactAlarms()) {
+        onExactDenied?.invoke()
+        setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+        return
+    }
     try {
         setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
     } catch (_: SecurityException) {
+        onExactDenied?.invoke()
         setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
     }
 }

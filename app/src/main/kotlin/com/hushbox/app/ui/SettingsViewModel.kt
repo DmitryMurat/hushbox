@@ -64,6 +64,13 @@ class SettingsViewModel @Inject constructor(
         processingStateStore.setAppTheme(theme)
     }
 
+    /** Глобальный диалог exact-alarm после фонового fallback / отзыва разрешения. */
+    val exactAlarmPermissionNeeded: StateFlow<Boolean> = processingStateStore.exactAlarmPermissionNeeded
+
+    fun dismissExactAlarmPermissionPrompt() {
+        processingStateStore.dismissExactAlarmPermissionPrompt()
+    }
+
     /** Селектор горизонта хранения истории на экране «Настройки» — см. [RetentionStore]. */
     val retentionDays: StateFlow<Int> = retentionStore.retentionDays
 

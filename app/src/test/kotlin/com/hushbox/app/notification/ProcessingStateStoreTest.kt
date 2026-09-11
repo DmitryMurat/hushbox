@@ -359,4 +359,42 @@ class ProcessingStateStoreTest {
 
         assertEquals(LANGUAGE_EN, readAppLanguageForLocaleWrap(context, applicationContext = null))
     }
+
+    @Test
+    fun `markExactAlarmPermissionNeeded sets the prompt flag once`() {
+        val store = context.processingStateStore()
+
+        store.markExactAlarmPermissionNeeded()
+        store.markExactAlarmPermissionNeeded()
+
+        assertEquals(true, store.exactAlarmPermissionNeeded.value)
+    }
+
+    @Test
+    fun `dismissExactAlarmPermissionPrompt suppresses further marks until grant then revoke`() {
+        val store = context.processingStateStore()
+        store.markExactAlarmPermissionNeeded()
+
+        store.dismissExactAlarmPermissionPrompt()
+        store.markExactAlarmPermissionNeeded()
+
+        assertEquals(false, store.exactAlarmPermissionNeeded.value)
+
+        store.noteExactAlarmGranted()
+        store.noteExactAlarmRevoked()
+
+        assertEquals(true, store.exactAlarmPermissionNeeded.value)
+        assertEquals(false, store.exactAlarmHadPermission.value)
+    }
+
+    @Test
+    fun `exact alarm prompt flags survive recreating the store`() {
+        val store = context.processingStateStore()
+        store.markExactAlarmPermissionNeeded()
+        context.flushHushboxSettingsDataStore()
+
+        val recreated = context.processingStateStore()
+
+        assertEquals(true, recreated.exactAlarmPermissionNeeded.value)
+    }
 }

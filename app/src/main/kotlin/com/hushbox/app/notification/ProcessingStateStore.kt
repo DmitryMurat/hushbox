@@ -34,6 +34,9 @@ private val KEY_AUTOSTART_ENABLED = booleanPreferencesKey("autostart_enabled")
 private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
 private val KEY_APP_THEME = stringPreferencesKey("app_theme")
 private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+private val KEY_EXACT_ALARM_PERMISSION_NEEDED = booleanPreferencesKey("exact_alarm_permission_needed")
+private val KEY_EXACT_ALARM_PROMPT_SUPPRESSED = booleanPreferencesKey("exact_alarm_prompt_suppressed")
+private val KEY_EXACT_ALARM_HAD_PERMISSION = booleanPreferencesKey("exact_alarm_had_permission")
 
 /** Языки, доступные в переключателе на экране Настроек. */
 const val LANGUAGE_RU = "ru"
@@ -166,6 +169,9 @@ class ProcessingStateStore @Inject constructor(
         _appLanguage.value = resolveEffectiveLanguage(prefs[KEY_APP_LANGUAGE])
         _appTheme.value = prefs[KEY_APP_THEME] ?: THEME_SYSTEM
         _onboardingCompleted.value = prefs[KEY_ONBOARDING_COMPLETED] ?: false
+        _exactAlarmPermissionNeeded.value = prefs[KEY_EXACT_ALARM_PERMISSION_NEEDED] ?: false
+        exactAlarmPromptSuppressed = prefs[KEY_EXACT_ALARM_PROMPT_SUPPRESSED] ?: false
+        _exactAlarmHadPermission.value = prefs[KEY_EXACT_ALARM_HAD_PERMISSION] ?: false
     }
 
     // Тумблер "Автозапуск" на экране Настроек. По умолчанию выключено, как и сам BootCompletedReceiver
@@ -250,6 +256,68 @@ class ProcessingStateStore @Inject constructor(
     fun setOnboardingCompleted(value: Boolean) {
         _onboardingCompleted.value = value
         scope.launch { dataStore.edit { it[KEY_ONBOARDING_COMPLETED] = value } }
+    }
+
+    // Диалог «Будильники и напоминания» после фонового fallback на неточный alarm (см.
+    // ExactAlarmPermission.setExactAndAllowWhileIdleOrFallback). needed — показать в MainScreen;
+    // suppressed — пользователь нажал «Отмена», больше не спрашиваем, пока снова не выдадут
+    // и не отзовут; hadPermission — видели выдачу, чтобы отличить отзыв от «никогда не было».
+    private val _exactAlarmPermissionNeeded =
+        MutableStateFlow(initialPrefs[KEY_EXACT_ALARM_PERMISSION_NEEDED] ?: false)
+    val exactAlarmPermissionNeeded: StateFlow<Boolean> = _exactAlarmPermissionNeeded.asStateFlow()
+
+    private var exactAlarmPromptSuppressed =
+        initialPrefs[KEY_EXACT_ALARM_PROMPT_SUPPRESSED] ?: false
+
+    private val _exactAlarmHadPermission =
+        MutableStateFlow(initialPrefs[KEY_EXACT_ALARM_HAD_PERMISSION] ?: false)
+    val exactAlarmHadPermission: StateFlow<Boolean> = _exactAlarmHadPermission.asStateFlow()
+
+    /** Фоновый планировщик ушёл в неточный fallback — попросить разрешение, если не suppress. */
+    fun markExactAlarmPermissionNeeded() {
+        if (exactAlarmPromptSuppressed || _exactAlarmPermissionNeeded.value) return
+        _exactAlarmPermissionNeeded.value = true
+        scope.launch { dataStore.edit { it[KEY_EXACT_ALARM_PERMISSION_NEEDED] = true } }
+    }
+
+    /** Пользователь закрыл диалог без выдачи — не спамить, пока не будет grant→revoke. */
+    fun dismissExactAlarmPermissionPrompt() {
+        _exactAlarmPermissionNeeded.value = false
+        exactAlarmPromptSuppressed = true
+        scope.launch {
+            dataStore.edit {
+                it[KEY_EXACT_ALARM_PERMISSION_NEEDED] = false
+                it[KEY_EXACT_ALARM_PROMPT_SUPPRESSED] = true
+            }
+        }
+    }
+
+    /** Разрешение снова есть — сбрасываем prompt и запоминаем, что когда-то выдавали. */
+    fun noteExactAlarmGranted() {
+        _exactAlarmPermissionNeeded.value = false
+        exactAlarmPromptSuppressed = false
+        _exactAlarmHadPermission.value = true
+        scope.launch {
+            dataStore.edit {
+                it[KEY_EXACT_ALARM_PERMISSION_NEEDED] = false
+                it[KEY_EXACT_ALARM_PROMPT_SUPPRESSED] = false
+                it[KEY_EXACT_ALARM_HAD_PERMISSION] = true
+            }
+        }
+    }
+
+    /** Было выдано, сейчас отозвано — снова показать диалог. */
+    fun noteExactAlarmRevoked() {
+        exactAlarmPromptSuppressed = false
+        _exactAlarmHadPermission.value = false
+        _exactAlarmPermissionNeeded.value = true
+        scope.launch {
+            dataStore.edit {
+                it[KEY_EXACT_ALARM_PROMPT_SUPPRESSED] = false
+                it[KEY_EXACT_ALARM_HAD_PERMISSION] = false
+                it[KEY_EXACT_ALARM_PERMISSION_NEEDED] = true
+            }
+        }
     }
 
     private fun applyAutostartComponentState(enabled: Boolean) {

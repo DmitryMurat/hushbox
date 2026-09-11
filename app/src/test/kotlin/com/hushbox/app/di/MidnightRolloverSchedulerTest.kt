@@ -2,7 +2,10 @@ package com.hushbox.app.di
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.notification.DateChangeReceiver
+import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.testutil.pendingIntent
 import com.hushbox.app.testutil.peekNext
 import com.hushbox.app.testutil.shadowAlarmManager
@@ -18,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -26,13 +30,16 @@ class MidnightRolloverSchedulerTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val zone: ZoneId = ZoneId.of("Europe/Moscow")
+    private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var schedulerScope: CoroutineScope
     private lateinit var scheduler: MidnightRolloverScheduler
 
     @Before
     fun setUp() {
+        context.resetHushboxSettingsStorage()
+        processingStateStore = context.processingStateStore()
         schedulerScope = CoroutineScope(SupervisorJob())
-        scheduler = MidnightRolloverScheduler(context, schedulerScope)
+        scheduler = MidnightRolloverScheduler(context, processingStateStore, schedulerScope)
     }
 
     @After
@@ -87,5 +94,16 @@ class MidnightRolloverSchedulerTest {
     fun `nextMidnightEpochMilli is one second after 23-59-59`() {
         val now = LocalDateTime.of(2026, 3, 15, 23, 59, 59).atZone(zone).toInstant().toEpochMilli()
         assertEquals(1_000L, millisUntilNextMidnight(now, zone))
+    }
+
+    @Config(sdk = [android.os.Build.VERSION_CODES.S])
+    @Test
+    fun `reschedule marks exact alarm permission needed when exact alarms are denied`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val now = LocalDateTime.of(2026, 3, 15, 21, 30).atZone(zone).toInstant().toEpochMilli()
+
+        scheduler.reschedule(nowMillis = now, zone = zone)
+
+        assertTrue(processingStateStore.exactAlarmPermissionNeeded.value)
     }
 }

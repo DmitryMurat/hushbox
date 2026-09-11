@@ -57,11 +57,13 @@ class ExactAlarmPermissionTest {
             Intent("com.hushbox.app.test.EXACT_ALARM_FALLBACK"),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        var denied = false
 
-        alarmManager.setExactAndAllowWhileIdleOrFallback(123_456L, pending)
+        alarmManager.setExactAndAllowWhileIdleOrFallback(123_456L, pending, onExactDenied = { denied = true })
 
         val alarm = context.shadowAlarmManager().peekNext()!!
         assertEquals(123_456L, alarm.triggerAtMs)
         assertTrue(alarm.isAllowWhileIdle)
+        assertTrue(denied)
     }
 }

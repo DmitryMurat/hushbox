@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.local.processingStateStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.ClassifierDataRepositoryImpl
 import com.hushbox.app.data.repository.NotificationEventRepositoryImpl
@@ -43,6 +45,7 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class NotificationCardActionsUseCaseTest {
 
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
@@ -55,8 +58,9 @@ class NotificationCardActionsUseCaseTest {
 
     @Before
     fun setUp() {
+        context.resetHushboxSettingsStorage()
         database = Room.inMemoryDatabaseBuilder(
-            ApplicationProvider.getApplicationContext(),
+            context,
             AppDatabase::class.java,
         ).allowMainThreadQueries()
             .setQueryExecutor(Runnable::run)
@@ -79,7 +83,7 @@ class NotificationCardActionsUseCaseTest {
         classifierFeedback = ClassifierFeedbackUseCase(repository, NotificationEventRepositoryImpl(database.notificationEventDao()), classifierDataRepository, database.contentTemplatePromoter(), database)
         cancellationBus = NotificationCancellationBus()
         schedulerScope = CoroutineScope(SupervisorJob())
-        snoozeAlarmScheduler = SnoozeAlarmScheduler(ApplicationProvider.getApplicationContext(), repository, schedulerScope)
+        snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, context.processingStateStore(), schedulerScope)
         widgetUpdater = CountingWidgetUpdater()
         useCase = NotificationCardActionsUseCase(repository, classifierDataRepository, classifierFeedback, cancellationBus, snoozeAlarmScheduler, widgetUpdater, NoOpStatusNotifierRefresher)
     }

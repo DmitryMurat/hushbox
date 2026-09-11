@@ -96,7 +96,7 @@ class TodayScreenTabSwitchTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.resetHushboxSettingsStorage()
         val processingStateStore = context.processingStateStore()
-        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, CoroutineScope(SupervisorJob()))
+        val snoozeAlarmScheduler = SnoozeAlarmScheduler(context, repository, processingStateStore, CoroutineScope(SupervisorJob()))
         val cardActions = NotificationCardActionsUseCase(
             repository,
             classifierDataRepository,
