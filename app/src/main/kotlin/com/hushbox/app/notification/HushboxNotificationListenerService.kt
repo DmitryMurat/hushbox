@@ -7,6 +7,7 @@ import android.util.Log
 import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.SqlCipherNative
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
@@ -29,6 +30,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var pendingListenerCancelStore: PendingListenerCancelStore
     private lateinit var crashReporter: CrashReporter
     private lateinit var hideFastPath: NotificationHideFastPath
+    private lateinit var criticalPackageRepository: CriticalPackageRepository
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
     /** false, пока SQLCipher не загрузился — колбэки не трогают lateinit-зависимости. */
@@ -48,6 +50,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         processingStateStore = entryPoint.processingStateStore()
         quietModeStateStore = entryPoint.quietModeStateStore()
         statusNotifier = entryPoint.statusNotifier()
+        criticalPackageRepository = entryPoint.criticalPackageRepository()
         cancellationBus = entryPoint.cancellationBus()
         notificationRepository = entryPoint.notificationRepository()
         pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
@@ -110,11 +113,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val isCallOrAlarm = isCallOrAlarmCategory(sbn.notification.category)
 
         // Peek-HIDE на binder-потоке: cancel не ждёт Dispatchers.IO.
+        // isSmsPackage из синхронного кэша critical_packages (9B: SMS hide не peek’аем).
+        val isSmsPackage =
+            criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.SMS
         val binderPeekHide = hideFastPath.peekCachedHide(
             packageName = sbn.packageName,
             channelId = sbn.notification.channelId,
             isCallOrAlarm = isCallOrAlarm,
             isUnhideable = isUnhideableNotification,
+            isSmsPackage = isSmsPackage,
         )
         if (binderPeekHide) {
             cancelPosted(sbn.key)
@@ -157,7 +164,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         // Повторный hide-канал: кэш мог прогреться, пока корутина ждала IO-поток.
-        if (hideFastPath.peekCachedHide(sbn.packageName, channelId, isCallOrAlarm)) {
+        val earlyHints = gate.contentFreeHints(sbn.packageName, channelId, notificationCategory)
+        if (hideFastPath.peekCachedHide(
+                sbn.packageName,
+                channelId,
+                isCallOrAlarm,
+                isSmsPackage = earlyHints.isSmsPackage,
+            )
+        ) {
             cancelPosted(sbn.key)
             persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
             return
@@ -167,7 +181,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val withoutContent = hideFastPath.resolveWithoutContent(
             packageName = sbn.packageName,
             channelId = channelId,
-            hints = gate.contentFreeHints(sbn.packageName, channelId, notificationCategory),
+            hints = earlyHints,
         )
         if (withoutContent is NotificationHideFastPath.Outcome.Hide) {
             cancelPosted(sbn.key)

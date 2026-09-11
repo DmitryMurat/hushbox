@@ -15,6 +15,13 @@ import javax.inject.Singleton
 interface CriticalPackageRepository {
     /** Тип пакета из `critical_packages`, или null если пакета нет в таблице. */
     suspend fun lookup(packageName: String?): CriticalAppType?
+    /**
+     * Синхронный lookup по уже прогретому кэшу — для binder-потока (peek hide).
+     * Пока кэш не прогрет ([ensureCacheLoaded]), возвращает null.
+     */
+    fun cachedLookup(packageName: String?): CriticalAppType?
+    /** Прогрев кэша до первого [lookup] / binder-peek. */
+    suspend fun ensureCacheLoaded()
     suspend fun isCriticalPackage(packageName: String?): Boolean
     suspend fun isClockPackage(packageName: String?): Boolean
     suspend fun isEmergencyPackage(packageName: String?): Boolean
@@ -39,6 +46,14 @@ class CriticalPackageRepositoryImpl @Inject constructor(
         cache ?: criticalPackageDao.observeAll().first()
             .associate { it.packageName to it.appType }
             .also { cache = it }
+
+    override fun cachedLookup(packageName: String?): CriticalAppType? =
+        packageName?.let { cache?.get(it) }
+
+    /** Прогрев [cache] до первого suspend-[lookup] — вызывается из фонового старта приложения. */
+    override suspend fun ensureCacheLoaded() {
+        byPackage()
+    }
 
     override suspend fun lookup(packageName: String?): CriticalAppType? =
         packageName?.let { byPackage()[it] }

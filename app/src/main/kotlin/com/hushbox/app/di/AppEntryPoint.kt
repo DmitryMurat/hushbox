@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.hushbox.app.backup.BackupSnapshotRunner
 import com.hushbox.app.data.local.DatabaseKeyProvider
 import com.hushbox.app.data.local.SqlCipherNative
+import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationRetentionRunner
 import com.hushbox.app.notification.ProcessingStateStore
@@ -34,6 +35,7 @@ interface AppEntryPoint {
     fun quietModeScheduleEndScheduler(): QuietModeScheduleEndScheduler
     fun midnightRolloverScheduler(): MidnightRolloverScheduler
     fun quietModeStateStore(): QuietModeStateStore
+    fun criticalPackageRepository(): CriticalPackageRepository
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope
@@ -72,6 +74,8 @@ fun AppEntryPoint.startBackgroundWork(context: Context) {
                 setOnboardingCompleted = { processingStateStore().setOnboardingCompleted(it) },
             )
         },
+        // Прогрев critical_packages до binder-peek hide (SMS 9B) и первых lookup.
+        warmCriticalPackageCache = { criticalPackageRepository().ensureCacheLoaded() },
         startStatusNotifier = { statusNotifier().start() },
         startRetentionRunner = { retentionRunner().start() },
         startBackupSnapshotRunner = { backupSnapshotRunner().start() },
@@ -101,6 +105,7 @@ internal fun startBackgroundWork(
     scope: CoroutineScope,
     initializeFirebase: () -> Unit,
     resetOnboardingIfDbKeyLost: () -> Unit,
+    warmCriticalPackageCache: suspend () -> Unit = {},
     startStatusNotifier: () -> Unit,
     startRetentionRunner: () -> Unit,
     startBackupSnapshotRunner: () -> Unit,
@@ -118,6 +123,7 @@ internal fun startBackgroundWork(
         // passphrase (и там же фиксирует утрату ключа), а сброс онбординга должен успеть до того,
         // как MainActivity выберет экран.
         resetOnboardingIfDbKeyLost()
+        warmCriticalPackageCache()
         startStatusNotifier()
         startRetentionRunner()
         startBackupSnapshotRunner()
