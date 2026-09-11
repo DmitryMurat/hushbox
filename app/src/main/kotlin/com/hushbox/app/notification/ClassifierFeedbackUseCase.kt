@@ -21,10 +21,15 @@ import javax.inject.Singleton
  * [apply], объединяющим affinity-инкремент и шаг SGD ([OnlineLogisticRegression]) сразу
  * на двух моделях — общей singleton-модели и персонализированной под конкретную пару пакет+канал
  * (обе читаются/пишутся через [com.hushbox.app.data.repository.ClassifierDataRepository] — это
- * единственный класс, который пишет `app_affinity`/`classifier_weights`/`classifier_weights_pair`,
- * что и делает in-memory кэш этих таблиц в репозитории безопасным). Раньше сценарии верхнего уровня
- * ([markReadWithFeedback], [correctPriority], [revertCorrection]) жили в
- * [com.hushbox.app.data.repository.NotificationRepositoryImpl] — обучение классификатора на
+ * единственный класс, который пишет `app_affinity`/`classifier_weights`/`classifier_weights_pair`/
+ * `content_affinity`, что и делает in-memory кэш этих таблиц в репозитории безопасным).
+ *
+ * Если для уведомления уже активен шаблонный слой (`content_affinity` / промоут по
+ * [ContentTemplatePolicy]), реакция идёт **только** в `content_affinity`: `app_affinity` и
+ * SGD pair/global не трогаются — иначе NPS и оплаты из одного канала дважды двигали бы общий
+ * скор связки. До промоута шаблона (первое появление текста) поведение прежнее: канал + модели.
+ * Раньше сценарии верхнего уровня ([markReadWithFeedback], [correctPriority], [revertCorrection])
+ * жили в [com.hushbox.app.data.repository.NotificationRepositoryImpl] — обучение классификатора на
  * пользовательской реакции смешивало доступ к данным уведомлений с ML-логикой персонализации.
  *
  * `NotificationRepositoryImpl` этот класс больше не инжектирует — обучение на системном событии
@@ -146,14 +151,26 @@ class ClassifierFeedbackUseCase @Inject constructor(
         weightMultiplier: Double,
     ) {
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
-        if (affinityLabel == 1) {
-            classifierDataRepository.incrementAffinityOpen(packageName, channelId, timestamp, magnitude)
-        } else {
-            classifierDataRepository.incrementAffinityDismiss(packageName, channelId, timestamp, magnitude)
+        // Сначала шаблон: если слой активен, канал и модели не учим — иначе один и тот же
+        // open/dismiss дважды двигает и content_affinity, и app_affinity/SGD пары.
+        val templateLayerActive = features != null && applyContentAffinityIfTracked(
+            notificationId,
+            packageName,
+            features,
+            affinityLabel,
+            timestamp,
+            magnitude,
+        )
+
+        if (!templateLayerActive) {
+            if (affinityLabel == 1) {
+                classifierDataRepository.incrementAffinityOpen(packageName, channelId, timestamp, magnitude)
+            } else {
+                classifierDataRepository.incrementAffinityDismiss(packageName, channelId, timestamp, magnitude)
+            }
         }
 
         if (features == null) return
-        applyContentAffinityIfTracked(notificationId, packageName, features, affinityLabel, timestamp, magnitude)
 
         val affinity = classifierDataRepository.getAffinity(packageName, channelId)
         val opens = affinity?.opens ?: 0.0
@@ -168,7 +185,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
 
         val finalGlobalWeights: ClassifierWeightsEntity
         val finalPairWeights: ClassifierWeightsPairEntity
-        if (updateWeights) {
+        val trainChannelModels = updateWeights && !templateLayerActive
+        if (trainChannelModels) {
             val vector = NotificationFeatureVector.from(features, opens, dismissals)
             val updatedGlobal = OnlineLogisticRegression.update(
                 vector,
@@ -211,6 +229,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
     /**
      * Учит шаблон только если [ContentTemplatePolicy] считает его повтором, а канал не
      * высокоэнтропийный. Уникальные тексты (чат, разовая рассылка) не получают строки.
+     * @return true, если шаблонный слой активен (уже был или только что промоутнут) — вызывающий
+     *  не должен тогда трогать `app_affinity`/SGD пары.
      */
     private suspend fun applyContentAffinityIfTracked(
         notificationId: Long,
@@ -219,8 +239,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
         affinityLabel: Int,
         timestamp: Long,
         magnitude: Double,
-    ) {
-        val templateId = features.templateId ?: return
+    ): Boolean {
+        val templateId = features.templateId ?: return false
         val channelId = features.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val preview = features.templatePreview.orEmpty()
         if (!contentTemplatePromoter.seedFromHistoryIfNeeded(
@@ -232,7 +252,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 excludeNotificationId = notificationId,
             )
         ) {
-            return
+            return false
         }
         if (affinityLabel == 1) {
             classifierDataRepository.incrementContentAffinityOpen(
@@ -243,6 +263,7 @@ class ClassifierFeedbackUseCase @Inject constructor(
                 packageName, channelId, templateId, preview, timestamp, magnitude,
             )
         }
+        return true
     }
 
     /** Feedback-половина [com.hushbox.app.data.repository.NotificationRepository.recordEventForKey] —
@@ -301,7 +322,8 @@ class ClassifierFeedbackUseCase @Inject constructor(
      * Перед изменением снимает состояние весов и affinity этой пары ([ClassifierAdjustmentSnapshot]) —
      * без него [revertCorrection] не смог бы восстановить их точно, а не компенсирующим шагом SGD в
      * обратную сторону. `null` в возврате — коррекция не тронула классификатор вовсе (не было
-     * сохранённых признаков уведомления), откатывать нечего.
+     * сохранённых признаков уведомления), откатывать нечего. Если для текста уже активен шаблон,
+     * коррекция учит только `content_affinity` (см. [applyInTransaction]), а не связку пакет+канал.
      */
     suspend fun correctPriority(notificationId: Long, packageName: String, priority: Priority, timestamp: Long): ClassifierAdjustmentSnapshot? {
         // Та же affinity, что и для реальных open/dismiss (см. applyForEvent), но SGD-шаг

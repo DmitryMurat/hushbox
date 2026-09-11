@@ -94,6 +94,11 @@ class TemplateAffinityIntegrationTest {
         assertTrue(nextNpsHidden)
         assertFalse(nextPurchaseHidden)
         assertEquals(2, database.contentAffinityDao().observeAll().first().size)
+        // Канал: только первое open оплаты + первое dismiss NPS (до промоута каждого шаблона).
+        // Четыре NPS-свайпа не должны раздувать app_affinity — иначе смешанный канал тянул бы оплаты вниз.
+        val affinity = database.appAffinityDao().find(pkg, channel)!!
+        assertEquals(1.0, affinity.opens, 0.0001)
+        assertEquals(1.0, affinity.dismissals, 0.0001)
     }
 
     @Test

@@ -546,6 +546,7 @@ class ClassifierFeedbackUseCaseTest {
 
         useCase.apply(id1, "com.example.app", sampleFeatures(id1, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
         assertEquals(null, database.contentAffinityDao().find("com.example.app", "push", templateId))
+        assertEquals(1.0, database.appAffinityDao().find("com.example.app", "push")?.dismissals ?: -1.0, 0.0001)
 
         val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
         val features2 = sampleFeatures(id2, "push", templateId)
@@ -555,6 +556,35 @@ class ClassifierFeedbackUseCaseTest {
         val stored = database.contentAffinityDao().find("com.example.app", "push", templateId)
         assertEquals(1.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        // Промоутнутый шаблон больше не двигает канал — остаётся только dismiss до промоута.
+        assertEquals(1.0, database.appAffinityDao().find("com.example.app", "push")?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `feedback on an already promoted template skips app_affinity and pair SGD`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(sampleNotification("key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+        useCase.apply(id1, "com.example.app", sampleFeatures(id1, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
+
+        val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id2, "push", templateId))
+        useCase.apply(id2, "com.example.app", sampleFeatures(id2, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 2_000)
+
+        val channelBefore = database.appAffinityDao().find("com.example.app", "push")!!
+        val pairBefore = database.classifierWeightsPairDao().get("com.example.app", "push")!!
+        val globalBefore = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
+        assertEquals(1.0, channelBefore.dismissals, 0.0001)
+        assertEquals(1, pairBefore.updateCount)
+
+        val id3 = database.notificationDao().upsert(sampleNotification("key-3"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id3, "push", templateId))
+        useCase.apply(id3, "com.example.app", sampleFeatures(id3, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 3_000)
+
+        assertEquals(2.0, database.contentAffinityDao().find("com.example.app", "push", templateId)?.dismissals ?: -1.0, 0.0001)
+        assertEquals(channelBefore, database.appAffinityDao().find("com.example.app", "push"))
+        assertEquals(pairBefore, database.classifierWeightsPairDao().get("com.example.app", "push"))
+        assertEquals(globalBefore, database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT)
     }
 
     @Test
@@ -575,9 +605,12 @@ class ClassifierFeedbackUseCaseTest {
         // id1 уже был помечен IMPORTANT раньше — backfill учитывает его MARKED_IMPORTANT + текущий id2.
         assertEquals(2.0, storedTemplate?.opens ?: -1.0, 0.0001)
         assertEquals(0.0, storedTemplate?.dismissals ?: -1.0, 0.0001)
-
+        // Канал получил только первую коррекцию (до промоута); id2 ушёл только в шаблон.
         val affinity = database.appAffinityDao().find("com.example.app", "push")!!
+        assertEquals(1.0, affinity.opens, 0.0001)
+        assertEquals(0.0, affinity.dismissals, 0.0001)
         val pairWeights = database.classifierWeightsPairDao().get("com.example.app", "push")
+        assertEquals(1, pairWeights?.updateCount)
         val globalWeights = database.classifierWeightsDao().get() ?: ClassifierWeightsEntity.DEFAULT
         val scoreAfter = database.notificationDao().observeAll().first().first { it.id == id2 }.scoreAfter!!
         val expected = NotificationClassifier.score(
@@ -667,6 +700,31 @@ class ClassifierFeedbackUseCaseTest {
         assertEquals(0.0, messagesAffinity?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, promoAffinity?.opens ?: -1.0, 0.0001)
         assertEquals(1.0, promoAffinity?.dismissals ?: -1.0, 0.0001)
+    }
+
+    @Test
+    fun `markReadWithFeedback for LOW on a promoted template updates content_affinity only`() = runTest {
+        val templateId = "tpl-nps"
+        val id1 = database.notificationDao().upsert(sampleNotification("key-1"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id1, "push", templateId))
+        useCase.apply(id1, "com.example.app", sampleFeatures(id1, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 1_000)
+
+        val id2 = database.notificationDao().upsert(sampleNotification("key-2"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id2, "push", templateId))
+        useCase.apply(id2, "com.example.app", sampleFeatures(id2, "push", templateId), affinityLabel = 0, sgdLabel = 0, timestamp = 2_000)
+
+        val channelBefore = database.appAffinityDao().find("com.example.app", "push")!!
+        val contentBefore = database.contentAffinityDao().find("com.example.app", "push", templateId)!!
+        assertEquals(1.0, channelBefore.dismissals, 0.0001)
+        assertEquals(1.0, contentBefore.dismissals, 0.0001)
+
+        val id3 = database.notificationDao().upsert(sampleNotification("key-3"))
+        database.notificationFeatureDao().upsert(sampleFeatures(id3, "push", templateId))
+        useCase.markReadWithFeedback(id3, "com.example.app", Priority.LOW, timestamp = 3_000)
+
+        assertEquals(channelBefore, database.appAffinityDao().find("com.example.app", "push"))
+        assertEquals(1.3, database.contentAffinityDao().find("com.example.app", "push", templateId)?.dismissals ?: -1.0, 0.0001)
+        assertTrue(database.notificationDao().observeAll().first().first { it.id == id3 }.isRead)
     }
 
     @Test
@@ -1010,6 +1068,8 @@ class ClassifierFeedbackUseCaseTest {
         val stored = database.contentAffinityDao().find("com.example.app", "push", templateId)
         assertEquals(2.0, stored?.dismissals ?: -1.0, 0.0001)
         assertEquals(0.0, stored?.opens ?: -1.0, 0.0001)
+        // Промоут на этом же событии — канал не трогаем.
+        assertEquals(null, database.appAffinityDao().find("com.example.app", "push"))
     }
 
     @Test
