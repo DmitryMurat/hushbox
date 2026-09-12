@@ -64,11 +64,11 @@
             </intent-filter>
         </service>
 
-        <!-- Компонент по умолчанию выключен: включается/выключается через PackageManager
+        <!-- Компонент по умолчанию включён: включается/выключается через PackageManager
              из ProcessingStateStore.setAutostartEnabled при переключении тумблера в Настройках. -->
         <receiver
             android:name=".boot.BootCompletedReceiver"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
             <intent-filter>

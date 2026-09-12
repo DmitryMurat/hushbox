@@ -188,7 +188,7 @@ class ProcessingStateStore @Inject constructor(
         _enabled.value = prefs[KEY_PROCESSING_ENABLED] ?: true
         _processRuleNotifications.value = readProcessRuleNotificationsFromPrefs(prefs)
         _smsProcessingEnabled.value = readSmsProcessingEnabledFromPrefs(prefs)
-        _autostartEnabled.value = prefs[KEY_AUTOSTART_ENABLED] ?: false
+        _autostartEnabled.value = prefs[KEY_AUTOSTART_ENABLED] ?: true
         explicitAppLanguage = prefs.contains(KEY_APP_LANGUAGE)
         _appLanguage.value = resolveEffectiveLanguage(prefs[KEY_APP_LANGUAGE])
         _appTheme.value = prefs[KEY_APP_THEME] ?: THEME_SYSTEM
@@ -198,17 +198,17 @@ class ProcessingStateStore @Inject constructor(
         _exactAlarmHadPermission.value = prefs[KEY_EXACT_ALARM_HAD_PERMISSION] ?: false
     }
 
-    // Тумблер "Автозапуск" на экране Настроек. По умолчанию выключено, как и сам BootCompletedReceiver
-    // в манифесте — состояние компонента синхронизируется при каждом запуске (см. init), т.к.
-    // переустановка приложения сбрасывает android:enabled компонента к значению из манифеста,
+    // Тумблер "Автозапуск" на экране Настроек. По умолчанию включено, как и сам BootCompletedReceiver
+    // в манифесте — состояние компонента синхронизируется при каждом запуске (см. syncAutostartComponentState),
+    // т.к. переустановка приложения сбрасывает android:enabled компонента к значению из манифеста,
     // даже если настройки были восстановлены через backup.
-    private val _autostartEnabled = MutableStateFlow(initialPrefs[KEY_AUTOSTART_ENABLED] ?: false)
+    private val _autostartEnabled = MutableStateFlow(initialPrefs[KEY_AUTOSTART_ENABLED] ?: true)
     val autostartEnabled: StateFlow<Boolean> = _autostartEnabled.asStateFlow()
 
     /**
      * Синхронизирует включённость [BootCompletedReceiver] с сохранённым значением тумблера —
      * переустановка приложения сбрасывает `android:enabled` компонента к значению из манифеста
-     * (выключено), даже если настройки были восстановлены через backup. Раньше вызывалось
+     * (включено), даже если настройки были восстановлены через backup. Раньше вызывалось
      * из `init{}` этого класса, но `ProcessingStateStore` — Hilt-синглтон, который могут первым
      * тронуть и на главном потоке (например, member-injection в `MainActivity.onCreate()`, если
      * это происходит раньше фонового прогрева в `HushboxApp.onCreate()`) — синхронный PackageManager

@@ -182,7 +182,7 @@ class BackupSnapshotSerializerTest {
         assertEquals(30, restored.settings.retentionDays)
         assertNull(restored.settings.appLanguage)
         assertEquals(true, restored.settings.processingEnabled)
-        assertEquals(false, restored.settings.autostartEnabled)
+        assertEquals(true, restored.settings.autostartEnabled)
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
         assertEquals(true, restored.settings.smsProcessingEnabled)
         assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)

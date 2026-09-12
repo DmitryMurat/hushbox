@@ -64,10 +64,10 @@ class ProcessingStateStoreTest {
     }
 
     @Test
-    fun `autostartEnabled defaults to false before anything was ever saved`() {
+    fun `autostartEnabled defaults to true before anything was ever saved`() {
         val store = context.processingStateStore()
 
-        assertEquals(false, store.autostartEnabled.value)
+        assertEquals(true, store.autostartEnabled.value)
     }
 
     @Test
@@ -116,7 +116,7 @@ class ProcessingStateStoreTest {
         context.flushHushboxSettingsDataStore()
 
         // Симулирует переустановку приложения: android:enabled компонента сбрасывается
-        // системой к значению из манифеста (выключено), а настройки остаются как есть.
+        // системой к значению из манифеста, а настройки остаются как есть.
         val receiver = ComponentName(context, BootCompletedReceiver::class.java)
         context.packageManager.setComponentEnabledSetting(
             receiver,

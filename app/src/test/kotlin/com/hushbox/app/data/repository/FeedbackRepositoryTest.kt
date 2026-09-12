@@ -88,7 +88,7 @@ class FeedbackRepositoryTest {
         assertEquals(true, stats["processingEnabled"])
         assertEquals(true, stats["processRuleNotifications"])
         assertEquals(true, stats["smsProcessingEnabled"])
-        assertEquals(false, stats["autostartEnabled"])
+        assertEquals(true, stats["autostartEnabled"])
         assertEquals(THEME_SYSTEM, stats["appTheme"])
         assertEquals(30, stats["retentionDays"])
         assertEquals(false, stats["lockEnabled"])

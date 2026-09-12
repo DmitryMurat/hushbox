@@ -179,7 +179,7 @@ object BackupSnapshotSerializer {
         smsProcessingEnabled = optBoolean("smsProcessingEnabled", true),
         appLanguage = optNullableStringOrMissing("appLanguage"),
         processingEnabled = optBoolean("processingEnabled", true),
-        autostartEnabled = optBoolean("autostartEnabled", false),
+        autostartEnabled = optBoolean("autostartEnabled", true),
         backupIntervalHours = optInt("backupIntervalHours", DEFAULT_BACKUP_INTERVAL_HOURS),
     )
 
