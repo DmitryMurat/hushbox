@@ -131,6 +131,26 @@ class ProcessingStateStoreTest {
     }
 
     @Test
+    fun `syncAutostartComponentState disables the receiver when preference is false after component reset to default`() {
+        // После смены дефолта манифеста на enabled=true сброс компонента к DEFAULT
+        // снова включает receiver — sync должен вернуть его в DISABLED по сохранённому false.
+        val store = context.processingStateStore()
+        store.setAutostartEnabled(false)
+        context.flushHushboxSettingsDataStore()
+
+        val receiver = ComponentName(context, BootCompletedReceiver::class.java)
+        context.packageManager.setComponentEnabledSetting(
+            receiver,
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            PackageManager.DONT_KILL_APP,
+        )
+
+        context.processingStateStore().syncAutostartComponentState()
+
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, receiverEnabledState())
+    }
+
+    @Test
     fun `constructing the store does not touch the receiver component on its own`() {
         val store = context.processingStateStore()
         store.setAutostartEnabled(true)
