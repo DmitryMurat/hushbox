@@ -3,7 +3,7 @@ package com.hushbox.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hushbox.app.data.repository.NotificationRepository
-import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QuietModeStateStore
@@ -25,7 +25,7 @@ class SettingsViewModel @Inject constructor(
     private val retentionStore: RetentionStore,
     private val repository: NotificationRepository,
     private val statusNotifier: HushboxStatusNotifier,
-    private val hideDecisionCache: HideDecisionCache,
+    private val hideCacheInvalidator: HideDecisionCacheInvalidator,
 ) : ViewModel() {
 
     /** Глобальный флаг перехвата уведомлений — зелёный/красный шарик в правом верхнем углу. */
@@ -51,7 +51,7 @@ class SettingsViewModel @Inject constructor(
     fun setSmsProcessingEnabled(enabled: Boolean) {
         processingStateStore.setSmsProcessingEnabled(enabled)
         // Soft↔hard SMS меняет hide-политику — сбрасываем весь кэш hide.
-        hideDecisionCache.invalidateAll()
+        hideCacheInvalidator.invalidateAll()
     }
 
     /** Переключатель на экране «Настройки» — автозапуск приложения при включении телефона. */

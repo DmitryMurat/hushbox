@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import com.hushbox.app.notification.Priority
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,8 +66,9 @@ class AppWhitelistRuleRepositoryImpl @Inject constructor(
     appRuleDao: AppRuleDao,
     notificationDao: NotificationDao,
     notificationFeatureDao: NotificationFeatureDao,
-    hideDecisionCache: HideDecisionCache = HideDecisionCache(),
-) : BaseAppRuleRepositoryImpl(appRuleDao, notificationDao, notificationFeatureDao, RuleKind.WHITELIST, hideDecisionCache),
+    hideCacheInvalidator: HideDecisionCacheInvalidator =
+        HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
+) : BaseAppRuleRepositoryImpl(appRuleDao, notificationDao, notificationFeatureDao, RuleKind.WHITELIST, hideCacheInvalidator),
     AppWhitelistRuleRepository {
 
     override suspend fun findEnabledRulePriority(packageName: String?, channelId: String?, title: String?, text: String?): Priority? =

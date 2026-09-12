@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -21,13 +22,17 @@ import kotlinx.coroutines.flow.first
  * для этого [kind], включая восстановление бэкапа, см. [BackupRepositoryImpl]): та же suspend-функция,
  * что и сам DAO-вызов, сразу перечитывает список и кладёт в кэш — без фоновой Flow-подписки и связанной
  * с ней гонки "запись → чтение до того, как подписчик успел прогреться".
+ *
+ * [hideCacheInvalidator] — сброс early-hide кэша; для BLACKLIST ещё обновляет снимок прогрева
+ * unconditional правил ([HideDecisionCacheInvalidator.onBlacklistRulesChanged]).
  */
 abstract class BaseAppRuleRepositoryImpl(
     protected val appRuleDao: AppRuleDao,
     private val notificationDao: NotificationDao,
     private val notificationFeatureDao: NotificationFeatureDao,
     private val kind: RuleKind,
-    private val hideDecisionCache: HideDecisionCache? = null,
+    private val hideCacheInvalidator: HideDecisionCacheInvalidator =
+        HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
 ) : AppRuleRepository {
 
     @Volatile private var rulesCache: List<AppRuleEntity>? = null
@@ -57,13 +62,23 @@ abstract class BaseAppRuleRepositoryImpl(
     }
 
     private suspend fun refreshRulesCache() {
-        rulesCache = appRuleDao.observeAll(kind).first()
-        // Правила меняют early-hide — сбрасываем кэш решений hide.
-        hideDecisionCache?.invalidateAll()
+        val rules = appRuleDao.observeAll(kind).first()
+        rulesCache = rules
+        // Правила меняют early-hide — сбрасываем кэш; blacklist ещё прогревает peek-HIDE.
+        if (kind == RuleKind.BLACKLIST) {
+            hideCacheInvalidator.onBlacklistRulesChanged(rules)
+        } else {
+            hideCacheInvalidator.invalidateAll()
+        }
     }
 
     private suspend fun loadedRules(): List<AppRuleEntity> =
-        rulesCache ?: appRuleDao.observeAll(kind).first().also { rulesCache = it }
+        rulesCache ?: appRuleDao.observeAll(kind).first().also { loaded ->
+            rulesCache = loaded
+            if (kind == RuleKind.BLACKLIST) {
+                hideCacheInvalidator.warmBlacklistSnapshot(loaded)
+            }
+        }
 
     /**
      * Общий поиск совпавшего правила для [AppWhitelistRuleRepositoryImpl]/[AppBlacklistRuleRepositoryImpl] —

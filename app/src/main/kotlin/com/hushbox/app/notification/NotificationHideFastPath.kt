@@ -117,7 +117,7 @@ class NotificationHideFastPath @Inject constructor(
     ): Boolean {
         if (isSmsPackage) return false
         return shouldPeekCancelCachedHide(
-            cached = hideDecisionCache.get(packageName, channelId),
+            cached = hideDecisionCache.getForPeekHide(packageName, channelId),
             isCallOrAlarm = isCallOrAlarm,
             isUnhideable = isUnhideable,
         )

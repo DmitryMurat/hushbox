@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,8 +32,9 @@ class AppBlacklistRuleRepositoryImpl @Inject constructor(
     appRuleDao: AppRuleDao,
     notificationDao: NotificationDao,
     notificationFeatureDao: NotificationFeatureDao,
-    hideDecisionCache: HideDecisionCache = HideDecisionCache(),
-) : BaseAppRuleRepositoryImpl(appRuleDao, notificationDao, notificationFeatureDao, RuleKind.BLACKLIST, hideDecisionCache),
+    hideCacheInvalidator: HideDecisionCacheInvalidator =
+        HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
+) : BaseAppRuleRepositoryImpl(appRuleDao, notificationDao, notificationFeatureDao, RuleKind.BLACKLIST, hideCacheInvalidator),
     AppBlacklistRuleRepository {
 
     override suspend fun isRuleEnabled(packageName: String?, channelId: String?, title: String?, text: String?): Boolean =

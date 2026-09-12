@@ -62,13 +62,14 @@ private const val DEFAULT_SCHEDULE_END_MINUTE = 8 * 60
 class QuietModeStateStore @Inject constructor(
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
-    private val hideDecisionCache: HideDecisionCache = HideDecisionCache(),
+    private val hideCacheInvalidator: HideDecisionCacheInvalidator =
+        HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
 ) {
     private val dataStore = context.hushboxSettingsDataStore
     private val initialPrefs = runBlocking { dataStore.data.first() }
 
     private fun invalidateHideCache() {
-        hideDecisionCache.invalidateAll()
+        hideCacheInvalidator.invalidateAll()
     }
 
     private val _manualEnabled = MutableStateFlow(initialPrefs[KEY_QUIET_MODE_MANUAL_ENABLED] ?: false)

@@ -1,7 +1,8 @@
 package com.hushbox.app.notification
 
-import com.hushbox.app.data.local.resetHushboxSettingsStorage
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.quietModeStateStore
+import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.data.local.testApplicationScope
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -17,6 +18,20 @@ import org.robolectric.RobolectricTestRunner
 class HideDecisionCacheTest {
 
     private val cache = HideDecisionCache()
+
+    @Test
+    fun `getForPeekHide falls back to all-channels HIDE`() {
+        cache.put("com.game", AppRuleEntity.ALL_CHANNELS_ID, CachedHideDecision.HIDE)
+        assertEquals(CachedHideDecision.HIDE, cache.getForPeekHide("com.game", "events"))
+        assertNull(cache.get("com.game", "events"))
+    }
+
+    @Test
+    fun `getForPeekHide prefers exact channel over all-channels fallback`() {
+        cache.put("com.game", AppRuleEntity.ALL_CHANNELS_ID, CachedHideDecision.HIDE)
+        cache.put("com.game", "events", CachedHideDecision.SHOW)
+        assertEquals(CachedHideDecision.SHOW, cache.getForPeekHide("com.game", "events"))
+    }
 
     @Test
     fun `put and get round-trip by package and channel`() {
@@ -139,7 +154,7 @@ class NotificationHideFastPathTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.resetHushboxSettingsStorage()
-        quietMode = QuietModeStateStore(context, testApplicationScope(), cache)
+        quietMode = QuietModeStateStore(context, testApplicationScope(), HideDecisionCacheInvalidator.forTests(cache))
         fastPath = NotificationHideFastPath(cache, quietMode)
     }
 
@@ -268,6 +283,12 @@ class NotificationHideFastPathTest {
                 isSmsPackage = false,
             ),
         )
+    }
+
+    @Test
+    fun `peekCachedHide uses all-channels HIDE when concrete channel missing`() {
+        cache.put("com.game", AppRuleEntity.ALL_CHANNELS_ID, CachedHideDecision.HIDE)
+        assertTrue(fastPath.peekCachedHide("com.game", "events", isCallOrAlarm = false))
     }
 
     @Test

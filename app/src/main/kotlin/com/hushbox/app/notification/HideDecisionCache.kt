@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.data.local.AppRuleEntity
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -11,6 +12,9 @@ enum class CachedHideDecision { HIDE, SHOW }
  * Быстрый кэш hide-решений на пути [HushboxNotificationListenerService.onNotificationPosted].
  * Ключ — package + channel + optional templateId. Правила и тихий режим сбрасывают кэш
  * целиком; affinity/pair-веса — только затронутую пару ([invalidateFor]).
+ *
+ * Ключ с [AppRuleEntity.ALL_CHANNELS_ID] (`""`) — прогрев unconditional blacklist на весь пакет
+ * ([UnconditionalBlacklistHideSeeder]); peek смотрит его через [getForPeekHide].
  */
 @Singleton
 class HideDecisionCache @Inject constructor() {
@@ -22,6 +26,16 @@ class HideDecisionCache @Inject constructor() {
         channelId: String?,
         templateId: String? = null,
     ): CachedHideDecision? = cache[key(packageName, channelId, templateId)]
+
+    /**
+     * Lookup для binder-peek: сначала точный канал; если пусто — HIDE на «все каналы» пакета.
+     * Явный SHOW по каналу fallback не перекрывает.
+     */
+    fun getForPeekHide(packageName: String, channelId: String?): CachedHideDecision? {
+        get(packageName, channelId)?.let { return it }
+        val allChannels = get(packageName, AppRuleEntity.ALL_CHANNELS_ID)
+        return if (allChannels == CachedHideDecision.HIDE) allChannels else null
+    }
 
     fun put(
         packageName: String,

@@ -20,6 +20,7 @@ import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.repository.BackupRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.QuietModeStateStore
@@ -82,7 +83,7 @@ class SettingsGeneralScreenTest : HiltComposeScreenTest() {
             retentionStore,
             repository,
             statusNotifier,
-            HideDecisionCache(),
+            HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
         )
         backupCodeStore = FakeBackupCodeStore(context)
         // Не через Hilt: реальный DI-граф собрал бы настоящий BackupCodeStore (Keystore), а

@@ -23,15 +23,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * HideDecisionCache должен сбрасываться при смене правил, тихого режима и общих весов
- * классификатора (целиком) и точечно при обучении affinity/pair-весов —
- * иначе early-hide продолжит применять устаревшее решение.
+ * HideDecisionCache сбрасывается при смене правил, тихого режима и общих весов
+ * классификатора; unconditional blacklist после сброса снова прогревается в кэш
+ * ([HideDecisionCacheInvalidator]).
  */
 @RunWith(RobolectricTestRunner::class)
 class HideDecisionCacheInvalidationTest {
 
     private lateinit var database: AppDatabase
     private lateinit var cache: HideDecisionCache
+    private lateinit var invalidator: HideDecisionCacheInvalidator
     private lateinit var context: Context
 
     @Before
@@ -39,6 +40,7 @@ class HideDecisionCacheInvalidationTest {
         context = ApplicationProvider.getApplicationContext()
         context.resetHushboxSettingsStorage()
         cache = HideDecisionCache()
+        invalidator = HideDecisionCacheInvalidator.forTests(cache)
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(Runnable::run)
@@ -62,7 +64,7 @@ class HideDecisionCacheInvalidationTest {
             database.appRuleDao(),
             database.notificationDao(),
             database.notificationFeatureDao(),
-            cache,
+            invalidator,
         )
 
         repo.upsertRule(
@@ -80,13 +82,13 @@ class HideDecisionCacheInvalidationTest {
     }
 
     @Test
-    fun `blacklist upsertRule clears hide decision cache`() = runTest {
+    fun `blacklist upsertRule clears unrelated hide and seeds unconditional rule`() = runTest {
         seedCache()
         val repo = AppBlacklistRuleRepositoryImpl(
             database.appRuleDao(),
             database.notificationDao(),
             database.notificationFeatureDao(),
-            cache,
+            invalidator,
         )
 
         repo.upsertRule(
@@ -100,11 +102,12 @@ class HideDecisionCacheInvalidationTest {
         )
 
         assertNull(cache.get("com.chat", "msgs"))
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.example.spam", AppRuleEntity.ALL_CHANNELS_ID))
     }
 
     @Test
     fun `quiet mode enableManual and disableManual clear hide decision cache`() {
-        val quiet = QuietModeStateStore(context, testApplicationScope(), cache)
+        val quiet = QuietModeStateStore(context, testApplicationScope(), invalidator)
 
         seedCache()
         quiet.enableManual()
@@ -124,8 +127,9 @@ class HideDecisionCacheInvalidationTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(), database.senderAffinityDao(),
-            cache,
+            database.contentAffinityDao(),
+            database.senderAffinityDao(),
+            invalidator,
         )
 
         repo.saveWeights(ClassifierWeightsEntity.DEFAULT.copy(wBias = -0.5, updatedAt = 1_000))
@@ -143,8 +147,9 @@ class HideDecisionCacheInvalidationTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(), database.senderAffinityDao(),
-            cache,
+            database.contentAffinityDao(),
+            database.senderAffinityDao(),
+            invalidator,
         )
 
         repo.incrementAffinityDismiss("com.chat", "msgs", timestamp = 1_000)
@@ -163,8 +168,9 @@ class HideDecisionCacheInvalidationTest {
             database.appAffinityDao(),
             database.classifierWeightsDao(),
             database.classifierWeightsPairDao(),
-            database.contentAffinityDao(), database.senderAffinityDao(),
-            cache,
+            database.contentAffinityDao(),
+            database.senderAffinityDao(),
+            invalidator,
         )
 
         repo.savePairWeights(
@@ -176,6 +182,40 @@ class HideDecisionCacheInvalidationTest {
         )
 
         assertNull(cache.get("com.chat", "msgs"))
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
+    }
+
+    @Test
+    fun `affinity invalidate reseeds unconditional blacklist for that package`() = runTest {
+        val repo = AppBlacklistRuleRepositoryImpl(
+            database.appRuleDao(),
+            database.notificationDao(),
+            database.notificationFeatureDao(),
+            invalidator,
+        )
+        repo.upsertRule(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.spam",
+                channelId = "promo",
+                enabled = true,
+                createdAt = 1_000,
+            ),
+        )
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
+
+        val classifier = ClassifierDataRepositoryImpl(
+            database.notificationFeatureDao(),
+            database.notificationEventDao(),
+            database.appAffinityDao(),
+            database.classifierWeightsDao(),
+            database.classifierWeightsPairDao(),
+            database.contentAffinityDao(),
+            database.senderAffinityDao(),
+            invalidator,
+        )
+        classifier.incrementAffinityDismiss("com.spam", "promo", timestamp = 2_000)
+
         assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
     }
 }

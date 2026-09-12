@@ -16,6 +16,7 @@ import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.DEFAULT_RETENTION_DAYS
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.HideDecisionCache
+import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.widget.NoOpWidgetUpdater
@@ -103,7 +104,7 @@ class SettingsViewModelTest {
             retentionStore,
             repository,
             statusNotifier,
-            HideDecisionCache(),
+            HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
         )
     }
 
