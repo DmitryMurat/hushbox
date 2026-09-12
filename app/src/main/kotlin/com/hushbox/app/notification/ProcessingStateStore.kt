@@ -51,8 +51,7 @@ const val THEME_DARK = "dark"
 /**
  * `stored` — явный выбор пользователя ("ru"/"en") или null, если он ни разу не менял язык.
  * В последнем случае язык выводится из системной локали: только "ru" даёт русский, любая другая
- * системная локаль — английский (а не resource-fallback на русский, см. HushboxApp.onCreate —
- * default-бакет res/values хранит именно русский текст).
+ * системная локаль — английский (default-бакет res/values — английский, см. resources.properties).
  */
 fun resolveEffectiveLanguage(stored: String?): String =
     stored ?: if (Resources.getSystem().configuration.locales[0].language == LANGUAGE_RU) LANGUAGE_RU else LANGUAGE_EN
@@ -242,13 +241,15 @@ class ProcessingStateStore @Inject constructor(
     /** Явный выбор языка на экране Настроек — запоминается (с этого момента всегда побеждает
      * системную локаль) и синхронизируется с системным per-app language (API 33+), чтобы он
      * совпадал с тем, что показывает «Настройки → Приложения → Язык». Визуально интерфейс
-     * обновляется после пересоздания Activity — вызывающая сторона (MainScreen) сама зовёт
-     * activity.recreate() сразу после этого вызова, а MainActivity.attachBaseContext подхватит
-     * новое значение через wrapContextWithAppLocale. */
+     * обновляется после пересоздания Activity — вызывающая сторона сама зовёт
+     * activity.recreate() сразу после этого вызова (до API 33), а на API 33+ recreate делает
+     * LocaleManager; MainActivity.attachBaseContext подхватит новое значение через
+     * wrapContextWithAppLocale. Запись в DataStore синхронная: иначе recreate/LocaleManager
+     * успевает прочитать старый язык и снова накатить английский поверх выбора. */
     fun setAppLanguage(language: String) {
         explicitAppLanguage = true
         _appLanguage.value = language
-        scope.launch { dataStore.edit { it[KEY_APP_LANGUAGE] = language } }
+        runBlocking { dataStore.edit { it[KEY_APP_LANGUAGE] = language } }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.getSystemService(LocaleManager::class.java)?.applicationLocales =
                 LocaleList.forLanguageTags(language)

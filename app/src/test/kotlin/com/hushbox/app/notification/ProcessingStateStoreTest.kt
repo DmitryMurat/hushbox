@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
+import com.hushbox.app.R
 import com.hushbox.app.boot.BootCompletedReceiver
 import com.hushbox.app.data.local.flushHushboxSettingsDataStore
 import com.hushbox.app.data.local.hushboxSettingsDataStore
@@ -344,6 +345,32 @@ class ProcessingStateStoreTest {
         val wrapped = wrapContextWithAppLocale(context)
 
         assertEquals(Locale.Builder().setLanguage(LANGUAGE_RU).build(), wrapped.resources.configuration.locales[0])
+    }
+
+    @Test
+    fun `setAppLanguage persists before returning so wrapContextWithAppLocale sees it without flush`() {
+        // Регрессия: на API 33+ LocaleManager пересоздаёт Activity сразу после setAppLanguage;
+        // attachBaseContext читает DataStore без ожидания async-записи — язык должен уже быть там.
+        val store = context.processingStateStore()
+        store.setAppLanguage(LANGUAGE_RU)
+
+        val wrapped = wrapContextWithAppLocale(context)
+
+        assertEquals(Locale.Builder().setLanguage(LANGUAGE_RU).build(), wrapped.resources.configuration.locales[0])
+        assertEquals("Язык приложения", wrapped.getString(R.string.settings_language_title))
+    }
+
+    @Test
+    fun `setAppLanguage to English persists before returning so wrapContextWithAppLocale sees it without flush`() {
+        // Симметрия en→ru: обратное переключение тоже должно быть видно attachBaseContext сразу.
+        val store = context.processingStateStore()
+        store.setAppLanguage(LANGUAGE_RU)
+        store.setAppLanguage(LANGUAGE_EN)
+
+        val wrapped = wrapContextWithAppLocale(context)
+
+        assertEquals(Locale.Builder().setLanguage(LANGUAGE_EN).build(), wrapped.resources.configuration.locales[0])
+        assertEquals("App language", wrapped.getString(R.string.settings_language_title))
     }
 
     @Test
