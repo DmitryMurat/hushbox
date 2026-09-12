@@ -11,9 +11,12 @@ import com.hushbox.app.notification.QuietModeStateStore
 import com.hushbox.app.ui.theme.HushboxTheme
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 
 /** [SettingsQuietModeScreen] — расписание тихих часов, исключение для белого списка и синхронизация с
  *  системным DND (ручной тумблер "здесь и сейчас" на этот экран не выведен). */
@@ -31,6 +34,9 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
         val context = composeRule.activity.applicationContext
         context.resetHushboxSettingsStorage(quietModeStateStore = quietModeStateStore)
         viewModel = SettingsQuietModeViewModel(quietModeStateStore)
+        // Остальные тесты кликают schedule switch — на API 31+ без этого гейт exact-alarm
+        // оставил бы тумблер выключенным (см. тесты `shows the exact alarm permission dialog…`).
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
     }
 
     private fun setContent() {
@@ -58,6 +64,36 @@ class SettingsQuietModeScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { quietModeStateStore.scheduleEnabled.value }
+    }
+
+    @Config(sdk = [android.os.Build.VERSION_CODES.S])
+    @Test
+    fun `shows the exact alarm permission dialog and leaves schedule off when permission is missing`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+
+        composeRule.onNodeWithText(string(R.string.exact_alarm_permission_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.exact_alarm_reason_quiet_mode_schedule)).assertIsDisplayed()
+        assertFalse(quietModeStateStore.scheduleEnabled.value)
+    }
+
+    @Config(sdk = [android.os.Build.VERSION_CODES.S])
+    @Test
+    fun `dismissing the exact alarm dialog keeps schedule off and asks again on the next enable`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        setContent()
+
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        assertFalse(quietModeStateStore.scheduleEnabled.value)
+        composeRule.onNodeWithText(string(R.string.exact_alarm_permission_title)).assertDoesNotExist()
+
+        composeRule.onNodeWithTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG).performClick()
+
+        composeRule.onNodeWithText(string(R.string.exact_alarm_permission_title)).assertIsDisplayed()
+        assertFalse(quietModeStateStore.scheduleEnabled.value)
     }
 
     @Test

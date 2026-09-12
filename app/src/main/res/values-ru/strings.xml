@@ -294,6 +294,7 @@
     <string name="snooze_dialog_date_in_past">Выберите дату в будущем</string>
     <string name="exact_alarm_permission_title">Нужно разрешение</string>
     <string name="exact_alarm_reason_snooze">Чтобы уведомление вернулось точно в выбранное время, разрешите Hushbox планировать точные будильники.</string>
+    <string name="exact_alarm_reason_quiet_mode_schedule">Чтобы тихие часы начинались и заканчивались вовремя, разрешите Hushbox планировать точные будильники.</string>
     <string name="exact_alarm_reason_revoked">Hushbox нужно разрешение на точные будильники для расписания тихого режима, смены суток и отложенных уведомлений. Включите его в системных настройках.</string>
     <string name="action_open_settings">Открыть настройки</string>
 

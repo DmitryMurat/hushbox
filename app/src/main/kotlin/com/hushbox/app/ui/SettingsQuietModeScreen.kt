@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.permission.ExactAlarmPermission
+import com.hushbox.app.permission.ExactAlarmPermissionDialog
 import java.util.Locale
 
 /** Теги переключателей экрана — используются в UI-тестах (SettingsSwitchRow не кликабелен целиком,
@@ -83,6 +85,10 @@ fun SettingsQuietModeScreen(
     var showRangeDialog by remember { mutableStateOf(false) }
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
+    // Локальный диалог (как у snooze): при каждом включении расписания без exact-alarm — не
+    // завязан на ProcessingStateStore.exactAlarmPromptSuppressed, Cancel не глушит следующие попытки.
+    var showExactAlarmPermissionDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val dayLabels = quietModeDayLabels()
 
     ScreenScaffold(
@@ -122,7 +128,17 @@ fun SettingsQuietModeScreen(
                 title = stringResource(R.string.settings_quiet_mode_schedule_title),
                 description = stringResource(R.string.settings_quiet_mode_schedule_description),
                 checked = scheduleEnabled,
-                onCheckedChange = { viewModel.setScheduleEnabled(it) },
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        viewModel.setScheduleEnabled(false)
+                    } else if (ExactAlarmPermission.isGranted(context)) {
+                        viewModel.setScheduleEnabled(true)
+                    } else {
+                        // Без разрешения тумблер не включаем — иначе границы окна уйдут в неточный
+                        // fallback без явного согласия пользователя.
+                        showExactAlarmPermissionDialog = true
+                    }
+                },
                 modifier = Modifier.testTag(SETTINGS_QUIET_MODE_SCHEDULE_SWITCH_TEST_TAG),
             )
             SettingsClickableRow(
@@ -157,6 +173,17 @@ fun SettingsQuietModeScreen(
                 }
             }
         }
+    }
+
+    if (showExactAlarmPermissionDialog) {
+        ExactAlarmPermissionDialog(
+            reason = stringResource(R.string.exact_alarm_reason_quiet_mode_schedule),
+            onConfirm = {
+                context.startActivity(ExactAlarmPermission.settingsIntent(context))
+                showExactAlarmPermissionDialog = false
+            },
+            onDismiss = { showExactAlarmPermissionDialog = false },
+        )
     }
 
     if (showRangeDialog) {
