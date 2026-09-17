@@ -76,9 +76,11 @@ class MainActivity : FragmentActivity() {
     // холодном старте (без EXTRA_FROM_SHADE) он вообще не нужен, и его синхронная сборка здесь
     // гонялась бы с фоновой сборкой того же синглтона в HushboxApp.onCreate() (см.
     // AppEntryPoint.startBackgroundWork), блокируя главный поток, если Hilt успевал первым.
+    // ExactAlarmRescheduler → SnoozeAlarmScheduler → NotificationRepository → AppDatabase: прямой
+    // @Inject убивал бы процесс в super.onCreate() (Hilt inject), ещё до ветки DatabaseUnavailableScreen.
     @Inject lateinit var launchTargetResolver: Lazy<LaunchTargetResolver>
     @Inject lateinit var processingStateStore: ProcessingStateStore
-    @Inject lateinit var exactAlarmRescheduler: ExactAlarmRescheduler
+    @Inject lateinit var exactAlarmRescheduler: Lazy<ExactAlarmRescheduler>
 
     private var isAccessGranted by mutableStateOf(false)
     private var isPostNotificationsGranted by mutableStateOf(false)
@@ -255,6 +257,8 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // На экране восстановления DB-граф не резолвим (launchTargetResolver → AppDatabase).
+        if (!SqlCipherNative.isAvailable) return
         resolveLaunchTarget(intent)
     }
 
@@ -280,6 +284,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // После DatabaseUnavailableScreen не трогаем ViewModel/решедулер — иначе Hilt откроет AppDatabase.
+        if (!SqlCipherNative.isAvailable) return
         lockViewModel.onAppForegrounded(System.currentTimeMillis())
         isAccessGranted = NotificationAccessChecker.isEnabled(this)
         isPostNotificationsGranted = isPostNotificationsGrantedOrNotRequired()
@@ -302,7 +308,7 @@ class MainActivity : FragmentActivity() {
             val firstSeenGrant = !processingStateStore.exactAlarmHadPermission.value
             if (needed || firstSeenGrant) {
                 processingStateStore.noteExactAlarmGranted()
-                if (needed) exactAlarmRescheduler.rescheduleAll()
+                if (needed) exactAlarmRescheduler.get().rescheduleAll()
             }
         } else if (processingStateStore.exactAlarmHadPermission.value) {
             processingStateStore.noteExactAlarmRevoked()
@@ -357,6 +363,7 @@ class MainActivity : FragmentActivity() {
     // onPause/onCreate, чтобы короткие системные диалоги поверх активности не считались уходом.
     override fun onStop() {
         super.onStop()
+        if (!SqlCipherNative.isAvailable) return
         lockViewModel.onAppBackgrounded(System.currentTimeMillis())
     }
 }

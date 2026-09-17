@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.runTest
  * [com.hushbox.app.data.local.DatabaseUnavailableException] и убивает процесс.
  * UI уже на экране восстановления; listener / receiver'ы / виджеты должны no-op
  * до обращения к EntryPoint (под Robolectric Hilt-графа нет — любой resolve упал бы).
+ * MainActivity гейтит иначе: DB-зависимости — `dagger.Lazy` (см. MainActivitySqlCipherInjectGateTest),
+ * а lifecycle после DatabaseUnavailableScreen не резолвит граф.
  */
 @RunWith(RobolectricTestRunner::class)
 class EncryptedStorageComponentGateTest {

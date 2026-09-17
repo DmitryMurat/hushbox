@@ -15,6 +15,10 @@ import java.io.File
  * вызывать [ensureLoaded] до резолва Hilt-зависимостей, которые тянут AppDatabase —
  * иначе [com.hushbox.app.di.DatabaseModule.provideAppDatabase] бросит
  * [DatabaseUnavailableException] и убьёт процесс.
+ *
+ * [com.hushbox.app.ui.MainActivity] не может гейтить до Hilt inject (`super.onCreate`), поэтому
+ * поля Activity, транзитивно тянущие AppDatabase, должны быть `dagger.Lazy` — иначе падение
+ * произойдёт до ветки [com.hushbox.app.ui.DatabaseUnavailableScreen].
  */
 object SqlCipherNative {
 
