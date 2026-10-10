@@ -4,6 +4,10 @@
     <dimen name="status_notification_new_line_text">14sp</dimen>
     <dimen name="status_notification_new_line_height">20sp</dimen>
     <dimen name="status_notification_icon_gap">2dp</dimen>
+    <!-- Зазор заголовок → первая строка, как у обычной карточки в шторке. -->
+    <dimen name="status_notification_line_gap">4dp</dimen>
+    <!-- Свёрнутый шаблон оставляет больший зазор под системной шапкой, чем развёрнутый. -->
+    <dimen name="status_notification_collapsed_offset">-2dp</dimen>
     <!-- Поля карточки шторки вне нашей вёрстки, чтобы ряд иконок не вылезал за край. -->
     <dimen name="status_notification_content_inset">64dp</dimen>
 </resources>

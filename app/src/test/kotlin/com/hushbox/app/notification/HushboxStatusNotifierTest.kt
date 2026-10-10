@@ -723,23 +723,49 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `collapsed shade keeps the platform title, expanded shade keeps the summary and adds icons below`() = runTest {
+    fun `collapsed and expanded shade share the title and the summary gap`() = runTest {
         val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
         notifier.updateNotification(listOf(low))
 
         val notification = activeStatusNotification() ?: error("no status notification posted")
-        @Suppress("DEPRECATION")
-        assertNull(notification.contentView)
         assertEquals("● Глушилка", statusNotificationTitle())
         assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
 
+        val collapsed = collapsedStatusRoot() as ViewGroup
+        assertEquals("● Глушилка", collapsed.findViewById<TextView>(R.id.status_title).text.toString())
+        assertEquals(
+            "Сегодня скрыто 1 уведомление",
+            collapsed.findViewById<TextView>(R.id.status_summary).text.toString(),
+        )
+        assertEquals(
+            context.resources.getDimensionPixelSize(R.dimen.status_notification_collapsed_offset),
+            topMargin(collapsed),
+        )
+        val lineGap = context.resources.getDimensionPixelSize(R.dimen.status_notification_line_gap)
+        assertEquals(lineGap, topMargin(collapsed.findViewById(R.id.status_summary)))
+
         val expanded = expandedStatusRoot() as ViewGroup
-        assertEquals(R.id.status_summary, expanded.getChildAt(0).id)
+        assertEquals(R.id.status_title, expanded.getChildAt(0).id)
+        assertEquals("● Глушилка", expanded.findViewById<TextView>(R.id.status_title).text.toString())
         assertEquals(
             "Сегодня скрыто 1 уведомление",
             expanded.findViewById<TextView>(R.id.status_summary).text.toString(),
         )
+        assertEquals(lineGap, topMargin(expanded.findViewById(R.id.status_summary)))
+        assertEquals(0, topMargin(expanded))
         assertEquals(View.VISIBLE, expanded.findViewById<View>(R.id.status_new_row).visibility)
+    }
+
+    @Test
+    fun `shade without unread icons keeps the summary and hides the icon row`() = runTest {
+        notifier.updateNotification(emptyList())
+
+        val collapsed = collapsedStatusRoot()
+        assertEquals(
+            "Сегодня скрыто 0 уведомлений",
+            collapsed.findViewById<TextView>(R.id.status_summary).text.toString(),
+        )
+        assertEquals(View.GONE, expandedStatusRoot().findViewById<View>(R.id.status_new_row).visibility)
     }
 
     @Test
@@ -924,12 +950,22 @@ class HushboxStatusNotifierTest {
         return root.findViewById<TextView>(R.id.status_new_label).text.toString()
     }
 
+    private fun collapsedStatusRoot(): View {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        @Suppress("DEPRECATION")
+        val remote = notification.contentView ?: error("no collapsed status content")
+        return remote.apply(context, FrameLayout(context))
+    }
+
     private fun expandedStatusRoot(): View {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         @Suppress("DEPRECATION")
         val remote = notification.bigContentView ?: error("no expanded status content")
         return remote.apply(context, FrameLayout(context))
     }
+
+    private fun topMargin(view: View): Int =
+        (view.layoutParams as ViewGroup.MarginLayoutParams).topMargin
 
     private fun visibleStatusAppIcons(): List<ImageView> {
         val root = expandedStatusRoot()

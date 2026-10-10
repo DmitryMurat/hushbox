@@ -262,16 +262,19 @@ class HushboxStatusNotifier @Inject constructor(
         )
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
-        // Свёрнутый вид — стандартный шаблон: заголовок из setContentTitle, под ним сводка.
-        // Своё тело только у развёрнутого вида и только когда есть вторая строка с иконками:
-        // без иконок остаётся InboxStyle, как раньше. Свой заголовок в это тело не кладём —
-        // иначе под системной шапкой появляется вторая «Глушилка».
-        val expanded = expandedStatusViews(localizedContext, summaryLine, todayLow)
+        // Свой заголовок и сводка в обоих состояниях: шаблон шторки при чужом теле
+        // системный заголовок убирает, а свёрнутый ряд центрирует его в высоте иконки
+        // и раздвигает первую строку. Одинаковый зазор держит иконку на месте.
+        val collapsed = collapsedStatusViews(title, summaryLine)
+        val expanded = expandedStatusViews(localizedContext, title, summaryLine, todayLow)
 
-        val builder = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(summaryLine)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(collapsed)
+            .setCustomBigContentView(expanded)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -292,14 +295,7 @@ class HushboxStatusNotifier @Inject constructor(
                     quietModeToggleIntent,
                 ).build(),
             )
-        if (expanded != null) {
-            builder
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomBigContentView(expanded)
-        } else {
-            builder.setStyle(NotificationCompat.InboxStyle().addLine(summaryLine))
-        }
-        val notification = builder.build()
+            .build()
 
         if (!manager.areNotificationsEnabled()) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -401,22 +397,36 @@ class HushboxStatusNotifier @Inject constructor(
             }
         }
 
+    /** Свёрнутое тело: заголовок и сводка. −2dp к шапке, чтобы зазор совпал с развёрнутым. */
+    private fun collapsedStatusViews(title: String, summaryLine: String): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.status_notification_collapsed)
+        views.setTextViewText(R.id.status_title, title)
+        views.setTextViewText(R.id.status_summary, summaryLine)
+        return views
+    }
+
     /**
-     * Развёрнутое тело со второй строкой иконок. null — второй строки нет, остаётся [NotificationCompat.InboxStyle].
-     * Заголовок сюда не входит: его рисует стандартный шаблон из setContentTitle.
+     * Развёрнутое тело. Заголовок и сводка — те же, что в [collapsedStatusViews].
+     * Строка иконок — пока есть непрочитанные «Скрытые».
      */
     private fun expandedStatusViews(
         localizedContext: Context,
+        title: String,
         summaryLine: String,
         todayLow: List<NotificationEntity>,
-    ): RemoteViews? {
-        val unreadPackages = unreadHiddenPackageNames(todayLow)
-        if (unreadPackages.isEmpty()) return null
-
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.status_notification_expanded)
+        views.setTextViewText(R.id.status_title, title)
         views.setTextViewText(R.id.status_summary, summaryLine)
         STATUS_APP_ICON_IDS.forEach { views.setViewVisibility(it, View.GONE) }
         views.setViewVisibility(R.id.status_new_overflow, View.GONE)
+
+        val unreadPackages = unreadHiddenPackageNames(todayLow)
+        if (unreadPackages.isEmpty()) {
+            views.setViewVisibility(R.id.status_new_row, View.GONE)
+            return views
+        }
+
         views.setViewVisibility(R.id.status_new_row, View.VISIBLE)
         views.setTextViewText(
             R.id.status_new_label,
