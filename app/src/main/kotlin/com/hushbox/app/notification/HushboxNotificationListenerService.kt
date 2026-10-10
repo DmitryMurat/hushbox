@@ -209,6 +209,27 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
+
+        val notification = sbn.notification
+        val isUnhideableNotification = isUnhideable(notification.flags)
+        val isCallOrAlarm = isCallOrAlarmCategory(notification.category)
+        // Peek-HIDE до снимка шторки и до extras: cancel не ждёт Dispatchers.IO.
+        // isSmsPackage из синхронного кэша critical_packages (9B: SMS hide не peek’аем).
+        // hasSensitiveContent — тот же запрет для любого пакета: оригинал только в шторке.
+        val isSmsPackage =
+            criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.SMS
+        val rankingSensitive = rankingHasSensitiveContent(rankingMap, sbn.key)
+        val binderPeekHide = !rankingSensitive && hideFastPath.peekCachedHide(
+            packageName = sbn.packageName,
+            channelId = notification.channelId,
+            isCallOrAlarm = isCallOrAlarm,
+            isUnhideable = isUnhideableNotification,
+            isSmsPackage = isSmsPackage,
+        )
+        if (binderPeekHide) {
+            cancelPosted(sbn.key)
+        }
+
         // Сводное уведомление группы (например "5 новых сообщений от Васи") не несёт своего
         // содержимого — каждое дочернее уведомление и так приходит отдельным onNotificationPosted.
         // Обрабатывать summary наравне с детьми означало бы задваивать счётчики/статистику и
@@ -216,7 +237,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // Но некоторые приложения (особенно на старых Android) шлют ТОЛЬКО summary без раскрытых
         // детей — тогда это единственное представление события, и его нужно обработать как обычное
         // уведомление, а не выбросить вникуда.
-        if (isGroupSummary(sbn.notification.flags)) {
+        // Снимок activeNotifications — после peek-cancel, чтобы не задерживать снятие из шторки.
+        if (isGroupSummary(notification.flags)) {
             val current = sbn.toActiveNotificationInfo()
             // Сначала отсекаем чужие пакеты — не трогаем notification.group/flags у всего шума шторки.
             val hasSibling = current.groupKey != null && activeNotifications?.any { other ->
@@ -229,33 +251,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     otherIsGroupSummary = isGroupSummary(other.notification.flags),
                 )
             } == true
-            if (hasSibling) return
+            if (hasSibling) {
+                // В базу сводку не пишем, upsert не будет — pending от peek-cancel нельзя оставлять.
+                if (binderPeekHide) abandonPeekCancel(sbn.key)
+                return
+            }
         }
         // Несмахиваемый статус сам по себе не прячем. Смахнул пользователь — копим тот же
         // сигнал, что у обычных уведомлений; когда классификатор уже скрыл бы такой канал,
         // пишем карточку в «Скрытые» и усыпляем. «Важные» этот snooze снимают.
+        // extras читаются только здесь и только у ongoing/no-clear — обычный hide их не ждёт.
         if (isOngoingSnoozeCandidate(sbn)) {
             applicationScope.launch { snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = true) }
             return
-        }
-        val isUnhideableNotification = isUnhideable(sbn.notification.flags)
-        val isCallOrAlarm = isCallOrAlarmCategory(sbn.notification.category)
-
-        // Peek-HIDE на binder-потоке: cancel не ждёт Dispatchers.IO.
-        // isSmsPackage из синхронного кэша critical_packages (9B: SMS hide не peek’аем).
-        // hasSensitiveContent — тот же запрет для любого пакета: оригинал только в шторке.
-        val isSmsPackage =
-            criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.SMS
-        val rankingSensitive = rankingHasSensitiveContent(rankingMap, sbn.key)
-        val binderPeekHide = !rankingSensitive && hideFastPath.peekCachedHide(
-            packageName = sbn.packageName,
-            channelId = sbn.notification.channelId,
-            isCallOrAlarm = isCallOrAlarm,
-            isUnhideable = isUnhideableNotification,
-            isSmsPackage = isSmsPackage,
-        )
-        if (binderPeekHide) {
-            cancelPosted(sbn.key)
         }
 
         applicationScope.launch {
@@ -481,6 +489,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private fun cancelPosted(notificationKey: String) {
         pendingListenerCancelStore.markPending(notificationKey)
         cancelNotification(notificationKey)
+    }
+
+    /** Peek-cancel был, но строку писать не будем — снять pending и отложенный REMOVED. */
+    private fun abandonPeekCancel(notificationKey: String) {
+        pendingListenerCancelStore.clearPending(notificationKey)
+        pendingListenerCancelStore.takeDeferredRemoval(notificationKey)
     }
 
     /** Хвост peek/content-free hide: extras и гейт ещё не брали. */
@@ -884,6 +898,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private fun isOngoingSnoozeCandidate(sbn: StatusBarNotification): Boolean {
         if (!criticalCacheReady) return false
         val notification = sbn.notification
+        // Флаги без extras. Обычное уведомление не распаковываем на пути к cancel.
+        if (!isUnhideable(notification.flags)) return false
         val templateClassName = notification.extras?.getString(NOTIFICATION_EXTRA_TEMPLATE)
         return isOngoingSnoozeCandidate(
             isUnhideableNotification = isUnhideable(notification.flags),
