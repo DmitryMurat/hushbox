@@ -34,6 +34,93 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `ongoing status is snoozed only after the same hide threshold as ordinary notifications`() {
+        assertEquals(24L * 60 * 60 * 1000, ONGOING_SNOOZE_DURATION_MS)
+        assertTrue(
+            isOngoingSnoozeCandidate(
+                isUnhideableNotification = true,
+                isCall = false,
+                isAlarm = false,
+                isMedia = false,
+                isEmergencyPackage = false,
+                hasFullScreenIntent = false,
+            ),
+        )
+        assertFalse(
+            isOngoingSnoozeCandidate(
+                isUnhideableNotification = false,
+                isCall = false,
+                isAlarm = false,
+                isMedia = false,
+                isEmergencyPackage = false,
+                hasFullScreenIntent = false,
+            ),
+        )
+        listOf(
+            isOngoingSnoozeCandidate(true, isCall = true, isAlarm = false, isMedia = false, isEmergencyPackage = false, hasFullScreenIntent = false),
+            isOngoingSnoozeCandidate(true, isCall = false, isAlarm = true, isMedia = false, isEmergencyPackage = false, hasFullScreenIntent = false),
+            isOngoingSnoozeCandidate(true, isCall = false, isAlarm = false, isMedia = true, isEmergencyPackage = false, hasFullScreenIntent = false),
+            isOngoingSnoozeCandidate(true, isCall = false, isAlarm = false, isMedia = false, isEmergencyPackage = true, hasFullScreenIntent = false),
+            isOngoingSnoozeCandidate(true, isCall = false, isAlarm = false, isMedia = false, isEmergencyPackage = false, hasFullScreenIntent = true),
+        ).forEach { assertFalse(it) }
+
+        val lowImportance = NotificationClassifier.decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_LOW),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            rulePriority = null,
+        )
+        assertTrue(lowImportance.shouldHide)
+        assertFalse(ongoingLearnedHide(userDismissals = 0.0, classifierWouldHide = lowImportance.shouldHide))
+        assertTrue(ongoingLearnedHide(userDismissals = 1.0, classifierWouldHide = lowImportance.shouldHide))
+
+        val untouchedDefault = NotificationClassifier.decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = null,
+            rulePriority = null,
+        )
+        assertFalse(untouchedDefault.shouldHide)
+        assertFalse(ongoingLearnedHide(userDismissals = 3.0, classifierWouldHide = untouchedDefault.shouldHide))
+
+        val dismissedDefault = NotificationClassifier.decidePostedNotification(
+            features = feature(channelImportance = NotificationManager.IMPORTANCE_DEFAULT),
+            weights = ClassifierWeightsEntity.DEFAULT,
+            affinity = com.hushbox.app.data.local.AppAffinityEntity(
+                packageName = "com.example.vpn",
+                channelId = "status",
+                opens = 0.0,
+                dismissals = 3.0,
+                score = 0.0,
+                updatedAt = 0L,
+            ),
+            rulePriority = null,
+        )
+        assertTrue(dismissedDefault.shouldHide)
+        assertTrue(ongoingLearnedHide(userDismissals = 3.0, classifierWouldHide = dismissedDefault.shouldHide))
+    }
+
+    @Test
+    fun `call, alarm and media signals are recognized beyond the category`() {
+        assertTrue(isCallNotification(Notification.CATEGORY_CALL, templateClassName = null))
+        assertTrue(isCallNotification(null, templateClassName = "android.app.Notification\$CallStyle"))
+        assertFalse(isCallNotification(Notification.CATEGORY_STATUS, templateClassName = null))
+        assertTrue(isAlarmNotification(Notification.CATEGORY_ALARM))
+        assertFalse(isAlarmNotification(Notification.CATEGORY_CALL))
+        assertTrue(isMediaNotification(Notification.CATEGORY_TRANSPORT, hasMediaSession = false, templateClassName = null))
+        assertTrue(isMediaNotification(null, hasMediaSession = true, templateClassName = null))
+        assertTrue(isMediaNotification(null, hasMediaSession = false, templateClassName = "android.app.Notification\$MediaStyle"))
+        assertTrue(
+            isMediaNotification(
+                null,
+                hasMediaSession = false,
+                templateClassName = "android.app.Notification\$DecoratedMediaCustomViewStyle",
+            ),
+        )
+        assertFalse(isMediaNotification(Notification.CATEGORY_STATUS, hasMediaSession = false, templateClassName = null))
+    }
+
+    @Test
     fun `call and alarm categories are detected regardless of package, other categories are not`() {
         assertTrue(isCallOrAlarmCategory(Notification.CATEGORY_CALL))
         assertTrue(isCallOrAlarmCategory(Notification.CATEGORY_ALARM))

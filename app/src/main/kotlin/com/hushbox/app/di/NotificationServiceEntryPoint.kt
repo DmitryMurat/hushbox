@@ -1,7 +1,9 @@
 package com.hushbox.app.di
 
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.notification.QuietModeStateStore
+import com.hushbox.app.notification.ClassifierFeedbackUseCase
 import com.hushbox.app.notification.DateChangeSignal
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.NotificationCancellationBus
@@ -36,6 +38,8 @@ interface NotificationServiceEntryPoint {
     fun hideFastPath(): NotificationHideFastPath
     fun hideDecisionCache(): HideDecisionCache
     fun criticalPackageRepository(): com.hushbox.app.data.repository.CriticalPackageRepository
+    fun classifierDataRepository(): ClassifierDataRepository
+    fun classifierFeedback(): ClassifierFeedbackUseCase
 
     @ApplicationScope
     fun applicationScope(): CoroutineScope

@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import android.app.Notification
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
@@ -7,8 +8,11 @@ import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.hushbox.app.crash.CrashReporter
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.SqlCipherNative
+import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
@@ -36,6 +40,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var crashReporter: CrashReporter
     private lateinit var hideFastPath: NotificationHideFastPath
     private lateinit var criticalPackageRepository: CriticalPackageRepository
+    private lateinit var classifierDataRepository: ClassifierDataRepository
+    private lateinit var classifierFeedback: ClassifierFeedbackUseCase
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
     /**
@@ -48,6 +54,17 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     /** onDestroy уже вызван — фоновый bind не должен публиковать зависимости. */
     @Volatile
     private var destroyed = false
+
+    /** Listener уже привязан к шторке — можно читать [activeNotifications]. */
+    @Volatile
+    private var listenerConnected = false
+
+    /**
+     * Кэш critical_packages прогрет. Пока false, ongoing не усыпляем: холодный кэш не отличает
+     * WEA/Cell Broadcast от обычного системного статуса.
+     */
+    @Volatile
+    private var criticalCacheReady = false
 
     /**
      * Keystore (`Cipher.init` в [com.hushbox.app.data.local.DatabaseKeyProvider]) и открытие
@@ -69,6 +86,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 false
             }
             if (!bound || destroyed) return@launch
+            criticalCacheReady = try {
+                criticalPackageRepository.ensureCacheLoaded()
+                true
+            } catch (t: Throwable) {
+                Log.e(TAG, "critical package cache failed", t)
+                false
+            }
+            if (destroyed) return@launch
             mainHandler.post { activateStorageOnMain() }
         }
     }
@@ -90,6 +115,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         quietModeStateStore = entryPoint.quietModeStateStore()
         statusNotifier = entryPoint.statusNotifier()
         criticalPackageRepository = entryPoint.criticalPackageRepository()
+        classifierDataRepository = entryPoint.classifierDataRepository()
+        classifierFeedback = entryPoint.classifierFeedback()
         cancellationBus = entryPoint.cancellationBus()
         notificationRepository = entryPoint.notificationRepository()
         pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
@@ -117,6 +144,18 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     applySystemDndSync(quietModeStateStore, event.interruptionFilter)
             }
         }
+        if (listenerConnected) applicationScope.launch { snoozeVisibleOngoing() }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        listenerConnected = true
+        if (storageReady) applicationScope.launch { snoozeVisibleOngoing() }
+    }
+
+    override fun onListenerDisconnected() {
+        listenerConnected = false
+        super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
@@ -178,6 +217,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             } == true
             if (hasSibling) return
         }
+        // Несмахиваемый статус сам по себе не прячем. Смахнул пользователь — копим тот же
+        // сигнал, что у обычных уведомлений; когда классификатор уже скрыл бы такой канал,
+        // следующие постановки усыпляем сразу и в базу не пишем.
+        if (isOngoingSnoozeCandidate(sbn)) {
+            applicationScope.launch { snoozeOngoingIfLearned(sbn, rankingMap) }
+            return
+        }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
         val isCallOrAlarm = isCallOrAlarmCategory(sbn.notification.category)
 
@@ -224,9 +270,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
         if (isUnhideableNotification) {
             val isSystemPackage = SystemPackageResolver.isSystemPackage(applicationContext, sbn.packageName)
-            // Недискардируемое уведомление стороннего (не системного) пакета — постоянный статус
-            // foreground-сервиса (VPN, плеер, навигация), не событие. Классификатор и cancel
-            // его не обработают — пропускаем целиком, не сохраняя.
+            // Оставшиеся несмахиваемые сторонние: звонок, будильник, медиа, fullScreenIntent.
+            // snooze их не берёт, cancel на FLAG_ONGOING_EVENT бесполезен — не сохраняем.
             if (!isSystemPackage) return
             ingestPostedWithGate(sbn, rankingMap, isUnhideableNotification, isSystemPackage, notificationCategory)
             return
@@ -504,6 +549,109 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    /**
+     * Уже висящие ongoing (подключили VPN до старта listener-а) не приходят в onNotificationPosted,
+     * пока приложение их не обновит. Проход по [activeNotifications] усыпляет их сразу.
+     */
+    private suspend fun snoozeVisibleOngoing() {
+        if (!storageReady || !criticalCacheReady || destroyed) return
+        if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
+        val active = try {
+            activeNotifications
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "activeNotifications unavailable", t)
+            null
+        } ?: return
+        val rankingMap = try {
+            currentRanking
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "currentRanking unavailable", t)
+            null
+        }
+        for (sbn in active) {
+            if (isOwnNotification(sbn.packageName, packageName)) continue
+            if (isGroupSummary(sbn.notification.flags)) {
+                val current = sbn.toActiveNotificationInfo()
+                val hasSibling = current.groupKey != null && active.any { other ->
+                    if (other.key == current.key) return@any false
+                    isSiblingGroupChild(
+                        current = current,
+                        otherKey = other.key,
+                        otherPackageName = other.packageName,
+                        otherGroupKey = other.notification.group,
+                        otherIsGroupSummary = isGroupSummary(other.notification.flags),
+                    )
+                }
+                if (hasSibling) continue
+            }
+            snoozeOngoingIfLearned(sbn, rankingMap)
+        }
+    }
+
+    /**
+     * Кандидат уже набрал столько смахиваний, что обычное уведомление этого канала классификатор
+     * отправил бы в «Скрытые». Тогда прячем статус из шторки. Пока смахиваний не было — не трогаем,
+     * даже если важность канала сама по себе дала бы LOW.
+     */
+    private suspend fun snoozeOngoingIfLearned(sbn: StatusBarNotification, rankingMap: RankingMap?) {
+        if (!criticalCacheReady || destroyed) return
+        if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
+        if (!isOngoingSnoozeCandidate(sbn)) return
+        val channelId = sbn.notification.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        val affinity = classifierDataRepository.getAffinity(sbn.packageName, channelId)
+        val dismissals = affinity?.dismissals ?: 0.0
+        if (dismissals <= 0.0) return
+        val decision = NotificationClassifier.decidePostedNotification(
+            features = NotificationFeatureEntity(
+                notificationId = 0,
+                appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName),
+                channelId = channelId,
+                channelImportance = rankingMap?.let { resolveChannel(it, sbn.key)?.importance },
+                hasSensitiveKeyword = false,
+                hourOfDay = 0,
+            ),
+            weights = classifierDataRepository.getWeights(),
+            affinity = affinity,
+            rulePriority = null,
+            pairWeights = classifierDataRepository.getPairWeights(sbn.packageName, channelId),
+        )
+        if (!ongoingLearnedHide(dismissals, decision.shouldHide)) return
+        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+    }
+
+    /** Смахнутый ongoing без строки в базе всё равно должен сдвинуть affinity канала. */
+    private suspend fun noteOngoingUserSignal(
+        sbn: StatusBarNotification,
+        eventType: NotificationEventType,
+        timestamp: Long,
+    ) {
+        if (!isClassifierTrainingEvent(eventType)) return
+        val channelId = sbn.notification.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        if (eventType == NotificationEventType.DISMISSED) {
+            classifierDataRepository.incrementAffinityDismiss(sbn.packageName, channelId, timestamp)
+        } else {
+            classifierDataRepository.incrementAffinityOpen(sbn.packageName, channelId, timestamp)
+        }
+    }
+
+    private fun isOngoingSnoozeCandidate(sbn: StatusBarNotification): Boolean {
+        if (!criticalCacheReady) return false
+        val notification = sbn.notification
+        val templateClassName = notification.extras?.getString(NOTIFICATION_EXTRA_TEMPLATE)
+        return isOngoingSnoozeCandidate(
+            isUnhideableNotification = isUnhideable(notification.flags),
+            isCall = isCallNotification(notification.category, templateClassName),
+            isAlarm = isAlarmNotification(notification.category),
+            isMedia = isMediaNotification(
+                category = notification.category,
+                hasMediaSession = notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true,
+                templateClassName = templateClassName,
+            ),
+            isEmergencyPackage = criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.EMERGENCY,
+            hasFullScreenIntent = notification.fullScreenIntent != null,
+        )
+    }
+
     override fun onNotificationRemoved(
         sbn: StatusBarNotification,
         rankingMap: RankingMap,
@@ -529,17 +677,31 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // summary не должен добавлять ещё одно избыточное событие поверх них.
         val eventType = removalReasonToEventType(reason)
         val timestamp = timeProvider.nowMillis()
+        val ongoingCandidate = isOngoingSnoozeCandidate(sbn)
         applicationScope.launch {
             // Ранний cancelNotification до upsert: REMOVED может прийти, пока строки ещё нет —
             // откладываем запись события до flush в ingestPosted после persist.
             if (pendingListenerCancelStore.deferRemovalIfPending(sbn.key, eventType, timestamp, reason)) {
                 return@launch
             }
-            notificationEventRecorder.recordEventForKey(
+            val recorded = notificationRepository.recordEventForKey(
                 notificationKey = sbn.key,
                 eventType = eventType,
                 timestamp = timestamp,
                 reasonCode = reason,
+            )
+            if (recorded == null) {
+                if (ongoingCandidate) noteOngoingUserSignal(sbn, eventType, timestamp)
+                return@launch
+            }
+            if (!isClassifierTrainingEvent(eventType)) return@launch
+            val features = classifierDataRepository.getFeatures(recorded.notificationId)
+            classifierFeedback.applyForEvent(
+                recorded.notificationId,
+                recorded.packageName,
+                features,
+                eventType,
+                timestamp,
             )
         }
     }
@@ -639,22 +801,74 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
             )
 
 /**
+ * Сутки, на которые [NotificationListenerService.snoozeNotification] прячет несмахиваемый статус.
+ * Дольше ставить нельзя в обход часов: слишком большой срок переполняет сумму с текущим временем,
+ * и шторка показывает уведомление сразу. Пока срок не вышел, повторный notify того же ключа в
+ * шторку не попадает; когда срок выйдет, придёт обычный onNotificationPosted и статус усыпляется снова.
+ */
+internal const val ONGOING_SNOOZE_DURATION_MS = 24L * 60 * 60 * 1000
+
+/**
+ * Ключ extras с именем класса стиля (`android.app.Notification$CallStyle` и т.п.).
+ * [Notification.EXTRA_TEMPLATE] в SDK скрыт, строка стабильна с API 21.
+ */
+internal const val NOTIFICATION_EXTRA_TEMPLATE = "android.template"
+
+/**
  * Android документирует, что [NotificationListenerService.cancelNotification] не действует на
  * уведомления с FLAG_ONGOING_EVENT/FLAG_NO_CLEAR (USB-debugging, VPN-статус, foreground-service
- * и т.п.) — вызов молча ничего не делает. Сам по себе этот флаг не отличает системный компонент ОС
- * от стороннего приложения с постоянным foreground-статусом (VPN, плеер, навигация) — для этого
- * в [HushboxNotificationListenerService.onNotificationPosted] результат комбинируется с
- * [SystemPackageResolver.isSystemPackage]: недискардируемые уведомления сторонних (не системных)
- * пакетов пропускаются целиком, а любые уведомления системных пакетов (дискардируемые или нет —
- * см. [isSystemNotification]) попадают во вкладку "Системные" ([Priority.SYSTEM], см.
- * [NotificationEntity.isSystem]). Уведомления часов
- * ([CriticalAppType.CLOCK]) попадают в "Системные" независимо от этого флага — см.
- * `isClockPackage` в `onNotificationPosted` — кроме реально звонящего будильника, см.
- * [isRingingClockAlarm].
+ * и т.п.) — вызов молча ничего не делает. Такие статусы усыпляет [snoozeOngoingIfLearned],
+ * когда пользователь уже смахивал этот канал и классификатор скрыл бы обычное уведомление
+ * с той же историей. До порога статус остаётся в шторке и в базу не пишется. Исключения
+ * (звонок, будильник, медиа, WEA, fullScreenIntent) идут прежним путём.
  */
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||
         (flags and android.app.Notification.FLAG_NO_CLEAR) != 0
+
+/**
+ * Несмахиваемый статус можно прятать после обучения. Не входят звонок (включая экстренный),
+ * будильник, медиасессия, экстренное оповещение оператора и уведомление с полноэкранным интентом.
+ * Свой пакет отсекается раньше, в [isOwnNotification]. Само усыпление — только когда
+ * [ongoingLearnedHide] подтвердил порог смахиваний.
+ */
+internal fun isOngoingSnoozeCandidate(
+    isUnhideableNotification: Boolean,
+    isCall: Boolean,
+    isAlarm: Boolean,
+    isMedia: Boolean,
+    isEmergencyPackage: Boolean,
+    hasFullScreenIntent: Boolean,
+): Boolean = isUnhideableNotification &&
+    !isCall &&
+    !isAlarm &&
+    !isMedia &&
+    !isEmergencyPackage &&
+    !hasFullScreenIntent
+
+/**
+ * Тот же порог, что у обычного уведомления: классификатор уже поставил бы LOW (`shouldHide`).
+ * Ноль смахиваний не считается — важность канала сама по себе постоянный статус не прячет.
+ */
+internal fun ongoingLearnedHide(userDismissals: Double, classifierWouldHide: Boolean): Boolean =
+    userDismissals > 0.0 && classifierWouldHide
+
+/** [Notification.CATEGORY_CALL] или стиль CallStyle — активный вызов, в том числе в экстренную службу. */
+internal fun isCallNotification(category: String?, templateClassName: String?): Boolean =
+    category == Notification.CATEGORY_CALL || templateClassName?.endsWith("CallStyle") == true
+
+internal fun isAlarmNotification(category: String?): Boolean =
+    category == Notification.CATEGORY_ALARM
+
+/** Транспорт, медиасессия или MediaStyle — кнопки плеера в шторке. */
+internal fun isMediaNotification(
+    category: String?,
+    hasMediaSession: Boolean,
+    templateClassName: String?,
+): Boolean = category == Notification.CATEGORY_TRANSPORT ||
+    hasMediaSession ||
+    templateClassName?.contains("MediaStyle") == true ||
+    templateClassName?.endsWith("DecoratedMediaCustomViewStyle") == true
 
 /**
  * `isEmergencyPackage` (Cell Broadcast/WEA-приёмник, [CriticalAppType.EMERGENCY]) исключён из этой
