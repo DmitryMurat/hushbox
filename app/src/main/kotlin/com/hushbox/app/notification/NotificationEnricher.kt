@@ -266,7 +266,7 @@ class NotificationEnricher @Inject constructor(
             originalReasons = if (isEmergencyPackage) {
                 listOf("экстренное оповещение (WEA/Cell Broadcast)")
             } else if (features.systemRedactedSensitive) {
-                listOf("Android скрыл текст SMS как чувствительный")
+                listOf("Android скрыл текст уведомления как чувствительный")
             } else if (rulePriority == Priority.IMPORTANT) {
                 // Не дублируем: совпадение с правилом «Показывать всегда» и так видно по полю
                 // «Классификация» (приоритет становится IMPORTANT).

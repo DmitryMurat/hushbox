@@ -559,6 +559,35 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
+    fun `a system-redacted notification from a non-SMS app stays visible in Important`() = runTest {
+        quietModeStateStore.toggleManual()
+
+        val decision = useCase.decide(
+            notificationKey = "key-chat",
+            packageName = "com.example.chat",
+            channelId = "messages",
+            postedAt = 1_000,
+            title = "Chat",
+            text = "Sensitive notification content hidden",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            rawRulePriority = Priority.LOW,
+            isCriticalPackage = false,
+            isBlacklisted = true,
+            isSmsPackage = false,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(false, decision.shouldHide)
+        assertEquals(false, decision.quietModeMuted)
+        assertEquals(Priority.IMPORTANT, decision.priority)
+        assertEquals(false, decision.isBlacklisted)
+        assertEquals(false, decision.isWhitelisted)
+        assertEquals(true, decision.features?.systemRedactedSensitive)
+        assertEquals(null, decision.features?.templateId)
+    }
+
+    @Test
     fun `an active quiet mode mutes an otherwise-visible notification`() = runTest {
         quietModeStateStore.toggleManual()
 

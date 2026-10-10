@@ -241,10 +241,10 @@ object NotificationClassifier {
     }
 
     /**
-     * SMS, у которого система подменила текст (Ranking.hasSensitiveContent). Оригинал остаётся
-     * только в шторке, поэтому пол — IMPORTANT, а критичный пакет / OTP-ключевые слова / звонок
-     * не понижаем до Important. Чёрный список и модельный LOW этот пол не пробивают; ручная
-     * коррекция и emergency проверяются раньше.
+     * Уведомление любого пакета, у которого система подменила текст (Ranking.hasSensitiveContent).
+     * Оригинал остаётся только в шторке, поэтому пол — IMPORTANT, а критичный пакет /
+     * OTP-ключевые слова / звонок не понижаем до Important. Чёрный список и модельный LOW этот
+     * пол не пробивают; ручная коррекция и emergency проверяются раньше.
      */
     private fun systemRedactedSmsPriority(
         features: NotificationFeatureEntity,

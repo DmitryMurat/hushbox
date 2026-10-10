@@ -43,9 +43,9 @@ data class NotificationFeatureEntity(
     /** Короткая нормализованная превью-строка для debug, не второй полный текст. */
     val templatePreview: String? = null,
     /**
-     * SMS, у которого Android выставил [android.service.notification.NotificationListenerService.Ranking.hasSensitiveContent]
-     * и подменил текст заглушкой. Признак технический (не строка заглушки): такие SMS всегда
-     * остаются IMPORTANT и не снимаются из шторки. В вектор модели не входит.
+     * Уведомление, у которого Android выставил [android.service.notification.NotificationListenerService.Ranking.hasSensitiveContent]
+     * и подменил текст заглушкой. Признак технический (не строка заглушки) и не зависит от
+     * пакета: такое уведомление всегда остаётся IMPORTANT и не снимается из шторки. В вектор модели не входит.
      */
     @ColumnInfo(defaultValue = "0")
     val systemRedactedSensitive: Boolean = false,

@@ -277,7 +277,7 @@ object Migrations {
     }
 
     /**
-     * SMS с Ranking.hasSensitiveContent: текст слушателю уже подменён, оригинал только в шторке.
+     * Ranking.hasSensitiveContent: текст слушателю уже подменён, оригинал только в шторке.
      * Старые строки — 0, оверрайд включается только у новых ingest.
      */
     val MIGRATION_45_46: Migration = object : Migration(45, 46) {

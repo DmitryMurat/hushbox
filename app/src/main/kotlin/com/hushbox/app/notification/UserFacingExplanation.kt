@@ -16,7 +16,7 @@ enum class ExplanationReason {
     CALL_OR_ALARM,
     /** Пакет из seed-списка критичных (банк, SMS, аутентификатор…). */
     CRITICAL_PACKAGE,
-    /** Android подменил текст SMS (Ranking.hasSensitiveContent) — держим в Важных. */
+    /** Android подменил текст (Ranking.hasSensitiveContent) — держим в Важных, любой пакет. */
     SYSTEM_REDACTED_SMS,
     /** Белый список. */
     RULE_IMPORTANT,

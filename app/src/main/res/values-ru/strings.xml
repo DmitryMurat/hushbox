@@ -255,8 +255,8 @@
     <string name="explain_reason_sensitive_keyword">Похоже на код подтверждения / OTP.</string>
     <string name="explain_reason_call_or_alarm">Похоже на звонок или будильник.</string>
     <string name="explain_reason_critical_package">Приложение из защищённого списка (банки, телефоны, SMS, календари, аутентификаторы).</string>
-    <string name="explain_verdict_important_redacted_sms">Оставлено в важных: Android скрыл текст SMS.</string>
-    <string name="explain_reason_system_redacted_sms">Android пометил это SMS как чувствительное и скрыл текст. Оригинал остаётся в шторке, поэтому Hushbox его не прячет.</string>
+    <string name="explain_verdict_important_redacted_sms">Оставлено в важных: Android скрыл текст уведомления.</string>
+    <string name="explain_reason_system_redacted_sms">Android пометил это уведомление как чувствительное и скрыл текст. Оригинал остаётся в шторке, поэтому Hushbox его не прячет.</string>
     <string name="explain_reason_rule_important">Правило белого списка: всегда считать важным.</string>
     <string name="explain_reason_rule_low">Правило чёрного списка: всегда скрывать.</string>
     <string name="explain_reason_manual">Ручная правка приоритета для этого уведомления.</string>

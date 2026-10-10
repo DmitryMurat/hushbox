@@ -20,7 +20,7 @@ object NotificationFeatureExtractor {
         notificationCategory: String? = null,
         systemRedactedSensitive: Boolean = false,
     ): NotificationFeatureEntity {
-        // Заглушка Android одинакова у всех скрытых SMS — отпечаток отравил бы content_affinity.
+        // Заглушка Android одинакова у всех скрытых уведомлений — отпечаток отравил бы content_affinity.
         val fingerprint = if (systemRedactedSensitive) {
             null
         } else {

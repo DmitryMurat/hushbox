@@ -243,9 +243,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
         // Peek-HIDE на binder-потоке: cancel не ждёт Dispatchers.IO.
         // isSmsPackage из синхронного кэша critical_packages (9B: SMS hide не peek’аем).
+        // hasSensitiveContent — тот же запрет для любого пакета: оригинал только в шторке.
         val isSmsPackage =
             criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.SMS
-        val binderPeekHide = hideFastPath.peekCachedHide(
+        val rankingSensitive = rankingHasSensitiveContent(rankingMap, sbn.key)
+        val binderPeekHide = !rankingSensitive && hideFastPath.peekCachedHide(
             packageName = sbn.packageName,
             channelId = sbn.notification.channelId,
             isCallOrAlarm = isCallOrAlarm,
@@ -292,8 +294,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         // Повторный hide-канал: кэш мог прогреться, пока корутина ждала IO-поток.
+        // hasSensitiveContent не снимаем до decide — пол Important, оригинал в шторке.
+        val rankingSensitive = rankingHasSensitiveContent(rankingMap, sbn.key)
         val earlyHints = gate.contentFreeHints(sbn.packageName, channelId, notificationCategory)
-        if (hideFastPath.peekCachedHide(
+        if (
+            !rankingSensitive &&
+            hideFastPath.peekCachedHide(
                 sbn.packageName,
                 channelId,
                 isCallOrAlarm,
@@ -307,8 +313,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
         // Blacklist без текста / тихий режим — cancel до extras и PackageManager.
         // SMS здесь не снимаем: чувствительность видна по ranking или по тексту заглушки,
-        // а оригинал OTP читается только в шторке.
-        val withoutContent = if (earlyHints.isSmsPackage) {
+        // а оригинал OTP читается только в шторке. Тот же ranking-флаг — для любого пакета.
+        val withoutContent = if (earlyHints.isSmsPackage || rankingSensitive) {
             NotificationHideFastPath.Outcome.Unknown
         } else {
             hideFastPath.resolveWithoutContent(
@@ -337,10 +343,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val fields = collectPostedFields(sbn, rankingMap, isUnhideableNotification, isSystemPackage)
 
         // Early hide/show + кэш — cancel до полного decide, когда ответ уже известен.
-        // Редактированное SMS не снимаем даже при blacklist/тихом режиме и не пишем SHOW в кэш:
-        // иначе следующие обычные SMS этого канала перестали бы скрываться.
-        val systemRedactedSms = fields.gateResult.isSmsPackage && fields.rankingSensitive
-        val fast = if (systemRedactedSms) {
+        // Ranking.hasSensitiveContent (и заглушка, если скрытый API недоступен) не снимаем
+        // даже при blacklist/тихом режиме и не пишем SHOW в кэш: иначе следующие обычные
+        // уведомления этого канала перестали бы скрываться.
+        val systemRedacted = fields.rankingSensitive
+        val fast = if (systemRedacted) {
             NotificationHideFastPath.Outcome.Unknown
         } else {
             hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
@@ -359,7 +366,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (decision.shouldHide && !cancelled) {
                 cancelPosted(sbn.key)
             }
-            if (!systemRedactedSms) {
+            if (!systemRedacted) {
                 hideFastPath.rememberDecision(
                     packageName = sbn.packageName,
                     channelId = sbn.notification.channelId,
@@ -1218,7 +1225,7 @@ internal fun applySystemDndSync(quietModeStateStore: QuietModeStateStore, interr
 
 /**
  * Картинка из extras не извлекается для системных уведомлений (им не нужна карточка с превью)
- * и когда Android скрыл title/text как sensitive — иначе OTP/скрин чата осядет в
+ * и когда Android скрыл title/text как sensitive (Ranking.hasSensitiveContent) — иначе OTP/скрин чата осядет в
  * `files/attachments/`, хотя текст уже стёрт.
  */
 internal fun shouldExtractAttachment(
