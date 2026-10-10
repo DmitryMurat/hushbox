@@ -105,9 +105,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 false
             }
             try {
-                gate.ensureWhitelistPeekLoaded()
+                gate.ensurePeekRulesLoaded()
             } catch (t: Throwable) {
-                Log.e(TAG, "whitelist peek cache failed", t)
+                Log.e(TAG, "peek rules cache failed", t)
             }
             if (destroyed) return@launch
             mainHandler.post { activateStorageOnMain() }
@@ -243,7 +243,22 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     facts = facts,
                 )
             } == true
-        val earlyShadeHide = binderPeekHide || quietPeekHide
+        // Blacklist без текста и тихий режим, если кэши уже тёплые — тот же ответ, что в корутине,
+        // но до снимка шторки. SMS и sensitive не снимаем. Холодный кэш остаётся на IO.
+        val contentFreeHide = !binderPeekHide && !quietPeekHide && !rankingSensitive &&
+            !isSmsPackage && !isUnhideableNotification &&
+            gate.contentFreeHintsCached(
+                sbn.packageName,
+                notification.channelId,
+                notification.category,
+            )?.let { hints ->
+                hideFastPath.resolveWithoutContent(
+                    packageName = sbn.packageName,
+                    channelId = notification.channelId,
+                    hints = hints,
+                ) is NotificationHideFastPath.Outcome.Hide
+            } == true
+        val earlyShadeHide = binderPeekHide || quietPeekHide || contentFreeHide
         if (earlyShadeHide) {
             cancelPosted(sbn.key)
         }

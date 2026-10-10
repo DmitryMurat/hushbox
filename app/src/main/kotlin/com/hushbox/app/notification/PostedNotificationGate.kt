@@ -117,6 +117,12 @@ class PostedNotificationGate @Inject constructor(
         appWhitelistRuleRepository.ensureCacheLoaded()
     }
 
+    /** Белый и чёрный списки в памяти до первых колбэков — content-free hide без прыжка на IO. */
+    suspend fun ensurePeekRulesLoaded() {
+        ensureWhitelistPeekLoaded()
+        appBlacklistRuleRepository.ensureCacheLoaded()
+    }
+
     /**
      * Белый список и тип пакета из памяти. null — кэш холодный, с этого потока Room не открывать.
      */
@@ -140,25 +146,64 @@ class PostedNotificationGate @Inject constructor(
         packageName: String,
         channelId: String?,
         notificationCategory: String?,
-    ): ContentFreeHideHints {
-        val appType = criticalPackageRepository.lookup(packageName)
-        val isEmergencyPackage = appType == CriticalAppType.EMERGENCY
-        val isClockPackage = appType == CriticalAppType.CLOCK
-        val isSmsPackage = appType == CriticalAppType.SMS
-        val hardCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
-        val isCriticalPackage = hardCriticalPackage &&
-            !(isSmsPackage && processingStateStore.smsProcessingEnabled.value)
-        return ContentFreeHideHints(
-            isEmergencyPackage = isEmergencyPackage,
-            isCriticalPackage = isCriticalPackage,
-            isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory),
+    ): ContentFreeHideHints = contentFreeHintsFrom(
+        appType = criticalPackageRepository.lookup(packageName),
+        notificationCategory = notificationCategory,
+        smsProcessingEnabled = processingStateStore.smsProcessingEnabled.value,
+        hasUnconditionalBlacklist =
+            appBlacklistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
+        hasUnconditionalWhitelist =
+            appWhitelistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
+        hasTextPatternWhitelistCandidate =
+            appWhitelistRuleRepository.hasTextPatternRuleCandidate(packageName, channelId),
+    )
+
+    /**
+     * То же, что [contentFreeHints], только из уже прогретых кэшей.
+     * null — кэш холодный, Room с потока колбэка не открывать.
+     */
+    fun contentFreeHintsCached(
+        packageName: String,
+        channelId: String?,
+        notificationCategory: String?,
+    ): ContentFreeHideHints? {
+        if (!criticalPackageRepository.isCacheReady()) return null
+        val blacklist = appBlacklistRuleRepository.peekCachedRules() ?: return null
+        val whitelist = appWhitelistRuleRepository.peekCachedRules() ?: return null
+        return contentFreeHintsFrom(
+            appType = criticalPackageRepository.cachedLookup(packageName),
+            notificationCategory = notificationCategory,
+            smsProcessingEnabled = processingStateStore.smsProcessingEnabled.value,
             hasUnconditionalBlacklist =
-                appBlacklistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
+                findUnconditionalMatchingRuleInMemory(blacklist, packageName, channelId) != null,
             hasUnconditionalWhitelist =
-                appWhitelistRuleRepository.findUnconditionalMatchingRule(packageName, channelId) != null,
+                findUnconditionalMatchingRuleInMemory(whitelist, packageName, channelId) != null,
             hasTextPatternWhitelistCandidate =
-                appWhitelistRuleRepository.hasTextPatternRuleCandidate(packageName, channelId),
-            isSmsPackage = isSmsPackage,
+                hasTextPatternRuleCandidateInMemory(whitelist, packageName, channelId),
         )
     }
+}
+
+internal fun contentFreeHintsFrom(
+    appType: CriticalAppType?,
+    notificationCategory: String?,
+    smsProcessingEnabled: Boolean,
+    hasUnconditionalBlacklist: Boolean,
+    hasUnconditionalWhitelist: Boolean,
+    hasTextPatternWhitelistCandidate: Boolean,
+): ContentFreeHideHints {
+    val isEmergencyPackage = appType == CriticalAppType.EMERGENCY
+    val isClockPackage = appType == CriticalAppType.CLOCK
+    val isSmsPackage = appType == CriticalAppType.SMS
+    val hardCriticalPackage = appType != null && !isClockPackage && !isEmergencyPackage
+    val isCriticalPackage = hardCriticalPackage && !(isSmsPackage && smsProcessingEnabled)
+    return ContentFreeHideHints(
+        isEmergencyPackage = isEmergencyPackage,
+        isCriticalPackage = isCriticalPackage,
+        isCallOrAlarmCategory = isCallOrAlarmCategory(notificationCategory),
+        hasUnconditionalBlacklist = hasUnconditionalBlacklist,
+        hasUnconditionalWhitelist = hasUnconditionalWhitelist,
+        hasTextPatternWhitelistCandidate = hasTextPatternWhitelistCandidate,
+        isSmsPackage = isSmsPackage,
+    )
 }

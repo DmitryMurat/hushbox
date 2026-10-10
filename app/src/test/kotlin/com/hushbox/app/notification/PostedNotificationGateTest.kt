@@ -435,6 +435,27 @@ class PostedNotificationGateTest {
     }
 
     @Test
+    fun `contentFreeHintsCached matches the suspend hints once every cache is warm`() = runTest {
+        assertNull(gate.contentFreeHintsCached("com.spam", "promo", notificationCategory = null))
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.spam",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                enabled = true,
+                createdAt = 0,
+            ),
+        )
+        gate.ensurePeekRulesLoaded()
+        assertNull(gate.contentFreeHintsCached("com.spam", "promo", notificationCategory = null))
+
+        val live = gate.contentFreeHints("com.spam", "promo", notificationCategory = "promo")
+        assertEquals(live, gate.contentFreeHintsCached("com.spam", "promo", notificationCategory = "promo"))
+        assertTrue(live.hasUnconditionalBlacklist)
+        assertFalse(live.isCallOrAlarmCategory)
+    }
+
+    @Test
     fun `contentFreeHints flags text-pattern whitelist candidate without matching title`() = runTest {
         database.appRuleDao().upsert(
             AppRuleEntity(
