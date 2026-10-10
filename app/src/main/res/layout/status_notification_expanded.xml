@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Развёрнутая сводка. Заголовок — у шаблона системы. Высота строки иконок зафиксирована. -->
+<!-- Развёрнутая сводка: первая строка как в свёрнутом шаблоне, вторая — иконки. Заголовок рисует система. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -12,6 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Line2"
         android:textSize="@dimen/status_notification_new_line_text" />

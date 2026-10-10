@@ -262,18 +262,16 @@ class HushboxStatusNotifier @Inject constructor(
         )
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
-        // Заголовок остаётся у шаблона DecoratedCustomViewStyle. Своё тело начинается со сводки:
-        // повтор заголовка внутри колонки под шапкой раздувал сложенную карточку.
-        val collapsed = collapsedStatusViews(summaryLine)
+        // Свёрнутый вид — стандартный шаблон: заголовок из setContentTitle, под ним сводка.
+        // Своё тело только у развёрнутого вида и только когда есть вторая строка с иконками:
+        // без иконок остаётся InboxStyle, как раньше. Свой заголовок в это тело не кладём —
+        // иначе под системной шапкой появляется вторая «Глушилка».
         val expanded = expandedStatusViews(localizedContext, summaryLine, todayLow)
 
-        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(summaryLine)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(collapsed)
-            .setCustomBigContentView(expanded)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -294,7 +292,14 @@ class HushboxStatusNotifier @Inject constructor(
                     quietModeToggleIntent,
                 ).build(),
             )
-            .build()
+        if (expanded != null) {
+            builder
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomBigContentView(expanded)
+        } else {
+            builder.setStyle(NotificationCompat.InboxStyle().addLine(summaryLine))
+        }
+        val notification = builder.build()
 
         if (!manager.areNotificationsEnabled()) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -396,33 +401,22 @@ class HushboxStatusNotifier @Inject constructor(
             }
         }
 
-    /** Свёрнутое тело: одна строка «сегодня». Заголовок уже в шапке шаблона. */
-    private fun collapsedStatusViews(summaryLine: String): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.status_notification_collapsed)
-        views.setTextViewText(R.id.status_summary, summaryLine)
-        return views
-    }
-
     /**
-     * Развёрнутое тело сводки. Заголовок рисует шаблон, здесь только «сегодня».
-     * Строка иконок — пока есть непрочитанные «Скрытые».
+     * Развёрнутое тело со второй строкой иконок. null — второй строки нет, остаётся [NotificationCompat.InboxStyle].
+     * Заголовок сюда не входит: его рисует стандартный шаблон из setContentTitle.
      */
     private fun expandedStatusViews(
         localizedContext: Context,
         summaryLine: String,
         todayLow: List<NotificationEntity>,
-    ): RemoteViews {
+    ): RemoteViews? {
+        val unreadPackages = unreadHiddenPackageNames(todayLow)
+        if (unreadPackages.isEmpty()) return null
+
         val views = RemoteViews(context.packageName, R.layout.status_notification_expanded)
         views.setTextViewText(R.id.status_summary, summaryLine)
         STATUS_APP_ICON_IDS.forEach { views.setViewVisibility(it, View.GONE) }
         views.setViewVisibility(R.id.status_new_overflow, View.GONE)
-
-        val unreadPackages = unreadHiddenPackageNames(todayLow)
-        if (unreadPackages.isEmpty()) {
-            views.setViewVisibility(R.id.status_new_row, View.GONE)
-            return views
-        }
-
         views.setViewVisibility(R.id.status_new_row, View.VISIBLE)
         views.setTextViewText(
             R.id.status_new_label,

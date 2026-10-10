@@ -723,15 +723,15 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
-    fun `collapsed shade is only the summary, expanded shade does not repeat the title`() = runTest {
+    fun `collapsed shade keeps the platform title, expanded shade keeps the summary and adds icons below`() = runTest {
         val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
         notifier.updateNotification(listOf(low))
 
-        val collapsed = collapsedStatusRoot()
-        assertTrue(collapsed is TextView)
-        assertEquals(R.id.status_summary, collapsed.id)
-        assertEquals("Сегодня скрыто 1 уведомление", (collapsed as TextView).text.toString())
-        assertNull(collapsed.findViewById<View>(R.id.status_new_row))
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        @Suppress("DEPRECATION")
+        assertNull(notification.contentView)
+        assertEquals("● Глушилка", statusNotificationTitle())
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
 
         val expanded = expandedStatusRoot() as ViewGroup
         assertEquals(R.id.status_summary, expanded.getChildAt(0).id)
@@ -739,6 +739,7 @@ class HushboxStatusNotifierTest {
             "Сегодня скрыто 1 уведомление",
             expanded.findViewById<TextView>(R.id.status_summary).text.toString(),
         )
+        assertEquals(View.VISIBLE, expanded.findViewById<View>(R.id.status_new_row).visibility)
     }
 
     @Test
@@ -914,17 +915,13 @@ class HushboxStatusNotifierTest {
     }
 
     private fun statusNotificationSecondLine(): String? {
-        val root = expandedStatusRoot()
-        val row = root.findViewById<View>(R.id.status_new_row)
-        if (row.visibility != View.VISIBLE) return null
-        return root.findViewById<TextView>(R.id.status_new_label).text.toString()
-    }
-
-    private fun collapsedStatusRoot(): View {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         @Suppress("DEPRECATION")
-        val remote = notification.contentView ?: error("no collapsed status content")
-        return remote.apply(context, FrameLayout(context))
+        val remote = notification.bigContentView ?: return null
+        val root = remote.apply(context, FrameLayout(context))
+        val row = root.findViewById<View>(R.id.status_new_row) ?: return null
+        if (row.visibility != View.VISIBLE) return null
+        return root.findViewById<TextView>(R.id.status_new_label).text.toString()
     }
 
     private fun expandedStatusRoot(): View {
