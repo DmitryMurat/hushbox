@@ -35,7 +35,7 @@ internal fun findMatchingRuleInMemory(
  * Нельзя звать [findMatchingRuleInMemory] с пустыми title/text: negated-pattern
  * на пустом haystack ложно сматчится.
  */
-internal fun findUnconditionalMatchingRuleInMemory(
+fun findUnconditionalMatchingRuleInMemory(
     rules: List<AppRuleEntity>,
     packageName: String?,
     channelId: String?,
@@ -55,7 +55,7 @@ internal fun findUnconditionalMatchingRuleInMemory(
 }
 
 /** Есть ли включённое правило с непустым textPattern на этот пакет+канал (или «Все каналы»). */
-internal fun hasTextPatternRuleCandidateInMemory(
+fun hasTextPatternRuleCandidateInMemory(
     rules: List<AppRuleEntity>,
     packageName: String?,
     channelId: String?,

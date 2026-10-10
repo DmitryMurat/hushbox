@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -408,6 +409,29 @@ class PostedNotificationGateTest {
         assertFalse(hints.hasTextPatternWhitelistCandidate)
         assertFalse(hints.isEmergencyPackage)
         assertFalse(hints.isCallOrAlarmCategory)
+    }
+
+    @Test
+    fun `quietModePeekFacts stays null until critical and whitelist caches are warm`() = runTest {
+        assertNull(gate.quietModePeekFacts("com.chat", "msgs"))
+        database.appRuleDao().upsert(
+            AppRuleEntity(
+                kind = RuleKind.WHITELIST,
+                packageName = "com.chat",
+                channelId = AppRuleEntity.ALL_CHANNELS_ID,
+                priority = Priority.IMPORTANT,
+                enabled = true,
+                createdAt = 0,
+                textPattern = "код",
+            ),
+        )
+        gate.ensureWhitelistPeekLoaded()
+        assertNull(gate.quietModePeekFacts("com.chat", "msgs"))
+
+        gate.contentFreeHints("com.chat", "msgs", notificationCategory = null)
+        val facts = gate.quietModePeekFacts("com.chat", "msgs")
+        assertEquals(true, facts?.hasTextPatternWhitelistCandidate)
+        assertEquals(false, facts?.hasUnconditionalWhitelist)
     }
 
     @Test

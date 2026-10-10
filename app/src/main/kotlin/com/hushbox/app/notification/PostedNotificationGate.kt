@@ -3,6 +3,8 @@ package com.hushbox.app.notification
 import com.hushbox.app.data.repository.AppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
+import com.hushbox.app.data.repository.findUnconditionalMatchingRuleInMemory
+import com.hushbox.app.data.repository.hasTextPatternRuleCandidateInMemory
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -107,6 +109,26 @@ class PostedNotificationGate @Inject constructor(
             matchedBlacklistHasTextPattern = !blacklistRule?.textPattern.isNullOrBlank(),
             matchedWhitelistHasTextPattern = !whitelistRule?.textPattern.isNullOrBlank(),
             isSmsPackage = isSmsPackage,
+        )
+    }
+
+    /** Прогрев белого списка до первых колбэков, чтобы тихий режим глушил без Room на главном потоке. */
+    suspend fun ensureWhitelistPeekLoaded() {
+        appWhitelistRuleRepository.ensureCacheLoaded()
+    }
+
+    /**
+     * Белый список и тип пакета из памяти. null — кэш холодный, с этого потока Room не открывать.
+     */
+    fun quietModePeekFacts(packageName: String, channelId: String?): QuietModePeekFacts? {
+        if (!criticalPackageRepository.isCacheReady()) return null
+        val rules = appWhitelistRuleRepository.peekCachedRules() ?: return null
+        return QuietModePeekFacts(
+            appType = criticalPackageRepository.cachedLookup(packageName),
+            hasUnconditionalWhitelist =
+                findUnconditionalMatchingRuleInMemory(rules, packageName, channelId) != null,
+            hasTextPatternWhitelistCandidate =
+                hasTextPatternRuleCandidateInMemory(rules, packageName, channelId),
         )
     }
 

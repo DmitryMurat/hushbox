@@ -20,6 +20,8 @@ interface CriticalPackageRepository {
      * Пока кэш не прогрет ([ensureCacheLoaded]), возвращает null.
      */
     fun cachedLookup(packageName: String?): CriticalAppType?
+    /** false, пока [ensureCacheLoaded] не отработал: cachedLookup тогда неотличим от «пакета нет». */
+    fun isCacheReady(): Boolean
     /** Прогрев кэша до первого [lookup] / binder-peek. */
     suspend fun ensureCacheLoaded()
     suspend fun isCriticalPackage(packageName: String?): Boolean
@@ -49,6 +51,8 @@ class CriticalPackageRepositoryImpl @Inject constructor(
 
     override fun cachedLookup(packageName: String?): CriticalAppType? =
         packageName?.let { cache?.get(it) }
+
+    override fun isCacheReady(): Boolean = cache != null
 
     /** Прогрев [cache] до первого suspend-[lookup] — вызывается из фонового старта приложения. */
     override suspend fun ensureCacheLoaded() {

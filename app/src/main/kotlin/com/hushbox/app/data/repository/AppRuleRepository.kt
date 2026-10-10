@@ -50,4 +50,13 @@ interface AppRuleRepository {
 
     /** Есть ли включённое правило с непустым textPattern на этот пакет+канал. */
     suspend fun hasTextPatternRuleCandidate(packageName: String?, channelId: String?): Boolean
+
+    /**
+     * Снимок правил в памяти. null — кэш ещё не прогрет: вызывающий не грузит Room,
+     * в том числе с главного потока слушателя.
+     */
+    fun peekCachedRules(): List<AppRuleEntity>?
+
+    /** Прогрев [peekCachedRules] на фоновом старте слушателя, до первых колбэков. */
+    suspend fun ensureCacheLoaded()
 }

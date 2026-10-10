@@ -64,6 +64,7 @@ class HideDecisionCacheInvalidator @Inject constructor(
 internal object NoOpCriticalPackageRepository : CriticalPackageRepository {
     override suspend fun lookup(packageName: String?) = null
     override fun cachedLookup(packageName: String?) = null
+    override fun isCacheReady() = true
     override suspend fun ensureCacheLoaded() = Unit
     override suspend fun isCriticalPackage(packageName: String?) = false
     override suspend fun isClockPackage(packageName: String?) = false

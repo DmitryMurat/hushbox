@@ -93,6 +93,12 @@ abstract class BaseAppRuleRepositoryImpl(
     override suspend fun hasTextPatternRuleCandidate(packageName: String?, channelId: String?): Boolean =
         hasTextPatternRuleCandidateInMemory(loadedRules(), packageName, channelId)
 
+    override fun peekCachedRules(): List<AppRuleEntity>? = rulesCache
+
+    override suspend fun ensureCacheLoaded() {
+        loadedRules()
+    }
+
     override suspend fun ruleExists(packageName: String, channelId: String, textPattern: String?, isNegated: Boolean, excludeId: Long): Boolean {
         val normalized = normalizeTextPattern(textPattern)
         return appRuleDao.findByAppChannel(kind, packageName, channelId, excludeId)

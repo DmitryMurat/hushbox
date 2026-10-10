@@ -402,6 +402,78 @@ class NotificationHideFastPathTest {
         assertTrue(outcome is NotificationHideFastPath.Outcome.Hide)
     }
 
+    @Test
+    fun `quiet mode peek hides a plain package and writes HIDE`() {
+        quietMode.enableManual()
+        assertTrue(
+            fastPath.peekQuietModeHide(
+                "com.chat",
+                "msgs",
+                isCallOrAlarm = false,
+                isUnhideable = false,
+                isSmsPackage = false,
+                facts = QuietModePeekFacts(appType = null, hasUnconditionalWhitelist = false, hasTextPatternWhitelistCandidate = false),
+            ),
+        )
+        assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs"))
+    }
+
+    @Test
+    fun `quiet mode peek does not hide sms critical call whitelist or a cold quiet mode`() {
+        val plain = QuietModePeekFacts(null, hasUnconditionalWhitelist = false, hasTextPatternWhitelistCandidate = false)
+        assertFalse(
+            fastPath.peekQuietModeHide("com.chat", "msgs", isCallOrAlarm = false, isUnhideable = false, isSmsPackage = false, facts = plain),
+        )
+        quietMode.enableManual()
+        assertFalse(
+            fastPath.peekQuietModeHide("com.sms", "sms", isCallOrAlarm = false, isUnhideable = false, isSmsPackage = true, facts = plain),
+        )
+        assertFalse(
+            fastPath.peekQuietModeHide(
+                "com.bank",
+                "otp",
+                isCallOrAlarm = false,
+                isUnhideable = false,
+                isSmsPackage = false,
+                facts = plain.copy(appType = CriticalAppType.BANKING),
+            ),
+        )
+        assertFalse(
+            fastPath.peekQuietModeHide("com.voip", "calls", isCallOrAlarm = true, isUnhideable = false, isSmsPackage = false, facts = plain),
+        )
+        assertFalse(
+            fastPath.peekQuietModeHide(
+                "com.chat",
+                "msgs",
+                isCallOrAlarm = false,
+                isUnhideable = false,
+                isSmsPackage = false,
+                facts = plain.copy(hasUnconditionalWhitelist = true),
+            ),
+        )
+        assertFalse(
+            fastPath.peekQuietModeHide(
+                "com.chat",
+                "msgs",
+                isCallOrAlarm = false,
+                isUnhideable = false,
+                isSmsPackage = false,
+                facts = plain.copy(hasTextPatternWhitelistCandidate = true),
+            ),
+        )
+        assertNull(cache.get("com.chat", "msgs"))
+        assertTrue(
+            fastPath.peekQuietModeHide(
+                "com.android.deskclock",
+                "status",
+                isCallOrAlarm = false,
+                isUnhideable = false,
+                isSmsPackage = false,
+                facts = plain.copy(appType = CriticalAppType.CLOCK),
+            ),
+        )
+    }
+
     private fun hints(
         emergency: Boolean = false,
         critical: Boolean = false,

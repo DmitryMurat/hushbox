@@ -108,6 +108,35 @@ class NotificationHideFastPath @Inject constructor(
      * ongoing/no-clear (cancel на них no-op, а pending испортил бы removal).
      * [isSmsPackage] — 9B: peek-HIDE для SMS отключён.
      */
+    /**
+     * Тихий режим на потоке колбэка, без Room. [facts] == null — кэш пакетов или белого списка
+     * ещё холодный, глушить нельзя. Попадание пишется в кэш, следующий пост снимет [peekCachedHide].
+     */
+    fun peekQuietModeHide(
+        packageName: String,
+        channelId: String?,
+        isCallOrAlarm: Boolean,
+        isUnhideable: Boolean,
+        isSmsPackage: Boolean,
+        facts: QuietModePeekFacts,
+    ): Boolean {
+        if (!shouldPeekQuietModeHide(
+                quietActive = quietModeStateStore.isActiveNow(),
+                respectWhitelist = quietModeStateStore.respectWhitelist.value,
+                isCallOrAlarm = isCallOrAlarm,
+                isUnhideable = isUnhideable,
+                isSmsPackage = isSmsPackage,
+                appType = facts.appType,
+                hasUnconditionalWhitelist = facts.hasUnconditionalWhitelist,
+                hasTextPatternWhitelistCandidate = facts.hasTextPatternWhitelistCandidate,
+            )
+        ) {
+            return false
+        }
+        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+        return true
+    }
+
     fun peekCachedHide(
         packageName: String,
         channelId: String?,
@@ -139,6 +168,37 @@ class NotificationHideFastPath @Inject constructor(
             hideDecisionCache.put(packageName, channelId, decision, templateId = templateId)
         }
     }
+}
+
+/** Факты для тихого режима на потоке колбэка. Собирает [PostedNotificationGate.quietModePeekFacts]. */
+data class QuietModePeekFacts(
+    val appType: CriticalAppType?,
+    val hasUnconditionalWhitelist: Boolean,
+    val hasTextPatternWhitelistCandidate: Boolean,
+)
+
+/**
+ * Глушить ли тихим режимом до extras и до корутины.
+ * SMS, critical (кроме часов), emergency, звонок и белый список при включённом respectWhitelist — нет.
+ */
+internal fun shouldPeekQuietModeHide(
+    quietActive: Boolean,
+    respectWhitelist: Boolean,
+    isCallOrAlarm: Boolean,
+    isUnhideable: Boolean,
+    isSmsPackage: Boolean,
+    appType: CriticalAppType?,
+    hasUnconditionalWhitelist: Boolean,
+    hasTextPatternWhitelistCandidate: Boolean,
+): Boolean {
+    if (!quietActive || isUnhideable || isCallOrAlarm || isSmsPackage) return false
+    if (appType == CriticalAppType.EMERGENCY) return false
+    val hardCritical = appType != null &&
+        appType != CriticalAppType.CLOCK &&
+        appType != CriticalAppType.EMERGENCY
+    if (hardCritical) return false
+    if (respectWhitelist && (hasUnconditionalWhitelist || hasTextPatternWhitelistCandidate)) return false
+    return true
 }
 
 /** Стражи peek-cancel по кэшу HIDE — без гейта и без текста. */

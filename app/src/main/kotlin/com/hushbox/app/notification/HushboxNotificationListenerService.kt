@@ -104,6 +104,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 Log.e(TAG, "critical package cache failed", t)
                 false
             }
+            try {
+                gate.ensureWhitelistPeekLoaded()
+            } catch (t: Throwable) {
+                Log.e(TAG, "whitelist peek cache failed", t)
+            }
             if (destroyed) return@launch
             mainHandler.post { activateStorageOnMain() }
         }
@@ -226,7 +231,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             isUnhideable = isUnhideableNotification,
             isSmsPackage = isSmsPackage,
         )
-        if (binderPeekHide) {
+        // Тихий режим — тоже до снимка шторки. Холодный кэш правил оставляет путь через корутину.
+        val quietPeekHide = !binderPeekHide && !rankingSensitive &&
+            gate.quietModePeekFacts(sbn.packageName, notification.channelId)?.let { facts ->
+                hideFastPath.peekQuietModeHide(
+                    packageName = sbn.packageName,
+                    channelId = notification.channelId,
+                    isCallOrAlarm = isCallOrAlarm,
+                    isUnhideable = isUnhideableNotification,
+                    isSmsPackage = isSmsPackage,
+                    facts = facts,
+                )
+            } == true
+        val earlyShadeHide = binderPeekHide || quietPeekHide
+        if (earlyShadeHide) {
             cancelPosted(sbn.key)
         }
 
@@ -253,7 +271,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             } == true
             if (hasSibling) {
                 // В базу сводку не пишем, upsert не будет — pending от peek-cancel нельзя оставлять.
-                if (binderPeekHide) abandonPeekCancel(sbn.key)
+                if (earlyShadeHide) abandonPeekCancel(sbn.key)
                 return
             }
         }
@@ -267,7 +285,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         applicationScope.launch {
-            ingestPosted(sbn, rankingMap, isUnhideableNotification, alreadyCancelled = binderPeekHide)
+            ingestPosted(sbn, rankingMap, isUnhideableNotification, alreadyCancelled = earlyShadeHide)
         }
     }
 
