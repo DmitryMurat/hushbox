@@ -589,6 +589,61 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 46 to 47 recomputes fingerprints so quoted spans collapse`() {
+        val title = "Истекает срок размещения"
+        val text = "Завтра объявление «Диван угловой» опубликуется заново автоматически. " +
+            "Если предложение неактуально, снимите его с публикации"
+        val dbV46 = helper.createDatabase(TEST_DB, 46)
+        dbV46.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, correctedPriority, classifiedPriority, score, scoreAfter, isSystem, isFavorite, isWhitelisted, isBlacklisted, snoozedUntil, attachmentPath, queuedForQuietMode)
+            VALUES
+                ('listing-1', 'com.avito.android', ?, ?,
+                 1000, 0, NULL, 'LOW', 0.2, NULL, 0, 0, 0, 0, NULL, NULL, 0)
+            """.trimIndent(),
+            arrayOf(title, text),
+        )
+        dbV46.execSQL(
+            """
+            INSERT INTO notification_features
+                (notificationId, appCategory, channelId, channelImportance, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory, notificationCategory, templateId, templatePreview)
+            VALUES
+                (1, NULL, 'push', 3, 0, 12, 0, NULL, 'old-with-title', 'истекает срок размещения # объявление «диван угловой»')
+            """.trimIndent(),
+        )
+        dbV46.execSQL(
+            """
+            INSERT INTO content_affinity
+                (packageName, channelId, templateId, preview, opens, dismissals, score, updatedAt)
+            VALUES
+                ('com.avito.android', 'push', 'old-with-title', 'истекает срок размещения', 0, 2, 0.1, 1000)
+            """.trimIndent(),
+        )
+        dbV46.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 47, true, *Migrations.ALL)
+        val expected = NotificationTemplateFingerprint.from(title, text)
+
+        val featureCursor = db.query("SELECT templateId, templatePreview FROM notification_features WHERE notificationId = 1")
+        try {
+            org.junit.Assert.assertTrue(featureCursor.moveToFirst())
+            org.junit.Assert.assertEquals(expected.templateId, featureCursor.getString(0))
+            org.junit.Assert.assertEquals(expected.preview, featureCursor.getString(1))
+        } finally {
+            featureCursor.close()
+        }
+
+        val affinityCursor = db.query("SELECT COUNT(*) FROM content_affinity")
+        try {
+            org.junit.Assert.assertTrue(affinityCursor.moveToFirst())
+            org.junit.Assert.assertEquals(0, affinityCursor.getInt(0))
+        } finally {
+            affinityCursor.close()
+        }
+    }
+
     private fun insertV39Notification(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         key: String,

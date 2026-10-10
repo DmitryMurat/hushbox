@@ -288,6 +288,18 @@ object Migrations {
         }
     }
 
+    /**
+     * Пересчёт `templateId`/`templatePreview`: фрагмент в кавычках с достаточным каркасом
+     * снаружи теперь один слот. Без backfill «объявление «Диван»» и «объявление «iPhone»»
+     * остались бы разными хешами. `content_affinity` сбрасывается — промоутер заново
+     * сидирует шаблоны из истории при следующем совпадении.
+     */
+    val MIGRATION_46_47: Migration = object : Migration(46, 47) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            recomputeTemplateFingerprints(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -305,6 +317,7 @@ object Migrations {
         MIGRATION_43_44,
         MIGRATION_44_45,
         MIGRATION_45_46,
+        MIGRATION_46_47,
     )
 
     /**

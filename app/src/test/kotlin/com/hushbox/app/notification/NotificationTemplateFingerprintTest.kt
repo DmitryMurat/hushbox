@@ -147,6 +147,75 @@ class NotificationTemplateFingerprintTest {
     }
 
     @Test
+    fun `quoted listing titles in the same skeleton share a template`() {
+        val title = "Истекает срок размещения"
+        val sofa = "Завтра объявление «Диван угловой» опубликуется заново автоматически. " +
+            "Если предложение неактуально, снимите его с публикации"
+        val phone = "Завтра объявление «iPhone 13» опубликуется заново автоматически. " +
+            "Если предложение неактуально, снимите его с публикации"
+        val first = NotificationTemplateFingerprint.from(title, sofa)
+        val second = NotificationTemplateFingerprint.from(title, phone)
+        assertEquals(first.templateId, second.templateId)
+        assertEquals(
+            "истекает срок размещения # объявление # опубликуется заново автоматически. " +
+                "если предложение неактуально, снимите его с публикации",
+            NotificationTemplateFingerprint.normalize(title, sofa),
+        )
+    }
+
+    @Test
+    fun `straight and curly quotes collapse like guillemets`() {
+        val tail = "опубликуется заново автоматически. Если предложение неактуально, снимите его с публикации"
+        val guillemets = NotificationTemplateFingerprint.from(
+            "Истекает срок размещения",
+            "Завтра объявление «Диван» $tail",
+        )
+        val straight = NotificationTemplateFingerprint.from(
+            "Истекает срок размещения",
+            "Завтра объявление \"Лампа\" $tail",
+        )
+        val curly = NotificationTemplateFingerprint.from(
+            "Истекает срок размещения",
+            "Завтра объявление “Кресло” $tail",
+        )
+        assertEquals(guillemets.templateId, straight.templateId)
+        assertEquals(guillemets.templateId, curly.templateId)
+    }
+
+    @Test
+    fun `a quote that is the whole message stays in the fingerprint`() {
+        val one = NotificationTemplateFingerprint.from("Иван", "«привет, как дела вечером?»")
+        val two = NotificationTemplateFingerprint.from("Иван", "«совсем другое сообщение здесь»")
+        assertNotEquals(one.templateId, two.templateId)
+        assertEquals(
+            "иван «привет, как дела вечером?»",
+            NotificationTemplateFingerprint.normalize("Иван", "«привет, как дела вечером?»"),
+        )
+    }
+
+    @Test
+    fun `a short quote inside different chat texts stays different`() {
+        val one = NotificationTemplateFingerprint.from("Иван", "Он сказал «привет» и ушёл")
+        val two = NotificationTemplateFingerprint.from("Мария", "Она сказала «пока» и осталась дома")
+        assertNotEquals(one.templateId, two.templateId)
+        assertEquals(
+            "иван он сказал «привет» и ушёл",
+            NotificationTemplateFingerprint.normalize("Иван", "Он сказал «привет» и ушёл"),
+        )
+    }
+
+    @Test
+    fun `a quoted span longer than the cap is not masked`() {
+        val title = "Истекает срок размещения"
+        val tail = "опубликуется заново автоматически. Если предложение неактуально, снимите его с публикации"
+        val longA = "а".repeat(121)
+        val longB = "б".repeat(121)
+        val first = NotificationTemplateFingerprint.from(title, "Завтра объявление «$longA» $tail")
+        val second = NotificationTemplateFingerprint.from(title, "Завтра объявление «$longB» $tail")
+        assertNotEquals(first.templateId, second.templateId)
+    }
+
+    @Test
     fun `english date words are not replaced inside longer words`() {
         val maybe = NotificationTemplateFingerprint.from("You maybe later", null)
         val may = NotificationTemplateFingerprint.from("Sale in May", null)
