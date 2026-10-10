@@ -1,11 +1,17 @@
 package com.hushbox.app.notification
 
+import com.hushbox.app.R
 import com.hushbox.app.data.local.resetHushboxSettingsStorage
 import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.quietModeStateStore
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
@@ -36,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -131,7 +138,7 @@ class HushboxStatusNotifierTest {
 
         assertEquals("● Глушилка", statusNotificationTitle())
         assertEquals("Сегодня скрыто 2 уведомления", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
+        assertEquals("Новые уведомления: ", statusNotificationSecondLine())
     }
 
     @Test
@@ -146,6 +153,7 @@ class HushboxStatusNotifierTest {
 
         assertEquals("● Hushbox", statusNotificationTitle())
         assertEquals("1 notifications hidden today", statusNotificationText())
+        assertEquals("New notifications: ", statusNotificationSecondLine())
     }
 
     @Test
@@ -169,7 +177,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(readLow, unreadLow1, unreadLow2))
 
         assertEquals("Сегодня скрыто 3 уведомления", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 2 новых", statusNotificationSecondLine())
+        assertEquals("Новые уведомления: ", statusNotificationSecondLine())
     }
 
     @Test
@@ -184,7 +192,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(yesterdayLow, todayLow))
 
         assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
+        assertEquals("Новые уведомления: ", statusNotificationSecondLine())
     }
 
     @Test
@@ -210,7 +218,7 @@ class HushboxStatusNotifierTest {
         notifier.updateNotification(listOf(pinnedToLow))
 
         assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
+        assertEquals("Новые уведомления: ", statusNotificationSecondLine())
     }
 
     @Test
@@ -634,7 +642,7 @@ class HushboxStatusNotifierTest {
         notifier.refresh()
 
         assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
-        assertEquals("Нажмите, чтобы увидеть 1 новое", statusNotificationSecondLine())
+        assertEquals("Новые уведомления: ", statusNotificationSecondLine())
     }
 
     @Test
@@ -713,15 +721,205 @@ class HushboxStatusNotifierTest {
         assertEquals("Обычный режим", action.title)
     }
 
+    @Test
+    fun `second line shows one icon per unread hidden app, newest first`() = runTest {
+        installApp("com.mail", "Mail")
+        installApp("com.telegram", "Telegram")
+        val older = insertNotification(
+            key = "mail-old",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            packageName = "com.mail",
+            postedAt = todayMillis,
+        )
+        val newerSameApp = insertNotification(
+            key = "mail-new",
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            packageName = "com.mail",
+            postedAt = todayMillis + 2_000,
+        )
+        val newestOtherApp = insertNotification(
+            key = "tg",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            packageName = "com.telegram",
+            postedAt = todayMillis + 4_000,
+        )
+        // Прочитанное с третьего пакета иконку не добавляет.
+        installApp("com.read", "Read")
+        val readOther = insertNotification(
+            key = "read-other",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            packageName = "com.read",
+            postedAt = todayMillis + 5_000,
+        ).withEntity { it.copy(isRead = true) }
+
+        notifier.updateNotification(listOf(older, newerSameApp, newestOtherApp, readOther))
+
+        val icons = visibleStatusAppIcons()
+        assertEquals(listOf("Telegram", "Mail"), icons.map { it.contentDescription.toString() })
+        assertEquals(View.GONE, expandedStatusRoot().findViewById<View>(R.id.status_new_overflow).visibility)
+        val lineHeight = context.resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
+        val row = expandedStatusRoot().findViewById<View>(R.id.status_new_row)
+        assertEquals(lineHeight, row.layoutParams.height)
+        icons.forEach { icon ->
+            assertEquals(lineHeight, icon.layoutParams.height)
+            assertEquals(lineHeight, icon.layoutParams.width)
+            assertNotNull(icon.drawable)
+        }
+    }
+
+    @Test
+    fun `second line skips an app whose icon cannot be loaded`() = runTest {
+        installApp("com.telegram", "Telegram")
+        val installed = insertNotification(
+            key = "installed",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            packageName = "com.telegram",
+        )
+        val missing = insertNotification(
+            key = "missing",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            packageName = "com.not.installed",
+            postedAt = todayMillis + 1_000,
+        )
+
+        notifier.updateNotification(listOf(installed, missing))
+
+        assertEquals(listOf("Telegram"), visibleStatusAppIcons().map { it.contentDescription.toString() })
+        assertEquals(View.GONE, expandedStatusRoot().findViewById<View>(R.id.status_new_overflow).visibility)
+    }
+
+    @Test
+    fun `second line collapses apps that do not fit into a plus count`() = runTest {
+        val rows = (1..12).map { index ->
+            val packageName = "com.hidden.$index"
+            installApp(packageName, "App $index")
+            insertNotification(
+                key = "hidden-$index",
+                channelImportance = NotificationManager.IMPORTANCE_LOW,
+                packageName = packageName,
+                postedAt = todayMillis + index,
+            )
+        }
+        notifier.updateNotification(rows)
+
+        val expected = statusIconRowFor(
+            processingStateStore.localizedContext(),
+            unreadHiddenPackageNames(rows.map { it.notification }),
+        )
+        assertTrue(expected.overflow > 0)
+        assertEquals(
+            expected.packageNames,
+            visibleStatusAppIcons().map { it.contentDescription.toString().removePrefix("App ").let { "com.hidden.$it" } },
+        )
+        assertEquals("+${expected.overflow}", expandedStatusRoot().findViewById<TextView>(R.id.status_new_overflow).text.toString())
+    }
+
+    @Test
+    fun `unread hidden packages are one per app, newest first, skipping read`() {
+        val older = notification(packageName = "com.older", postedAt = 10, isRead = false)
+        val newerSame = notification(packageName = "com.older", postedAt = 30, isRead = false)
+        val middle = notification(packageName = "com.middle", postedAt = 20, isRead = false)
+        val readNewest = notification(packageName = "com.read", postedAt = 40, isRead = true)
+        assertEquals(
+            listOf("com.older", "com.middle"),
+            unreadHiddenPackageNames(listOf(older, middle, newerSame, readNewest)),
+        )
+    }
+
+    @Test
+    fun `icon row keeps every app while they fit`() {
+        val row = statusAppIconRow(
+            packageNames = listOf("a", "b"),
+            maxSlots = 8,
+            budgetPx = 1_000,
+            iconSizePx = 20,
+            iconGapPx = 2,
+            overflowWidthPx = { 30 },
+        )
+        assertEquals(listOf("a", "b"), row.packageNames)
+        assertEquals(0, row.overflow)
+    }
+
+    @Test
+    fun `icon row reserves room for the overflow label and stays within the slot cap`() {
+        val many = (1..12).map { "app$it" }
+        val capped = statusAppIconRow(
+            packageNames = many,
+            maxSlots = 8,
+            budgetPx = 10_000,
+            iconSizePx = 20,
+            iconGapPx = 2,
+            overflowWidthPx = { 30 },
+        )
+        assertEquals(7, capped.packageNames.size)
+        assertEquals(5, capped.overflow)
+
+        val narrow = statusAppIconRow(
+            packageNames = many,
+            maxSlots = 8,
+            // Одна иконка и «+N» влезают впритык, вторая иконка вместе с «+N» — уже нет.
+            budgetPx = (20 + 2) + 2 + 40,
+            iconSizePx = 20,
+            iconGapPx = 2,
+            overflowWidthPx = { 40 },
+        )
+        assertEquals(listOf("app1"), narrow.packageNames)
+        assertEquals(11, narrow.overflow)
+    }
+
+    private fun notification(packageName: String, postedAt: Long, isRead: Boolean) = NotificationEntity(
+        notificationKey = "$packageName-$postedAt",
+        packageName = packageName,
+        title = packageName,
+        text = "text",
+        postedAt = postedAt,
+        isRead = isRead,
+    )
+
+    private fun installApp(packageName: String, label: String) {
+        val appInfo = ApplicationInfo().apply {
+            this.packageName = packageName
+            nonLocalizedLabel = label
+        }
+        val packageInfo = PackageInfo().apply {
+            this.packageName = packageName
+            applicationInfo = appInfo
+        }
+        shadowOf(context.packageManager).installPackage(packageInfo)
+    }
+
     private fun statusNotificationText(): String {
         val notification = activeStatusNotification() ?: error("no status notification posted")
         return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
     }
 
     private fun statusNotificationSecondLine(): String? {
+        val root = expandedStatusRoot()
+        val row = root.findViewById<View>(R.id.status_new_row)
+        if (row.visibility != View.VISIBLE) return null
+        return root.findViewById<TextView>(R.id.status_new_label).text.toString()
+    }
+
+    private fun expandedStatusRoot(): View {
         val notification = activeStatusNotification() ?: error("no status notification posted")
-        val lines = notification.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES) ?: return null
-        return if (lines.size > 1) lines[1].toString() else null
+        @Suppress("DEPRECATION")
+        val remote = notification.bigContentView ?: error("no expanded status content")
+        return remote.apply(context, FrameLayout(context))
+    }
+
+    private fun visibleStatusAppIcons(): List<ImageView> {
+        val root = expandedStatusRoot()
+        return listOf(
+            R.id.status_app_icon_0,
+            R.id.status_app_icon_1,
+            R.id.status_app_icon_2,
+            R.id.status_app_icon_3,
+            R.id.status_app_icon_4,
+            R.id.status_app_icon_5,
+            R.id.status_app_icon_6,
+            R.id.status_app_icon_7,
+        ).map { root.findViewById<ImageView>(it) }
+            .filter { it.visibility == View.VISIBLE }
     }
 
     private fun statusNotificationTitle(): String {
@@ -764,6 +962,7 @@ class HushboxStatusNotifierTest {
         postedAt: Long = todayMillis,
         isWhitelisted: Boolean = false,
         isBlacklisted: Boolean = false,
+        packageName: String = "com.example.app",
     ): NotificationWithFeatures {
         val featuresForScore = sampleFeatures(
             notificationId = 0,
@@ -777,7 +976,7 @@ class HushboxStatusNotifierTest {
             dismissals = 0.0,
         )
         val classifiedPriority = NotificationClassifier.classifyFromScore(featuresForScore, score)
-        val entity = sampleNotification(key = key, postedAt = postedAt).copy(
+        val entity = sampleNotification(key = key, postedAt = postedAt, packageName = packageName).copy(
             isWhitelisted = isWhitelisted,
             isBlacklisted = isBlacklisted,
             score = score,
@@ -798,9 +997,13 @@ class HushboxStatusNotifierTest {
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах
     // DUPLICATE_CONTENT_WINDOW_MS), и они начинают делить один и тот же id/features/score.
-    private fun sampleNotification(key: String, postedAt: Long = todayMillis) = NotificationEntity(
+    private fun sampleNotification(
+        key: String,
+        postedAt: Long = todayMillis,
+        packageName: String = "com.example.app",
+    ) = NotificationEntity(
         notificationKey = key,
-        packageName = "com.example.app",
+        packageName = packageName,
         title = "Title $key",
         text = "Text",
         postedAt = postedAt,

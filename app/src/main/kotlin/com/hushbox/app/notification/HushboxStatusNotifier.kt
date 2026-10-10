@@ -5,9 +5,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.text.TextPaint
+import android.util.LruCache
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.R
 import com.hushbox.app.data.local.DayCountRow
 import com.hushbox.app.data.local.NotificationEntity
@@ -33,6 +40,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 internal const val STATUS_NOTIFICATION_ID = 1
@@ -83,6 +91,9 @@ class HushboxStatusNotifier @Inject constructor(
      */
     @Volatile
     private var cachedWidgetSummary: WidgetSummary? = null
+
+    /** Иконки приложений для второй строки сводки. Ключ — пакет и размер в px. */
+    private val appIconCache = LruCache<String, LoadedAppIcon>(24)
 
     @OptIn(FlowPreview::class)
     fun start() {
@@ -184,7 +195,7 @@ class HushboxStatusNotifier @Inject constructor(
         val todayLow = hiddenLow(todayRows, enrichment).filter { it.postedAt >= startOfDayMillis }
         val summary = buildWidgetSummary(todayLow, hiddenLowCountsByPastDay, earliestPostedAt)
         cachedWidgetSummary = summary
-        postStatusNotification(todayLow.size, todayLow.count { !it.isRead }, enabled, quietModeManualEnabled)
+        postStatusNotification(todayLow, enabled, quietModeManualEnabled)
         // Дожидаемся перерисовки виджетов уже после шторки (см. postStatusNotification выше) —
         // так их задержка не могла бы отсрочить публикацию самой сводки. WidgetUpdater —
         // интерфейс, а не прямой вызов Glance: в проде он suspend-ждёт реальную перерисовку (тот
@@ -195,11 +206,12 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     private suspend fun postStatusNotification(
-        lowToday: Int,
-        lowTodayUnread: Int,
+        todayLow: List<NotificationEntity>,
         enabled: Boolean,
         quietModeManualEnabled: Boolean,
     ) {
+        val lowToday = todayLow.size
+        val lowTodayUnread = todayLow.count { !it.isRead }
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
             manager.cancel(STATUS_NOTIFICATION_ID)
@@ -241,16 +253,6 @@ class HushboxStatusNotifier @Inject constructor(
         ensureStatusChannel(localizedContext)
 
         val summaryLine = localizedContext.resources.getQuantityString(R.plurals.status_hidden_today, lowToday, lowToday)
-        val style = NotificationCompat.InboxStyle().addLine(summaryLine)
-        if (lowTodayUnread > 0) {
-            style.addLine(
-                localizedContext.resources.getQuantityString(
-                    R.plurals.status_tap_to_see_new,
-                    lowTodayUnread,
-                    lowTodayUnread,
-                ),
-            )
-        }
 
         // isActiveNow() читается заново на каждую пересборку (а не пробрасывается параметром, как
         // quietModeManualEnabled для кнопки) — учитывает не только ручной флаг, но и расписание, которое
@@ -260,11 +262,16 @@ class HushboxStatusNotifier @Inject constructor(
         )
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
+        // Свёрнутая шторка остаётся стандартным шаблоном (заголовок + сегодняшнее число).
+        // Развёрнутая подменяет тело: вторая строка — подпись и иконки непрочитанных «Скрытых».
+        val expanded = expandedStatusViews(localizedContext, title, summaryLine, todayLow)
+
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(summaryLine)
-            .setStyle(style)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomBigContentView(expanded)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -387,6 +394,84 @@ class HushboxStatusNotifier @Inject constructor(
             }
         }
 
+    /**
+     * Развёрнутое тело сводки. Заголовок и «сегодня» повторяют свёрнутый шаблон: DecoratedCustomViewStyle
+     * подменяет ими стандартный заголовок/текст. Вторая строка — только пока есть непрочитанные «Скрытые».
+     */
+    private fun expandedStatusViews(
+        localizedContext: Context,
+        title: String,
+        summaryLine: String,
+        todayLow: List<NotificationEntity>,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.status_notification_expanded)
+        views.setTextViewText(R.id.status_title, title)
+        views.setTextViewText(R.id.status_summary, summaryLine)
+        STATUS_APP_ICON_IDS.forEach { views.setViewVisibility(it, View.GONE) }
+        views.setViewVisibility(R.id.status_new_overflow, View.GONE)
+
+        val unreadPackages = unreadHiddenPackageNames(todayLow)
+        if (unreadPackages.isEmpty()) {
+            views.setViewVisibility(R.id.status_new_row, View.GONE)
+            return views
+        }
+
+        views.setViewVisibility(R.id.status_new_row, View.VISIBLE)
+        views.setTextViewText(
+            R.id.status_new_label,
+            localizedContext.getString(R.string.status_new_notifications_label),
+        )
+        val iconSizePx = localizedContext.resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
+        val loaded = unreadPackages.mapNotNull { loadAppIcon(localizedContext, it, iconSizePx) }
+        val row = statusIconRowFor(localizedContext, loaded.map { it.packageName })
+        val byPackage = loaded.associateBy { it.packageName }
+        row.packageNames.forEachIndexed { index, packageName ->
+            val icon = byPackage[packageName] ?: return@forEachIndexed
+            val viewId = STATUS_APP_ICON_IDS[index]
+            views.setViewVisibility(viewId, View.VISIBLE)
+            views.setImageViewBitmap(viewId, icon.bitmap)
+            views.setContentDescription(viewId, icon.label)
+        }
+        if (row.overflow > 0) {
+            views.setViewVisibility(R.id.status_new_overflow, View.VISIBLE)
+            views.setTextViewText(R.id.status_new_overflow, "+${row.overflow}")
+        }
+        return views
+    }
+
+    private fun loadAppIcon(context: Context, packageName: String, sizePx: Int): LoadedAppIcon? {
+        val key = "$packageName@$sizePx"
+        synchronized(appIconCache) {
+            appIconCache.get(key)?.let { return it }
+        }
+        val pm = context.packageManager
+        val info = try {
+            pm.getApplicationInfo(packageName, 0)
+        } catch (e: PackageManager.NameNotFoundException) {
+            return null
+        }
+        val bitmap = try {
+            pm.getApplicationIcon(info).toBitmap(width = sizePx, height = sizePx)
+        } catch (e: PackageManager.NameNotFoundException) {
+            return null
+        }
+        val loaded = LoadedAppIcon(
+            packageName = packageName,
+            label = pm.getApplicationLabel(info).toString(),
+            bitmap = bitmap,
+        )
+        synchronized(appIconCache) {
+            appIconCache.put(key, loaded)
+        }
+        return loaded
+    }
+
+    private data class LoadedAppIcon(
+        val packageName: String,
+        val label: String,
+        val bitmap: Bitmap,
+    )
+
     private data class StatusTick(
         val today: List<NotificationWithFeatures>,
         val hiddenLowCountsByDay: Map<LocalDate, Int>,
@@ -394,6 +479,97 @@ class HushboxStatusNotifier @Inject constructor(
         val ctx: EnrichmentContext,
         val enabled: Boolean,
         val quietModeManualEnabled: Boolean,
+    )
+}
+
+/** Столько слотов [R.id.status_app_icon_0]… в `status_notification_expanded.xml`. */
+internal const val STATUS_APP_ICON_SLOT_COUNT = 8
+
+private val STATUS_APP_ICON_IDS = intArrayOf(
+    R.id.status_app_icon_0,
+    R.id.status_app_icon_1,
+    R.id.status_app_icon_2,
+    R.id.status_app_icon_3,
+    R.id.status_app_icon_4,
+    R.id.status_app_icon_5,
+    R.id.status_app_icon_6,
+    R.id.status_app_icon_7,
+).also { check(it.size == STATUS_APP_ICON_SLOT_COUNT) }
+
+/**
+ * Непрочитанные «Скрытые» — по одному пакету, от самого нового уведомления к более старым.
+ * Повторные уведомления того же приложения не добавляют вторую иконку.
+ */
+internal fun unreadHiddenPackageNames(todayLow: List<NotificationEntity>): List<String> =
+    todayLow.asSequence()
+        .filter { !it.isRead }
+        .sortedByDescending { it.postedAt }
+        .map { it.packageName }
+        .distinct()
+        .toList()
+
+internal data class StatusAppIconRow(
+    val packageNames: List<String>,
+    val overflow: Int,
+)
+
+/**
+ * Какие иконки влезают во вторую строку сводки.
+ * [budgetPx] — ширина строки без подписи. Лишние приложения схлопываются в «+N»,
+ * и под эту подпись тоже резервируется место, чтобы строка не переносилась и не росла в высоту.
+ */
+internal fun statusAppIconRow(
+    packageNames: List<String>,
+    maxSlots: Int,
+    budgetPx: Int,
+    iconSizePx: Int,
+    iconGapPx: Int,
+    overflowWidthPx: (Int) -> Int,
+): StatusAppIconRow {
+    if (packageNames.isEmpty() || maxSlots <= 0 || iconSizePx <= 0) {
+        return StatusAppIconRow(emptyList(), 0)
+    }
+    fun rowWidth(iconCount: Int, overflow: Int): Int {
+        var width = iconCount * (iconSizePx + iconGapPx)
+        if (overflow > 0) width += iconGapPx + overflowWidthPx(overflow)
+        return width
+    }
+    if (packageNames.size <= maxSlots && rowWidth(packageNames.size, 0) <= budgetPx) {
+        return StatusAppIconRow(packageNames, 0)
+    }
+    val limit = minOf(packageNames.size, maxSlots)
+    for (count in (limit - 1).coerceAtLeast(0) downTo 0) {
+        val overflow = packageNames.size - count
+        if (overflow <= 0) continue
+        if (rowWidth(count, overflow) <= budgetPx) {
+            return StatusAppIconRow(packageNames.take(count), overflow)
+        }
+    }
+    return StatusAppIconRow(emptyList(), 0)
+}
+
+/** Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки и ширина подписи. */
+internal fun statusIconRowFor(context: Context, packageNames: List<String>): StatusAppIconRow {
+    val resources = context.resources
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = resources.getDimension(R.dimen.status_notification_new_line_text)
+    }
+    val labelWidth = ceil(
+        paint.measureText(context.getString(R.string.status_new_notifications_label)).toDouble(),
+    ).toInt()
+    val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
+    val iconGapPx = resources.getDimensionPixelSize(R.dimen.status_notification_icon_gap)
+    val insetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
+    val contentWidthPx = (resources.displayMetrics.widthPixels - insetPx).coerceAtLeast(0)
+    // Запас на расхождение TextPaint и реального TextView, чтобы последний значок не обрезало.
+    val budgetPx = (contentWidthPx - labelWidth - iconGapPx).coerceAtLeast(0)
+    return statusAppIconRow(
+        packageNames = packageNames,
+        maxSlots = STATUS_APP_ICON_SLOT_COUNT,
+        budgetPx = budgetPx,
+        iconSizePx = iconSizePx,
+        iconGapPx = iconGapPx,
+        overflowWidthPx = { hidden -> ceil(paint.measureText("+$hidden").toDouble()).toInt() },
     )
 }
 

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Развёрнутая сводка. Высота второй строки зафиксирована: иконки не выше текста. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    tools:ignore="ContentDescription">
+
+    <TextView
+        android:id="@+id/status_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
+
+    <TextView
+        android:id="@+id/status_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Line2"
+        android:textSize="@dimen/status_notification_new_line_text" />
+
+    <LinearLayout
+        android:id="@+id/status_new_row"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/status_notification_new_line_height"
+        android:layout_marginTop="2dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/status_new_label"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/status_notification_new_line_height"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Line2"
+            android:textSize="@dimen/status_notification_new_line_text" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_0"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_1"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_2"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_3"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_4"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_5"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_6"
+            style="@style/StatusNotificationAppIcon" />
+
+        <ImageView
+            android:id="@+id/status_app_icon_7"
+            style="@style/StatusNotificationAppIcon" />
+
+        <TextView
+            android:id="@+id/status_new_overflow"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/status_notification_new_line_height"
+            android:layout_marginStart="@dimen/status_notification_icon_gap"
+            android:gravity="center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Line2"
+            android:textSize="@dimen/status_notification_new_line_text"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

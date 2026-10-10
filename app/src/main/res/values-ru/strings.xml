@@ -354,12 +354,7 @@
         <item quantity="many">Сегодня скрыто %1$d уведомлений</item>
         <item quantity="other">Сегодня скрыто %1$d уведомлений</item>
     </plurals>
-    <plurals name="status_tap_to_see_new">
-        <item quantity="one">Нажмите, чтобы увидеть %1$d новое</item>
-        <item quantity="few">Нажмите, чтобы увидеть %1$d новых</item>
-        <item quantity="many">Нажмите, чтобы увидеть %1$d новых</item>
-        <item quantity="other">Нажмите, чтобы увидеть %1$d новых</item>
-    </plurals>
+    <string name="status_new_notifications_label">"Новые уведомления: "</string>
     <string name="status_notification_title">Глушилка</string>
     <string name="status_notification_title_quiet_mode_on">Глушилка в тихом режиме</string>
     <string name="status_notification_action_disable">Отключить</string>

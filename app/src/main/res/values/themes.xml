@@ -2,6 +2,15 @@
 <resources>
     <style name="Theme.Hushbox" parent="android:Theme.Material.Light.NoActionBar" />
 
+    <!-- Квадрат в ряд второй строки сводки. Высота = высоте текстовой строки, чтобы её не раздувать. -->
+    <style name="StatusNotificationAppIcon">
+        <item name="android:layout_width">@dimen/status_notification_new_line_height</item>
+        <item name="android:layout_height">@dimen/status_notification_new_line_height</item>
+        <item name="android:layout_marginStart">@dimen/status_notification_icon_gap</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
     <!-- Тема на время запуска MainActivity (до installSplashScreen().setKeepOnScreenCondition
          снимает заглушку) — использует ту же иконку/фон, что и значок приложения, вместо системного
          дефолтного сплэша не по бренду. После установки в onCreate() тема переключается обратно на
