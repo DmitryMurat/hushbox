@@ -116,8 +116,17 @@ class DatabaseKeyProvider @Inject constructor(
      * Провайдер задан явно. `Cipher.getInstance(transformation)` без него перебирает все
      * зарегистрированные Spi (`Cipher.tryCombinations` → `Provider$Service.newInstance`) —
      * на главном потоке это ANR, даже когда ключ уже лежит в AndroidKeyStore.
+     *
+     * На ColorOS у провайдера AndroidKeyStore есть ключи, но нет AES/GCM — запрос падает
+     * с NoSuchAlgorithmException. Шифр тогда берём у AndroidKeyStoreBCWorkaround: он
+     * принимает ключи Keystore и тоже не сканирует остальные провайдеры.
      */
-    private fun newWrapCipher(): Cipher = Cipher.getInstance(TRANSFORMATION, ANDROID_KEY_STORE)
+    private fun newWrapCipher(): Cipher =
+        try {
+            Cipher.getInstance(TRANSFORMATION, ANDROID_KEY_STORE)
+        } catch (_: GeneralSecurityException) {
+            Cipher.getInstance(TRANSFORMATION, KEYSTORE_CIPHER_PROVIDER)
+        }
 
     private fun getOrCreateWrapKey(): SecretKey {
         keyStore.getKey(WRAP_KEY_ALIAS, null)?.let { return it as SecretKey }
@@ -139,6 +148,7 @@ class DatabaseKeyProvider @Inject constructor(
 
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
+        const val KEYSTORE_CIPHER_PROVIDER = "AndroidKeyStoreBCWorkaround"
         const val WRAP_KEY_ALIAS = "hushbox_db_wrap_key"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val GCM_TAG_LENGTH_BITS = 128
