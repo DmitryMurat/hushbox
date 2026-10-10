@@ -59,7 +59,7 @@ class DatabaseKeyProvider @Inject constructor(
         // passphrase, а не падением — сама БД тоже нечитаема без старого ключа и будет
         // пересоздана заново с новым passphrase.
         return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
+            val cipher = newWrapCipher()
             val spec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, Base64.decode(ivBase64, Base64.NO_WRAP))
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateWrapKey(), spec)
             cipher.doFinal(Base64.decode(ciphertextBase64, Base64.NO_WRAP))
@@ -102,7 +102,7 @@ class DatabaseKeyProvider @Inject constructor(
     }
 
     private fun writeWrappedPassphrase(passphraseBytes: ByteArray) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
+        val cipher = newWrapCipher()
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateWrapKey())
         val ciphertext = cipher.doFinal(passphraseBytes)
 
@@ -111,6 +111,13 @@ class DatabaseKeyProvider @Inject constructor(
             putString(PREF_KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
         }
     }
+
+    /**
+     * Провайдер задан явно. `Cipher.getInstance(transformation)` без него перебирает все
+     * зарегистрированные Spi (`Cipher.tryCombinations` → `Provider$Service.newInstance`) —
+     * на главном потоке это ANR, даже когда ключ уже лежит в AndroidKeyStore.
+     */
+    private fun newWrapCipher(): Cipher = Cipher.getInstance(TRANSFORMATION, ANDROID_KEY_STORE)
 
     private fun getOrCreateWrapKey(): SecretKey {
         keyStore.getKey(WRAP_KEY_ALIAS, null)?.let { return it as SecretKey }

@@ -1,5 +1,7 @@
 package com.hushbox.app.notification
 
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
@@ -12,7 +14,10 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class HushboxNotificationListenerService : NotificationListenerService() {
@@ -33,14 +38,48 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private var cancellationJob: Job? = null
     private val ingestLimiter = IngestLimiter()
-    /** false, пока SQLCipher не загрузился — колбэки не трогают lateinit-зависимости. */
+    /**
+     * false, пока SQLCipher и ключ БД не готовы — колбэки не трогают lateinit-зависимости.
+     * Пишется на главном потоке после фоновой инициализации.
+     */
+    @Volatile
     private var storageReady = false
+
+    /** onDestroy уже вызван — фоновый bind не должен публиковать зависимости. */
+    @Volatile
+    private var destroyed = false
+
+    /**
+     * Keystore (`Cipher.init` в [com.hushbox.app.data.local.DatabaseKeyProvider]) и открытие
+     * Room на главном потоке в onCreate дают ANR: система поднимает listener вместе с процессом,
+     * а перебор провайдеров и binder к keystore2 легко превышают таймаут. Граф резолвим на IO.
+     */
+    private val storageInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pendingEvents = ArrayDeque<PendingListenerEvent>()
 
     override fun onCreate() {
         super.onCreate()
-        // Hilt-резолв ниже тянет AppDatabase. При недоступном native provideAppDatabase бросает
-        // DatabaseUnavailableException и система убивает процесс — UI уже на экране восстановления.
-        if (!SqlCipherNative.ensureLoaded(this)) return
+        storageInitScope.launch {
+            if (destroyed) return@launch
+            val bound = try {
+                bindStorage()
+            } catch (t: Throwable) {
+                Log.e(TAG, "listener storage init failed", t)
+                false
+            }
+            if (!bound || destroyed) return@launch
+            mainHandler.post { activateStorageOnMain() }
+        }
+    }
+
+    /**
+     * @return false, если native недоступен — Hilt не резолвим, иначе
+     * [com.hushbox.app.data.local.DatabaseUnavailableException] убьёт процесс.
+     * Поля пишутся здесь; публикация [storageReady] — только на главном потоке.
+     */
+    private fun bindStorage(): Boolean {
+        if (!SqlCipherNative.ensureLoaded(this)) return false
         val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
         notificationEventRecorder = entryPoint.notificationEventRecorder()
         gate = entryPoint.postedNotificationGate()
@@ -56,7 +95,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
         crashReporter = entryPoint.crashReporter()
         hideFastPath = entryPoint.hideFastPath()
+        return true
+    }
 
+    private fun activateStorageOnMain() {
+        if (destroyed || storageReady) return
         // Пользователь пометил уведомление как скрытое ("Пометить как скрытое" в меню карточки)
         // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
         // скрывает только новые уведомления, а это нужно снять задним числом, как будто смахнули.
@@ -64,11 +107,31 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             cancellationBus.cancellations.collect { key -> cancelNotification(key) }
         }
         storageReady = true
+        val queued = pendingEvents.toList()
+        pendingEvents.clear()
+        queued.forEach { event ->
+            when (event) {
+                is PendingListenerEvent.Posted -> onNotificationPosted(event.sbn, event.rankingMap)
+                is PendingListenerEvent.Removed -> onNotificationRemoved(event.sbn, event.rankingMap, event.reason)
+                is PendingListenerEvent.InterruptionFilter ->
+                    applySystemDndSync(quietModeStateStore, event.interruptionFilter)
+            }
+        }
     }
 
     override fun onDestroy() {
+        destroyed = true
+        storageReady = false
+        pendingEvents.clear()
+        storageInitScope.cancel()
         cancellationJob?.cancel()
         super.onDestroy()
+    }
+
+    /** Колбэки listener'а приходят на главный поток — очередь без своей синхронизации. */
+    private fun enqueueUntilReady(event: PendingListenerEvent) {
+        if (pendingEvents.size >= MAX_PENDING_EVENTS) pendingEvents.removeFirst()
+        pendingEvents.addLast(event)
     }
 
     /**
@@ -79,12 +142,18 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      */
     override fun onInterruptionFilterChanged(interruptionFilter: Int) {
         super.onInterruptionFilterChanged(interruptionFilter)
-        if (!storageReady) return
+        if (!storageReady) {
+            if (!destroyed) enqueueUntilReady(PendingListenerEvent.InterruptionFilter(interruptionFilter))
+            return
+        }
         applySystemDndSync(quietModeStateStore, interruptionFilter)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
-        if (!storageReady) return
+        if (!storageReady) {
+            if (!destroyed) enqueueUntilReady(PendingListenerEvent.Posted(sbn, rankingMap))
+            return
+        }
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
         // Сводное уведомление группы (например "5 новых сообщений от Васи") не несёт своего
@@ -401,7 +470,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         rankingMap: RankingMap,
         reason: Int,
     ) {
-        if (!storageReady) return
+        if (!storageReady) {
+            if (!destroyed) enqueueUntilReady(PendingListenerEvent.Removed(sbn, rankingMap, reason))
+            return
+        }
         if (isOwnNotification(sbn.packageName, packageName)) {
             if (shouldRefreshOwnNotification(sbn.id, reason)) {
                 applicationScope.launch { statusNotifier.refresh() }
@@ -433,8 +505,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    private sealed interface PendingListenerEvent {
+        data class Posted(val sbn: StatusBarNotification, val rankingMap: RankingMap) : PendingListenerEvent
+        data class Removed(
+            val sbn: StatusBarNotification,
+            val rankingMap: RankingMap,
+            val reason: Int,
+        ) : PendingListenerEvent
+        data class InterruptionFilter(val interruptionFilter: Int) : PendingListenerEvent
+    }
+
     companion object {
         private const val TAG = "HushboxNls"
+        /** Потолок очереди на время Keystore/Room, чтобы зависший bind не копил шторку без границ. */
+        private const val MAX_PENDING_EVENTS = 64
     }
 }
 
