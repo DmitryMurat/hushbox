@@ -262,15 +262,17 @@ class HushboxStatusNotifier @Inject constructor(
         )
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
-        // Свёрнутая шторка остаётся стандартным шаблоном (заголовок + сегодняшнее число).
-        // Развёрнутая подменяет тело: вторая строка — подпись и иконки непрочитанных «Скрытых».
-        val expanded = expandedStatusViews(localizedContext, title, summaryLine, todayLow)
+        // Заголовок остаётся у шаблона DecoratedCustomViewStyle. Своё тело начинается со сводки:
+        // повтор заголовка внутри колонки под шапкой раздувал сложенную карточку.
+        val collapsed = collapsedStatusViews(summaryLine)
+        val expanded = expandedStatusViews(localizedContext, summaryLine, todayLow)
 
         val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(summaryLine)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(collapsed)
             .setCustomBigContentView(expanded)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -394,18 +396,23 @@ class HushboxStatusNotifier @Inject constructor(
             }
         }
 
+    /** Свёрнутое тело: одна строка «сегодня». Заголовок уже в шапке шаблона. */
+    private fun collapsedStatusViews(summaryLine: String): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.status_notification_collapsed)
+        views.setTextViewText(R.id.status_summary, summaryLine)
+        return views
+    }
+
     /**
-     * Развёрнутое тело сводки. Заголовок и «сегодня» повторяют свёрнутый шаблон: DecoratedCustomViewStyle
-     * подменяет ими стандартный заголовок/текст. Вторая строка — только пока есть непрочитанные «Скрытые».
+     * Развёрнутое тело сводки. Заголовок рисует шаблон, здесь только «сегодня».
+     * Строка иконок — пока есть непрочитанные «Скрытые».
      */
     private fun expandedStatusViews(
         localizedContext: Context,
-        title: String,
         summaryLine: String,
         todayLow: List<NotificationEntity>,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.status_notification_expanded)
-        views.setTextViewText(R.id.status_title, title)
         views.setTextViewText(R.id.status_summary, summaryLine)
         STATUS_APP_ICON_IDS.forEach { views.setViewVisibility(it, View.GONE) }
         views.setViewVisibility(R.id.status_new_overflow, View.GONE)

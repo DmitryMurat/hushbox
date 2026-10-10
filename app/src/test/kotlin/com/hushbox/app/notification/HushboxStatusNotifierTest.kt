@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -722,6 +723,25 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `collapsed shade is only the summary, expanded shade does not repeat the title`() = runTest {
+        val low = insertNotification(key = "l1", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        notifier.updateNotification(listOf(low))
+
+        val collapsed = collapsedStatusRoot()
+        assertTrue(collapsed is TextView)
+        assertEquals(R.id.status_summary, collapsed.id)
+        assertEquals("Сегодня скрыто 1 уведомление", (collapsed as TextView).text.toString())
+        assertNull(collapsed.findViewById<View>(R.id.status_new_row))
+
+        val expanded = expandedStatusRoot() as ViewGroup
+        assertEquals(R.id.status_summary, expanded.getChildAt(0).id)
+        assertEquals(
+            "Сегодня скрыто 1 уведомление",
+            expanded.findViewById<TextView>(R.id.status_summary).text.toString(),
+        )
+    }
+
+    @Test
     fun `second line shows one icon per unread hidden app, newest first`() = runTest {
         installApp("com.mail", "Mail")
         installApp("com.telegram", "Telegram")
@@ -898,6 +918,13 @@ class HushboxStatusNotifierTest {
         val row = root.findViewById<View>(R.id.status_new_row)
         if (row.visibility != View.VISIBLE) return null
         return root.findViewById<TextView>(R.id.status_new_label).text.toString()
+    }
+
+    private fun collapsedStatusRoot(): View {
+        val notification = activeStatusNotification() ?: error("no status notification posted")
+        @Suppress("DEPRECATION")
+        val remote = notification.contentView ?: error("no collapsed status content")
+        return remote.apply(context, FrameLayout(context))
     }
 
     private fun expandedStatusRoot(): View {
