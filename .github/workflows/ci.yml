@@ -33,8 +33,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # v3 по умолчанию ставит пакет tools, который Google убрал из репозитория SDK:
+      # sdkmanager падает с «Failed to find package 'tools'» ещё до Gradle.
+      # В v4 по умолчанию остаётся только platform-tools.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Provide google-services.json for CI
         run: cp app/ci/google-services.json app/google-services.json
