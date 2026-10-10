@@ -9,6 +9,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.data.local.AppAffinityEntity
+import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.SqlCipherNative
@@ -17,6 +18,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,6 +77,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pendingEvents = ArrayDeque<PendingListenerEvent>()
 
+    /**
+     * Ключи ongoing, которые сейчас в шторке из-за коррекции «Важные».
+     * Свайп в [onNotificationRemoved] помечает ключ синхронно, до повторного [onNotificationPosted].
+     */
+    private val keptVisibleOngoingKeys = ConcurrentHashMap.newKeySet<String>()
+
+    /** Пользователь снова смахнул ongoing, который до этого вернул в «Важные». Следующий пост усыпляем. */
+    private val swipeHidesOngoingKeys = ConcurrentHashMap.newKeySet<String>()
+
     override fun onCreate() {
         super.onCreate()
         storageInitScope.launch {
@@ -131,7 +142,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // уже после того, как оно было показано и попало в шторку — onNotificationPosted сам
         // скрывает только новые уведомления, а это нужно снять задним числом, как будто смахнули.
         cancellationJob = applicationScope.launch {
-            cancellationBus.cancellations.collect { key -> cancelNotification(key) }
+            launch { cancellationBus.cancellations.collect { key -> hidePostedFromShade(key) } }
+            launch { cancellationBus.unsnoozes.collect { key -> releaseOngoingSnooze(key) } }
         }
         storageReady = true
         val queued = pendingEvents.toList()
@@ -162,6 +174,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         destroyed = true
         storageReady = false
         pendingEvents.clear()
+        keptVisibleOngoingKeys.clear()
+        swipeHidesOngoingKeys.clear()
         storageInitScope.cancel()
         cancellationJob?.cancel()
         super.onDestroy()
@@ -219,9 +233,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         // Несмахиваемый статус сам по себе не прячем. Смахнул пользователь — копим тот же
         // сигнал, что у обычных уведомлений; когда классификатор уже скрыл бы такой канал,
-        // следующие постановки усыпляем сразу и в базу не пишем.
+        // пишем карточку в «Скрытые» и усыпляем. «Важные» этот snooze снимают.
         if (isOngoingSnoozeCandidate(sbn)) {
-            applicationScope.launch { snoozeOngoingIfLearned(sbn, rankingMap) }
+            applicationScope.launch { snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = true) }
             return
         }
         val isUnhideableNotification = isUnhideable(sbn.notification.flags)
@@ -561,18 +575,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         } catch (t: RuntimeException) {
             Log.w(TAG, "activeNotifications unavailable", t)
             null
-        } ?: return
+        }
         val rankingMap = try {
             currentRanking
         } catch (t: RuntimeException) {
             Log.w(TAG, "currentRanking unavailable", t)
             null
         }
-        for (sbn in active) {
+        val activeList = active?.toList().orEmpty()
+        for (sbn in activeList) {
             if (isOwnNotification(sbn.packageName, packageName)) continue
             if (isGroupSummary(sbn.notification.flags)) {
                 val current = sbn.toActiveNotificationInfo()
-                val hasSibling = current.groupKey != null && active.any { other ->
+                val hasSibling = current.groupKey != null && activeList.any { other ->
                     if (other.key == current.key) return@any false
                     isSiblingGroupChild(
                         current = current,
@@ -584,7 +599,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 }
                 if (hasSibling) continue
             }
-            snoozeOngoingIfLearned(sbn, rankingMap)
+            snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = true)
+        }
+        // Уже усыплённые не приходят в activeNotifications — карточку всё равно пишем,
+        // срок snooze при этом не сдвигаем.
+        val alreadySnoozed = try {
+            getSnoozedNotifications()
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "getSnoozedNotifications unavailable", t)
+            null
+        } ?: return
+        for (sbn in alreadySnoozed) {
+            if (isOwnNotification(sbn.packageName, packageName)) continue
+            snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = false)
         }
     }
 
@@ -592,31 +619,244 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      * Кандидат уже набрал столько смахиваний, что обычное уведомление этого канала классификатор
      * отправил бы в «Скрытые». Тогда прячем статус из шторки. Пока смахиваний не было — не трогаем,
      * даже если важность канала сама по себе дала бы LOW.
+     * Исключение: коррекция «Важные» держит статус в шторке, а повторный свайп снова усыпляет его
+     * и возвращает карточку в «Скрытые», даже если обучение после «Важных» уже не даёт LOW.
      */
-    private suspend fun snoozeOngoingIfLearned(sbn: StatusBarNotification, rankingMap: RankingMap?) {
+    private suspend fun snoozeOngoingIfLearned(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap?,
+        applySnooze: Boolean,
+    ) {
         if (!criticalCacheReady || destroyed) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
         if (!isOngoingSnoozeCandidate(sbn)) return
         val channelId = sbn.notification.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val affinity = classifierDataRepository.getAffinity(sbn.packageName, channelId)
         val dismissals = affinity?.dismissals ?: 0.0
-        if (dismissals <= 0.0) return
-        val decision = NotificationClassifier.decidePostedNotification(
-            features = NotificationFeatureEntity(
-                notificationId = 0,
-                appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName),
-                channelId = channelId,
-                channelImportance = rankingMap?.let { resolveChannel(it, sbn.key)?.importance },
-                hasSensitiveKeyword = false,
-                hourOfDay = 0,
-            ),
+        val existing = notificationRepository.findLatestByKey(sbn.key)
+        val swipedAgain = swipeHidesOngoingKeys.contains(sbn.key)
+        val corrected = existing?.correctedPriority
+        // «Важные» и повторный свайп решаются без классификатора. Упрощённый вектор ниже —
+        // не полный decide() по тексту: тот начинает прятать системные ongoing, которые этот порог раньше не трогал.
+        if (!ongoingNeedsClassifier(corrected, swipedAgain, dismissals)) {
+            when (
+                ongoingShadeDecision(
+                    correctedPriority = corrected,
+                    userSwipedWhileImportant = swipedAgain,
+                    dismissals = dismissals,
+                    classifierWouldHide = false,
+                )
+            ) {
+                OngoingShadeDecision.SnoozeForced -> {
+                    val markUnread = swipeHidesOngoingKeys.remove(sbn.key)
+                    keptVisibleOngoingKeys.remove(sbn.key)
+                    // Уже усыплённый и уже «Скрытый» — не двигаем postedAt на каждом переподключении.
+                    if (applySnooze || markUnread || corrected != Priority.LOW) {
+                        writeOngoingHiddenCard(sbn, rankingMap, existing, markUnread || corrected != Priority.LOW)
+                    }
+                    if (!applySnooze) return
+                    Log.i(TAG, "snooze ongoing key=${sbn.key}")
+                    snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                }
+                OngoingShadeDecision.Leave -> {
+                    if (shouldKeepOngoingVisible(corrected)) {
+                        keptVisibleOngoingKeys.add(sbn.key)
+                    } else {
+                        keptVisibleOngoingKeys.remove(sbn.key)
+                    }
+                }
+                OngoingShadeDecision.SnoozeLearned -> Unit
+            }
+            return
+        }
+        keptVisibleOngoingKeys.remove(sbn.key)
+        // Уже усыплённый и уже записанный — не двигаем postedAt на каждом переподключении listener-а.
+        if (!applySnooze && existing != null) return
+        val features = simplifiedOngoingFeatures(sbn, rankingMap, channelId)
+        val classified = NotificationClassifier.decidePostedNotification(
+            features = features,
             weights = classifierDataRepository.getWeights(),
             affinity = affinity,
             rulePriority = null,
             pairWeights = classifierDataRepository.getPairWeights(sbn.packageName, channelId),
         )
-        if (!ongoingLearnedHide(dismissals, decision.shouldHide)) return
+        if (
+            ongoingShadeDecision(
+                correctedPriority = corrected,
+                userSwipedWhileImportant = false,
+                dismissals = dismissals,
+                classifierWouldHide = classified.shouldHide,
+            ) != OngoingShadeDecision.SnoozeLearned
+        ) {
+            return
+        }
+        val (title, text, _) = extractPostedTitleText(
+            sbn,
+            rankingMap?.let { rankingHasSensitiveContent(it, sbn.key) } ?: false,
+        )
+        if (!title.isNullOrBlank() || !text.isNullOrBlank()) {
+            try {
+                ingestionUseCase.persist(
+                    ongoingDecision(
+                        sbn = sbn,
+                        title = title,
+                        text = text,
+                        features = features,
+                        score = classified.score,
+                        priority = classified.priority,
+                        shouldHide = classified.shouldHide,
+                    ),
+                )
+            } catch (t: Throwable) {
+                Log.e(TAG, "persist snoozed ongoing failed key=${sbn.key}", t)
+                crashReporter.recordException(t)
+            }
+        }
+        if (!applySnooze) return
+        Log.i(TAG, "snooze ongoing key=${sbn.key}")
         snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+    }
+
+    /**
+     * Карточка снова в «Скрытых», без второй строки: обновление текста (скорость VPN) не должно
+     * сбросить коррекцию. [markUnread] — только на сам свайп, не на каждый следующий пост.
+     */
+    private suspend fun writeOngoingHiddenCard(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap?,
+        existing: NotificationEntity?,
+        markUnread: Boolean,
+    ) {
+        val now = timeProvider.nowMillis()
+        val (title, text, _) = extractPostedTitleText(
+            sbn,
+            rankingMap?.let { rankingHasSensitiveContent(it, sbn.key) } ?: false,
+        )
+        val hasText = !title.isNullOrBlank() || !text.isNullOrBlank()
+        if (existing != null) {
+            if (markUnread) {
+                notificationRepository.reopenOngoingAsHidden(existing.id, now)
+            }
+            if (hasText) {
+                notificationRepository.refreshOngoingContent(existing.id, title, text, now)
+            }
+            return
+        }
+        if (!hasText) return
+        val channelId = sbn.notification.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
+        try {
+            ingestionUseCase.persist(
+                ongoingDecision(
+                    sbn = sbn,
+                    title = title,
+                    text = text,
+                    features = simplifiedOngoingFeatures(sbn, rankingMap, channelId),
+                    score = null,
+                    priority = Priority.LOW,
+                    shouldHide = true,
+                ),
+            )
+            val created = notificationRepository.findLatestByKey(sbn.key) ?: return
+            notificationRepository.reopenOngoingAsHidden(created.id, now)
+        } catch (t: Throwable) {
+            Log.e(TAG, "persist forced-hidden ongoing failed key=${sbn.key}", t)
+            crashReporter.recordException(t)
+        }
+    }
+
+    private fun simplifiedOngoingFeatures(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap?,
+        channelId: String,
+    ): NotificationFeatureEntity = NotificationFeatureEntity(
+        notificationId = 0,
+        appCategory = AppCategoryResolver.resolve(applicationContext, sbn.packageName),
+        channelId = channelId,
+        channelImportance = rankingMap?.let { resolveChannel(it, sbn.key)?.importance },
+        hasSensitiveKeyword = false,
+        hourOfDay = 0,
+    )
+
+    private fun ongoingDecision(
+        sbn: StatusBarNotification,
+        title: String?,
+        text: String?,
+        features: NotificationFeatureEntity,
+        score: Double?,
+        priority: Priority?,
+        shouldHide: Boolean,
+    ): NotificationIngestionUseCase.Decision = NotificationIngestionUseCase.Decision(
+        notificationKey = sbn.key,
+        packageName = sbn.packageName,
+        // Время скрытия, а не исходный postTime: иначе VPN со вчера не попадёт
+        // во вкладку «Скрытые» (она показывает только текущие сутки).
+        postedAt = timeProvider.nowMillis(),
+        title = title,
+        text = text,
+        isSystemNotification = false,
+        isWhitelisted = false,
+        isBlacklisted = false,
+        attachmentPath = null,
+        ruleId = null,
+        features = features,
+        score = score,
+        priority = priority,
+        quietModeMuted = false,
+        shouldHide = shouldHide,
+    )
+
+    /** Смахнутый ongoing, который держала коррекция «Важные», сразу возвращаем в «Скрытые» и усыпляем, если он уже снова в шторке. */
+    private suspend fun returnOngoingToHiddenIfImportant(sbn: StatusBarNotification, timestamp: Long) {
+        val existing = notificationRepository.findLatestByKey(sbn.key)
+        val swiped = swipeHidesOngoingKeys.contains(sbn.key)
+        if (existing == null || (!swiped && existing.correctedPriority != Priority.IMPORTANT)) return
+        swipeHidesOngoingKeys.add(sbn.key)
+        keptVisibleOngoingKeys.remove(sbn.key)
+        notificationRepository.reopenOngoingAsHidden(existing.id, timestamp)
+        snoozeActiveOngoing(sbn.key)
+    }
+
+    private fun snoozeActiveOngoing(key: String) {
+        val ongoing = try {
+            activeNotifications?.firstOrNull { it.key == key }?.let { isOngoingSnoozeCandidate(it) } == true
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "activeNotifications unavailable", t)
+            false
+        }
+        if (!ongoing) return
+        Log.i(TAG, "snooze ongoing key=$key")
+        snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
+    }
+
+    /** Обычное уведомление снимаем. Ongoing snooze-кандидат cancel не берёт — усыпляем. */
+    private fun hidePostedFromShade(key: String) {
+        val ongoing = try {
+            activeNotifications?.firstOrNull { it.key == key }?.let { isOngoingSnoozeCandidate(it) } == true
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "activeNotifications unavailable", t)
+            false
+        }
+        if (ongoing) {
+            snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
+        } else {
+            cancelNotification(key)
+        }
+    }
+
+    /**
+     * Отдельного unsnooze у [NotificationListenerService] нет. Короткий повторный snooze
+     * переписывает срок, и система почти сразу шлёт обычный onNotificationPosted.
+     * Ключ, которого нет среди усыплённых, не трогаем: иначе «в важные» мигнёт чужое уведомление.
+     */
+    private fun releaseOngoingSnooze(key: String) {
+        val snoozed = try {
+            getSnoozedNotifications()?.any { it.key == key } == true
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "getSnoozedNotifications unavailable", t)
+            false
+        }
+        if (!snoozed) return
+        snoozeNotification(key, ONGOING_UNSNOOZE_DURATION_MS)
     }
 
     /** Смахнутый ongoing без строки в базе всё равно должен сдвинуть affinity канала. */
@@ -678,6 +918,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val eventType = removalReasonToEventType(reason)
         val timestamp = timeProvider.nowMillis()
         val ongoingCandidate = isOngoingSnoozeCandidate(sbn)
+        // До корутины: повторный пост (VPN обновляет скорость сразу после свайпа) должен увидеть флаг.
+        if (
+            ongoingCandidate &&
+            eventType == NotificationEventType.DISMISSED &&
+            keptVisibleOngoingKeys.remove(sbn.key)
+        ) {
+            swipeHidesOngoingKeys.add(sbn.key)
+        }
         applicationScope.launch {
             // Ранний cancelNotification до upsert: REMOVED может прийти, пока строки ещё нет —
             // откладываем запись события до flush в ingestPosted после persist.
@@ -693,6 +941,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (recorded == null) {
                 if (ongoingCandidate) noteOngoingUserSignal(sbn, eventType, timestamp)
                 return@launch
+            }
+            if (ongoingCandidate && eventType == NotificationEventType.DISMISSED) {
+                returnOngoingToHiddenIfImportant(sbn, timestamp)
             }
             if (!isClassifierTrainingEvent(eventType)) return@launch
             val features = classifierDataRepository.getFeatures(recorded.notificationId)
@@ -809,6 +1060,56 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
 internal const val ONGOING_SNOOZE_DURATION_MS = 24L * 60 * 60 * 1000
 
 /**
+ * Повторный snooze на 1 мс: API listener-а не умеет снимать snooze, но умеет заменить срок.
+ * Система почти сразу возвращает уведомление обычным onNotificationPosted.
+ */
+internal const val ONGOING_UNSNOOZE_DURATION_MS = 1L
+
+/** Ручная коррекция «Важные» отменяет snooze постоянного статуса, пока пользователь снова его не смахнёт. */
+internal fun shouldKeepOngoingVisible(correctedPriority: Priority?): Boolean =
+    correctedPriority == Priority.IMPORTANT
+
+/** Что сделать с постоянным статусом, который [NotificationListenerService.cancelNotification] не снимает. */
+internal enum class OngoingShadeDecision {
+    /** Оставить в шторке. */
+    Leave,
+
+    /** Усыпить: канал уже смахивали, и классификатор скрыл бы обычное уведомление. */
+    SnoozeLearned,
+
+    /** Усыпить: пользователь явно вернул статус в «Скрытые» (повторный свайп или коррекция LOW). */
+    SnoozeForced,
+}
+
+/**
+ * «Важные» держат статус в шторке. Повторный свайп и коррекция LOW прячут его снова,
+ * даже если обучение после «Важных» уже не даёт LOW. Иначе — прежний порог смахиваний.
+ */
+internal fun ongoingShadeDecision(
+    correctedPriority: Priority?,
+    userSwipedWhileImportant: Boolean,
+    dismissals: Double,
+    classifierWouldHide: Boolean,
+): OngoingShadeDecision {
+    if (userSwipedWhileImportant || correctedPriority == Priority.LOW) {
+        return OngoingShadeDecision.SnoozeForced
+    }
+    if (shouldKeepOngoingVisible(correctedPriority)) return OngoingShadeDecision.Leave
+    if (!ongoingLearnedHide(dismissals, classifierWouldHide)) return OngoingShadeDecision.Leave
+    return OngoingShadeDecision.SnoozeLearned
+}
+
+/** Классификатор нужен только пока нет явной коррекции и свайпа, но смахивания канала уже были. */
+internal fun ongoingNeedsClassifier(
+    correctedPriority: Priority?,
+    userSwipedWhileImportant: Boolean,
+    dismissals: Double,
+): Boolean = !userSwipedWhileImportant &&
+    correctedPriority != Priority.LOW &&
+    correctedPriority != Priority.IMPORTANT &&
+    dismissals > 0.0
+
+/**
  * Ключ extras с именем класса стиля (`android.app.Notification$CallStyle` и т.п.).
  * [Notification.EXTRA_TEMPLATE] в SDK скрыт, строка стабильна с API 21.
  */
@@ -817,10 +1118,11 @@ internal const val NOTIFICATION_EXTRA_TEMPLATE = "android.template"
 /**
  * Android документирует, что [NotificationListenerService.cancelNotification] не действует на
  * уведомления с FLAG_ONGOING_EVENT/FLAG_NO_CLEAR (USB-debugging, VPN-статус, foreground-service
- * и т.п.) — вызов молча ничего не делает. Такие статусы усыпляет [snoozeOngoingIfLearned],
+ * и т.п.) — вызов молча ничего не делает. Такие статусы усыпляет [HushboxNotificationListenerService],
  * когда пользователь уже смахивал этот канал и классификатор скрыл бы обычное уведомление
- * с той же историей. До порога статус остаётся в шторке и в базу не пишется. Исключения
- * (звонок, будильник, медиа, WEA, fullScreenIntent) идут прежним путём.
+ * с той же историей. Карточка при этом пишется в «Скрытые» и «Историю». До порога статус
+ * остаётся в шторке и в базу не пишется. Исключения (звонок, будильник, медиа, WEA,
+ * fullScreenIntent) идут прежним путём.
  */
 internal fun isUnhideable(flags: Int): Boolean =
     (flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0 ||

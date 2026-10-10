@@ -220,11 +220,13 @@ class NotificationCardActionsUseCaseTest {
         val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
         var received: String? = null
         val collector = launch { cancellationBus.cancellations.collect { received = it } }
+        val unsnoozed = async { cancellationBus.unsnoozes.first() }
         yield()
 
         useCase.correctPriority(sampleItem(id, isRead = false, priority = Priority.LOW), Priority.IMPORTANT)
 
         assertEquals(null, received)
+        assertEquals("key-$id", unsnoozed.await())
         collector.cancel()
     }
 
@@ -247,6 +249,21 @@ class NotificationCardActionsUseCaseTest {
 
         val notification = database.notificationDao().observeAll().first().single()
         assertEquals(null, notification.correctedPriority)
+    }
+
+    @Test
+    fun `revert to a hidden card asks to hide it from the shade again`() = runTest {
+        val id = database.notificationDao().upsert(sampleNotification(key = "key-1"))
+        val item = sampleItem(id, isRead = false, priority = Priority.LOW).let { listItem ->
+            listItem.copy(notification = listItem.notification.copy(classifiedPriority = Priority.LOW))
+        }
+        val snapshot = useCase.correctPriority(item, Priority.IMPORTANT)
+
+        val hiddenAgain = async { cancellationBus.cancellations.first() }
+        yield()
+        useCase.revertCorrection(snapshot)
+
+        assertEquals("key-$id", hiddenAgain.await())
     }
 
     @Test

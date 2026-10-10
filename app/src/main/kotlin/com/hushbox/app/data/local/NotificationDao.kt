@@ -333,6 +333,20 @@ interface NotificationDao {
     @Query("UPDATE notifications SET correctedPriority = :priority, classifiedPriority = :priority, isRead = 1 WHERE id = :id")
     suspend fun updateCorrectedPriority(id: Long, priority: Priority)
 
+    /**
+     * Повторный свайп постоянного статуса, который пользователь раньше вернул в «Важные»:
+     * карточка снова «Скрытые» и непрочитанная, без новой строки (иначе обновление скорости
+     * VPN затёрло бы коррекцию).
+     */
+    @Query(
+        """
+        UPDATE notifications
+        SET correctedPriority = :priority, classifiedPriority = :priority, isRead = 0, postedAt = :postedAt
+        WHERE id = :id
+        """,
+    )
+    suspend fun reopenAsUnreadPriority(id: Long, priority: Priority, postedAt: Long)
+
     @Query("UPDATE notifications SET correctedPriority = NULL, classifiedPriority = :classifiedPriority WHERE id = :id")
     suspend fun clearCorrectedPriority(id: Long, classifiedPriority: Priority)
 

@@ -44,8 +44,8 @@ data class NotificationEntity(
      * [com.hushbox.app.notification.isUnhideable]) от системного пакета ОС (см.
      * [com.hushbox.app.notification.SystemPackageResolver]) — не проходит классификацию, всегда
      * показывается во вкладке "Системные" с [com.hushbox.app.notification.Priority.SYSTEM].
-     * Аналогичные недискардируемые уведомления сторонних приложений (VPN, плеер и т.п.) в БД не
-     * попадают вообще. */
+     * Сторонний несмахиваемый статус (VPN и т.п.) пишется сюда только когда Hushbox его усыпил:
+     * тогда карточка видна в «Скрытых» и «Истории», и перевод в «Важные» снимает snooze. */
     val isSystem: Boolean = false,
     /** Уведомление добавлено пользователем в избранное — исключается из ретеншна (см.
      * [com.hushbox.app.notification.NotificationRetentionRunner]) и доступно на отдельном экране. */

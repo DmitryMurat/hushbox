@@ -133,6 +133,18 @@ interface NotificationRepository {
 
     suspend fun findById(id: Long): NotificationEntity?
 
+    /** Самая свежая строка с этим [NotificationEntity.notificationKey], если она есть. */
+    suspend fun findLatestByKey(notificationKey: String): NotificationEntity?
+
+    /**
+     * Возвращает уже записанный постоянный статус в «Скрытые» непрочитанным.
+     * Обновляет ту же строку: следующий пост с тем же ключом не должен заводить вторую.
+     */
+    suspend fun reopenOngoingAsHidden(id: Long, postedAt: Long)
+
+    /** Текст и время той же строки постоянного статуса, без смены приоритета и isRead. */
+    suspend fun refreshOngoingContent(id: Long, title: String?, text: String?, postedAt: Long)
+
     /** Все ещё отложенные уведомления — см. [com.hushbox.app.data.local.NotificationDao.getAllSnoozed]. */
     suspend fun getAllSnoozed(): List<NotificationEntity>
 
@@ -272,6 +284,19 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?) = notificationDao.setSnoozedUntil(id, snoozedUntil)
 
     override suspend fun findById(id: Long): NotificationEntity? = notificationDao.findById(id)
+
+    override suspend fun findLatestByKey(notificationKey: String): NotificationEntity? {
+        val id = notificationDao.findIdByKey(notificationKey) ?: return null
+        return notificationDao.findById(id)
+    }
+
+    override suspend fun reopenOngoingAsHidden(id: Long, postedAt: Long) {
+        notificationDao.reopenAsUnreadPriority(id, Priority.LOW, postedAt)
+    }
+
+    override suspend fun refreshOngoingContent(id: Long, title: String?, text: String?, postedAt: Long) {
+        notificationDao.updateContent(id, title, text, postedAt)
+    }
 
     override suspend fun getAllSnoozed(): List<NotificationEntity> = notificationDao.getAllSnoozed()
 

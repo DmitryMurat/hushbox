@@ -116,8 +116,12 @@ class NotificationCardActionsUseCase @Inject constructor(
      *  [revertCorrection] не смог бы восстановить его точно (см. [ClassifierFeedbackUseCase.correctPriority]). */
     suspend fun correctPriority(item: NotificationListItem, priority: Priority): PriorityCorrectionSnapshot {
         val classifierSnapshot = classifierFeedback.correctPriority(item.notification.id, item.notification.packageName, priority, System.currentTimeMillis())
-        if (priority == Priority.LOW) {
-            cancellationBus.requestCancel(item.notification.notificationKey)
+        when (priority) {
+            // LOW: снять из шторки. Для ongoing-статуса listener усыпляет, cancel его не берёт.
+            Priority.LOW -> cancellationBus.requestCancel(item.notification.notificationKey)
+            // IMPORTANT: если это усыплённый постоянный статус, вернуть иконку в шторку.
+            Priority.IMPORTANT -> cancellationBus.requestUnsnooze(item.notification.notificationKey)
+            else -> Unit
         }
         return PriorityCorrectionSnapshot(item.notification, classifierSnapshot)
     }
@@ -133,6 +137,12 @@ class NotificationCardActionsUseCase @Inject constructor(
             snapshot.classifierSnapshot,
             System.currentTimeMillis(),
         )
+        // Отмена «в важные» снова прячет ongoing-статус; отмена «в скрытые» возвращает его в шторку.
+        when (snapshot.notification.correctedPriority ?: snapshot.notification.classifiedPriority) {
+            Priority.LOW -> cancellationBus.requestCancel(snapshot.notification.notificationKey)
+            Priority.IMPORTANT -> cancellationBus.requestUnsnooze(snapshot.notification.notificationKey)
+            else -> Unit
+        }
     }
 
     suspend fun addToFavorites(item: NotificationListItem) {

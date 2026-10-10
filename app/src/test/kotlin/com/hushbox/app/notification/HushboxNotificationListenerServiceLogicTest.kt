@@ -98,6 +98,55 @@ class HushboxNotificationListenerServiceLogicTest {
         )
         assertTrue(dismissedDefault.shouldHide)
         assertTrue(ongoingLearnedHide(userDismissals = 3.0, classifierWouldHide = dismissedDefault.shouldHide))
+        assertTrue(shouldKeepOngoingVisible(com.hushbox.app.notification.Priority.IMPORTANT))
+        assertFalse(shouldKeepOngoingVisible(com.hushbox.app.notification.Priority.LOW))
+        assertFalse(shouldKeepOngoingVisible(null))
+        assertEquals(1L, ONGOING_UNSNOOZE_DURATION_MS)
+    }
+
+    @Test
+    fun `swipe after important hides the ongoing status even if the classifier would keep it`() {
+        assertEquals(
+            OngoingShadeDecision.Leave,
+            ongoingShadeDecision(
+                correctedPriority = Priority.IMPORTANT,
+                userSwipedWhileImportant = false,
+                dismissals = 3.0,
+                classifierWouldHide = true,
+            ),
+        )
+        assertEquals(
+            OngoingShadeDecision.SnoozeForced,
+            ongoingShadeDecision(
+                correctedPriority = Priority.IMPORTANT,
+                userSwipedWhileImportant = true,
+                dismissals = 1.0,
+                classifierWouldHide = false,
+            ),
+        )
+        assertEquals(
+            OngoingShadeDecision.SnoozeForced,
+            ongoingShadeDecision(
+                correctedPriority = Priority.LOW,
+                userSwipedWhileImportant = false,
+                dismissals = 1.0,
+                classifierWouldHide = false,
+            ),
+        )
+        assertFalse(
+            ongoingNeedsClassifier(
+                correctedPriority = Priority.IMPORTANT,
+                userSwipedWhileImportant = true,
+                dismissals = 1.0,
+            ),
+        )
+        assertTrue(
+            ongoingNeedsClassifier(
+                correctedPriority = null,
+                userSwipedWhileImportant = false,
+                dismissals = 1.0,
+            ),
+        )
     }
 
     @Test

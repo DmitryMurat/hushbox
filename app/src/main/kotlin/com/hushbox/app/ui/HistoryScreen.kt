@@ -66,7 +66,7 @@ fun HistoryScreen(
             emptyStateIcon = Icons.Filled.History,
             modifier = listModifier,
             listState = listState,
-            showReclassifyAction = false,
+            showReclassifyAction = true,
             showListStatusIcon = true,
             showUnreadIndicator = false,
             snackbarHostState = snackbarHostState,

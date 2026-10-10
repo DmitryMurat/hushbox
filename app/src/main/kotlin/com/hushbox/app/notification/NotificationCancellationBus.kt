@@ -27,7 +27,19 @@ class NotificationCancellationBus @Inject constructor() {
     )
     val cancellations: SharedFlow<String> = _cancellations.asSharedFlow()
 
+    private val _unsnoozes = MutableSharedFlow<String>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Вернуть в шторку постоянный статус, который Hushbox усыпил через [android.service.notification.NotificationListenerService.snoozeNotification]. */
+    val unsnoozes: SharedFlow<String> = _unsnoozes.asSharedFlow()
+
     fun requestCancel(notificationKey: String) {
         _cancellations.tryEmit(notificationKey)
+    }
+
+    fun requestUnsnooze(notificationKey: String) {
+        _unsnoozes.tryEmit(notificationKey)
     }
 }
