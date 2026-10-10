@@ -1,8 +1,10 @@
 package com.hushbox.app.notification
 
 import android.app.NotificationChannel
+import android.os.Build
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.NotificationListenerService.RankingMap
+import java.lang.reflect.Method
 
 /**
  * Извлекает [NotificationChannel] уведомления через `RankingMap.getRanking(key).channel` —
@@ -20,3 +22,22 @@ fun resolveChannel(rankingMap: RankingMap, key: String): NotificationChannel? {
     val ranking = Ranking()
     return if (rankingMap.getRanking(key, ranking)) ranking.channel else null
 }
+
+/**
+ * Технический признак редакции Android 15+: система сочла уведомление чувствительным
+ * (обычно OTP) и подменила title/text заглушкой ещё до слушателя.
+ * [Ranking.hasSensitiveContent] — @SystemApi, в публичном SDK метода нет, но флаг
+ * приходит в ranking и обычному слушателю. Читаем его рефлексией; если скрытый API
+ * недоступен, вызывающий код сверяет текст с системной строкой-заглушкой.
+ */
+internal fun rankingHasSensitiveContent(rankingMap: RankingMap, key: String): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
+    val ranking = Ranking()
+    if (!rankingMap.getRanking(key, ranking)) return false
+    val method = sensitiveContentMethod ?: return false
+    return runCatching { method.invoke(ranking) as? Boolean ?: false }.getOrDefault(false)
+}
+
+private val sensitiveContentMethod: Method? = runCatching {
+    Ranking::class.java.getMethod("hasSensitiveContent")
+}.getOrNull()

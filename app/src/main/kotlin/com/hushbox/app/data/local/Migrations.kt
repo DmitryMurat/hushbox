@@ -276,6 +276,18 @@ object Migrations {
         }
     }
 
+    /**
+     * SMS с Ranking.hasSensitiveContent: текст слушателю уже подменён, оригинал только в шторке.
+     * Старые строки — 0, оверрайд включается только у новых ingest.
+     */
+    val MIGRATION_45_46: Migration = object : Migration(45, 46) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE notification_features ADD COLUMN systemRedactedSensitive INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -292,6 +304,7 @@ object Migrations {
         MIGRATION_42_43,
         MIGRATION_43_44,
         MIGRATION_44_45,
+        MIGRATION_45_46,
     )
 
     /**

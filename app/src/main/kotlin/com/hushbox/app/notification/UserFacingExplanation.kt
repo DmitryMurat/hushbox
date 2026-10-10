@@ -16,6 +16,8 @@ enum class ExplanationReason {
     CALL_OR_ALARM,
     /** Пакет из seed-списка критичных (банк, SMS, аутентификатор…). */
     CRITICAL_PACKAGE,
+    /** Android подменил текст SMS (Ranking.hasSensitiveContent) — держим в Важных. */
+    SYSTEM_REDACTED_SMS,
     /** Белый список. */
     RULE_IMPORTANT,
     /** Чёрный список. */
@@ -49,7 +51,8 @@ data class UserFacingExplanation(
         get() = primary == ExplanationReason.EMERGENCY ||
             primary == ExplanationReason.SENSITIVE_KEYWORD ||
             primary == ExplanationReason.CALL_OR_ALARM ||
-            primary == ExplanationReason.CRITICAL_PACKAGE
+            primary == ExplanationReason.CRITICAL_PACKAGE ||
+            primary == ExplanationReason.SYSTEM_REDACTED_SMS
 }
 
 /**
@@ -81,6 +84,18 @@ object UserFacingExplanationResolver {
         }
         if (correctedPriority != null) {
             return UserFacingExplanation(ExplanationReason.MANUAL_CORRECTION)
+        }
+        if (features?.systemRedactedSensitive == true) {
+            if (features.hasSensitiveKeyword) {
+                return UserFacingExplanation(ExplanationReason.SENSITIVE_KEYWORD)
+            }
+            if (features.isCallOrAlarmCategory) {
+                return UserFacingExplanation(ExplanationReason.CALL_OR_ALARM)
+            }
+            if (isCriticalPackage) {
+                return UserFacingExplanation(ExplanationReason.CRITICAL_PACKAGE)
+            }
+            return UserFacingExplanation(ExplanationReason.SYSTEM_REDACTED_SMS)
         }
         when (rulePriority) {
             Priority.IMPORTANT -> return UserFacingExplanation(ExplanationReason.RULE_IMPORTANT)

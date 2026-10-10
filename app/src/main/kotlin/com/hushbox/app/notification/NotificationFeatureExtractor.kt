@@ -18,8 +18,14 @@ object NotificationFeatureExtractor {
         postedAt: Long,
         isCallOrAlarmCategory: Boolean = false,
         notificationCategory: String? = null,
+        systemRedactedSensitive: Boolean = false,
     ): NotificationFeatureEntity {
-        val fingerprint = NotificationTemplateFingerprint.from(title, text)
+        // Заглушка Android одинакова у всех скрытых SMS — отпечаток отравил бы content_affinity.
+        val fingerprint = if (systemRedactedSensitive) {
+            null
+        } else {
+            NotificationTemplateFingerprint.from(title, text)
+        }
         return NotificationFeatureEntity(
             notificationId = notificationId,
             appCategory = appCategory,
@@ -29,8 +35,9 @@ object NotificationFeatureExtractor {
             hourOfDay = hourOfDay(postedAt),
             isCallOrAlarmCategory = isCallOrAlarmCategory,
             notificationCategory = notificationCategory,
-            templateId = fingerprint.templateId,
-            templatePreview = fingerprint.preview,
+            templateId = fingerprint?.templateId,
+            templatePreview = fingerprint?.preview,
+            systemRedactedSensitive = systemRedactedSensitive,
         )
     }
 }

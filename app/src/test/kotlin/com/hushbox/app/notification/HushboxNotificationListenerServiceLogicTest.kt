@@ -204,6 +204,14 @@ class HushboxNotificationListenerServiceLogicTest {
                 text = null,
             ),
         )
+        assertFalse(
+            shouldExtractAttachment(
+                isSystemNotification = false,
+                title = "Messages",
+                text = "Чувствительное уведомление скрыто",
+                rankingSensitive = true,
+            ),
+        )
     }
 
     @Test

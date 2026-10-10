@@ -558,6 +558,37 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 45 to 46 adds systemRedactedSensitive defaulting existing rows to 0`() {
+        val dbV45 = helper.createDatabase(TEST_DB, 45)
+        dbV45.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite, isWhitelisted, isBlacklisted, queuedForQuietMode)
+            VALUES
+                ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV45.execSQL(
+            """
+            INSERT INTO notification_features
+                (notificationId, hasSensitiveKeyword, hourOfDay, isCallOrAlarmCategory)
+            VALUES
+                (1, 0, 12, 0)
+            """.trimIndent(),
+        )
+        dbV45.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 46, true, *Migrations.ALL)
+        val cursor = db.query("SELECT systemRedactedSensitive FROM notification_features WHERE notificationId = 1")
+        try {
+            org.junit.Assert.assertTrue(cursor.moveToFirst())
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private fun insertV39Notification(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         key: String,

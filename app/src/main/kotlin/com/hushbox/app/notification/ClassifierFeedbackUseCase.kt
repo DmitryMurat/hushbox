@@ -156,6 +156,9 @@ class ClassifierFeedbackUseCase @Inject constructor(
         updateWeights: Boolean,
         weightMultiplier: Double,
     ) {
+        // Заглушка Android не несёт ни отправителя, ни текста — реакции на неё не учат модель.
+        if (features?.systemRedactedSensitive == true) return
+
         val channelId = features?.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val softSms = isSoftSmsPackage(packageName)
         val senderId = if (softSms) {

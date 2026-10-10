@@ -103,21 +103,25 @@ class NotificationIngestionUseCase @Inject constructor(
         ruleId: Long? = null,
         isSmsPackage: Boolean = false,
         smsProcessingEnabled: Boolean = false,
+        systemRedactedSensitive: Boolean = false,
     ): Decision {
-        val isWhitelisted = rawRulePriority == Priority.IMPORTANT
+        // Текст заглушки не является отправителем: слой sender на нём не учим и не читаем.
+        val sensitiveSms = isSmsPackage && systemRedactedSensitive
+        val isWhitelisted = rawRulePriority == Priority.IMPORTANT && !sensitiveSms
+        val effectiveBlacklisted = isBlacklisted && !sensitiveSms
 
         // Системные не классифицируем моделью — но явное правило чёрного списка (в т.ч. с текстовым
         // условием) должно суметь скрыть часть системных уведомлений, которые реально можно смахнуть.
         // Для по-настоящему несмахиваемых (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR) cancelNotification() и
         // так молча ничего не делает (см. isUnhideable) — отдельно различать эти случаи здесь не нужно.
         if (isSystemNotification) {
-            val shouldHide = isBlacklisted || isQuietModeMuted(
+            val shouldHide = !sensitiveSms && (isBlacklisted || isQuietModeMuted(
                 quietModeStateStore = quietModeStateStore,
                 isWhitelisted = isWhitelisted,
                 isCriticalPackage = isCriticalPackage,
                 isEmergencyPackage = isEmergencyPackage,
                 isCallOrAlarmCategory = isCallOrAlarmCategory,
-            )
+            ))
             return Decision(
                 notificationKey = notificationKey,
                 packageName = packageName,
@@ -126,12 +130,12 @@ class NotificationIngestionUseCase @Inject constructor(
                 text = text,
                 isSystemNotification = true,
                 isWhitelisted = isWhitelisted,
-                isBlacklisted = isBlacklisted,
+                isBlacklisted = effectiveBlacklisted,
                 attachmentPath = attachmentPath,
                 ruleId = ruleId,
                 features = null,
                 score = null,
-                priority = null,
+                priority = if (sensitiveSms) Priority.IMPORTANT else null,
                 quietModeMuted = false,
                 shouldHide = shouldHide,
             )
@@ -151,6 +155,7 @@ class NotificationIngestionUseCase @Inject constructor(
             postedAt = postedAt,
             isCallOrAlarmCategory = isCallOrAlarmCategory,
             notificationCategory = notificationCategory,
+            systemRedactedSensitive = sensitiveSms,
         )
 
         // rawRulePriority передаётся классификатору как есть, без учёта тумблера «Обработка правил»
@@ -172,7 +177,7 @@ class NotificationIngestionUseCase @Inject constructor(
         } else {
             classifierDataRepository.getAffinity(packageName, resolvedChannelId)
         }
-        val senderKey = if (softSms) SmsSenderKey.fromTitle(title) else null
+        val senderKey = if (softSms && !sensitiveSms) SmsSenderKey.fromTitle(title) else null
         val senderAffinity = senderKey?.let {
             classifierDataRepository.getSenderAffinity(packageName, resolvedChannelId, it)
         }
@@ -186,13 +191,13 @@ class NotificationIngestionUseCase @Inject constructor(
             rulePriority = rawRulePriority,
             isCriticalPackage = isCriticalPackage,
             isEmergencyPackage = isEmergencyPackage,
-            isBlacklisted = isBlacklisted,
+            isBlacklisted = effectiveBlacklisted,
             pairWeights = pairWeights,
             contentAffinity = contentAffinity,
             senderOpens = if (softSms) (senderAffinity?.opens ?: 0.0) else null,
             senderDismissals = if (softSms) (senderAffinity?.dismissals ?: 0.0) else null,
         )
-        val quietModeMuted = classified.priority != Priority.CRITICAL &&
+        val quietModeMuted = !sensitiveSms && classified.priority != Priority.CRITICAL &&
             isQuietModeMuted(
                 quietModeStateStore = quietModeStateStore,
                 isWhitelisted = isWhitelisted,
@@ -209,7 +214,7 @@ class NotificationIngestionUseCase @Inject constructor(
             text = text,
             isSystemNotification = false,
             isWhitelisted = isWhitelisted,
-            isBlacklisted = isBlacklisted,
+            isBlacklisted = effectiveBlacklisted,
             attachmentPath = attachmentPath,
             ruleId = ruleId,
             features = features,

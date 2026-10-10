@@ -529,6 +529,36 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
+    fun `a system-redacted SMS stays visible in Important over blacklist and quiet mode`() = runTest {
+        quietModeStateStore.toggleManual()
+
+        val decision = useCase.decide(
+            notificationKey = "key-sms",
+            packageName = "com.google.android.apps.messaging",
+            channelId = "sms",
+            postedAt = 1_000,
+            title = "Messages",
+            text = "Sensitive notification hidden",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            rawRulePriority = Priority.LOW,
+            isCriticalPackage = false,
+            isBlacklisted = true,
+            isSmsPackage = true,
+            smsProcessingEnabled = true,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(false, decision.shouldHide)
+        assertEquals(false, decision.quietModeMuted)
+        assertEquals(Priority.IMPORTANT, decision.priority)
+        assertEquals(false, decision.isBlacklisted)
+        assertEquals(false, decision.isWhitelisted)
+        assertEquals(true, decision.features?.systemRedactedSensitive)
+        assertEquals(null, decision.features?.templateId)
+    }
+
+    @Test
     fun `an active quiet mode mutes an otherwise-visible notification`() = runTest {
         quietModeStateStore.toggleManual()
 

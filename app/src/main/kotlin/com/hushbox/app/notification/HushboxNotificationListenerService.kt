@@ -247,11 +247,17 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         // Blacklist без текста / тихий режим — cancel до extras и PackageManager.
-        val withoutContent = hideFastPath.resolveWithoutContent(
-            packageName = sbn.packageName,
-            channelId = channelId,
-            hints = earlyHints,
-        )
+        // SMS здесь не снимаем: чувствительность видна по ranking или по тексту заглушки,
+        // а оригинал OTP читается только в шторке.
+        val withoutContent = if (earlyHints.isSmsPackage) {
+            NotificationHideFastPath.Outcome.Unknown
+        } else {
+            hideFastPath.resolveWithoutContent(
+                packageName = sbn.packageName,
+                channelId = channelId,
+                hints = earlyHints,
+            )
+        }
         if (withoutContent is NotificationHideFastPath.Outcome.Hide) {
             cancelPosted(sbn.key)
             persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
@@ -269,10 +275,17 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         isSystemPackage: Boolean,
         notificationCategory: String?,
     ) {
-        val fields = collectPostedFields(sbn, isUnhideableNotification, isSystemPackage)
+        val fields = collectPostedFields(sbn, rankingMap, isUnhideableNotification, isSystemPackage)
 
         // Early hide/show + кэш — cancel до полного decide, когда ответ уже известен.
-        val fast = hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
+        // Редактированное SMS не снимаем даже при blacklist/тихом режиме и не пишем SHOW в кэш:
+        // иначе следующие обычные SMS этого канала перестали бы скрываться.
+        val systemRedactedSms = fields.gateResult.isSmsPackage && fields.rankingSensitive
+        val fast = if (systemRedactedSms) {
+            NotificationHideFastPath.Outcome.Unknown
+        } else {
+            hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
+        }
         var cancelled = false
         if (fast is NotificationHideFastPath.Outcome.Hide) {
             cancelPosted(sbn.key)
@@ -282,17 +295,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val precomputed = if (shouldDecideBeforeLimiter(fast)) {
             val decision = decidePosted(
                 sbn, rankingMap, fields.gateResult, fields.title, fields.text, notificationCategory,
+                systemRedactedSensitive = fields.rankingSensitive,
             )
             if (decision.shouldHide && !cancelled) {
                 cancelPosted(sbn.key)
             }
-            hideFastPath.rememberDecision(
-                packageName = sbn.packageName,
-                channelId = sbn.notification.channelId,
-                shouldHide = decision.shouldHide,
-                templateId = decision.features?.templateId,
-                isSmsPackage = fields.gateResult.isSmsPackage,
-            )
+            if (!systemRedactedSms) {
+                hideFastPath.rememberDecision(
+                    packageName = sbn.packageName,
+                    channelId = sbn.notification.channelId,
+                    shouldHide = decision.shouldHide,
+                    templateId = decision.features?.templateId,
+                    isSmsPackage = fields.gateResult.isSmsPackage,
+                )
+            }
             decision
         } else {
             null
@@ -313,14 +329,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val title: String?,
         val text: String?,
         val gateResult: PostedNotificationGateResult,
+        /** Ranking.hasSensitiveContent — система подменила текст, независимо от строки заглушки. */
+        val rankingSensitive: Boolean,
     )
 
     private suspend fun collectPostedFields(
         sbn: StatusBarNotification,
+        rankingMap: RankingMap,
         isUnhideableNotification: Boolean,
         isSystemPackage: Boolean,
     ): PostedIngestFields {
-        val (title, text) = extractPostedTitleText(sbn)
+        val (title, text, rankingSensitive) = extractPostedTitleText(
+            sbn,
+            rankingHasSensitiveContent(rankingMap, sbn.key),
+        )
         val gateResult = gate.resolve(
             packageName = sbn.packageName,
             channelId = sbn.notification.channelId,
@@ -330,15 +352,22 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             isUnhideableNotification = isUnhideableNotification,
             isSystemPackage = isSystemPackage,
         )
-        return PostedIngestFields(title, text, gateResult)
+        return PostedIngestFields(title, text, gateResult, rankingSensitive)
     }
 
-    /** Title/text из extras; при sensitive-редакции — fallback на publicVersion. */
-    private fun extractPostedTitleText(sbn: StatusBarNotification): Pair<String?, String?> {
+    /**
+     * Title/text из extras; при sensitive-редакции — fallback на publicVersion.
+     * Третий элемент — признак редакции до подмены на publicVersion (ranking или заглушка).
+     */
+    private fun extractPostedTitleText(
+        sbn: StatusBarNotification,
+        rankingSensitive: Boolean,
+    ): Triple<String?, String?, Boolean> {
         val extras = sbn.notification.extras
         var title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
         var text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-        if (NotificationRedaction.isHidden(title, text)) {
+        val redacted = rankingSensitive || NotificationRedaction.isHidden(title, text)
+        if (redacted) {
             val publicExtras = sbn.notification.publicVersion?.extras
             val publicTitle = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
             val publicText = publicExtras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
@@ -349,7 +378,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 text = publicText
             }
         }
-        return title to text
+        return Triple(title, text, redacted)
     }
 
     private suspend fun decidePosted(
@@ -359,6 +388,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         title: String?,
         text: String?,
         notificationCategory: String?,
+        systemRedactedSensitive: Boolean,
     ): NotificationIngestionUseCase.Decision = ingestionUseCase.decide(
         notificationKey = sbn.key,
         packageName = sbn.packageName,
@@ -378,6 +408,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         ruleId = gateResult.matchedRuleId,
         isSmsPackage = gateResult.isSmsPackage,
         smsProcessingEnabled = processingStateStore.smsProcessingEnabled.value,
+        systemRedactedSensitive = systemRedactedSensitive,
     )
 
     /** Снять из шторки и пометить key pending — до upsert, из-за гонки с onNotificationRemoved. */
@@ -420,6 +451,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             try {
                 val resolved = fields ?: collectPostedFields(
                     sbn,
+                    rankingMap,
                     isUnhideableNotification,
                     isSystemPackage ?: SystemPackageResolver.isSystemPackage(
                         applicationContext,
@@ -428,11 +460,18 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 )
                 val decision = precomputed ?: decidePosted(
                     sbn, rankingMap, resolved.gateResult, resolved.title, resolved.text, notificationCategory,
+                    systemRedactedSensitive = resolved.rankingSensitive,
                 )
                 ingestionUseCase.persist(decision)
 
                 // Декод JPEG/URI — после decide/cancel: не блокирует скрытие шторки.
-                if (shouldExtractAttachment(resolved.gateResult.isSystemNotification, resolved.title, resolved.text)) {
+                if (shouldExtractAttachment(
+                        resolved.gateResult.isSystemNotification,
+                        resolved.title,
+                        resolved.text,
+                        rankingSensitive = resolved.rankingSensitive,
+                    )
+                ) {
                     val attachmentPath = NotificationAttachmentExtractor.extract(
                         applicationContext,
                         sbn.notification,
@@ -666,8 +705,13 @@ internal fun applySystemDndSync(quietModeStateStore: QuietModeStateStore, interr
  * и когда Android скрыл title/text как sensitive — иначе OTP/скрин чата осядет в
  * `files/attachments/`, хотя текст уже стёрт.
  */
-internal fun shouldExtractAttachment(isSystemNotification: Boolean, title: String?, text: String?): Boolean =
-    !isSystemNotification && !NotificationRedaction.isHidden(title, text)
+internal fun shouldExtractAttachment(
+    isSystemNotification: Boolean,
+    title: String?,
+    text: String?,
+    rankingSensitive: Boolean = false,
+): Boolean =
+    !isSystemNotification && !rankingSensitive && !NotificationRedaction.isHidden(title, text)
 
 /**
  * `Notification.category` CALL/ALARM — жёсткий CRITICAL-оверрайд в [NotificationClassifier],

@@ -11,6 +11,7 @@ class UserFacingExplanationResolverTest {
     private fun features(
         hasSensitiveKeyword: Boolean = false,
         isCallOrAlarmCategory: Boolean = false,
+        systemRedactedSensitive: Boolean = false,
     ) = NotificationFeatureEntity(
         notificationId = 1L,
         appCategory = null,
@@ -19,6 +20,7 @@ class UserFacingExplanationResolverTest {
         hasSensitiveKeyword = hasSensitiveKeyword,
         hourOfDay = 12,
         isCallOrAlarmCategory = isCallOrAlarmCategory,
+        systemRedactedSensitive = systemRedactedSensitive,
     )
 
     @Test
@@ -159,6 +161,23 @@ class UserFacingExplanationResolverTest {
             dismissals = 0.0,
         )
         assertEquals(ExplanationReason.SENSITIVE_KEYWORD, result!!.primary)
+        assertTrue(result.isProtection)
+    }
+
+    @Test
+    fun `system-redacted SMS explains itself and beats a hide rule`() {
+        val result = UserFacingExplanationResolver.resolve(
+            priority = Priority.IMPORTANT,
+            correctedPriority = null,
+            rulePriority = Priority.LOW,
+            isEmergencyPackage = false,
+            isCriticalPackage = false,
+            features = features(systemRedactedSensitive = true),
+            opens = 0.0,
+            dismissals = 20.0,
+        )
+        assertEquals(ExplanationReason.SYSTEM_REDACTED_SMS, result!!.primary)
+        assertEquals(null, result.secondary)
         assertTrue(result.isProtection)
     }
 

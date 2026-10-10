@@ -177,6 +177,7 @@ internal fun explanationVerdictRes(priority: Priority, explanation: UserFacingEx
         ExplanationReason.CALL_OR_ALARM,
         ExplanationReason.CRITICAL_PACKAGE,
         -> R.string.explain_verdict_critical_protected
+        ExplanationReason.SYSTEM_REDACTED_SMS -> R.string.explain_verdict_important_redacted_sms
         ExplanationReason.RULE_IMPORTANT -> R.string.explain_verdict_important_rule
         ExplanationReason.RULE_LOW -> R.string.explain_verdict_hidden_rule
         ExplanationReason.MANUAL_CORRECTION -> R.string.explain_verdict_manual
@@ -198,6 +199,7 @@ internal fun explanationReasonRes(reason: ExplanationReason): Int = when (reason
     ExplanationReason.SENSITIVE_KEYWORD -> R.string.explain_reason_sensitive_keyword
     ExplanationReason.CALL_OR_ALARM -> R.string.explain_reason_call_or_alarm
     ExplanationReason.CRITICAL_PACKAGE -> R.string.explain_reason_critical_package
+    ExplanationReason.SYSTEM_REDACTED_SMS -> R.string.explain_reason_system_redacted_sms
     ExplanationReason.RULE_IMPORTANT -> R.string.explain_reason_rule_important
     ExplanationReason.RULE_LOW -> R.string.explain_reason_rule_low
     ExplanationReason.MANUAL_CORRECTION -> R.string.explain_reason_manual

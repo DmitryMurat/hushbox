@@ -1,5 +1,6 @@
 package com.hushbox.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -41,4 +42,11 @@ data class NotificationFeatureEntity(
     val templateId: String? = null,
     /** Короткая нормализованная превью-строка для debug, не второй полный текст. */
     val templatePreview: String? = null,
+    /**
+     * SMS, у которого Android выставил [android.service.notification.NotificationListenerService.Ranking.hasSensitiveContent]
+     * и подменил текст заглушкой. Признак технический (не строка заглушки): такие SMS всегда
+     * остаются IMPORTANT и не снимаются из шторки. В вектор модели не входит.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val systemRedactedSensitive: Boolean = false,
 )

@@ -146,6 +146,63 @@ class NotificationClassifierTest {
     }
 
     @Test
+    fun `system-redacted SMS stays IMPORTANT over blacklist, a low rule, and a low score`() {
+        val features = feature(
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                dismissals = 20.0,
+                rulePriority = Priority.LOW,
+                isBlacklisted = true,
+            ),
+        )
+        assertEquals(
+            Priority.IMPORTANT,
+            NotificationClassifier.classifyFromScore(
+                features,
+                score = 0.0,
+                rulePriority = Priority.LOW,
+            ),
+        )
+    }
+
+    @Test
+    fun `system-redacted SMS from a critical package stays CRITICAL`() {
+        val features = feature(systemRedactedSensitive = true)
+
+        assertEquals(
+            Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                isCriticalPackage = true,
+                isBlacklisted = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `manual correction still overrides a system-redacted SMS`() {
+        val features = feature(systemRedactedSensitive = true)
+
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                correctedPriority = Priority.LOW,
+            ),
+        )
+    }
+
+    @Test
     fun `a blacklisted rule hides the notification even over a critical package, sensitive keyword or call-alarm category`() {
         val features = feature(hasSensitiveKeyword = true)
 
@@ -621,6 +678,7 @@ class NotificationClassifierTest {
         channelImportance: Int? = null,
         hasSensitiveKeyword: Boolean = false,
         isCallOrAlarmCategory: Boolean = false,
+        systemRedactedSensitive: Boolean = false,
     ) = NotificationFeatureEntity(
         notificationId = 1,
         appCategory = appCategory,
@@ -629,5 +687,6 @@ class NotificationClassifierTest {
         hasSensitiveKeyword = hasSensitiveKeyword,
         hourOfDay = 12,
         isCallOrAlarmCategory = isCallOrAlarmCategory,
+        systemRedactedSensitive = systemRedactedSensitive,
     )
 }
