@@ -18,6 +18,8 @@ import com.hushbox.app.data.local.TemplateNotificationRow
 import com.hushbox.app.data.local.TemplateUniquenessCounts
 import com.hushbox.app.notification.HideDecisionCache
 import com.hushbox.app.notification.HideDecisionCacheInvalidator
+import com.hushbox.app.notification.NoOpOngoingSnoozeChannels
+import com.hushbox.app.notification.OngoingSnoozeChannels
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
@@ -247,6 +249,7 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     private val senderAffinityDao: SenderAffinityDao,
     private val hideCacheInvalidator: HideDecisionCacheInvalidator =
         HideDecisionCacheInvalidator.forTests(HideDecisionCache()),
+    private val ongoingSnoozeChannels: OngoingSnoozeChannels = NoOpOngoingSnoozeChannels,
 ) : ClassifierDataRepository {
 
     private data class AffinityKey(val packageName: String, val channelId: String)
@@ -568,5 +571,6 @@ class ClassifierDataRepositoryImpl @Inject constructor(
         weightsCache = ClassifierWeightsEntity.DEFAULT
         pairWeightsCache.clear()
         hideCacheInvalidator.invalidateAll()
+        ongoingSnoozeChannels.clear()
     }
 }

@@ -49,6 +49,15 @@ class ProcessingStateStoreTest {
     }
 
     @Test
+    fun `setEnabled mirrors the flag used by ongoing peek snooze`() {
+        val store = context.processingStateStore()
+
+        store.setEnabled(false)
+
+        assertEquals(false, OngoingSnoozeCache(context).isProcessingEnabled())
+    }
+
+    @Test
     fun `the saved value survives recreating the store, simulating a process restart`() {
         val store = context.processingStateStore()
         store.setEnabled(false)

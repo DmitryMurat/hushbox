@@ -102,6 +102,54 @@ class HushboxNotificationListenerServiceLogicTest {
         assertFalse(shouldKeepOngoingVisible(com.hushbox.app.notification.Priority.LOW))
         assertFalse(shouldKeepOngoingVisible(null))
         assertEquals(1L, ONGOING_UNSNOOZE_DURATION_MS)
+        assertTrue(
+            shouldPeekSnoozeOngoing(
+                cachedChannel = true,
+                processingEnabled = true,
+                isUnhideableNotification = true,
+                isCall = false,
+                isAlarm = false,
+                isMedia = false,
+                isEmergencyPackage = false,
+                hasFullScreenIntent = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekSnoozeOngoing(
+                cachedChannel = false,
+                processingEnabled = true,
+                isUnhideableNotification = true,
+                isCall = false,
+                isAlarm = false,
+                isMedia = false,
+                isEmergencyPackage = false,
+                hasFullScreenIntent = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekSnoozeOngoing(
+                cachedChannel = true,
+                processingEnabled = false,
+                isUnhideableNotification = true,
+                isCall = false,
+                isAlarm = false,
+                isMedia = false,
+                isEmergencyPackage = false,
+                hasFullScreenIntent = false,
+            ),
+        )
+        assertFalse(
+            shouldPeekSnoozeOngoing(
+                cachedChannel = true,
+                processingEnabled = true,
+                isUnhideableNotification = true,
+                isCall = true,
+                isAlarm = false,
+                isMedia = false,
+                isEmergencyPackage = false,
+                hasFullScreenIntent = false,
+            ),
+        )
     }
 
     @Test

@@ -121,8 +121,14 @@ class ProcessingStateStore @Inject constructor(
     private val _enabled = MutableStateFlow(initialPrefs[KEY_PROCESSING_ENABLED] ?: true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
+    init {
+        // Дубль для peek-snooze постоянных статусов до открытия DataStore на холодном старте listener-а.
+        OngoingSnoozeCache(context).setProcessingEnabled(_enabled.value)
+    }
+
     fun setEnabled(value: Boolean) {
         _enabled.value = value
+        OngoingSnoozeCache(context).setProcessingEnabled(value)
         scope.launch { dataStore.edit { it[KEY_PROCESSING_ENABLED] = value } }
     }
 
@@ -185,6 +191,7 @@ class ProcessingStateStore @Inject constructor(
     internal fun reloadFromDataStore() {
         val prefs = runBlocking { dataStore.data.first() }
         _enabled.value = prefs[KEY_PROCESSING_ENABLED] ?: true
+        OngoingSnoozeCache(context).setProcessingEnabled(_enabled.value)
         _processRuleNotifications.value = readProcessRuleNotificationsFromPrefs(prefs)
         _smsProcessingEnabled.value = readSmsProcessingEnabledFromPrefs(prefs)
         _autostartEnabled.value = prefs[KEY_AUTOSTART_ENABLED] ?: true

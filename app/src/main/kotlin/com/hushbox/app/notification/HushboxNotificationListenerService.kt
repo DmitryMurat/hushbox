@@ -86,6 +86,15 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     /** Пользователь снова смахнул ongoing, который до этого вернул в «Важные». Следующий пост усыпляем. */
     private val swipeHidesOngoingKeys = ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * Каналы, усыплённые до открытия SQLCipher. На повторе колбэка решение корутины
+     * либо подтверждает snooze, либо возвращает статус в шторку.
+     */
+    private val peekSnoozedKeys = ConcurrentHashMap.newKeySet<String>()
+
+    /** Доступен до Hilt: peek-snooze не ждёт Keystore и Room. */
+    private val ongoingSnoozeCache by lazy { OngoingSnoozeCache(applicationContext) }
+
     override fun onCreate() {
         super.onCreate()
         storageInitScope.launch {
@@ -181,6 +190,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         pendingEvents.clear()
         keptVisibleOngoingKeys.clear()
         swipeHidesOngoingKeys.clear()
+        peekSnoozedKeys.clear()
         storageInitScope.cancel()
         cancellationJob?.cancel()
         super.onDestroy()
@@ -209,6 +219,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (!storageReady) {
+            // База ещё открывается — уже выученный канал усыпляем сразу, карточку допишем на повторе.
+            if (peekSnoozeOngoing(sbn)) peekSnoozedKeys.add(sbn.key)
             if (!destroyed) enqueueUntilReady(PendingListenerEvent.Posted(sbn, rankingMap))
             return
         }
@@ -287,17 +299,22 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (hasSibling) {
                 // В базу сводку не пишем, upsert не будет — pending от peek-cancel нельзя оставлять.
                 if (earlyShadeHide) abandonPeekCancel(sbn.key)
+                releaseColdPeek(sbn)
                 return
             }
         }
         // Несмахиваемый статус сам по себе не прячем. Смахнул пользователь — копим тот же
         // сигнал, что у обычных уведомлений; когда классификатор уже скрыл бы такой канал,
         // пишем карточку в «Скрытые» и усыпляем. «Важные» этот snooze снимают.
-        // extras читаются только здесь и только у ongoing/no-clear — обычный hide их не ждёт.
+        // Уже выученный канал усыпляем на этом же колбэке, до Room. extras — только у кандидата.
         if (isOngoingSnoozeCandidate(sbn)) {
-            applicationScope.launch { snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = true) }
+            val peekSnoozed = peekSnoozeOngoing(sbn) || peekSnoozedKeys.remove(sbn.key)
+            applicationScope.launch {
+                snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = true, peekSnoozed = peekSnoozed)
+            }
             return
         }
+        releaseColdPeek(sbn)
 
         applicationScope.launch {
             ingestPosted(sbn, rankingMap, isUnhideableNotification, alreadyCancelled = earlyShadeHide)
@@ -680,10 +697,16 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         sbn: StatusBarNotification,
         rankingMap: RankingMap?,
         applySnooze: Boolean,
+        peekSnoozed: Boolean = false,
     ) {
-        if (!criticalCacheReady || destroyed) return
-        if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
-        if (!isOngoingSnoozeCandidate(sbn)) return
+        if (!criticalCacheReady || destroyed || shouldSkipWhilePaused(processingStateStore.enabled.value)) {
+            if (peekSnoozed && !destroyed) releasePeekSnooze(sbn)
+            return
+        }
+        if (!isOngoingSnoozeCandidate(sbn)) {
+            if (peekSnoozed) releasePeekSnooze(sbn)
+            return
+        }
         val channelId = sbn.notification.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         val affinity = classifierDataRepository.getAffinity(sbn.packageName, channelId)
         val dismissals = affinity?.dismissals ?: 0.0
@@ -704,20 +727,23 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 OngoingShadeDecision.SnoozeForced -> {
                     val markUnread = swipeHidesOngoingKeys.remove(sbn.key)
                     keptVisibleOngoingKeys.remove(sbn.key)
+                    ongoingSnoozeCache.remember(sbn.packageName, sbn.notification.channelId)
                     // Уже усыплённый и уже «Скрытый» — не двигаем postedAt на каждом переподключении.
                     if (applySnooze || markUnread || corrected != Priority.LOW) {
                         writeOngoingHiddenCard(sbn, rankingMap, existing, markUnread || corrected != Priority.LOW)
                     }
-                    if (!applySnooze) return
+                    if (!applySnooze || peekSnoozed) return
                     Log.i(TAG, "snooze ongoing key=${sbn.key}")
                     snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
                 }
                 OngoingShadeDecision.Leave -> {
+                    ongoingSnoozeCache.forget(sbn.packageName, sbn.notification.channelId)
                     if (shouldKeepOngoingVisible(corrected)) {
                         keptVisibleOngoingKeys.add(sbn.key)
                     } else {
                         keptVisibleOngoingKeys.remove(sbn.key)
                     }
+                    if (peekSnoozed) releasePeekSnooze(sbn)
                 }
                 OngoingShadeDecision.SnoozeLearned -> Unit
             }
@@ -725,7 +751,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         keptVisibleOngoingKeys.remove(sbn.key)
         // Уже усыплённый и уже записанный — не двигаем postedAt на каждом переподключении listener-а.
-        if (!applySnooze && existing != null) return
+        if (!applySnooze && existing != null) {
+            ongoingSnoozeCache.remember(sbn.packageName, sbn.notification.channelId)
+            return
+        }
         val features = simplifiedOngoingFeatures(sbn, rankingMap, channelId)
         val classified = NotificationClassifier.decidePostedNotification(
             features = features,
@@ -742,8 +771,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 classifierWouldHide = classified.shouldHide,
             ) != OngoingShadeDecision.SnoozeLearned
         ) {
+            ongoingSnoozeCache.forget(sbn.packageName, sbn.notification.channelId)
+            if (peekSnoozed) releasePeekSnooze(sbn)
             return
         }
+        ongoingSnoozeCache.remember(sbn.packageName, sbn.notification.channelId)
         val (title, text, _) = extractPostedTitleText(
             sbn,
             rankingMap?.let { rankingHasSensitiveContent(it, sbn.key) } ?: false,
@@ -766,9 +798,61 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 crashReporter.recordException(t)
             }
         }
-        if (!applySnooze) return
+        if (!applySnooze || peekSnoozed) return
         Log.i(TAG, "snooze ongoing key=${sbn.key}")
         snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+    }
+
+    /**
+     * Уже выученный канал: snooze на потоке колбэка, до Room. Extras читаем только при попадании
+     * в кэш — обычные уведомления этот путь не задевает. Звонок, будильник, медиа и full-screen
+     * не усыпляем, даже если канал когда-то прятали.
+     */
+    private fun peekSnoozeOngoing(sbn: StatusBarNotification): Boolean {
+        if (destroyed || isOwnNotification(sbn.packageName, packageName)) return false
+        val notification = sbn.notification
+        val channelId = notification.channelId
+        if (!ongoingSnoozeCache.isProcessingEnabled()) return false
+        if (!ongoingSnoozeCache.contains(sbn.packageName, channelId)) return false
+        val emergency = criticalCacheReady &&
+            criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.EMERGENCY
+        if (emergency) {
+            ongoingSnoozeCache.forget(sbn.packageName, channelId)
+            return false
+        }
+        val templateClassName = notification.extras?.getString(NOTIFICATION_EXTRA_TEMPLATE)
+        if (
+            !shouldPeekSnoozeOngoing(
+                cachedChannel = true,
+                processingEnabled = true,
+                isUnhideableNotification = isUnhideable(notification.flags),
+                isCall = isCallNotification(notification.category, templateClassName),
+                isAlarm = isAlarmNotification(notification.category),
+                isMedia = isMediaNotification(
+                    category = notification.category,
+                    hasMediaSession = notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true,
+                    templateClassName = templateClassName,
+                ),
+                isEmergencyPackage = false,
+                hasFullScreenIntent = notification.fullScreenIntent != null,
+            )
+        ) {
+            return false
+        }
+        Log.i(TAG, "peek snooze ongoing key=${sbn.key}")
+        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+        return true
+    }
+
+    /** Холодный peek усыпил ключ, а повторный разбор его не подтвердил — вернуть в шторку. */
+    private fun releaseColdPeek(sbn: StatusBarNotification) {
+        if (!peekSnoozedKeys.remove(sbn.key)) return
+        releasePeekSnooze(sbn)
+    }
+
+    private fun releasePeekSnooze(sbn: StatusBarNotification) {
+        Log.i(TAG, "release peek snooze key=${sbn.key}")
+        snoozeNotification(sbn.key, ONGOING_UNSNOOZE_DURATION_MS)
     }
 
     /**
@@ -884,13 +968,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     /** Обычное уведомление снимаем. Ongoing snooze-кандидат cancel не берёт — усыпляем. */
     private fun hidePostedFromShade(key: String) {
-        val ongoing = try {
-            activeNotifications?.firstOrNull { it.key == key }?.let { isOngoingSnoozeCandidate(it) } == true
+        val posted = try {
+            activeNotifications?.firstOrNull { it.key == key }
         } catch (t: RuntimeException) {
             Log.w(TAG, "activeNotifications unavailable", t)
-            false
+            null
         }
-        if (ongoing) {
+        if (posted != null && isOngoingSnoozeCandidate(posted)) {
+            ongoingSnoozeCache.remember(posted.packageName, posted.notification.channelId)
             snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
         } else {
             cancelNotification(key)
@@ -903,13 +988,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      * Ключ, которого нет среди усыплённых, не трогаем: иначе «в важные» мигнёт чужое уведомление.
      */
     private fun releaseOngoingSnooze(key: String) {
-        val snoozed = try {
-            getSnoozedNotifications()?.any { it.key == key } == true
+        val posted = try {
+            getSnoozedNotifications()?.firstOrNull { it.key == key }
         } catch (t: RuntimeException) {
             Log.w(TAG, "getSnoozedNotifications unavailable", t)
-            false
+            null
         }
-        if (!snoozed) return
+        if (posted == null) return
+        ongoingSnoozeCache.forget(posted.packageName, posted.notification.channelId)
         snoozeNotification(key, ONGOING_UNSNOOZE_DURATION_MS)
     }
 
@@ -981,6 +1067,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             keptVisibleOngoingKeys.remove(sbn.key)
         ) {
             swipeHidesOngoingKeys.add(sbn.key)
+            // Повторный пост приходит сразу после свайпа — канал уже должен быть в peek-кэше.
+            ongoingSnoozeCache.remember(sbn.packageName, sbn.notification.channelId)
         }
         applicationScope.launch {
             // Ранний cancelNotification до upsert: REMOVED может прийти, пока строки ещё нет —
@@ -1203,6 +1291,30 @@ internal fun isOngoingSnoozeCandidate(
     !isMedia &&
     !isEmergencyPackage &&
     !hasFullScreenIntent
+
+/**
+ * Мгновенный snooze постоянного статуса до Room: канал уже усыпляли, перехват включён,
+ * и этот пост не звонок, не будильник, не медиа и не full-screen.
+ */
+internal fun shouldPeekSnoozeOngoing(
+    cachedChannel: Boolean,
+    processingEnabled: Boolean,
+    isUnhideableNotification: Boolean,
+    isCall: Boolean,
+    isAlarm: Boolean,
+    isMedia: Boolean,
+    isEmergencyPackage: Boolean,
+    hasFullScreenIntent: Boolean,
+): Boolean = cachedChannel &&
+    processingEnabled &&
+    isOngoingSnoozeCandidate(
+        isUnhideableNotification = isUnhideableNotification,
+        isCall = isCall,
+        isAlarm = isAlarm,
+        isMedia = isMedia,
+        isEmergencyPackage = isEmergencyPackage,
+        hasFullScreenIntent = hasFullScreenIntent,
+    )
 
 /**
  * Тот же порог, что у обычного уведомления: классификатор уже поставил бы LOW (`shouldHide`).
