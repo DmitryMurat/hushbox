@@ -464,6 +464,16 @@ class HushboxStatusNotifier @Inject constructor(
         synchronized(appIconCache) {
             appIconCache.get(key)?.let { return it }
         }
+        val loaded = loadInstalledAppIcon(context, packageName, sizePx)
+            ?: cachedShadeIcon(packageName, sizePx)
+            ?: return null
+        synchronized(appIconCache) {
+            appIconCache.put(key, loaded)
+        }
+        return loaded
+    }
+
+    private fun loadInstalledAppIcon(context: Context, packageName: String, sizePx: Int): LoadedAppIcon? {
         val pm = context.packageManager
         val info = try {
             pm.getApplicationInfo(packageName, 0)
@@ -475,15 +485,23 @@ class HushboxStatusNotifier @Inject constructor(
         } catch (e: PackageManager.NameNotFoundException) {
             return null
         }
-        val loaded = LoadedAppIcon(
+        return LoadedAppIcon(
             packageName = packageName,
             label = pm.getApplicationLabel(info).toString(),
             bitmap = bitmap,
         )
-        synchronized(appIconCache) {
-            appIconCache.put(key, loaded)
+    }
+
+    /** Снимок, снятый до snooze: пакет без лаунчера после усыпления уже не виден PackageManager. */
+    private fun cachedShadeIcon(packageName: String, sizePx: Int): LoadedAppIcon? {
+        val cached = ShadeAppIconCache.get(packageName) ?: return null
+        if (sizePx <= 0) return null
+        val bitmap = if (cached.bitmap.width == sizePx && cached.bitmap.height == sizePx) {
+            cached.bitmap
+        } else {
+            Bitmap.createScaledBitmap(cached.bitmap, sizePx, sizePx, true)
         }
-        return loaded
+        return LoadedAppIcon(packageName = packageName, label = cached.label, bitmap = bitmap)
     }
 
     private data class LoadedAppIcon(

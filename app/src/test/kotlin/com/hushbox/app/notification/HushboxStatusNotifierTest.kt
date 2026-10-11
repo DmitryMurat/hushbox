@@ -6,6 +6,7 @@ import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.quietModeStateStore
 import android.app.Notification
 import android.app.NotificationManager
+import android.graphics.Bitmap
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.view.View
@@ -121,10 +122,12 @@ class HushboxStatusNotifierTest {
         shadowNotificationManager.setNotificationsEnabled(true)
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
             .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        ShadeAppIconCache.clear()
     }
 
     @After
     fun tearDown() {
+        ShadeAppIconCache.clear()
         notifierScope.cancel()
         database.close()
     }
@@ -836,6 +839,21 @@ class HushboxStatusNotifierTest {
 
         assertEquals(listOf("Telegram"), visibleStatusAppIcons().map { it.contentDescription.toString() })
         assertEquals(View.GONE, expandedStatusRoot().findViewById<View>(R.id.status_new_overflow).visibility)
+    }
+
+    @Test
+    fun `second line keeps a snoozed ongoing app icon after the package is no longer visible`() = runTest {
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        ShadeAppIconCache.store("com.vpn.status", "VPN", bitmap)
+        val hidden = insertNotification(
+            key = "vpn",
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            packageName = "com.vpn.status",
+        )
+
+        notifier.updateNotification(listOf(hidden))
+
+        assertEquals(listOf("VPN"), visibleStatusAppIcons().map { it.contentDescription.toString() })
     }
 
     @Test

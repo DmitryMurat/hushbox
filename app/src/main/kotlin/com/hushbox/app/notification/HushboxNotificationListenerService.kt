@@ -308,6 +308,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // пишем карточку в «Скрытые» и усыпляем. «Важные» этот snooze снимают.
         // Уже выученный канал усыпляем на этом же колбэке, до Room. extras — только у кандидата.
         if (isOngoingSnoozeCandidate(sbn)) {
+            // До peek-snooze: после него пакет без лаунчера пропадает из PackageManager.
+            ShadeAppIconCache.remember(applicationContext, sbn.packageName, sbn.notification.smallIcon)
             val peekSnoozed = peekSnoozeOngoing(sbn) || peekSnoozedKeys.remove(sbn.key)
             applicationScope.launch {
                 snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = true, peekSnoozed = peekSnoozed)
@@ -776,11 +778,21 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             return
         }
         ongoingSnoozeCache.remember(sbn.packageName, sbn.notification.channelId)
-        val (title, text, _) = extractPostedTitleText(
+        ShadeAppIconCache.remember(applicationContext, sbn.packageName, sbn.notification.smallIcon)
+        val (extractedTitle, extractedText, _) = extractPostedTitleText(
             sbn,
             rankingMap?.let { rankingHasSensitiveContent(it, sbn.key) } ?: false,
         )
-        if (!title.isNullOrBlank() || !text.isNullOrBlank()) {
+        val content = ongoingCardContent(
+            extractedTitle = extractedTitle,
+            extractedText = extractedText,
+            existingTitle = existing?.title,
+            existingText = existing?.text,
+            packageName = sbn.packageName,
+            appLabel = ShadeAppIconCache.label(sbn.packageName),
+        )
+        if (content != null) {
+            val (title, text) = content
             try {
                 ingestionUseCase.persist(
                     ongoingDecision(
@@ -866,21 +878,30 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         markUnread: Boolean,
     ) {
         val now = timeProvider.nowMillis()
-        val (title, text, _) = extractPostedTitleText(
+        ShadeAppIconCache.remember(applicationContext, sbn.packageName, sbn.notification.smallIcon)
+        val (extractedTitle, extractedText, _) = extractPostedTitleText(
             sbn,
             rankingMap?.let { rankingHasSensitiveContent(it, sbn.key) } ?: false,
         )
-        val hasText = !title.isNullOrBlank() || !text.isNullOrBlank()
+        val content = ongoingCardContent(
+            extractedTitle = extractedTitle,
+            extractedText = extractedText,
+            existingTitle = existing?.title,
+            existingText = existing?.text,
+            packageName = sbn.packageName,
+            appLabel = ShadeAppIconCache.label(sbn.packageName),
+        )
         if (existing != null) {
             if (markUnread) {
                 notificationRepository.reopenOngoingAsHidden(existing.id, now)
             }
-            if (hasText) {
-                notificationRepository.refreshOngoingContent(existing.id, title, text, now)
+            if (content != null) {
+                notificationRepository.refreshOngoingContent(existing.id, content.first, content.second, now)
             }
             return
         }
-        if (!hasText) return
+        if (content == null) return
+        val (title, text) = content
         val channelId = sbn.notification.channelId ?: AppAffinityEntity.UNKNOWN_CHANNEL_ID
         try {
             ingestionUseCase.persist(
@@ -955,13 +976,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     private fun snoozeActiveOngoing(key: String) {
-        val ongoing = try {
-            activeNotifications?.firstOrNull { it.key == key }?.let { isOngoingSnoozeCandidate(it) } == true
+        val posted = try {
+            activeNotifications?.firstOrNull { it.key == key }?.takeIf { isOngoingSnoozeCandidate(it) }
         } catch (t: RuntimeException) {
             Log.w(TAG, "activeNotifications unavailable", t)
-            false
-        }
-        if (!ongoing) return
+            null
+        } ?: return
+        ShadeAppIconCache.remember(applicationContext, posted.packageName, posted.notification.smallIcon)
         Log.i(TAG, "snooze ongoing key=$key")
         snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
     }
@@ -975,6 +996,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             null
         }
         if (posted != null && isOngoingSnoozeCandidate(posted)) {
+            ShadeAppIconCache.remember(applicationContext, posted.packageName, posted.notification.smallIcon)
             ongoingSnoozeCache.remember(posted.packageName, posted.notification.channelId)
             snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
         } else {

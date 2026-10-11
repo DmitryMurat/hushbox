@@ -1,0 +1,99 @@
+package com.hushbox.app.notification
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.drawable.Icon
+import android.util.LruCache
+import androidx.core.graphics.drawable.toBitmap
+
+/**
+ * Иконка приложения для строки «Новые уведомления» в сводке.
+ *
+ * Пока постоянный статус висит в шторке, listener видит его пакет. После
+ * [android.service.notification.NotificationListenerService.snoozeNotification] эта видимость
+ * пропадает, а `<queries>` покрывает только пакеты с иконкой в лаунчере. VPN, Android Auto и
+ * прочие статусы без лаунчера тогда не попадают в строку: PackageManager уже бросает
+ * [PackageManager.NameNotFoundException]. Снимок снимается до snooze и живёт до смерти процесса.
+ */
+internal object ShadeAppIconCache {
+    private const val MAX_ENTRIES = 32
+    private const val SNAPSHOT_PX = 128
+
+    private val cache = LruCache<String, Entry>(MAX_ENTRIES)
+
+    data class Entry(val label: String, val bitmap: Bitmap)
+
+    fun remember(context: Context, packageName: String, notificationIcon: Icon? = null) {
+        if (packageName.isBlank()) return
+        synchronized(cache) {
+            if (cache.get(packageName) != null) return
+        }
+        val pm = context.packageManager
+        val fromPackage = try {
+            val info = pm.getApplicationInfo(packageName, 0)
+            val bitmap = pm.getApplicationIcon(info).toBitmap(width = SNAPSHOT_PX, height = SNAPSHOT_PX)
+            Entry(label = pm.getApplicationLabel(info).toString(), bitmap = bitmap)
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+        val entry = fromPackage ?: notificationIcon.toEntry(context, packageName) ?: return
+        synchronized(cache) {
+            cache.put(packageName, entry)
+        }
+    }
+
+    fun label(packageName: String): String? = synchronized(cache) { cache.get(packageName)?.label }
+
+    fun get(packageName: String): Entry? = synchronized(cache) { cache.get(packageName) }
+
+    fun store(packageName: String, label: String, bitmap: Bitmap) {
+        synchronized(cache) {
+            cache.put(packageName, Entry(label, bitmap))
+        }
+    }
+
+    fun clear() {
+        synchronized(cache) {
+            cache.evictAll()
+        }
+    }
+}
+
+/**
+ * Текст карточки усыплённого постоянного статуса.
+ * `null` — у строки уже есть текст, а новый пост пришёл без extras: не затирать.
+ * Пустые extras у новой карточки заменяются именем приложения, иначе пакет не попадёт
+ * в строку иконок сводки.
+ */
+internal fun ongoingCardContent(
+    extractedTitle: String?,
+    extractedText: String?,
+    existingTitle: String?,
+    existingText: String?,
+    packageName: String,
+    appLabel: String?,
+): Pair<String?, String?>? {
+    if (!extractedTitle.isNullOrBlank() || !extractedText.isNullOrBlank()) {
+        return extractedTitle to extractedText
+    }
+    if (!existingTitle.isNullOrBlank() || !existingText.isNullOrBlank()) return null
+    val title = appLabel?.trim()?.takeIf { it.isNotEmpty() } ?: packageName
+    if (title.isBlank()) return null
+    return title to null
+}
+
+private fun Icon?.toEntry(context: Context, packageName: String): ShadeAppIconCache.Entry? {
+    val icon = this ?: return null
+    val drawable = try {
+        icon.loadDrawable(context)
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    } ?: return null
+    val bitmap = try {
+        drawable.toBitmap(width = 128, height = 128)
+    } catch (e: IllegalArgumentException) {
+        return null
+    }
+    return ShadeAppIconCache.Entry(label = packageName, bitmap = bitmap)
+}

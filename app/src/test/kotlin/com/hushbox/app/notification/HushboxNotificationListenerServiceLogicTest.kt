@@ -34,6 +34,54 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `blank ongoing extras still get a card title and do not wipe an existing one`() {
+        assertEquals(
+            "VPN" to null,
+            ongoingCardContent(
+                extractedTitle = null,
+                extractedText = null,
+                existingTitle = null,
+                existingText = null,
+                packageName = "com.vpn",
+                appLabel = "VPN",
+            ),
+        )
+        assertEquals(
+            "com.vpn" to null,
+            ongoingCardContent(
+                extractedTitle = " ",
+                extractedText = "",
+                existingTitle = null,
+                existingText = null,
+                packageName = "com.vpn",
+                appLabel = null,
+            ),
+        )
+        assertEquals(
+            null,
+            ongoingCardContent(
+                extractedTitle = null,
+                extractedText = null,
+                existingTitle = "Connected",
+                existingText = "1 Mb/s",
+                packageName = "com.vpn",
+                appLabel = "VPN",
+            ),
+        )
+        assertEquals(
+            "Connected" to "2 Mb/s",
+            ongoingCardContent(
+                extractedTitle = "Connected",
+                extractedText = "2 Mb/s",
+                existingTitle = "Connected",
+                existingText = "1 Mb/s",
+                packageName = "com.vpn",
+                appLabel = "VPN",
+            ),
+        )
+    }
+
+    @Test
     fun `ongoing status is snoozed only after the same hide threshold as ordinary notifications`() {
         assertEquals(24L * 60 * 60 * 1000, ONGOING_SNOOZE_DURATION_MS)
         assertTrue(
