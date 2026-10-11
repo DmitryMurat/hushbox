@@ -34,10 +34,12 @@ import com.hushbox.app.data.repository.NotificationRepositoryImpl
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.widget.NoOpWidgetUpdater
 import com.hushbox.app.widget.WidgetUpdater
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -366,6 +368,43 @@ class HushboxStatusNotifierTest {
         notifierWithFake.updateNotification(listOf(entity))
 
         assertEquals(true, shadeVisibleWhenWidgetUpdated)
+    }
+
+    @Test
+    fun `slower earlier update cannot put the unread dot back on the widget after a newer one cleared the shade`() = runTest {
+        val firstWidgetUpdateStarted = CompletableDeferred<Unit>()
+        val releaseFirstWidgetUpdate = CompletableDeferred<Unit>()
+        var widgetUpdateCalls = 0
+        var lastUnreadSeenByWidget: Boolean? = null
+        lateinit var racingNotifier: HushboxStatusNotifier
+        val updater = object : WidgetUpdater {
+            override suspend fun updateAll() {
+                val hasUnread = racingNotifier.widgetSummary().hasUnreadToday
+                widgetUpdateCalls++
+                if (widgetUpdateCalls == 1) {
+                    firstWidgetUpdateStarted.complete(Unit)
+                    releaseFirstWidgetUpdate.await()
+                }
+                lastUnreadSeenByWidget = hasUnread
+            }
+        }
+        racingNotifier = notifierWith(updater)
+        val unread = insertNotification(key = "hidden-unread", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        val read = unread.withEntity { it.copy(isRead = true) }
+
+        val first = launch { racingNotifier.updateNotification(listOf(unread)) }
+        advanceUntilIdle()
+        firstWidgetUpdateStarted.await()
+
+        val second = launch { racingNotifier.updateNotification(listOf(read)) }
+        advanceUntilIdle()
+        releaseFirstWidgetUpdate.complete(Unit)
+        advanceUntilIdle()
+        first.join()
+        second.join()
+
+        assertEquals("Глушилка", statusNotificationTitle())
+        assertEquals(false, lastUnreadSeenByWidget)
     }
 
     @Test

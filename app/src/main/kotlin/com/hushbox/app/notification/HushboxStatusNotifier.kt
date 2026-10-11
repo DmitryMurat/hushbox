@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,6 +96,14 @@ class HushboxStatusNotifier @Inject constructor(
      */
     @Volatile
     private var cachedWidgetSummary: WidgetSummary? = null
+
+    /**
+     * [refresh] (прочитать все на «Скрытых») и коллектор Room в [start] вызывают
+     * [updateNotification] одновременно. Перерисовка виджета — точка ожидания: более ранний
+     * вызов успевает опубликовать шторку, затем более новый убирает из неё точку, а отставший
+     * RemoteViews старого вызова рисует точку на виджете уже после этого.
+     */
+    private val updateMutex = Mutex()
 
     /** Иконки приложений для второй строки сводки. Ключ — пакет и размер в px. */
     private val appIconCache = LruCache<String, LoadedAppIcon>(24)
@@ -188,7 +198,7 @@ class HushboxStatusNotifier @Inject constructor(
         enabled: Boolean = true,
         quietModeManualEnabled: Boolean = false,
         ctx: EnrichmentContext? = null,
-    ) {
+    ) = updateMutex.withLock {
         val enrichment = ctx ?: enricher.enrichmentContext.value
         val startOfDayMillis = LocalDate.now(ZoneId.systemDefault())
             .atStartOfDay(ZoneId.systemDefault())
