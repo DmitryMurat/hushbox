@@ -793,6 +793,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         )
         if (content != null) {
             val (title, text) = content
+            val now = timeProvider.nowMillis()
             try {
                 ingestionUseCase.persist(
                     ongoingDecision(
@@ -805,6 +806,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                         shouldHide = classified.shouldHide,
                     ),
                 )
+                val created = notificationRepository.findLatestByKey(sbn.key)
+                if (created != null && shouldUnreadOngoingArrival(existing, created.isRead, now)) {
+                    notificationRepository.markUnread(created.id)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "persist snoozed ongoing failed key=${sbn.key}", t)
                 crashReporter.recordException(t)
@@ -869,7 +874,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     /**
      * Карточка снова в «Скрытых», без второй строки: обновление текста (скорость VPN) не должно
-     * сбросить коррекцию. [markUnread] — только на сам свайп, не на каждый следующий пост.
+     * сбросить коррекцию. [markUnread] — свайп или смена приоритета. Давнее прочитанное появление
+     * того же статуса зажигается отдельно, короткое обновление уже прочитанной карточки — нет.
      */
     private suspend fun writeOngoingHiddenCard(
         sbn: StatusBarNotification,
@@ -894,6 +900,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (existing != null) {
             if (markUnread) {
                 notificationRepository.reopenOngoingAsHidden(existing.id, now)
+            } else if (shouldUnreadOngoingArrival(existing, storedIsRead = true, now)) {
+                notificationRepository.markUnread(existing.id)
             }
             if (content != null) {
                 notificationRepository.refreshOngoingContent(existing.id, content.first, content.second, now)
@@ -1263,6 +1271,34 @@ internal fun ongoingShadeDecision(
     if (shouldKeepOngoingVisible(correctedPriority)) return OngoingShadeDecision.Leave
     if (!ongoingLearnedHide(dismissals, classifierWouldHide)) return OngoingShadeDecision.Leave
     return OngoingShadeDecision.SnoozeLearned
+}
+
+/**
+ * Пауза, после которой повторный пост уже спрятанного постоянного статуса считается новым
+ * появлением в «Скрытых», а не обновлением текста. Короче этого окна прочитанная карточка
+ * остаётся прочитанной: скорость VPN и похожие счётчики не зажигают точку заново.
+ */
+internal const val ONGOING_SAME_ARRIVAL_WINDOW_MS = 15L * 60 * 1000
+
+/** Уже лежит в «Скрытых»: ручная коррекция важнее снимка классификатора. */
+internal fun ongoingCardAlreadyHidden(corrected: Priority?, classified: Priority?): Boolean =
+    (corrected ?: classified) == Priority.LOW
+
+/**
+ * Прочитанный постоянный статус снова пишется в «Скрытые».
+ * `existing == null` и строка всё равно прочитана — upsert склеил новый ключ с другой карточкой
+ * того же текста; её прочитанность этому появлению не принадлежит.
+ * Уже скрытая и недавно прочитанная строка не сбрасывается: это обновление того же появления.
+ */
+internal fun shouldUnreadOngoingArrival(
+    existing: NotificationEntity?,
+    storedIsRead: Boolean,
+    now: Long,
+): Boolean {
+    if (existing == null) return storedIsRead
+    if (!existing.isRead) return false
+    if (!ongoingCardAlreadyHidden(existing.correctedPriority, existing.classifiedPriority)) return false
+    return now - existing.postedAt > ONGOING_SAME_ARRIVAL_WINDOW_MS
 }
 
 /** Классификатор нужен только пока нет явной коррекции и свайпа, но смахивания канала уже были. */

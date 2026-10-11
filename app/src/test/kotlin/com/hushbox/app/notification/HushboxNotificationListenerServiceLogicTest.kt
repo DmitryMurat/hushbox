@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.service.notification.NotificationListenerService
 import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
+import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -650,6 +651,43 @@ class HushboxNotificationListenerServiceLogicTest {
         assertFalse(shouldRefreshOwnNotification(STATUS_NOTIFICATION_ID, NotificationListenerService.REASON_CLICK))
         assertFalse(shouldRefreshOwnNotification(42, NotificationListenerService.REASON_CANCEL))
     }
+
+    @Test
+    fun `a read hidden ongoing status becomes unread again after a gap`() {
+        val now = 1_000_000L
+        val stale = hiddenOngoing(postedAt = now - ONGOING_SAME_ARRIVAL_WINDOW_MS - 1, isRead = true)
+        assertTrue(shouldUnreadOngoingArrival(stale, storedIsRead = true, now))
+    }
+
+    @Test
+    fun `a recent content update of a read hidden ongoing status stays read`() {
+        val now = 1_000_000L
+        val fresh = hiddenOngoing(postedAt = now - 30_000, isRead = true)
+        assertFalse(shouldUnreadOngoingArrival(fresh, storedIsRead = true, now))
+    }
+
+    @Test
+    fun `an unread hidden ongoing status is not rewritten`() {
+        val now = 1_000_000L
+        val unread = hiddenOngoing(postedAt = now - ONGOING_SAME_ARRIVAL_WINDOW_MS - 1, isRead = false)
+        assertFalse(shouldUnreadOngoingArrival(unread, storedIsRead = false, now))
+    }
+
+    @Test
+    fun `a new ongoing key merged into a read card is unread`() {
+        assertTrue(shouldUnreadOngoingArrival(existing = null, storedIsRead = true, now = 1_000_000L))
+        assertFalse(shouldUnreadOngoingArrival(existing = null, storedIsRead = false, now = 1_000_000L))
+    }
+
+    private fun hiddenOngoing(postedAt: Long, isRead: Boolean) = NotificationEntity(
+        notificationKey = "ongoing",
+        packageName = "com.android.systemui",
+        title = "Интерфейс системы",
+        text = null,
+        postedAt = postedAt,
+        isRead = isRead,
+        classifiedPriority = Priority.LOW,
+    )
 
     private fun feature(
         appCategory: Int? = null,

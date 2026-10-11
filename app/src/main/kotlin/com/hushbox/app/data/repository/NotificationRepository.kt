@@ -96,6 +96,9 @@ interface NotificationRepository {
 
     suspend fun markRead(notificationId: Long)
     suspend fun markRead(notificationIds: List<Long>)
+
+    /** Снимает прочитанность, не трогая приоритет. Нужно, когда постоянный статус заново попадает в «Скрытые». */
+    suspend fun markUnread(notificationId: Long)
     suspend fun delete(notificationId: Long)
 
     /** Восстанавливает ранее удалённую запись с тем же id — используется отменой ("Undo")
@@ -251,6 +254,7 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)
     override suspend fun markRead(notificationIds: List<Long>) = notificationDao.markRead(notificationIds)
+    override suspend fun markUnread(notificationId: Long) = notificationDao.markUnread(notificationId)
 
     override suspend fun delete(notificationId: Long) {
         // Файл вложения живёт синхронно со строкой — удаляется вместе с ней. "Отменить" (см.
