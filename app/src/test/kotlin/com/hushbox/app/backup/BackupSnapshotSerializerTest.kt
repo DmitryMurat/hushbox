@@ -101,6 +101,27 @@ class BackupSnapshotSerializerTest {
                     updatedAt = 1700L,
                 ),
             ),
+            appAffinities = listOf(
+                AppAffinitySnapshot(
+                    packageName = "com.example.app",
+                    channelId = "messages",
+                    opens = 12.5,
+                    dismissals = 1.0,
+                    score = 0.92,
+                    updatedAt = 1800L,
+                ),
+            ),
+            senderAffinities = listOf(
+                SenderAffinitySnapshot(
+                    packageName = "com.google.android.apps.messaging",
+                    channelId = "messages",
+                    senderId = "bank",
+                    opens = 0.0,
+                    dismissals = 8.0,
+                    score = 0.0,
+                    updatedAt = 1900L,
+                ),
+            ),
         )
 
         val restored = BackupSnapshotSerializer.fromJson(BackupSnapshotSerializer.toJson(snapshot))
@@ -187,6 +208,8 @@ class BackupSnapshotSerializerTest {
         assertEquals(true, restored.settings.smsProcessingEnabled)
         assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)
         assertEquals(emptyList<ContentAffinitySnapshot>(), restored.contentAffinities)
+        assertEquals(emptyList<AppAffinitySnapshot>(), restored.appAffinities)
+        assertEquals(emptyList<SenderAffinitySnapshot>(), restored.senderAffinities)
     }
 
     @Test

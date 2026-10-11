@@ -13,12 +13,15 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.DEFAULT_BACKUP_INTERVAL_HOURS
 import com.hushbox.app.boot.BootCompletedReceiver
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.SenderAffinityEntity
+import com.hushbox.app.backup.AppAffinitySnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
 import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
@@ -96,11 +99,25 @@ class BackupRepositoryTest {
     }
 
     @Test
+    fun `hasAnyUserData is true when only channel or sender affinity exists`() = runTest {
+        database.appAffinityDao().upsert(sampleAppAffinity())
+        assertTrue(repository.hasAnyUserData())
+
+        database.appAffinityDao().deleteAll()
+        assertFalse(repository.hasAnyUserData())
+
+        database.senderAffinityDao().upsert(sampleSenderAffinity())
+        assertTrue(repository.hasAnyUserData())
+    }
+
+    @Test
     fun `buildSnapshot then applySnapshot on a fresh database round trips rules, weights and settings`() = runTest {
         database.appRuleDao().upsert(sampleWhitelistRule())
         database.appRuleDao().upsert(sampleBlacklistRule())
         database.classifierWeightsDao().upsert(ClassifierWeightsEntity.DEFAULT.copy(wAffinity = 0.42, updatedAt = 123L))
         database.classifierWeightsPairDao().upsert(sampleWeightsPair())
+        database.appAffinityDao().upsert(sampleAppAffinity())
+        database.senderAffinityDao().upsert(sampleSenderAffinity())
         retentionStore.setRetentionDays(7)
         processingStateStore.setProcessRuleNotifications(false)
         processingStateStore.setAppLanguage("en")
@@ -114,6 +131,8 @@ class BackupRepositoryTest {
         database.appRuleDao().deleteAll(RuleKind.WHITELIST)
         database.appRuleDao().deleteAll(RuleKind.BLACKLIST)
         database.classifierWeightsPairDao().deleteAll()
+        database.appAffinityDao().deleteAll()
+        database.senderAffinityDao().deleteAll()
         retentionStore.setRetentionDays(30)
         processingStateStore.setProcessRuleNotifications(true)
         processingStateStore.setAppLanguage("ru")
@@ -128,6 +147,8 @@ class BackupRepositoryTest {
         assertEquals(sampleBlacklistRule(), database.appRuleDao().observeAll(RuleKind.BLACKLIST).first().single().copy(id = 0))
         assertEquals(0.42, database.classifierWeightsDao().get()?.wAffinity)
         assertEquals(listOf(sampleWeightsPair()), database.classifierWeightsPairDao().observeAll().first())
+        assertEquals(listOf(sampleAppAffinity()), database.appAffinityDao().observeAll().first())
+        assertEquals(listOf(sampleSenderAffinity()), database.senderAffinityDao().observeAll().first())
         assertEquals(7, retentionStore.retentionDays.value)
         assertEquals(false, processingStateStore.processRuleNotifications.value)
         assertEquals("en", processingStateStore.appLanguage.value)
@@ -296,6 +317,35 @@ class BackupRepositoryTest {
         assertEquals(listOf(sampleWeightsPair()), database.classifierWeightsPairDao().observeAll().first())
     }
 
+    @Test
+    fun `applySnapshot replaces channel and sender affinity with the snapshot`() = runTest {
+        database.appAffinityDao().upsert(sampleAppAffinity())
+        database.appAffinityDao().upsert(sampleAppAffinity().copy(packageName = "com.other.app", channelId = "promo"))
+        database.senderAffinityDao().upsert(sampleSenderAffinity())
+        database.senderAffinityDao().upsert(sampleSenderAffinity().copy(senderId = "shop"))
+        val snapshot = repository.buildSnapshot(now = 999L).copy(
+            appAffinities = listOf(
+                AppAffinitySnapshot(
+                    packageName = "com.example.app",
+                    channelId = "messages",
+                    opens = 3.0,
+                    dismissals = 0.0,
+                    score = 1.0,
+                    updatedAt = 4000L,
+                ),
+            ),
+            senderAffinities = emptyList(),
+        )
+
+        repository.applySnapshot(snapshot)
+
+        assertEquals(
+            listOf(sampleAppAffinity().copy(opens = 3.0, dismissals = 0.0, score = 1.0, updatedAt = 4000L)),
+            database.appAffinityDao().observeAll().first(),
+        )
+        assertTrue(database.senderAffinityDao().observeAll().first().isEmpty())
+    }
+
     private fun sampleWhitelistRule() = AppRuleEntity(
         kind = RuleKind.WHITELIST,
         packageName = "com.example.app",
@@ -322,6 +372,25 @@ class BackupRepositoryTest {
         postedAt = 5000L,
         correctedPriority = Priority.IMPORTANT,
         isFavorite = true,
+    )
+
+    private fun sampleAppAffinity() = AppAffinityEntity(
+        packageName = "com.example.app",
+        channelId = "messages",
+        opens = 12.5,
+        dismissals = 1.0,
+        score = 0.92,
+        updatedAt = 4000L,
+    )
+
+    private fun sampleSenderAffinity() = SenderAffinityEntity(
+        packageName = "com.google.android.apps.messaging",
+        channelId = "messages",
+        senderId = "bank",
+        opens = 0.0,
+        dismissals = 8.0,
+        score = 0.0,
+        updatedAt = 5000L,
     )
 
     private fun sampleWeightsPair() = ClassifierWeightsPairEntity(

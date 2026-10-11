@@ -183,6 +183,12 @@ interface ClassifierDataRepository {
      */
     suspend fun clearContentAffinities()
 
+    /** Полная замена `app_affinity` при восстановлении бэкапа. */
+    suspend fun clearAppAffinities()
+
+    /** Полная замена `sender_affinity` при восстановлении бэкапа. */
+    suspend fun clearSenderAffinities()
+
     /**
      * Ретеншн персонализации: удаляет affinity, pair-веса, content_affinity и sender_affinity с
      * `updatedAt` старше [thresholdMillis], плюс однособытийные шаблоны. Не трогает избранное.
@@ -511,6 +517,18 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     override suspend fun clearContentAffinities() {
         contentAffinityDao.deleteAll()
         contentAffinityCache.clear()
+        hideCacheInvalidator.invalidateAll()
+    }
+
+    override suspend fun clearAppAffinities() {
+        appAffinityDao.deleteAll()
+        affinityCache.clear()
+        hideCacheInvalidator.invalidateAll()
+    }
+
+    override suspend fun clearSenderAffinities() {
+        senderAffinityDao.deleteAll()
+        senderAffinityCache.clear()
         hideCacheInvalidator.invalidateAll()
     }
 

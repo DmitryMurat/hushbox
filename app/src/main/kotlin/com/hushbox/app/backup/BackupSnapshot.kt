@@ -1,11 +1,11 @@
 package com.hushbox.app.backup
 
 /**
- * Снимок пользовательских данных для резервного копирования — правила, веса классификатора и
- * настройки, но не зашифрованная БД целиком (см. [BackupSnapshotSerializer] и причину исключения
- * `hushbox.db` из Android Auto Backup в `data_extraction_rules.xml`). [schemaVersion] — на случай,
- * если формат снапшота придётся менять несовместимо; текущие читатели/писатели работают только
- * с [CURRENT_SCHEMA_VERSION].
+ * Снимок пользовательских данных для резервного копирования — правила, веса классификатора,
+ * накопленная affinity (канал, отправитель SMS, шаблон) и настройки, но не зашифрованная БД
+ * целиком (см. [BackupSnapshotSerializer] и причину исключения `hushbox.db` из Android Auto Backup
+ * в `data_extraction_rules.xml`). [schemaVersion] — на случай, если формат снапшота придётся менять
+ * несовместимо; текущие читатели/писатели работают только с [CURRENT_SCHEMA_VERSION].
  */
 data class BackupSnapshot(
     val schemaVersion: Int,
@@ -17,6 +17,10 @@ data class BackupSnapshot(
     val settings: SettingsSnapshot,
     val favorites: List<FavoriteNotificationSnapshot>,
     val contentAffinities: List<ContentAffinitySnapshot> = emptyList(),
+    /** Накопленные opens/dismissals канала. Пустой список у старых бэкапов без этого поля. */
+    val appAffinities: List<AppAffinitySnapshot> = emptyList(),
+    /** Накопленные opens/dismissals отправителя SMS. Пустой список у старых бэкапов без этого поля. */
+    val senderAffinities: List<SenderAffinitySnapshot> = emptyList(),
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -27,7 +31,7 @@ data class BackupSnapshot(
          *  с тысячами избранных уведомлений и base64-вложениями; больше — уже подозрительно. */
         const val MAX_JSON_BYTES = 32 * 1024 * 1024
 
-        /** Верхняя граница на количество правил/пар весов/избранных в одном снапшоте — защита от
+        /** Верхняя граница на количество правил/пар весов/affinity/избранных в одном снапшоте — защита от
          *  снапшота с абсурдным числом записей (случайная порча файла или намеренная атака), а не
          *  ограничение обычного использования. */
         const val MAX_LIST_SIZE = 20_000
@@ -79,6 +83,27 @@ data class WeightsPairSnapshot(
     val wCategoryPrior: Double,
     val wAffinity: Double,
     val updateCount: Int,
+    val updatedAt: Long,
+)
+
+/** Зеркало [com.hushbox.app.data.local.AppAffinityEntity]. */
+data class AppAffinitySnapshot(
+    val packageName: String,
+    val channelId: String,
+    val opens: Double,
+    val dismissals: Double,
+    val score: Double,
+    val updatedAt: Long,
+)
+
+/** Зеркало [com.hushbox.app.data.local.SenderAffinityEntity]. */
+data class SenderAffinitySnapshot(
+    val packageName: String,
+    val channelId: String,
+    val senderId: String,
+    val opens: Double,
+    val dismissals: Double,
+    val score: Double,
     val updatedAt: Long,
 )
 

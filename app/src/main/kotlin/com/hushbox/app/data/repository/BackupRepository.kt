@@ -3,21 +3,25 @@ package com.hushbox.app.data.repository
 import android.content.Context
 import android.util.Base64
 import androidx.room.withTransaction
+import com.hushbox.app.backup.AppAffinitySnapshot
 import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.backup.BackupSnapshot
 import com.hushbox.app.backup.BlacklistRuleSnapshot
 import com.hushbox.app.backup.ContentAffinitySnapshot
 import com.hushbox.app.backup.FavoriteNotificationSnapshot
+import com.hushbox.app.backup.SenderAffinitySnapshot
 import com.hushbox.app.backup.SettingsSnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
 import com.hushbox.app.backup.WeightsSnapshot
 import com.hushbox.app.backup.WhitelistRuleSnapshot
+import com.hushbox.app.data.local.AppAffinityEntity
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.AppRuleDao
 import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.ContentAffinityEntity
+import com.hushbox.app.data.local.SenderAffinityEntity
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.RuleKind
@@ -34,17 +38,21 @@ import javax.inject.Singleton
 /**
  * Сборка/применение [BackupSnapshot] — используется и автоматическим бэкапом
  * ([com.hushbox.app.backup.BackupSnapshotRunner]), и ручным экспортом/импортом с экрана «Настройки».
- * Зашифрованную БД целиком не переносит — только правила, веса классификатора и часть настроек
- * (см. комментарий в `data_extraction_rules.xml` о том, почему сама БД исключена из Auto Backup).
+ * Зашифрованную БД целиком не переносит — только правила, веса классификатора, накопленную
+ * affinity (канал, отправитель SMS, шаблон) и часть настроек (см. комментарий в
+ * `data_extraction_rules.xml` о том, почему сама БД исключена из Auto Backup).
  */
 interface BackupRepository {
     suspend fun buildSnapshot(now: Long): BackupSnapshot
     suspend fun applySnapshot(snapshot: BackupSnapshot)
 
-    /** Нет ни одного пользовательского правила/персонализированной пары весов — сигнал «свежая
-     *  установка», по которому [com.hushbox.app.backup.BackupSnapshotRunner] решает восстановиться
-     *  из найденного локального снапшота. Синглтон `classifier_weights` в это решение не входит —
-     *  он всегда существует с дефолтным значением и не отличает свежую установку от использованной. */
+    /** Нет ни одного пользовательского правила, pair-весов или накопленной affinity — сигнал
+     *  «свежая установка», по которому [com.hushbox.app.backup.BackupSnapshotRunner] решает
+     *  восстановиться из найденного локального снапшота. Синглтон `classifier_weights` в это
+     *  решение не входит — он всегда существует с дефолтным значением и не отличает свежую
+     *  установку от использованной. Affinity входит: иначе установка только с выученными
+     *  opens/dismissals (типичный SMS без правил и pair-весов) на каждом старте снова
+     *  считалась бы пустой и затирала обучение старым снапшотом. */
     suspend fun hasAnyUserData(): Boolean
 }
 
@@ -86,6 +94,8 @@ class BackupRepositoryImpl @Inject constructor(
             ),
             favorites = notificationDao.getAllFavorites().map { it.toFavoriteSnapshot() },
             contentAffinities = classifierDataRepository.observeContentAffinities().first().map { it.toSnapshot() },
+            appAffinities = classifierDataRepository.observeAffinities().first().map { it.toSnapshot() },
+            senderAffinities = classifierDataRepository.observeSenderAffinities().first().map { it.toSnapshot() },
         )
     }
 
@@ -107,6 +117,10 @@ class BackupRepositoryImpl @Inject constructor(
             snapshot.classifierWeightsPairs.forEach { classifierDataRepository.savePairWeights(it.toEntity()) }
             classifierDataRepository.clearContentAffinities()
             snapshot.contentAffinities.forEach { classifierDataRepository.saveContentAffinity(it.toEntity()) }
+            classifierDataRepository.clearAppAffinities()
+            snapshot.appAffinities.forEach { classifierDataRepository.saveAffinity(it.toEntity()) }
+            classifierDataRepository.clearSenderAffinities()
+            snapshot.senderAffinities.forEach { classifierDataRepository.saveSenderAffinity(it.toEntity()) }
             snapshot.favorites.forEach { applyFavorite(it) }
         }
         retentionStore.setRetentionDays(snapshot.settings.retentionDays)
@@ -147,7 +161,10 @@ class BackupRepositoryImpl @Inject constructor(
     override suspend fun hasAnyUserData(): Boolean =
         appRuleDao.observeAll(RuleKind.WHITELIST).first().isNotEmpty() ||
             appRuleDao.observeAll(RuleKind.BLACKLIST).first().isNotEmpty() ||
-            classifierDataRepository.observePairWeights().first().isNotEmpty()
+            classifierDataRepository.observePairWeights().first().isNotEmpty() ||
+            classifierDataRepository.observeAffinities().first().isNotEmpty() ||
+            classifierDataRepository.observeSenderAffinities().first().isNotEmpty() ||
+            classifierDataRepository.observeContentAffinities().first().isNotEmpty()
 }
 
 private fun AppRuleEntity.toWhitelistSnapshot() = WhitelistRuleSnapshot(
@@ -234,6 +251,44 @@ private fun WeightsPairSnapshot.toEntity() = ClassifierWeightsPairEntity(
     wCategoryPrior = wCategoryPrior,
     wAffinity = wAffinity,
     updateCount = updateCount,
+    updatedAt = updatedAt,
+)
+
+private fun AppAffinityEntity.toSnapshot() = AppAffinitySnapshot(
+    packageName = packageName,
+    channelId = channelId,
+    opens = opens,
+    dismissals = dismissals,
+    score = score,
+    updatedAt = updatedAt,
+)
+
+private fun AppAffinitySnapshot.toEntity() = AppAffinityEntity(
+    packageName = packageName,
+    channelId = channelId,
+    opens = opens,
+    dismissals = dismissals,
+    score = score,
+    updatedAt = updatedAt,
+)
+
+private fun SenderAffinityEntity.toSnapshot() = SenderAffinitySnapshot(
+    packageName = packageName,
+    channelId = channelId,
+    senderId = senderId,
+    opens = opens,
+    dismissals = dismissals,
+    score = score,
+    updatedAt = updatedAt,
+)
+
+private fun SenderAffinitySnapshot.toEntity() = SenderAffinityEntity(
+    packageName = packageName,
+    channelId = channelId,
+    senderId = senderId,
+    opens = opens,
+    dismissals = dismissals,
+    score = score,
     updatedAt = updatedAt,
 )
 
