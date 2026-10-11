@@ -86,7 +86,6 @@
             android:id="@+id/status_new_overflow"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/status_notification_new_line_height"
-            android:layout_marginStart="@dimen/status_notification_icon_gap"
             android:gravity="center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"

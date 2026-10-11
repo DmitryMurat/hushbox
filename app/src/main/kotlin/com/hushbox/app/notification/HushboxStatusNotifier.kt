@@ -5,10 +5,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Paint
+import android.os.Build
 import android.text.TextPaint
 import android.util.LruCache
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -435,6 +438,7 @@ class HushboxStatusNotifier @Inject constructor(
         val iconSizePx = localizedContext.resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
         val loaded = unreadPackages.mapNotNull { loadAppIcon(localizedContext, it, iconSizePx) }
         val row = statusIconRowFor(localizedContext, loaded.map { it.packageName })
+        val iconGapPx = statusIconGapPx(statusLinePaint(localizedContext.resources))
         val byPackage = loaded.associateBy { it.packageName }
         row.packageNames.forEachIndexed { index, packageName ->
             val icon = byPackage[packageName] ?: return@forEachIndexed
@@ -442,10 +446,15 @@ class HushboxStatusNotifier @Inject constructor(
             views.setViewVisibility(viewId, View.VISIBLE)
             views.setImageViewBitmap(viewId, icon.bitmap)
             views.setContentDescription(viewId, icon.label)
+            // Подпись уже заканчивается пробелом — дополнительный зазор только между иконками.
+            if (index > 0) applyStatusStartGap(views, viewId, iconGapPx, localizedContext)
         }
         if (row.overflow > 0) {
             views.setViewVisibility(R.id.status_new_overflow, View.VISIBLE)
             views.setTextViewText(R.id.status_new_overflow, "+${row.overflow}")
+            if (row.packageNames.isNotEmpty()) {
+                applyStatusStartGap(views, R.id.status_new_overflow, iconGapPx, localizedContext)
+            }
         }
         return views
     }
@@ -526,8 +535,10 @@ internal data class StatusAppIconRow(
 
 /**
  * Какие иконки влезают во вторую строку сводки.
- * [budgetPx] — ширина строки без подписи. Лишние приложения схлопываются в «+N»,
- * и под эту подпись тоже резервируется место, чтобы строка не переносилась и не росла в высоту.
+ * [budgetPx] — ширина строки без подписи. [iconGapPx] — зазор между иконками и перед «+N»;
+ * перед первой иконкой его нет: подпись уже заканчивается пробелом.
+ * Лишние приложения схлопываются в «+N», и под эту подпись тоже резервируется место,
+ * чтобы строка не переносилась и не росла в высоту.
  */
 internal fun statusAppIconRow(
     packageNames: List<String>,
@@ -541,8 +552,12 @@ internal fun statusAppIconRow(
         return StatusAppIconRow(emptyList(), 0)
     }
     fun rowWidth(iconCount: Int, overflow: Int): Int {
-        var width = iconCount * (iconSizePx + iconGapPx)
-        if (overflow > 0) width += iconGapPx + overflowWidthPx(overflow)
+        var width = iconCount * iconSizePx
+        if (iconCount > 1) width += (iconCount - 1) * iconGapPx
+        if (overflow > 0) {
+            if (iconCount > 0) width += iconGapPx
+            width += overflowWidthPx(overflow)
+        }
         return width
     }
     if (packageNames.size <= maxSlots && rowWidth(packageNames.size, 0) <= budgetPx) {
@@ -559,17 +574,45 @@ internal fun statusAppIconRow(
     return StatusAppIconRow(emptyList(), 0)
 }
 
+/** Текст второй строки сводки: тем же кеглем меряем и пробел между иконками. */
+internal fun statusLinePaint(resources: Resources): TextPaint =
+    TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = resources.getDimension(R.dimen.status_notification_new_line_text)
+    }
+
+/** Ширина одного пробела в тексте второй строки. Зазор между иконками равен ей. */
+internal fun statusIconGapPx(paint: TextPaint): Int =
+    paint.measureText(" ").roundToInt().coerceAtLeast(1)
+
+/**
+ * Зазор в начале слота. На API 31+ это внешний отступ, иконка остаётся квадратом строки.
+ * Ниже — paddingStart: RemoteViews ещё не умеет менять margin.
+ */
+private fun applyStatusStartGap(views: RemoteViews, viewId: Int, gapPx: Int, context: Context) {
+    if (gapPx <= 0) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        views.setViewLayoutMargin(
+            viewId,
+            RemoteViews.MARGIN_START,
+            gapPx.toFloat(),
+            TypedValue.COMPLEX_UNIT_PX,
+        )
+    } else {
+        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        if (rtl) views.setViewPadding(viewId, 0, 0, gapPx, 0)
+        else views.setViewPadding(viewId, gapPx, 0, 0, 0)
+    }
+}
+
 /** Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки и ширина подписи. */
 internal fun statusIconRowFor(context: Context, packageNames: List<String>): StatusAppIconRow {
     val resources = context.resources
-    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = resources.getDimension(R.dimen.status_notification_new_line_text)
-    }
+    val paint = statusLinePaint(resources)
     val labelWidth = ceil(
         paint.measureText(context.getString(R.string.status_new_notifications_label)).toDouble(),
     ).toInt()
     val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
-    val iconGapPx = resources.getDimensionPixelSize(R.dimen.status_notification_icon_gap)
+    val iconGapPx = statusIconGapPx(paint)
     val insetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
     val contentWidthPx = (resources.displayMetrics.widthPixels - insetPx).coerceAtLeast(0)
     // Запас на расхождение TextPaint и реального TextView, чтобы последний значок не обрезало.

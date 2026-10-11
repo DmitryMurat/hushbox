@@ -6,7 +6,6 @@
     <style name="StatusNotificationAppIcon">
         <item name="android:layout_width">@dimen/status_notification_new_line_height</item>
         <item name="android:layout_height">@dimen/status_notification_new_line_height</item>
-        <item name="android:layout_marginStart">@dimen/status_notification_icon_gap</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:visibility">gone</item>
     </style>

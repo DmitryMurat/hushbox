@@ -807,10 +807,13 @@ class HushboxStatusNotifierTest {
         val lineHeight = context.resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
         val row = expandedStatusRoot().findViewById<View>(R.id.status_new_row)
         assertEquals(lineHeight, row.layoutParams.height)
-        icons.forEach { icon ->
+        val gapPx = statusIconGapPx(statusLinePaint(context.resources))
+        icons.forEachIndexed { index, icon ->
             assertEquals(lineHeight, icon.layoutParams.height)
             assertEquals(lineHeight, icon.layoutParams.width)
             assertNotNull(icon.drawable)
+            val margin = (icon.layoutParams as ViewGroup.MarginLayoutParams).marginStart
+            assertEquals(if (index == 0) 0 else gapPx, margin)
         }
     }
 
@@ -858,7 +861,10 @@ class HushboxStatusNotifierTest {
             expected.packageNames,
             visibleStatusAppIcons().map { it.contentDescription.toString().removePrefix("App ").let { "com.hidden.$it" } },
         )
-        assertEquals("+${expected.overflow}", expandedStatusRoot().findViewById<TextView>(R.id.status_new_overflow).text.toString())
+        val overflow = expandedStatusRoot().findViewById<TextView>(R.id.status_new_overflow)
+        assertEquals("+${expected.overflow}", overflow.text.toString())
+        val gapPx = statusIconGapPx(statusLinePaint(context.resources))
+        assertEquals(gapPx, (overflow.layoutParams as ViewGroup.MarginLayoutParams).marginStart)
     }
 
     @Test
@@ -904,8 +910,9 @@ class HushboxStatusNotifierTest {
         val narrow = statusAppIconRow(
             packageNames = many,
             maxSlots = 8,
-            // Одна иконка и «+N» влезают впритык, вторая иконка вместе с «+N» — уже нет.
-            budgetPx = (20 + 2) + 2 + 40,
+            // Одна иконка и «+N» влезают впритык: размер + зазор + ширина «+N».
+            // Вторая иконка добавляет ещё размер и зазор.
+            budgetPx = 20 + 2 + 40,
             iconSizePx = 20,
             iconGapPx = 2,
             overflowWidthPx = { 40 },
