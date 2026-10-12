@@ -950,7 +950,7 @@ class HushboxStatusNotifierTest {
             visibleStatusAppIcons().map { it.contentDescription.toString().removePrefix("App ").let { "com.hidden.$it" } },
         )
         val overflow = expandedStatusRoot().findViewById<TextView>(R.id.status_new_overflow)
-        assertEquals("+${expected.overflow}", overflow.text.toString())
+        assertEquals(STATUS_ICON_OVERFLOW_ELLIPSIS, overflow.text.toString())
         val gapPx = statusIconGapPx(statusLinePaint(context.resources))
         assertEquals(gapPx, (overflow.layoutParams as ViewGroup.MarginLayoutParams).marginStart)
     }
@@ -975,14 +975,29 @@ class HushboxStatusNotifierTest {
             budgetPx = 1_000,
             iconSizePx = 20,
             iconGapPx = 2,
-            overflowWidthPx = { 30 },
+            ellipsisWidthPx = 30,
         )
         assertEquals(listOf("a", "b"), row.packageNames)
         assertEquals(0, row.overflow)
     }
 
     @Test
-    fun `icon row reserves room for the overflow label and stays within the slot cap`() {
+    fun `icon row shows an ellipsis when the next icon would exceed the width`() {
+        val row = statusAppIconRow(
+            packageNames = listOf("a", "b", "c"),
+            maxSlots = 8,
+            // Две иконки и многоточие влезают впритык, третья иконка — уже нет.
+            budgetPx = 20 + 2 + 20 + 2 + 10,
+            iconSizePx = 20,
+            iconGapPx = 2,
+            ellipsisWidthPx = 10,
+        )
+        assertEquals(listOf("a", "b"), row.packageNames)
+        assertEquals(1, row.overflow)
+    }
+
+    @Test
+    fun `icon row reserves room for the ellipsis and stays within the slot cap`() {
         val many = (1..12).map { "app$it" }
         val capped = statusAppIconRow(
             packageNames = many,
@@ -990,20 +1005,20 @@ class HushboxStatusNotifierTest {
             budgetPx = 10_000,
             iconSizePx = 20,
             iconGapPx = 2,
-            overflowWidthPx = { 30 },
+            ellipsisWidthPx = 30,
         )
-        assertEquals(7, capped.packageNames.size)
-        assertEquals(5, capped.overflow)
+        assertEquals(8, capped.packageNames.size)
+        assertEquals(4, capped.overflow)
 
         val narrow = statusAppIconRow(
             packageNames = many,
             maxSlots = 8,
-            // Одна иконка и «+N» влезают впритык: размер + зазор + ширина «+N».
+            // Одна иконка и многоточие влезают впритык: размер + зазор + ширина «…».
             // Вторая иконка добавляет ещё размер и зазор.
             budgetPx = 20 + 2 + 40,
             iconSizePx = 20,
             iconGapPx = 2,
-            overflowWidthPx = { 40 },
+            ellipsisWidthPx = 40,
         )
         assertEquals(listOf("app1"), narrow.packageNames)
         assertEquals(11, narrow.overflow)

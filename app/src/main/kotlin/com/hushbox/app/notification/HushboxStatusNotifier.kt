@@ -463,7 +463,7 @@ class HushboxStatusNotifier @Inject constructor(
         }
         if (row.overflow > 0) {
             views.setViewVisibility(R.id.status_new_overflow, View.VISIBLE)
-            views.setTextViewText(R.id.status_new_overflow, "+${row.overflow}")
+            views.setTextViewText(R.id.status_new_overflow, STATUS_ICON_OVERFLOW_ELLIPSIS)
             if (row.packageNames.isNotEmpty()) {
                 applyStatusStartGap(views, R.id.status_new_overflow, iconGapPx, localizedContext)
             }
@@ -565,12 +565,15 @@ internal data class StatusAppIconRow(
     val overflow: Int,
 )
 
+/** Многоточие вместо иконок, которые уже не влезают в строку сводки. */
+internal const val STATUS_ICON_OVERFLOW_ELLIPSIS = "…"
+
 /**
  * Какие иконки влезают во вторую строку сводки.
- * [budgetPx] — ширина строки без подписи. [iconGapPx] — зазор между иконками и перед «+N»;
+ * [budgetPx] — ширина строки без подписи. [iconGapPx] — зазор между иконками и перед многоточием;
  * перед первой иконкой его нет: подпись уже заканчивается пробелом.
- * Лишние приложения схлопываются в «+N», и под эту подпись тоже резервируется место,
- * чтобы строка не переносилась и не росла в высоту.
+ * Если следующая иконка выходит за [budgetPx] или за [maxSlots], хвост заменяется на «…»,
+ * и под многоточие тоже резервируется место, чтобы строка не переносилась.
  */
 internal fun statusAppIconRow(
     packageNames: List<String>,
@@ -578,29 +581,27 @@ internal fun statusAppIconRow(
     budgetPx: Int,
     iconSizePx: Int,
     iconGapPx: Int,
-    overflowWidthPx: (Int) -> Int,
+    ellipsisWidthPx: Int,
 ): StatusAppIconRow {
     if (packageNames.isEmpty() || maxSlots <= 0 || iconSizePx <= 0) {
         return StatusAppIconRow(emptyList(), 0)
     }
-    fun rowWidth(iconCount: Int, overflow: Int): Int {
+    fun rowWidth(iconCount: Int, withEllipsis: Boolean): Int {
         var width = iconCount * iconSizePx
         if (iconCount > 1) width += (iconCount - 1) * iconGapPx
-        if (overflow > 0) {
+        if (withEllipsis) {
             if (iconCount > 0) width += iconGapPx
-            width += overflowWidthPx(overflow)
+            width += ellipsisWidthPx
         }
         return width
     }
-    if (packageNames.size <= maxSlots && rowWidth(packageNames.size, 0) <= budgetPx) {
+    val visibleCap = minOf(packageNames.size, maxSlots)
+    if (packageNames.size <= maxSlots && rowWidth(visibleCap, withEllipsis = false) <= budgetPx) {
         return StatusAppIconRow(packageNames, 0)
     }
-    val limit = minOf(packageNames.size, maxSlots)
-    for (count in (limit - 1).coerceAtLeast(0) downTo 0) {
-        val overflow = packageNames.size - count
-        if (overflow <= 0) continue
-        if (rowWidth(count, overflow) <= budgetPx) {
-            return StatusAppIconRow(packageNames.take(count), overflow)
+    for (count in visibleCap downTo 0) {
+        if (rowWidth(count, withEllipsis = true) <= budgetPx) {
+            return StatusAppIconRow(packageNames.take(count), packageNames.size - count)
         }
     }
     return StatusAppIconRow(emptyList(), 0)
@@ -668,7 +669,7 @@ internal fun statusIconRowFor(context: Context, packageNames: List<String>): Sta
         budgetPx = budgetPx,
         iconSizePx = iconSizePx,
         iconGapPx = iconGapPx,
-        overflowWidthPx = { hidden -> ceil(paint.measureText("+$hidden").toDouble()).toInt() },
+        ellipsisWidthPx = ceil(paint.measureText(STATUS_ICON_OVERFLOW_ELLIPSIS).toDouble()).toInt(),
     )
 }
 
