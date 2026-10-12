@@ -26,6 +26,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
+import com.hushbox.app.ui.applyLauncherIconMask
 import com.hushbox.app.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -492,7 +493,9 @@ class HushboxStatusNotifier @Inject constructor(
             return null
         }
         val bitmap = try {
-            pm.getApplicationIcon(info).toBitmap(width = sizePx, height = sizePx)
+            pm.getApplicationIcon(info)
+                .toBitmap(width = sizePx, height = sizePx)
+                .applyLauncherIconMask()
         } catch (e: PackageManager.NameNotFoundException) {
             return null
         }

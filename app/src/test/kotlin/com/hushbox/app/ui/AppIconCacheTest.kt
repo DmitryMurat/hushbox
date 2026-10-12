@@ -1,13 +1,17 @@
 package com.hushbox.app.ui
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /** [AppIconCache.label]/[AppIconCache.peekLabel] — кэш лейблов, от которого зависят
  * фильтрация и сортировка в [rememberFilteredSortedApps]. Имена пакетов в тестах уникальны
@@ -67,6 +71,21 @@ class AppIconCacheTest {
         assertEquals(true, AppIconCache.isInstalled(context, context.packageName))
         assertEquals(false, AppIconCache.isInstalled(context, missing))
         assertEquals(false, AppIconCache.peekInstalled(missing))
+    }
+
+    /** Legacy-режим Robolectric не растеризует [android.graphics.Path], поэтому маска проверяется в NATIVE. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `applyLauncherIconMask clears a square corner and keeps the center`() {
+        val source = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.RED)
+
+        val masked = source.applyLauncherIconMask()
+
+        assertEquals(Color.TRANSPARENT, masked.getPixel(0, 0))
+        assertEquals(Color.RED, masked.getPixel(50, 50))
+        assertTrue(source.isRecycled)
+        assertEquals(false, masked.isRecycled)
     }
 
     @Test

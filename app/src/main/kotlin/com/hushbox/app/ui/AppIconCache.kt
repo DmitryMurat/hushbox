@@ -44,7 +44,7 @@ object AppIconCache {
             val sizePx = iconSizePx(context)
             val bitmap = runCatching {
                 val source = context.packageManager.getApplicationIcon(packageName).toBitmap()
-                downscaleIconBitmap(source, sizePx).asImageBitmap()
+                downscaleIconBitmap(source, sizePx).applyLauncherIconMask().asImageBitmap()
             }.getOrNull()
             if (bitmap != null) icons[packageName] = bitmap else missingIcons.add(packageName)
             bitmap
