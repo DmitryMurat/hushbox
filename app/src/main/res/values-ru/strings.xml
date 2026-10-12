@@ -355,6 +355,7 @@
         <item quantity="other">Сегодня скрыто %1$d уведомлений</item>
     </plurals>
     <string name="status_new_notifications_label">"Новые уведомления: "</string>
+    <string name="status_new_notifications_label_short">"Новые: "</string>
     <string name="status_notification_title">Глушилка</string>
     <string name="status_notification_title_quiet_mode_on">Глушилка в тихом режиме</string>
     <string name="status_notification_action_disable">Отключить</string>

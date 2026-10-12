@@ -347,6 +347,7 @@
         <item quantity="other">%1$d notifications hidden today</item>
     </plurals>
     <string name="status_new_notifications_label">"New notifications: "</string>
+    <string name="status_new_notifications_label_short">"New: "</string>
     <string name="status_notification_title">Hushbox</string>
     <string name="status_notification_title_quiet_mode_on">Hushbox in Quiet Mode</string>
     <string name="status_notification_action_disable">Disable</string>

@@ -811,6 +811,37 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `new label is full for up to four icons and short when there are more`() = runTest {
+        suspend fun postIcons(count: Int) {
+            val rows = (1..count).map { index ->
+                val packageName = "com.hidden.$index"
+                installApp(packageName, "App $index")
+                insertNotification(
+                    key = "hidden-$index",
+                    channelImportance = NotificationManager.IMPORTANCE_LOW,
+                    packageName = packageName,
+                    postedAt = todayMillis + index,
+                )
+            }
+            notifier.updateNotification(rows)
+        }
+
+        postIcons(4)
+        assertEquals("Новые уведомления: ", statusNotificationSecondLine())
+        assertEquals(4, visibleStatusAppIcons().size)
+
+        postIcons(5)
+        assertEquals("Новые: ", statusNotificationSecondLine())
+        assertEquals(5, visibleStatusAppIcons().size)
+
+        processingStateStore.setAppLanguage(LANGUAGE_EN)
+        postIcons(4)
+        assertEquals("New notifications: ", statusNotificationSecondLine())
+        postIcons(5)
+        assertEquals("New: ", statusNotificationSecondLine())
+    }
+
+    @Test
     fun `second line shows one icon per unread hidden app, newest first`() = runTest {
         installApp("com.mail", "Mail")
         installApp("com.telegram", "Telegram")

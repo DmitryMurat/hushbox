@@ -8,7 +8,7 @@ import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
 
 /**
- * Иконка приложения для строки «Новые уведомления» в сводке.
+ * Иконка приложения для строки новых уведомлений в сводке.
  *
  * Пока постоянный статус висит в шторке, listener видит его пакет. После
  * [android.service.notification.NotificationListenerService.snoozeNotification] эта видимость

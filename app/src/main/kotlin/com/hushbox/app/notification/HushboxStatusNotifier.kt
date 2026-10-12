@@ -441,13 +441,14 @@ class HushboxStatusNotifier @Inject constructor(
         }
 
         views.setViewVisibility(R.id.status_new_row, View.VISIBLE)
-        views.setTextViewText(
-            R.id.status_new_label,
-            localizedContext.getString(R.string.status_new_notifications_label),
-        )
         val iconSizePx = localizedContext.resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
         val loaded = unreadPackages.mapNotNull { loadAppIcon(localizedContext, it, iconSizePx) }
-        val row = statusIconRowFor(localizedContext, loaded.map { it.packageName })
+        val packageNames = loaded.map { it.packageName }
+        views.setTextViewText(
+            R.id.status_new_label,
+            statusNewNotificationsLabel(localizedContext, packageNames.size),
+        )
+        val row = statusIconRowFor(localizedContext, packageNames)
         val iconGapPx = statusIconGapPx(statusLinePaint(localizedContext.resources))
         val byPackage = loaded.associateBy { it.packageName }
         row.packageNames.forEachIndexed { index, packageName ->
@@ -632,12 +633,25 @@ private fun applyStatusStartGap(views: RemoteViews, viewId: Int, gapPx: Int, con
     }
 }
 
+/** Полная подпись, пока иконок не больше этого числа. Дальше — короткая, чтобы влезло больше значков. */
+internal const val STATUS_NEW_LABEL_FULL_MAX_ICONS = 4
+
+/** «Новые уведомления:» до [STATUS_NEW_LABEL_FULL_MAX_ICONS] иконок включительно, иначе «Новые:». */
+internal fun statusNewNotificationsLabel(context: Context, iconCount: Int): String {
+    val resId = if (iconCount > STATUS_NEW_LABEL_FULL_MAX_ICONS) {
+        R.string.status_new_notifications_label_short
+    } else {
+        R.string.status_new_notifications_label
+    }
+    return context.getString(resId)
+}
+
 /** Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки и ширина подписи. */
 internal fun statusIconRowFor(context: Context, packageNames: List<String>): StatusAppIconRow {
     val resources = context.resources
     val paint = statusLinePaint(resources)
     val labelWidth = ceil(
-        paint.measureText(context.getString(R.string.status_new_notifications_label)).toDouble(),
+        paint.measureText(statusNewNotificationsLabel(context, packageNames.size)).toDouble(),
     ).toInt()
     val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
     val iconGapPx = statusIconGapPx(paint)
