@@ -7,9 +7,9 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.R
-import com.hushbox.app.ui.applyLauncherIconMask
+import com.hushbox.app.ui.isDynamicLauncherIcon
+import com.hushbox.app.ui.toLauncherIconBitmap
 import com.hushbox.app.data.local.NotificationEntity
 
 /**
@@ -36,8 +36,11 @@ internal fun repostStoredNotification(
 
     val largeIcon = runCatching {
         context.packageManager.getApplicationIcon(notification.packageName)
-            .toBitmap()
-            .applyLauncherIconMask()
+            .toLauncherIconBitmap(
+                targetPx = 0,
+                dynamic = isDynamicLauncherIcon(context, notification.packageName),
+                resize = false,
+            )
     }.getOrNull()
 
     val launchIntent = context.packageManager.getLaunchIntentForPackage(notification.packageName)

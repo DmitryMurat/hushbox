@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -86,6 +87,21 @@ class AppIconCacheTest {
         assertEquals(Color.RED, masked.getPixel(50, 50))
         assertTrue(source.isRecycled)
         assertEquals(false, masked.isRecycled)
+    }
+
+    @Test
+    fun `dynamic launcher bitmap keeps its own size and is not recycled`() {
+        val source = Bitmap.createBitmap(300, 180, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.BLUE)
+        val drawable = BitmapDrawable(context.resources, source)
+
+        val result = drawable.toLauncherIconBitmap(targetPx = 64, dynamic = true)
+
+        assertEquals(300, result.width)
+        assertEquals(180, result.height)
+        assertEquals(false, source.isRecycled)
+        assertEquals(false, result.isRecycled)
+        assertTrue(result !== source)
     }
 
     @Test

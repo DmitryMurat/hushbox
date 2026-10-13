@@ -7,6 +7,8 @@ import android.graphics.drawable.Icon
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.ui.applyLauncherIconMask
+import com.hushbox.app.ui.isDynamicLauncherIcon
+import com.hushbox.app.ui.toLauncherIconBitmap
 
 /**
  * Иконка приложения для строки новых уведомлений в сводке.
@@ -33,9 +35,10 @@ internal object ShadeAppIconCache {
         val pm = context.packageManager
         val fromPackage = try {
             val info = pm.getApplicationInfo(packageName, 0)
-            val bitmap = pm.getApplicationIcon(info)
-                .toBitmap(width = SNAPSHOT_PX, height = SNAPSHOT_PX)
-                .applyLauncherIconMask()
+            val bitmap = pm.getApplicationIcon(info).toLauncherIconBitmap(
+                targetPx = SNAPSHOT_PX,
+                dynamic = isDynamicLauncherIcon(context, packageName),
+            )
             Entry(label = pm.getApplicationLabel(info).toString(), bitmap = bitmap)
         } catch (e: PackageManager.NameNotFoundException) {
             null

@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -43,8 +44,12 @@ object AppIconCache {
         return withContext(Dispatchers.IO) {
             val sizePx = iconSizePx(context)
             val bitmap = runCatching {
-                val source = context.packageManager.getApplicationIcon(packageName).toBitmap()
-                downscaleIconBitmap(source, sizePx).applyLauncherIconMask().asImageBitmap()
+                context.packageManager.getApplicationIcon(packageName)
+                    .toLauncherIconBitmap(
+                        targetPx = sizePx,
+                        dynamic = isDynamicLauncherIcon(context, packageName),
+                    )
+                    .asImageBitmap()
             }.getOrNull()
             if (bitmap != null) icons[packageName] = bitmap else missingIcons.add(packageName)
             bitmap
@@ -79,6 +84,25 @@ object AppIconCache {
 
     private fun iconSizePx(context: Context): Int =
         (APP_ICON_CACHE_SIZE_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+}
+
+/**
+ * Готовит значок к показу. Обычный — уменьшает до [targetPx] и обрезает маской лаунчера.
+ * Динамический (часы, календарь) оставляет в системном размере: принудительный масштаб
+ * режет уже собранный циферблат. Исходный bitmap системы не recycle'ится.
+ */
+internal fun Drawable.toLauncherIconBitmap(
+    targetPx: Int,
+    dynamic: Boolean,
+    resize: Boolean = true,
+): Bitmap {
+    val source = toBitmap()
+    if (dynamic) {
+        val config = source.config ?: Bitmap.Config.ARGB_8888
+        return source.copy(config, false) ?: source
+    }
+    val sized = if (resize) downscaleIconBitmap(source, targetPx) else source
+    return sized.applyLauncherIconMask()
 }
 
 /** Уменьшает launcher-bitmap до [sizePx]; исходник recycle'ится, если создана новая копия. */

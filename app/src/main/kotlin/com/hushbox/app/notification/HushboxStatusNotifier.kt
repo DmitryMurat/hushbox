@@ -17,7 +17,6 @@ import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.R
 import com.hushbox.app.data.local.DayCountRow
 import com.hushbox.app.data.local.NotificationEntity
@@ -26,7 +25,8 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
-import com.hushbox.app.ui.applyLauncherIconMask
+import com.hushbox.app.ui.isDynamicLauncherIcon
+import com.hushbox.app.ui.toLauncherIconBitmap
 import com.hushbox.app.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -477,7 +477,7 @@ class HushboxStatusNotifier @Inject constructor(
             appIconCache.get(key)?.let { return it }
         }
         val loaded = loadInstalledAppIcon(context, packageName, sizePx)
-            ?: cachedShadeIcon(packageName, sizePx)
+            ?: cachedShadeIcon(context, packageName, sizePx)
             ?: return null
         synchronized(appIconCache) {
             appIconCache.put(key, loaded)
@@ -493,9 +493,10 @@ class HushboxStatusNotifier @Inject constructor(
             return null
         }
         val bitmap = try {
-            pm.getApplicationIcon(info)
-                .toBitmap(width = sizePx, height = sizePx)
-                .applyLauncherIconMask()
+            pm.getApplicationIcon(info).toLauncherIconBitmap(
+                targetPx = sizePx,
+                dynamic = isDynamicLauncherIcon(context, packageName),
+            )
         } catch (e: PackageManager.NameNotFoundException) {
             return null
         }
@@ -507,10 +508,13 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     /** Снимок, снятый до snooze: пакет без лаунчера после усыпления уже не виден PackageManager. */
-    private fun cachedShadeIcon(packageName: String, sizePx: Int): LoadedAppIcon? {
+    private fun cachedShadeIcon(context: Context, packageName: String, sizePx: Int): LoadedAppIcon? {
         val cached = ShadeAppIconCache.get(packageName) ?: return null
         if (sizePx <= 0) return null
-        val bitmap = if (cached.bitmap.width == sizePx && cached.bitmap.height == sizePx) {
+        val bitmap = if (
+            (cached.bitmap.width == sizePx && cached.bitmap.height == sizePx) ||
+            isDynamicLauncherIcon(context, packageName)
+        ) {
             cached.bitmap
         } else {
             Bitmap.createScaledBitmap(cached.bitmap, sizePx, sizePx, true)
