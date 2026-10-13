@@ -7,6 +7,10 @@
     <dimen name="status_notification_line_gap">4dp</dimen>
     <!-- Свёрнутый шаблон оставляет больший зазор под системной шапкой, чем развёрнутый. -->
     <dimen name="status_notification_collapsed_offset">-2dp</dimen>
-    <!-- Поля карточки шторки вне нашей вёрстки, чтобы ряд иконок не вылезал за край. -->
+    <!-- Поля карточки шторки вне нашей вёрстки: от экрана до края уведомления. -->
     <dimen name="status_notification_content_inset">64dp</dimen>
+    <!-- Кнопка шеврона прижата к краю уведомления и имеет paddingHorizontal 16dp,
+         поэтому правый край самой иконки шеврона на 16dp левее края карточки.
+         Текст обычных уведомлений заканчивается на этой же линии. -->
+    <dimen name="status_notification_expand_chevron_end_inset">16dp</dimen>
 </resources>

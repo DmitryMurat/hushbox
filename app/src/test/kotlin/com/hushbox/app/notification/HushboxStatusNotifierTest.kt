@@ -58,6 +58,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNotificationManager
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.ceil
 
 // Тексты статус-уведомления локализованы (см. HushboxApp/wrapContextWithAppLocale), а тестовый
 // Application подменён на пустой android.app.Application (см. robolectric.properties) — поэтому
@@ -1022,6 +1023,35 @@ class HushboxStatusNotifierTest {
         )
         assertEquals(listOf("app1"), narrow.packageNames)
         assertEquals(11, narrow.overflow)
+    }
+
+    @Test
+    fun `icon row right edge is the expand chevron, not the notification edge`() {
+        val packages = (1..20).map { "app$it" }
+        val resources = context.resources
+        val paint = statusLinePaint(resources)
+        val labelWidth = ceil(
+            paint.measureText(statusNewNotificationsLabel(context, packages.size)).toDouble(),
+        ).toInt()
+        val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
+        val iconGapPx = statusIconGapPx(paint)
+        val ellipsisWidthPx = ceil(paint.measureText(STATUS_ICON_OVERFLOW_ELLIPSIS).toDouble()).toInt()
+        val cardInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
+        val chevronEndInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_expand_chevron_end_inset)
+        val screenPx = resources.displayMetrics.widthPixels
+        fun row(contentWidthPx: Int) = statusAppIconRow(
+            packageNames = packages,
+            maxSlots = STATUS_APP_ICON_SLOT_COUNT,
+            budgetPx = (contentWidthPx - labelWidth - iconGapPx).coerceAtLeast(0),
+            iconSizePx = iconSizePx,
+            iconGapPx = iconGapPx,
+            ellipsisWidthPx = ellipsisWidthPx,
+        )
+
+        // Правая граница — край шеврона, а не край карточки: ширина меньше на его отступ.
+        val atChevron = row(screenPx - cardInsetPx - chevronEndInsetPx)
+        assertEquals(atChevron, statusIconRowFor(context, packages))
+        assertTrue(chevronEndInsetPx > 0)
     }
 
     private fun notification(packageName: String, postedAt: Long, isRead: Boolean) = NotificationEntity(

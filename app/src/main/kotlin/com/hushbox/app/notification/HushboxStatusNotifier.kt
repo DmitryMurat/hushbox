@@ -650,7 +650,10 @@ internal fun statusNewNotificationsLabel(context: Context, iconCount: Int): Stri
     return context.getString(resId)
 }
 
-/** Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки и ширина подписи. */
+/**
+ * Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки,
+ * минус отступ до правого края шеврона, минус ширина подписи.
+ */
 internal fun statusIconRowFor(context: Context, packageNames: List<String>): StatusAppIconRow {
     val resources = context.resources
     val paint = statusLinePaint(resources)
@@ -659,8 +662,9 @@ internal fun statusIconRowFor(context: Context, packageNames: List<String>): Sta
     ).toInt()
     val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
     val iconGapPx = statusIconGapPx(paint)
-    val insetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
-    val contentWidthPx = (resources.displayMetrics.widthPixels - insetPx).coerceAtLeast(0)
+    val cardInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
+    val chevronEndInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_expand_chevron_end_inset)
+    val contentWidthPx = (resources.displayMetrics.widthPixels - cardInsetPx - chevronEndInsetPx).coerceAtLeast(0)
     // Запас на расхождение TextPaint и реального TextView, чтобы последний значок не обрезало.
     val budgetPx = (contentWidthPx - labelWidth - iconGapPx).coerceAtLeast(0)
     return statusAppIconRow(
