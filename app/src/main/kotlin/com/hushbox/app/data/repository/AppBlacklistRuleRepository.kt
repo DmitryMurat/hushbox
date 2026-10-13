@@ -7,8 +7,44 @@ import com.hushbox.app.data.local.NotificationFeatureDao
 import com.hushbox.app.data.local.RuleKind
 import com.hushbox.app.notification.HideDecisionCache
 import com.hushbox.app.notification.HideDecisionCacheInvalidator
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * Пустой чёрный список для ручной сборки [com.hushbox.app.notification.NotificationEnricher]
+ * в тестах, которые не передают репозиторий. Hilt в приложении подставляет
+ * [AppBlacklistRuleRepositoryImpl] и этот объект не использует.
+ */
+internal class EmptyAppBlacklistRuleRepository : AppBlacklistRuleRepository {
+    override fun observeRules(): Flow<List<AppRuleEntity>> = flowOf(emptyList())
+    override suspend fun upsertRule(entity: AppRuleEntity) = Unit
+    override suspend fun deleteRule(id: Long) = Unit
+    override suspend fun setRuleEnabled(id: Long, enabled: Boolean) = Unit
+    override suspend fun replaceAllRules(entities: List<AppRuleEntity>) = Unit
+    override suspend fun ruleExists(
+        packageName: String,
+        channelId: String,
+        textPattern: String?,
+        isNegated: Boolean,
+        excludeId: Long,
+    ): Boolean = false
+    override fun observeDistinctPackagesForRules(): Flow<List<String>> = flowOf(emptyList())
+    override suspend fun getChannelsSeenFor(packageName: String): List<String> = emptyList()
+    override suspend fun findMatchingRule(
+        packageName: String?,
+        channelId: String?,
+        title: String?,
+        text: String?,
+    ): AppRuleEntity? = null
+    override suspend fun findUnconditionalMatchingRule(packageName: String?, channelId: String?): AppRuleEntity? = null
+    override suspend fun hasTextPatternRuleCandidate(packageName: String?, channelId: String?): Boolean = false
+    override fun peekCachedRules(): List<AppRuleEntity>? = emptyList()
+    override suspend fun ensureCacheLoaded() = Unit
+    override suspend fun isRuleEnabled(packageName: String?, channelId: String?, title: String?, text: String?): Boolean = false
+    override suspend fun findEnabledRuleId(packageName: String?, channelId: String?, title: String?, text: String?): Long? = null
+}
 
 /** Правила скрытия «пакет(+канал) → всегда скрывать» — строки [AppRuleEntity] с `kind == RuleKind.BLACKLIST`. */
 interface AppBlacklistRuleRepository : AppRuleRepository {

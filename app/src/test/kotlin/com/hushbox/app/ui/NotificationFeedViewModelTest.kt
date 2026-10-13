@@ -7,9 +7,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
+import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.local.NotificationWithFeatures
+import com.hushbox.app.data.local.RuleKind
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.AppBlacklistRuleRepositoryImpl
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepositoryImpl
 import com.hushbox.app.data.repository.ClassifierDataRepository
@@ -72,6 +77,7 @@ class NotificationFeedViewModelTest {
     private lateinit var cardActions: NotificationCardActionsUseCase
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var appWhitelistRuleRepository: AppWhitelistRuleRepository
+    private lateinit var appBlacklistRuleRepository: AppBlacklistRuleRepository
     private lateinit var viewModel: NotificationFeedViewModel
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var cancellationBus: NotificationCancellationBus
@@ -112,6 +118,7 @@ class NotificationFeedViewModelTest {
         eventRepository = NotificationEventRepositoryImpl(database.notificationEventDao())
         criticalPackageRepository = CriticalPackageRepositoryImpl(database.criticalPackageDao())
         appWhitelistRuleRepository = AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
+        appBlacklistRuleRepository = AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao())
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // Робелектрик может переиспользовать один и тот же файл SharedPreferences между тестовыми
         // методами — без явной очистки значение "enabled" протекало бы из предыдущего теста.
@@ -123,7 +130,7 @@ class NotificationFeedViewModelTest {
         viewModel = NotificationFeedViewModel(
             repository,
             cardActions,
-            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher)),
+            NotificationEnricher(classifierDataRepository, criticalPackageRepository, appWhitelistRuleRepository, processingStateStore, context, CoroutineScope(mainDispatcher), appBlacklistRuleRepository),
             DateChangeSignal(),
         )
     }
@@ -655,6 +662,45 @@ class NotificationFeedViewModelTest {
         assertEquals(0.0, affinity?.opens ?: -1.0, 0.0001)
         assertEquals(weightsBeforeRead, classifierDataRepository.getWeights())
     }
+
+    @Test
+    fun `sensitive placeholder from a listed package is absent from today tabs`() = runTest(mainDispatcher) {
+        val listedId = repository.upsert(
+            sampleNotification(key = "listed", packageName = "com.example.sms", postedAt = System.currentTimeMillis()),
+        )
+        val otherId = repository.upsert(
+            sampleNotification(key = "other", packageName = "com.example.other", postedAt = System.currentTimeMillis()),
+        )
+        classifierDataRepository.saveFeatures(redactedFeatures(listedId))
+        classifierDataRepository.saveFeatures(redactedFeatures(otherId))
+        appBlacklistRuleRepository.upsertRule(
+            AppRuleEntity(
+                kind = RuleKind.BLACKLIST,
+                packageName = "com.example.sms",
+                channelId = "promo",
+                enabled = true,
+                createdAt = 1_000,
+                textPattern = "код",
+            ),
+        )
+
+        val keys = viewModel.notifications.firstList { list ->
+            list.any { it.notification.notificationKey == "other" } &&
+                list.none { it.notification.notificationKey == "listed" }
+        }.map { it.notification.notificationKey }
+
+        assertEquals(listOf("other"), keys)
+    }
+
+    private fun redactedFeatures(notificationId: Long) = NotificationFeatureEntity(
+        notificationId = notificationId,
+        appCategory = null,
+        channelId = "sms",
+        channelImportance = null,
+        hasSensitiveKeyword = false,
+        hourOfDay = 10,
+        systemRedactedSensitive = true,
+    )
 
     // title включает key — иначе NotificationDao.upsert() схлопывает разные тестовые уведомления
     // в одну строку по findRecentDuplicateByContent (совпадение packageName+title+text в пределах

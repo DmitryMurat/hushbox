@@ -45,7 +45,8 @@ data class NotificationFeatureEntity(
     /**
      * Уведомление, у которого Android выставил [android.service.notification.NotificationListenerService.Ranking.hasSensitiveContent]
      * и подменил текст заглушкой. Признак технический (не строка заглушки) и не зависит от
-     * пакета: такое уведомление всегда остаётся IMPORTANT и не снимается из шторки. В вектор модели не входит.
+     * пакета: такое уведомление всегда остаётся IMPORTANT и не снимается из шторки. На вкладках
+     * «Сегодня» оно скрыто, если пакет есть в белом или чёрном списке. В вектор модели не входит.
      */
     @ColumnInfo(defaultValue = "0")
     val systemRedactedSensitive: Boolean = false,

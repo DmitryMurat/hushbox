@@ -6,8 +6,11 @@ import com.hushbox.app.data.local.AppRuleEntity
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.ContentAffinityEntity
+import com.hushbox.app.data.local.CriticalPackageEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationFeatureEntity
+import com.hushbox.app.data.repository.AppBlacklistRuleRepository
+import com.hushbox.app.data.repository.EmptyAppBlacklistRuleRepository
 import com.hushbox.app.data.repository.AppWhitelistRuleRepository
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
@@ -56,6 +59,9 @@ data class EnrichmentContext(
      *  для одного и того же уведомления с правилом по ключевому слову. */
     val enabledRules: List<AppRuleEntity>,
     val processRuleNotifications: Boolean,
+    /** Включённые правила чёрного списка — для ленты «Сегодня»: заглушка sensitive не показывается,
+     *  если пакет уже в списке. В [resolveRulePriority] не участвует (там только белый список). */
+    val enabledBlacklistRules: List<AppRuleEntity> = emptyList(),
 )
 
 /** Приоритет от подходящего правила для этого конкретного уведомления — см. комментарий у
@@ -82,6 +88,7 @@ class NotificationEnricher @Inject constructor(
     private val processingStateStore: ProcessingStateStore,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val appScope: CoroutineScope,
+    private val appBlacklistRuleRepository: AppBlacklistRuleRepository = EmptyAppBlacklistRuleRepository(),
 ) {
     /** Холодная сборка [EnrichmentContext] из тех же источников для любого потребителя (лента,
      * история, статистика). Наружу не отдаётся — потребители читают горячий [enrichmentContext],
@@ -98,21 +105,22 @@ class NotificationEnricher @Inject constructor(
         combine(
             criticalPackageRepository.observeCriticalPackages(),
             appWhitelistRuleRepository.observeRules(),
+            appBlacklistRuleRepository.observeRules(),
             processingStateStore.processRuleNotifications,
             processingStateStore.smsProcessingEnabled,
-        ) { criticalPackages, rules, processRuleNotifications, smsProcessingEnabled ->
+        ) { criticalPackages, rules, blacklistRules, processRuleNotifications, smsProcessingEnabled ->
             // Soft SMS: пакет остаётся в critical_packages, но UI/classifyFromScore не форсят CRITICAL.
             val effectiveCritical = if (smsProcessingEnabled) {
                 criticalPackages.filterNot { it.appType == CriticalAppType.SMS }
             } else {
                 criticalPackages
             }
-            Triple(effectiveCritical, rules, processRuleNotifications)
+            PackageRulesSlice(effectiveCritical, rules, blacklistRules, processRuleNotifications)
         },
         classifierDataRepository.observeContentAffinities(),
     ) { affinitiesAndWeights, packagesAndRules, contentAffinities ->
         val (affinities, pairWeights, weights) = affinitiesAndWeights
-        val (criticalPackages, rules, processRuleNotifications) = packagesAndRules
+        val (criticalPackages, rules, blacklistRules, processRuleNotifications) = packagesAndRules
         EnrichmentContext(
             weights = weights,
             pairWeightsByKey = pairWeights.associateBy { it.packageName to it.channelId },
@@ -124,6 +132,7 @@ class NotificationEnricher @Inject constructor(
             emergencyPackages = criticalPackages.filter { it.appType == CriticalAppType.EMERGENCY }.map { it.packageName }.toSet(),
             enabledRules = rules.filter { it.enabled },
             processRuleNotifications = processRuleNotifications,
+            enabledBlacklistRules = blacklistRules.filter { it.enabled },
         )
     }
 
@@ -315,3 +324,11 @@ class NotificationEnricher @Inject constructor(
         )
     }
 }
+
+/** Срез пакетов и правил для [EnrichmentContext] — четыре значения не влезают в [Triple]. */
+private data class PackageRulesSlice(
+    val criticalPackages: List<CriticalPackageEntity>,
+    val whitelistRules: List<AppRuleEntity>,
+    val blacklistRules: List<AppRuleEntity>,
+    val processRuleNotifications: Boolean,
+)

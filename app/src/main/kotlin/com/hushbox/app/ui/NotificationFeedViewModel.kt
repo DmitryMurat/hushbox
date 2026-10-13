@@ -9,6 +9,7 @@ import com.hushbox.app.notification.DeletedNotificationSnapshot
 import com.hushbox.app.notification.EnrichmentContext
 import com.hushbox.app.notification.NotificationCardActionsUseCase
 import com.hushbox.app.notification.NotificationEnricher
+import com.hushbox.app.notification.excludeSensitiveListedFromToday
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.PriorityCorrectionSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -66,12 +67,15 @@ class NotificationFeedViewModel @Inject constructor(
      * тумблера «Обработка правил») скрывает уведомления от приложений из белого и чёрного списков
      * (см. [com.hushbox.app.data.local.NotificationEntity.isWhitelisted]/[com.hushbox.app.data.local.NotificationEntity.isBlacklisted]):
      * они всё равно сохранены в БД и видны в «Истории», просто не показаны здесь.
+     * Заглушка sensitive (Android скрыл текст от слушателя) тоже не показывается, если пакет
+     * сейчас есть в любом из списков — даже когда флаги на строке не проставлены: на ingest
+     * такое уведомление намеренно не помечается списком, чтобы не снимать оригинал из шторки.
      * `includeDebugFields = false` — currentScore/affinityConfidence/reasons здесь не показываются
      * (см. [DebugScreen]), поэтому не считаются на самом частом экране приложения. */
     val notifications: StateFlow<LoadState<List<NotificationListItem>>> = todayWithContext
         .map { state ->
             state.map { (rows, ctx) ->
-                rows.filterNot { it.notification.isWhitelisted || it.notification.isBlacklisted }
+                excludeSensitiveListedFromToday(rows, ctx.enabledRules, ctx.enabledBlacklistRules)
                     .map { enricher.toListItem(it.notification, ctx, it.features, includeDebugFields = false) }
             }
         }
