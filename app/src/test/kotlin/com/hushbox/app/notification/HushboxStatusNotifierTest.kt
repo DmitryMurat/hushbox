@@ -337,6 +337,27 @@ class HushboxStatusNotifierTest {
     }
 
     @Test
+    fun `a failed widget update does not freeze the next shade count`() = runTest {
+        var calls = 0
+        val updater = object : WidgetUpdater {
+            override suspend fun updateAll() {
+                calls++
+                if (calls == 1) error("widget failed")
+            }
+        }
+        val failing = notifierWith(updater)
+        val first = insertNotification(key = "first", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        failing.updateNotification(listOf(first))
+        assertEquals("Сегодня скрыто 1 уведомление", statusNotificationText())
+
+        val second = insertNotification(key = "second", channelImportance = NotificationManager.IMPORTANCE_LOW)
+        failing.updateNotification(listOf(first, second))
+
+        assertEquals("Сегодня скрыто 2 уведомления", statusNotificationText())
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun `updateNotification calls the widget updater exactly once when posting the status notification`() = runTest {
         var callCount = 0
         val notifierWithFake = notifierWith(RecordingWidgetUpdater { callCount++ })

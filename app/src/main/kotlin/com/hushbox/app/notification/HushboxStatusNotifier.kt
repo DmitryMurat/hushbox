@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.os.Build
 import android.text.TextPaint
+import android.util.Log
 import android.util.LruCache
 import android.util.TypedValue
 import android.view.View
@@ -25,10 +26,12 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
+import com.hushbox.app.ui.fitWithin
 import com.hushbox.app.ui.isDynamicLauncherIcon
 import com.hushbox.app.ui.toLauncherIconBitmap
 import com.hushbox.app.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collect
@@ -50,6 +53,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 internal const val STATUS_NOTIFICATION_ID = 1
+
+private const val LOG_TAG = "HushboxStatus"
 
 /** Жирная точка по центру строки — префикс к заголовку статус-уведомления, пока есть непрочитанные "Скрытые". */
 private const val UNREAD_TITLE_MARKER = "●"
@@ -135,14 +140,23 @@ class HushboxStatusNotifier @Inject constructor(
             }
                 .debounce(STATUS_DEBOUNCE_MS)
                 .collect { tick ->
-                    updateNotification(
-                        tick.today,
-                        tick.hiddenLowCountsByDay,
-                        tick.earliestPostedAt,
-                        tick.enabled,
-                        tick.quietModeManualEnabled,
-                        tick.ctx,
-                    )
+                    // Сбой одной пересборки не должен убивать коллектор: иначе новые
+                    // «Скрытые» остаются в приложении, а шторка и виджет замирают до явного
+                    // refresh («Прочитать все»).
+                    try {
+                        updateNotification(
+                            tick.today,
+                            tick.hiddenLowCountsByDay,
+                            tick.earliestPostedAt,
+                            tick.enabled,
+                            tick.quietModeManualEnabled,
+                            tick.ctx,
+                        )
+                    } catch (t: CancellationException) {
+                        throw t
+                    } catch (t: Exception) {
+                        Log.e(LOG_TAG, "Сводка шторки и виджетов не обновилась", t)
+                    }
                 }
         }
     }
@@ -209,14 +223,27 @@ class HushboxStatusNotifier @Inject constructor(
         val todayLow = hiddenLow(todayRows, enrichment).filter { it.postedAt >= startOfDayMillis }
         val summary = buildWidgetSummary(todayLow, hiddenLowCountsByPastDay, earliestPostedAt)
         cachedWidgetSummary = summary
-        postStatusNotification(todayLow, enabled, quietModeManualEnabled)
+        try {
+            postStatusNotification(todayLow, enabled, quietModeManualEnabled)
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            Log.e(LOG_TAG, "Не удалось опубликовать сводку в шторке", t)
+        }
         // Дожидаемся перерисовки виджетов уже после шторки (см. postStatusNotification выше) —
         // так их задержка не могла бы отсрочить публикацию самой сводки. WidgetUpdater —
         // интерфейс, а не прямой вызов Glance: в проде он suspend-ждёт реальную перерисовку (тот
         // же паттерн, что уже проверен в DateChangeReceiver с его goAsync()), а в тестах
         // подставляется no-op-реализация, чтобы не вешать advanceUntilIdle()/runTest на реальном
         // Dispatchers.IO внутри GlanceAppWidgetManager.
-        widgetUpdater.updateAll()
+        // Ошибка виджета не должна отменять уже опубликованную шторку и следующий тик.
+        try {
+            widgetUpdater.updateAll()
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            Log.e(LOG_TAG, "Не удалось обновить виджеты", t)
+        }
     }
 
     private suspend fun postStatusNotification(
@@ -280,36 +307,26 @@ class HushboxStatusNotifier @Inject constructor(
         // системный заголовок убирает, а свёрнутый ряд центрирует его в высоте иконки
         // и раздвигает первую строку. Одинаковый зазор держит иконку на месте.
         val collapsed = collapsedStatusViews(title, summaryLine)
-        val expanded = expandedStatusViews(localizedContext, title, summaryLine, todayLow)
+        val expanded = try {
+            expandedStatusViews(localizedContext, title, summaryLine, todayLow)
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            Log.e(LOG_TAG, "Не удалось собрать строку новых уведомлений", t)
+            expandedStatusViews(localizedContext, title, summaryLine, emptyList())
+        }
 
-        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(summaryLine)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(collapsed)
-            .setCustomBigContentView(expanded)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(contentIntent)
-            .addAction(
-                NotificationCompat.Action.Builder(
-                    R.drawable.ic_notification,
-                    localizedContext.getString(R.string.status_notification_action_disable),
-                    disableIntent,
-                ).build(),
-            )
-            .addAction(
-                NotificationCompat.Action.Builder(
-                    R.drawable.ic_notification,
-                    localizedContext.getString(
-                        if (quietModeManualEnabled) R.string.status_notification_action_quiet_mode_off else R.string.status_notification_action_quiet_mode_on,
-                    ),
-                    quietModeToggleIntent,
-                ).build(),
-            )
-            .build()
+        val notification = statusNotification(
+            title,
+            summaryLine,
+            collapsed,
+            expanded,
+            contentIntent,
+            disableIntent,
+            quietModeToggleIntent,
+            quietModeManualEnabled,
+            localizedContext,
+        )
 
         if (!manager.areNotificationsEnabled()) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -317,8 +334,68 @@ class HushboxStatusNotifier @Inject constructor(
         ) {
             return
         }
-        manager.notify(STATUS_NOTIFICATION_ID, notification)
+        try {
+            manager.notify(STATUS_NOTIFICATION_ID, notification)
+        } catch (t: RuntimeException) {
+            // Полноразмерные значки в RemoteViews роняют binder (TransactionTooLargeException).
+            // Счётчик в тексте важнее строки иконок: публикуем сводку без них.
+            Log.e(LOG_TAG, "Не удалось обновить сводку с иконками, повторяю без них", t)
+            val plain = expandedStatusViews(localizedContext, title, summaryLine, emptyList())
+            manager.notify(
+                STATUS_NOTIFICATION_ID,
+                statusNotification(
+                    title,
+                    summaryLine,
+                    collapsed,
+                    plain,
+                    contentIntent,
+                    disableIntent,
+                    quietModeToggleIntent,
+                    quietModeManualEnabled,
+                    localizedContext,
+                ),
+            )
+        }
     }
+
+    private fun statusNotification(
+        title: String,
+        summaryLine: String,
+        collapsed: RemoteViews,
+        expanded: RemoteViews,
+        contentIntent: PendingIntent,
+        disableIntent: PendingIntent,
+        quietModeToggleIntent: PendingIntent,
+        quietModeManualEnabled: Boolean,
+        localizedContext: Context,
+    ): android.app.Notification = NotificationCompat.Builder(context, STATUS_CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(title)
+        .setContentText(summaryLine)
+        .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+        .setCustomContentView(collapsed)
+        .setCustomBigContentView(expanded)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setContentIntent(contentIntent)
+        .addAction(
+            NotificationCompat.Action.Builder(
+                R.drawable.ic_notification,
+                localizedContext.getString(R.string.status_notification_action_disable),
+                disableIntent,
+            ).build(),
+        )
+        .addAction(
+            NotificationCompat.Action.Builder(
+                R.drawable.ic_notification,
+                localizedContext.getString(
+                    if (quietModeManualEnabled) R.string.status_notification_action_quiet_mode_off else R.string.status_notification_action_quiet_mode_on,
+                ),
+                quietModeToggleIntent,
+            ).build(),
+        )
+        .build()
 
     /** Путь без кэша [cachedWidgetSummary]: сегодняшние LOW — точно через [hiddenLow], история
      *  дней — SQL по classifiedPriority, как в [start]. */
@@ -476,13 +553,15 @@ class HushboxStatusNotifier @Inject constructor(
         synchronized(appIconCache) {
             appIconCache.get(key)?.let { return it }
         }
-        val loaded = loadInstalledAppIcon(context, packageName, sizePx)
-            ?: cachedShadeIcon(context, packageName, sizePx)
-            ?: return null
+        val owned = loadInstalledAppIcon(context, packageName, sizePx)
+        val loaded = owned ?: cachedShadeIcon(packageName, sizePx) ?: return null
+        val fittedBitmap = loaded.bitmap.fitWithin(sizePx)
+        if (owned != null && fittedBitmap !== loaded.bitmap) loaded.bitmap.recycle()
+        val fitted = loaded.copy(bitmap = fittedBitmap)
         synchronized(appIconCache) {
-            appIconCache.put(key, loaded)
+            appIconCache.put(key, fitted)
         }
-        return loaded
+        return fitted
     }
 
     private fun loadInstalledAppIcon(context: Context, packageName: String, sizePx: Int): LoadedAppIcon? {
@@ -499,6 +578,12 @@ class HushboxStatusNotifier @Inject constructor(
             )
         } catch (e: PackageManager.NameNotFoundException) {
             return null
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            // Сбой одного значка не должен ронять всю сводку: иначе счётчик замирает.
+            Log.e(LOG_TAG, "Не удалось загрузить значок $packageName", t)
+            return null
         }
         return LoadedAppIcon(
             packageName = packageName,
@@ -508,18 +593,16 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     /** Снимок, снятый до snooze: пакет без лаунчера после усыпления уже не виден PackageManager. */
-    private fun cachedShadeIcon(context: Context, packageName: String, sizePx: Int): LoadedAppIcon? {
+    private fun cachedShadeIcon(packageName: String, sizePx: Int): LoadedAppIcon? {
         val cached = ShadeAppIconCache.get(packageName) ?: return null
         if (sizePx <= 0) return null
-        val bitmap = if (
-            (cached.bitmap.width == sizePx && cached.bitmap.height == sizePx) ||
-            isDynamicLauncherIcon(context, packageName)
-        ) {
-            cached.bitmap
-        } else {
-            Bitmap.createScaledBitmap(cached.bitmap, sizePx, sizePx, true)
-        }
-        return LoadedAppIcon(packageName = packageName, label = cached.label, bitmap = bitmap)
+        // Динамический значок больше не отдаём как есть: в шторке он всё равно рисуется
+        // в слоте sizePx, а полноразмерный bitmap роняет notify.
+        return LoadedAppIcon(
+            packageName = packageName,
+            label = cached.label,
+            bitmap = cached.bitmap.fitWithin(sizePx),
+        )
     }
 
     private data class LoadedAppIcon(

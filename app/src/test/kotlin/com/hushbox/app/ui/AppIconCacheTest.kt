@@ -105,6 +105,28 @@ class AppIconCacheTest {
     }
 
     @Test
+    fun `fitWithin keeps aspect ratio and does not recycle the source`() {
+        val source = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)
+
+        val fitted = source.fitWithin(40)
+
+        assertEquals(40, fitted.width)
+        assertEquals(20, fitted.height)
+        assertEquals(false, source.isRecycled)
+        assertTrue(fitted !== source)
+    }
+
+    @Test
+    fun `fitWithin returns the same bitmap when it already fits`() {
+        val source = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
+
+        val fitted = source.fitWithin(40)
+
+        assertEquals(source, fitted)
+        assertEquals(false, source.isRecycled)
+    }
+
+    @Test
     fun `downscaleIconBitmap shrinks a large bitmap to the requested size`() {
         val source = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
 

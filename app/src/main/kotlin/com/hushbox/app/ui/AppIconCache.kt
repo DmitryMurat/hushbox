@@ -3,6 +3,7 @@ package com.hushbox.app.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -103,6 +104,25 @@ internal fun Drawable.toLauncherIconBitmap(
     }
     val sized = if (resize) downscaleIconBitmap(source, targetPx) else source
     return sized.applyLauncherIconMask()
+}
+
+/**
+ * Уменьшает bitmap так, чтобы большая сторона стала не больше [maxPx], пропорции сохраняются.
+ * Исходник не recycle'ится: им может владеть кэш. Уже влезающий возвращается как есть.
+ *
+ * Для строки сводки в шторке. Полноразмерный значок часов или календаря в RemoteViews
+ * не проходит в binder-транзакцию: `notify` бросает TransactionTooLargeException, коллектор
+ * сводки на этом умирает, и счётчик новых больше не обновляется, пока его не пересоберёт
+ * явный refresh («Прочитать все»).
+ */
+internal fun Bitmap.fitWithin(maxPx: Int): Bitmap {
+    if (maxPx <= 0 || width <= 0 || height <= 0) return this
+    val maxSide = maxOf(width, height)
+    if (maxSide <= maxPx) return this
+    val scale = maxPx.toFloat() / maxSide
+    val targetW = (width * scale).roundToInt().coerceAtLeast(1)
+    val targetH = (height * scale).roundToInt().coerceAtLeast(1)
+    return Bitmap.createScaledBitmap(this, targetW, targetH, true)
 }
 
 /** Уменьшает launcher-bitmap до [sizePx]; исходник recycle'ится, если создана новая копия. */

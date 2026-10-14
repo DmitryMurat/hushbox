@@ -2,11 +2,13 @@ package com.hushbox.app.notification
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
 import com.hushbox.app.ui.applyLauncherIconMask
+import com.hushbox.app.ui.fitWithin
 import com.hushbox.app.ui.isDynamicLauncherIcon
 import com.hushbox.app.ui.toLauncherIconBitmap
 
@@ -19,6 +21,8 @@ import com.hushbox.app.ui.toLauncherIconBitmap
  * прочие статусы без лаунчера тогда не попадают в строку: PackageManager уже бросает
  * [PackageManager.NameNotFoundException]. Снимок снимается до snooze и живёт до смерти процесса.
  */
+private const val LOG_TAG = "ShadeAppIconCache"
+
 internal object ShadeAppIconCache {
     private const val MAX_ENTRIES = 32
     private const val SNAPSHOT_PX = 128
@@ -35,12 +39,20 @@ internal object ShadeAppIconCache {
         val pm = context.packageManager
         val fromPackage = try {
             val info = pm.getApplicationInfo(packageName, 0)
-            val bitmap = pm.getApplicationIcon(info).toLauncherIconBitmap(
+            val raw = pm.getApplicationIcon(info).toLauncherIconBitmap(
                 targetPx = SNAPSHOT_PX,
                 dynamic = isDynamicLauncherIcon(context, packageName),
             )
+            // Динамический значок toLauncherIconBitmap оставляет в системном размере — так он
+            // не обрезается в карточке. В кэш сводки кладём уже вписанную копию: полноразмерный
+            // bitmap часов/календаря нельзя тащить в RemoteViews.
+            val bitmap = raw.fitWithin(SNAPSHOT_PX)
+            if (bitmap !== raw) raw.recycle()
             Entry(label = pm.getApplicationLabel(info).toString(), bitmap = bitmap)
         } catch (e: PackageManager.NameNotFoundException) {
+            null
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Не удалось снять значок $packageName для сводки", e)
             null
         }
         val entry = fromPackage ?: notificationIcon.toEntry(context, packageName) ?: return
