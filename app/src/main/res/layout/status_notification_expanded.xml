@@ -37,7 +37,9 @@
         android:layout_marginTop="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:visibility="gone">
+        android:paddingEnd="@dimen/status_notification_expand_chevron_end_inset"
+        android:visibility="gone"
+        tools:ignore="RtlSymmetry">
 
         <TextView
             android:id="@+id/status_new_label"
@@ -81,6 +83,14 @@
         <ImageView
             android:id="@+id/status_app_icon_7"
             style="@style/StatusNotificationAppIcon" />
+
+        <!-- Забирает свободное место, чтобы «…» стояло у paddingEnd, а не сразу за последней иконкой.
+             FrameLayout, а не View: RemoteViews такой класс не разворачивает. -->
+        <FrameLayout
+            android:id="@+id/status_new_overflow_spacer"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/status_new_overflow"

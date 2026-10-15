@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -971,10 +972,22 @@ class HushboxStatusNotifierTest {
             expected.packageNames,
             visibleStatusAppIcons().map { it.contentDescription.toString().removePrefix("App ").let { "com.hidden.$it" } },
         )
-        val overflow = expandedStatusRoot().findViewById<TextView>(R.id.status_new_overflow)
+        val root = expandedStatusRoot()
+        val overflow = root.findViewById<TextView>(R.id.status_new_overflow)
         assertEquals(STATUS_ICON_OVERFLOW_ELLIPSIS, overflow.text.toString())
         val gapPx = statusIconGapPx(statusLinePaint(context.resources))
         assertEquals(gapPx, (overflow.layoutParams as ViewGroup.MarginLayoutParams).marginStart)
+        val row = root.findViewById<View>(R.id.status_new_row)
+        val chevronEndInsetPx = context.resources.getDimensionPixelSize(
+            R.dimen.status_notification_expand_chevron_end_inset,
+        )
+        assertEquals(chevronEndInsetPx, row.paddingEnd)
+        val spacer = root.findViewById<View>(R.id.status_new_overflow_spacer)
+        val spacerParams = spacer.layoutParams as LinearLayout.LayoutParams
+        assertEquals(0, spacerParams.width)
+        assertTrue(spacerParams.weight > 0f)
+        val rowGroup = row as ViewGroup
+        assertEquals(rowGroup.indexOfChild(spacer) + 1, rowGroup.indexOfChild(overflow))
     }
 
     @Test

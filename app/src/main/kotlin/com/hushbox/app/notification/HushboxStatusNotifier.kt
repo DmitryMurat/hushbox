@@ -740,6 +740,8 @@ internal fun statusNewNotificationsLabel(context: Context, iconCount: Int): Stri
 /**
  * Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки,
  * минус отступ до правого края шеврона, минус ширина подписи.
+ * Отступ совпадает с paddingEnd строки: «…» прижато к этой линии распоркой,
+ * а не к последней иконке.
  */
 internal fun statusIconRowFor(context: Context, packageNames: List<String>): StatusAppIconRow {
     val resources = context.resources
