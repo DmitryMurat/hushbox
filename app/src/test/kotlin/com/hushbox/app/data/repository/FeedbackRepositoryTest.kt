@@ -13,8 +13,15 @@ import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.notification.THEME_DARK
 import com.hushbox.app.notification.THEME_SYSTEM
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.hushbox.app.data.local.testApplicationScope
 import com.hushbox.app.security.AppLockStore
 import com.hushbox.app.security.DEFAULT_LOCK_TIMEOUT_MINUTES
+import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.NoOpWidgetUpdater
+import com.hushbox.app.widget.WidgetAppearanceStore
+import com.hushbox.app.widget.WidgetFont
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -28,6 +35,7 @@ class FeedbackRepositoryTest {
     private lateinit var retentionStore: RetentionStore
     private lateinit var appLockStore: AppLockStore
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var widgetAppearanceStore: WidgetAppearanceStore
 
     @Before
     fun setUp() {
@@ -40,6 +48,7 @@ class FeedbackRepositoryTest {
         retentionStore = context.retentionStore()
         appLockStore = AppLockStore(context)
         backupSettingsStore = context.backupSettingsStore()
+        widgetAppearanceStore = WidgetAppearanceStore(context, testApplicationScope(), NoOpWidgetUpdater)
     }
 
     @Test
@@ -54,6 +63,11 @@ class FeedbackRepositoryTest {
         appLockStore.setBiometricEnabled(true)
         appLockStore.setLockTimeoutMinutes(180)
         backupSettingsStore.setIntervalHours(24)
+        widgetAppearanceStore.setFontFamily(WidgetFont.MONOSPACE.family)
+        widgetAppearanceStore.setFontColor(Color.Black.toArgb())
+        widgetAppearanceStore.setIconColor(Color.Yellow.toArgb())
+        widgetAppearanceStore.setBackgroundColor(Color.White.toArgb())
+        widgetAppearanceStore.setTransparencyPercent(25)
 
         val stats = collectDeviceStats(
             ApplicationProvider.getApplicationContext(),
@@ -61,6 +75,7 @@ class FeedbackRepositoryTest {
             retentionStore,
             appLockStore,
             backupSettingsStore,
+            widgetAppearanceStore,
         )
 
         assertEquals(false, stats["processingEnabled"])
@@ -73,6 +88,11 @@ class FeedbackRepositoryTest {
         assertEquals(true, stats["biometricEnabled"])
         assertEquals(180, stats["lockTimeoutMinutes"])
         assertEquals(24, stats["backupIntervalHours"])
+        assertEquals(WidgetFont.MONOSPACE.family, stats["widgetFontFamily"])
+        assertEquals(Color.Black.toArgb(), stats["widgetFontColorArgb"])
+        assertEquals(Color.Yellow.toArgb(), stats["widgetIconColorArgb"])
+        assertEquals(Color.White.toArgb(), stats["widgetBackgroundColorArgb"])
+        assertEquals(25, stats["widgetTransparencyPercent"])
     }
 
     @Test
@@ -83,6 +103,7 @@ class FeedbackRepositoryTest {
             retentionStore,
             appLockStore,
             backupSettingsStore,
+            widgetAppearanceStore,
         )
 
         assertEquals(true, stats["processingEnabled"])
@@ -95,6 +116,11 @@ class FeedbackRepositoryTest {
         assertEquals(false, stats["biometricEnabled"])
         assertEquals(DEFAULT_LOCK_TIMEOUT_MINUTES, stats["lockTimeoutMinutes"])
         assertEquals(12, stats["backupIntervalHours"])
+        assertEquals(WidgetFont.SANS.family, stats["widgetFontFamily"])
+        assertEquals(Color.White.toArgb(), stats["widgetFontColorArgb"])
+        assertEquals(Color.White.toArgb(), stats["widgetIconColorArgb"])
+        assertEquals(CALM_COLOR.toArgb(), stats["widgetBackgroundColorArgb"])
+        assertEquals(0, stats["widgetTransparencyPercent"])
     }
 
     @Test
@@ -105,6 +131,7 @@ class FeedbackRepositoryTest {
             retentionStore,
             appLockStore,
             backupSettingsStore,
+            widgetAppearanceStore,
         )
 
         val forbiddenKeys = setOf("androidId", "deviceId", "advertisingId", "imei", "userId")

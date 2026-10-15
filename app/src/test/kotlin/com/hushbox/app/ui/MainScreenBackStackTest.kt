@@ -53,6 +53,10 @@ class MainScreenBackStackTest {
             HushboxDestination.SettingsNotifications.withParentChain(),
         )
         assertEquals(
+            listOf(HushboxDestination.Settings, HushboxDestination.SettingsWidgets),
+            HushboxDestination.SettingsWidgets.withParentChain(),
+        )
+        assertEquals(
             listOf(HushboxDestination.Settings, HushboxDestination.SettingsSecurity),
             HushboxDestination.SettingsSecurity.withParentChain(),
         )

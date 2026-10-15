@@ -65,6 +65,7 @@
     <string name="settings_general_title">Общие</string>
     <string name="settings_notifications_title">Уведомления</string>
     <string name="settings_quiet_mode_title">Тихий режим</string>
+    <string name="settings_widgets_title">Виджеты</string>
     <string name="settings_language_title">Язык приложения</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
@@ -393,6 +394,38 @@
     <string name="widget_summary_metric_saved">Экономия</string>
     <string name="widget_summary_metric_trend">Тренд</string>
     <string name="widget_summary_metric_streak">Серия</string>
+    <string name="settings_widget_font_title">Шрифт</string>
+    <string name="settings_widget_font_color_title">Цвет шрифта</string>
+    <string name="settings_widget_icon_color_title">Цвет иконок</string>
+    <string name="settings_widget_background_color_title">Цвет фона</string>
+    <string name="settings_widget_transparency_title">Прозрачность</string>
+    <string name="settings_widget_transparency_value">%1$d%%</string>
+    <string name="settings_widget_font_sample">Пример</string>
+    <string name="widget_font_sans">Roboto</string>
+    <string name="widget_font_condensed">Roboto Condensed</string>
+    <string name="widget_font_serif">Noto Serif</string>
+    <string name="widget_font_monospace">Droid Sans Mono</string>
+    <string name="widget_font_cursive">Dancing Script</string>
+    <string name="widget_color_blue">Синий</string>
+    <string name="widget_color_navy">Тёмно-синий</string>
+    <string name="widget_color_sky">Голубой</string>
+    <string name="widget_color_cyan">Бирюзовый</string>
+    <string name="widget_color_teal">Морской</string>
+    <string name="widget_color_orange">Оранжевый</string>
+    <string name="widget_color_amber">Янтарный</string>
+    <string name="widget_color_white">Белый</string>
+    <string name="widget_color_black">Чёрный</string>
+    <string name="widget_color_graphite">Графит</string>
+    <string name="widget_color_gray">Серый</string>
+    <string name="widget_color_light_gray">Светло-серый</string>
+    <string name="widget_color_green">Зелёный</string>
+    <string name="widget_color_lime">Лайм</string>
+    <string name="widget_color_yellow">Жёлтый</string>
+    <string name="widget_color_red">Красный</string>
+    <string name="widget_color_pink">Розовый</string>
+    <string name="widget_color_purple">Фиолетовый</string>
+    <string name="widget_color_brown">Коричневый</string>
+    <string name="widget_color_beige">Бежевый</string>
 
     <!-- Блокировка приложения: установка/ввод PIN-кода -->
     <string name="security_setup_pin_title_enter">Придумайте PIN-код</string>

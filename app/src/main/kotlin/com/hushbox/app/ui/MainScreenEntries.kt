@@ -5,6 +5,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -91,6 +92,7 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
             onOpenGeneral = { backStack.add(HushboxDestination.SettingsGeneral) },
             onOpenNotifications = { backStack.add(HushboxDestination.SettingsNotifications) },
             onOpenQuietMode = { backStack.add(HushboxDestination.SettingsQuietMode) },
+            onOpenWidgets = { backStack.add(HushboxDestination.SettingsWidgets) },
             onOpenSecurity = { backStack.add(HushboxDestination.SettingsSecurity) },
             onMenuClick = onOpenDrawer,
         )
@@ -107,6 +109,12 @@ internal fun EntryProviderScope<NavKey>.mainScreenNavEntries(
     }
     entry<HushboxDestination.SettingsQuietMode> {
         SettingsQuietModeScreen(viewModel = settingsQuietModeViewModel, onBackClick = { backStack.popUnlessLast() })
+    }
+    entry<HushboxDestination.SettingsWidgets> {
+        SettingsWidgetsScreen(
+            viewModel = hiltViewModel(),
+            onBackClick = { backStack.popUnlessLast() },
+        )
     }
     entry<HushboxDestination.SettingsSecurity> {
         SettingsSecurityScreen(

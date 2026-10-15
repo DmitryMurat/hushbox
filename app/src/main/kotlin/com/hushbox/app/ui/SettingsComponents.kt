@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,7 +76,8 @@ fun SettingsSwitchRow(
 
 /**
  * Кликабельная строка настроек: заголовок + до двух строк подзаголовка. Общий вид для строк,
- * открывающих диалог выбора или переходящих на другой экран.
+ * открывающих диалог выбора или переходящих на другой экран. [trailing] — превью справа
+ * (кружок выбранного цвета, образец шрифта), по вертикали по центру строки.
  */
 @Composable
 fun SettingsClickableRow(
@@ -83,37 +85,46 @@ fun SettingsClickableRow(
     subtitle: String? = null,
     subtitle2: String? = null,
     enabled: Boolean = true,
+    trailing: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     // Unspecified — то же самое, что дефолт Text() без явного color (наследует LocalContentColor),
     // чтобы для enabled=true (подавляющее большинство вызовов) визуально ничего не менялось.
     val disabledColor = if (enabled) Color.Unspecified else LocalContentColor.current.copy(alpha = 0.38f)
-    Column(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
             .padding(16.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = disabledColor,
-        )
-        if (subtitle != null) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
                 color = disabledColor,
-                modifier = Modifier.padding(top = 4.dp),
             )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = disabledColor,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            if (subtitle2 != null) {
+                Text(
+                    text = subtitle2,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = disabledColor,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
-        if (subtitle2 != null) {
-            Text(
-                text = subtitle2,
-                style = MaterialTheme.typography.bodySmall,
-                color = disabledColor,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+        if (trailing != null) {
+            Box(modifier = Modifier.padding(start = 16.dp)) {
+                trailing()
+            }
         }
     }
 }

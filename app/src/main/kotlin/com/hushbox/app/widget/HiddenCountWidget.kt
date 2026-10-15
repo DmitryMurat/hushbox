@@ -3,9 +3,9 @@ package com.hushbox.app.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -29,7 +29,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.hushbox.app.R
 import com.hushbox.app.notification.WidgetSummary
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
@@ -73,8 +72,9 @@ class HiddenCountWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val summary = loadWidgetSummary(context)
+        val appearance = loadWidgetAppearance(context)
         provideContent {
-            WidgetContent(summary)
+            WidgetContent(summary, appearance)
         }
     }
 }
@@ -149,7 +149,7 @@ internal fun computeUnreadDotTopPaddingDp(
 }
 
 @Composable
-private fun WidgetContent(summary: WidgetSummary) {
+private fun WidgetContent(summary: WidgetSummary, appearance: WidgetAppearance) {
     val count = summary.hiddenToday
     val hasUnread = summary.hasUnreadToday
     val context = LocalContext.current
@@ -187,19 +187,21 @@ private fun WidgetContent(summary: WidgetSummary) {
             modifier = GlanceModifier
                 .size(availableWidthDp.dp, availableHeightDp.dp)
                 .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
-                .background(CALM_COLOR),
+                .background(appearance.backgroundColor()),
         ) {}
         Image(
             provider = ImageProvider(R.drawable.ic_widget_shield),
             contentDescription = null,
             modifier = GlanceModifier.size(shieldSideDp.dp),
+            colorFilter = ColorFilter.tint(appearance.iconColorProvider()),
         )
         Text(
             text = count.toString(),
             style = TextStyle(
-                color = ColorProvider(Color.White),
+                color = appearance.contentColorProvider(),
                 fontSize = fontSize,
                 fontWeight = FontWeight.Bold,
+                fontFamily = appearance.glanceFontFamily(),
                 textAlign = TextAlign.Center,
             ),
             modifier = GlanceModifier
@@ -210,12 +212,13 @@ private fun WidgetContent(summary: WidgetSummary) {
             Text(
                 text = UNREAD_DOT_MARKER,
                 style = TextStyle(
-                    color = ColorProvider(Color.White),
+                    color = appearance.contentColorProvider(),
                     // Размер точки берётся из того же шрифта, что и цифра (уменьшенный в
                     // UNREAD_DOT_SIZE_DIVISOR раз), — так он автоматически масштабируется вместе
                     // с ней при ресайзе виджета.
                     fontSize = (fontSize.value / UNREAD_DOT_SIZE_DIVISOR).sp,
                     fontWeight = FontWeight.Bold,
+                    fontFamily = appearance.glanceFontFamily(),
                     textAlign = TextAlign.Center,
                 ),
                 modifier = GlanceModifier

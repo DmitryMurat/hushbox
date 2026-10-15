@@ -29,6 +29,8 @@ import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.widget.WidgetAppearance
+import com.hushbox.app.widget.WidgetAppearanceStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -64,6 +66,7 @@ class BackupRepositoryImpl @Inject constructor(
     private val retentionStore: RetentionStore,
     private val processingStateStore: ProcessingStateStore,
     private val backupSettingsStore: BackupSettingsStore,
+    private val widgetAppearanceStore: WidgetAppearanceStore,
     private val appWhitelistRuleRepository: AppWhitelistRuleRepository,
     private val appBlacklistRuleRepository: AppBlacklistRuleRepository,
     private val classifierDataRepository: ClassifierDataRepository,
@@ -91,6 +94,11 @@ class BackupRepositoryImpl @Inject constructor(
                 processingEnabled = processingStateStore.enabled.value,
                 autostartEnabled = processingStateStore.autostartEnabled.value,
                 backupIntervalHours = backupSettingsStore.intervalHours.value,
+                widgetFontFamily = widgetAppearanceStore.appearance.value.fontFamily,
+                widgetFontColorArgb = widgetAppearanceStore.appearance.value.fontColorArgb,
+                widgetIconColorArgb = widgetAppearanceStore.appearance.value.iconColorArgb,
+                widgetBackgroundColorArgb = widgetAppearanceStore.appearance.value.backgroundColorArgb,
+                widgetTransparencyPercent = widgetAppearanceStore.appearance.value.transparencyPercent,
             ),
             favorites = notificationDao.getAllFavorites().map { it.toFavoriteSnapshot() },
             contentAffinities = classifierDataRepository.observeContentAffinities().first().map { it.toSnapshot() },
@@ -130,6 +138,15 @@ class BackupRepositoryImpl @Inject constructor(
         processingStateStore.setEnabled(snapshot.settings.processingEnabled)
         processingStateStore.setAutostartEnabled(snapshot.settings.autostartEnabled)
         backupSettingsStore.setIntervalHours(snapshot.settings.backupIntervalHours)
+        widgetAppearanceStore.replace(
+            WidgetAppearance(
+                fontFamily = snapshot.settings.widgetFontFamily,
+                fontColorArgb = snapshot.settings.widgetFontColorArgb,
+                iconColorArgb = snapshot.settings.widgetIconColorArgb,
+                backgroundColorArgb = snapshot.settings.widgetBackgroundColorArgb,
+                transparencyPercent = snapshot.settings.widgetTransparencyPercent,
+            ),
+        )
     }
 
     // Точечный upsert по (notificationKey, postedAt), а не общий NotificationDao.upsert: тот

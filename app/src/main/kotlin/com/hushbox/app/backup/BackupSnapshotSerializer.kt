@@ -1,6 +1,10 @@
 package com.hushbox.app.backup
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.hushbox.app.notification.Priority
+import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.WidgetFont
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -61,6 +65,12 @@ object BackupSnapshotSerializer {
         }
         if (settings.backupIntervalHours !in BackupSnapshot.BACKUP_INTERVAL_HOURS_RANGE) {
             throw BackupValidationException("backupIntervalHours out of range: ${settings.backupIntervalHours}")
+        }
+        if (settings.widgetTransparencyPercent !in 0..100) {
+            throw BackupValidationException("widgetTransparencyPercent out of range: ${settings.widgetTransparencyPercent}")
+        }
+        if (WidgetFont.entries.none { it.family == settings.widgetFontFamily }) {
+            throw BackupValidationException("widgetFontFamily unknown: ${settings.widgetFontFamily}")
         }
         return BackupSnapshot(
             schemaVersion = schemaVersion,
@@ -175,12 +185,18 @@ object BackupSnapshotSerializer {
         put("processingEnabled", processingEnabled)
         put("autostartEnabled", autostartEnabled)
         put("backupIntervalHours", backupIntervalHours)
+        put("widgetFontFamily", widgetFontFamily)
+        put("widgetFontColorArgb", widgetFontColorArgb)
+        put("widgetIconColorArgb", widgetIconColorArgb)
+        put("widgetBackgroundColorArgb", widgetBackgroundColorArgb)
+        put("widgetTransparencyPercent", widgetTransparencyPercent)
     }
 
     // Поля appLanguage/processingEnabled/autostartEnabled/backupIntervalHours/smsProcessingEnabled
-    // появились после schemaVersion=1 — читаются через opt-варианты с дефолтами, чтобы старые
-    // файлы бэкапа без этих ключей продолжали восстанавливаться. Удалённые настройки (например,
-    // showReadNotifications) намеренно не читаются — легаси-ключи в JSON просто игнорируются.
+    // и настройки виджета появились после schemaVersion=1 — читаются через opt-варианты с
+    // дефолтами, чтобы старые файлы бэкапа без этих ключей продолжали восстанавливаться.
+    // Удалённые настройки (например, showReadNotifications) намеренно не читаются — легаси-ключи
+    // в JSON просто игнорируются.
     private fun JSONObject.toSettingsSnapshot() = SettingsSnapshot(
         retentionDays = getInt("retentionDays"),
         processRuleNotifications = getBoolean("processRuleNotifications"),
@@ -189,6 +205,11 @@ object BackupSnapshotSerializer {
         processingEnabled = optBoolean("processingEnabled", true),
         autostartEnabled = optBoolean("autostartEnabled", true),
         backupIntervalHours = optInt("backupIntervalHours", DEFAULT_BACKUP_INTERVAL_HOURS),
+        widgetFontFamily = optString("widgetFontFamily", WidgetFont.SANS.family),
+        widgetFontColorArgb = optInt("widgetFontColorArgb", Color.White.toArgb()),
+        widgetIconColorArgb = optInt("widgetIconColorArgb", Color.White.toArgb()),
+        widgetBackgroundColorArgb = optInt("widgetBackgroundColorArgb", CALM_COLOR.toArgb()),
+        widgetTransparencyPercent = optInt("widgetTransparencyPercent", 0),
     )
 
     private fun FavoriteNotificationSnapshot.toJson(): JSONObject = JSONObject().apply {

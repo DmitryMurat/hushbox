@@ -10,12 +10,13 @@ import com.hushbox.app.R
 
 /** Экран «Настройки» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Settings]) — список
  * категорий, переход в каждую — push на соответствующий подэкран (см. MainScreen):
- * [SettingsGeneralScreen], [SettingsNotificationsScreen], [SettingsSecurityScreen]. */
+ * [SettingsGeneralScreen], [SettingsNotificationsScreen], [SettingsWidgetsScreen], [SettingsSecurityScreen]. */
 @Composable
 fun SettingsScreen(
     onOpenGeneral: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenQuietMode: () -> Unit,
+    onOpenWidgets: () -> Unit,
     onOpenSecurity: () -> Unit,
     onMenuClick: () -> Unit,
 ) {
@@ -39,6 +40,10 @@ fun SettingsScreen(
             SettingsClickableRow(
                 title = stringResource(R.string.settings_quiet_mode_title),
                 onClick = onOpenQuietMode,
+            )
+            SettingsClickableRow(
+                title = stringResource(R.string.settings_widgets_title),
+                onClick = onOpenWidgets,
             )
             SettingsClickableRow(
                 title = stringResource(R.string.settings_security_title),

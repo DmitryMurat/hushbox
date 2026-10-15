@@ -68,6 +68,11 @@ class BackupSnapshotSerializerTest {
                 processingEnabled = true,
                 autostartEnabled = true,
                 backupIntervalHours = 24,
+                widgetFontFamily = "serif",
+                widgetFontColorArgb = 0xFF000000.toInt(),
+                widgetIconColorArgb = 0xFFF9A825.toInt(),
+                widgetBackgroundColorArgb = 0xFFFFFFFF.toInt(),
+                widgetTransparencyPercent = 40,
             ),
             favorites = listOf(
                 FavoriteNotificationSnapshot(
@@ -206,6 +211,19 @@ class BackupSnapshotSerializerTest {
         assertEquals(true, restored.settings.autostartEnabled)
         assertEquals(DEFAULT_BACKUP_INTERVAL_HOURS, restored.settings.backupIntervalHours)
         assertEquals(true, restored.settings.smsProcessingEnabled)
+        val widgetDefaults = SettingsSnapshot(
+            retentionDays = 30,
+            processRuleNotifications = true,
+            appLanguage = null,
+            processingEnabled = true,
+            autostartEnabled = true,
+            backupIntervalHours = DEFAULT_BACKUP_INTERVAL_HOURS,
+        )
+        assertEquals(widgetDefaults.widgetFontFamily, restored.settings.widgetFontFamily)
+        assertEquals(widgetDefaults.widgetFontColorArgb, restored.settings.widgetFontColorArgb)
+        assertEquals(widgetDefaults.widgetIconColorArgb, restored.settings.widgetIconColorArgb)
+        assertEquals(widgetDefaults.widgetBackgroundColorArgb, restored.settings.widgetBackgroundColorArgb)
+        assertEquals(widgetDefaults.widgetTransparencyPercent, restored.settings.widgetTransparencyPercent)
         assertEquals(emptyList<FavoriteNotificationSnapshot>(), restored.favorites)
         assertEquals(emptyList<ContentAffinitySnapshot>(), restored.contentAffinities)
         assertEquals(emptyList<AppAffinitySnapshot>(), restored.appAffinities)
@@ -286,6 +304,43 @@ class BackupSnapshotSerializerTest {
         """.trimIndent()
 
         assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(json) }
+    }
+
+    @Test
+    fun `fromJson rejects an unknown widget font and transparency outside 0 to 100`() {
+        val badFont = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {
+                "retentionDays": 30,
+                "processRuleNotifications": true,
+                "widgetFontFamily": "not-a-font"
+              }
+            }
+        """.trimIndent()
+        val badTransparency = """
+            {
+              "schemaVersion": 1,
+              "createdAt": 1000,
+              "whitelistRules": [],
+              "blacklistRules": [],
+              "classifierWeights": null,
+              "classifierWeightsPairs": [],
+              "settings": {
+                "retentionDays": 30,
+                "processRuleNotifications": true,
+                "widgetTransparencyPercent": 140
+              }
+            }
+        """.trimIndent()
+
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(badFont) }
+        assertThrows(BackupValidationException::class.java) { BackupSnapshotSerializer.fromJson(badTransparency) }
     }
 
     @Test

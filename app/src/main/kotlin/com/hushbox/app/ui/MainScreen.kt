@@ -77,6 +77,7 @@ internal fun HushboxDestination.withParentChain(): List<HushboxDestination> = wh
     HushboxDestination.SettingsGeneral,
     HushboxDestination.SettingsNotifications,
     HushboxDestination.SettingsQuietMode,
+    HushboxDestination.SettingsWidgets,
     HushboxDestination.SettingsSecurity,
     -> listOf(HushboxDestination.Settings, this)
     HushboxDestination.Feedback -> listOf(HushboxDestination.About, this)
@@ -95,6 +96,7 @@ internal fun screenLabel(destination: HushboxDestination): String = when (destin
     HushboxDestination.SettingsGeneral -> stringResource(R.string.settings_general_title)
     HushboxDestination.SettingsNotifications -> stringResource(R.string.settings_notifications_title)
     HushboxDestination.SettingsQuietMode -> stringResource(R.string.settings_quiet_mode_title)
+    HushboxDestination.SettingsWidgets -> stringResource(R.string.settings_widgets_title)
     HushboxDestination.SettingsSecurity -> stringResource(R.string.settings_security_title)
     HushboxDestination.Debug -> stringResource(R.string.screen_debug)
     HushboxDestination.About -> stringResource(R.string.screen_about)

@@ -63,6 +63,7 @@
     <string name="settings_general_title">General</string>
     <string name="settings_notifications_title">Notifications</string>
     <string name="settings_quiet_mode_title">Quiet Mode</string>
+    <string name="settings_widgets_title">Widgets</string>
     <string name="settings_language_title">App language</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
@@ -385,6 +386,38 @@
     <string name="widget_summary_metric_saved">Saved</string>
     <string name="widget_summary_metric_trend">Trend</string>
     <string name="widget_summary_metric_streak">Streak</string>
+    <string name="settings_widget_font_title">Font</string>
+    <string name="settings_widget_font_color_title">Text color</string>
+    <string name="settings_widget_icon_color_title">Icon color</string>
+    <string name="settings_widget_background_color_title">Background color</string>
+    <string name="settings_widget_transparency_title">Transparency</string>
+    <string name="settings_widget_transparency_value">%1$d%%</string>
+    <string name="settings_widget_font_sample">Sample</string>
+    <string name="widget_font_sans">Roboto</string>
+    <string name="widget_font_condensed">Roboto Condensed</string>
+    <string name="widget_font_serif">Noto Serif</string>
+    <string name="widget_font_monospace">Droid Sans Mono</string>
+    <string name="widget_font_cursive">Dancing Script</string>
+    <string name="widget_color_blue">Blue</string>
+    <string name="widget_color_navy">Navy</string>
+    <string name="widget_color_sky">Sky blue</string>
+    <string name="widget_color_cyan">Cyan</string>
+    <string name="widget_color_teal">Teal</string>
+    <string name="widget_color_orange">Orange</string>
+    <string name="widget_color_amber">Amber</string>
+    <string name="widget_color_white">White</string>
+    <string name="widget_color_black">Black</string>
+    <string name="widget_color_graphite">Graphite</string>
+    <string name="widget_color_gray">Gray</string>
+    <string name="widget_color_light_gray">Light gray</string>
+    <string name="widget_color_green">Green</string>
+    <string name="widget_color_lime">Lime</string>
+    <string name="widget_color_yellow">Yellow</string>
+    <string name="widget_color_red">Red</string>
+    <string name="widget_color_pink">Pink</string>
+    <string name="widget_color_purple">Purple</string>
+    <string name="widget_color_brown">Brown</string>
+    <string name="widget_color_beige">Beige</string>
 
     <!-- App lock: PIN setup/entry -->
     <string name="security_setup_pin_title_enter">Create a PIN</string>

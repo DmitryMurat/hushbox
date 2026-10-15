@@ -9,9 +9,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Test
 
 /**
- * [SettingsScreen] — теперь только список из трёх категорий (Общие/Уведомления/Безопасность),
- * каждая строка — push на свой подэкран. Содержимое подэкранов проверяется в
- * [SettingsGeneralScreenTest], [SettingsNotificationsScreenTest], [SettingsSecurityScreenTest].
+ * [SettingsScreen] — список категорий, каждая строка — push на свой подэкран.
  */
 @HiltAndroidTest
 class SettingsScreenTest : HiltComposeScreenTest() {
@@ -19,6 +17,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
     private var openGeneralCount = 0
     private var openNotificationsCount = 0
     private var openQuietModeCount = 0
+    private var openWidgetsCount = 0
     private var openSecurityCount = 0
 
     private fun setContent() {
@@ -28,6 +27,7 @@ class SettingsScreenTest : HiltComposeScreenTest() {
                     onOpenGeneral = { openGeneralCount++ },
                     onOpenNotifications = { openNotificationsCount++ },
                     onOpenQuietMode = { openQuietModeCount++ },
+                    onOpenWidgets = { openWidgetsCount++ },
                     onOpenSecurity = { openSecurityCount++ },
                     onMenuClick = {},
                 )
@@ -36,12 +36,13 @@ class SettingsScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `shows all four category rows`() {
+    fun `shows all category rows`() {
         setContent()
 
         composeRule.onNodeWithText(string(R.string.settings_general_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_notifications_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_widgets_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_security_title)).assertIsDisplayed()
     }
 
@@ -70,6 +71,15 @@ class SettingsScreenTest : HiltComposeScreenTest() {
         composeRule.onNodeWithText(string(R.string.settings_quiet_mode_title)).performClick()
 
         assert(openQuietModeCount == 1)
+    }
+
+    @Test
+    fun `tapping the widgets row invokes onOpenWidgets`() {
+        setContent()
+
+        composeRule.onNodeWithText(string(R.string.settings_widgets_title)).performClick()
+
+        assert(openWidgetsCount == 1)
     }
 
     @Test

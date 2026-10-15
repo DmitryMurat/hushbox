@@ -132,6 +132,7 @@ class BackupViewModelTest {
             retentionStore,
             processingStateStore,
             backupSettingsStore,
+            com.hushbox.app.widget.WidgetAppearanceStore(context, com.hushbox.app.data.local.testApplicationScope(), NoOpWidgetUpdater),
             appWhitelistRuleRepository,
             appBlacklistRuleRepository,
             classifierDataRepository,

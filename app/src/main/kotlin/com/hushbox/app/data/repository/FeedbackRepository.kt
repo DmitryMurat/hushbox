@@ -9,6 +9,7 @@ import com.hushbox.app.backup.BackupSettingsStore
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
 import com.hushbox.app.security.AppLockStore
+import com.hushbox.app.widget.WidgetAppearanceStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -22,6 +23,7 @@ internal fun collectDeviceStats(
     retentionStore: RetentionStore,
     appLockStore: AppLockStore,
     backupSettingsStore: BackupSettingsStore,
+    widgetAppearanceStore: WidgetAppearanceStore,
 ): Map<String, Any> {
     val displayMetrics = context.resources.displayMetrics
     return mapOf(
@@ -45,6 +47,11 @@ internal fun collectDeviceStats(
         "biometricEnabled" to appLockStore.biometricEnabled.value,
         "lockTimeoutMinutes" to appLockStore.lockTimeoutMinutes.value,
         "backupIntervalHours" to backupSettingsStore.intervalHours.value,
+        "widgetFontFamily" to widgetAppearanceStore.appearance.value.fontFamily,
+        "widgetFontColorArgb" to widgetAppearanceStore.appearance.value.fontColorArgb,
+        "widgetIconColorArgb" to widgetAppearanceStore.appearance.value.iconColorArgb,
+        "widgetBackgroundColorArgb" to widgetAppearanceStore.appearance.value.backgroundColorArgb,
+        "widgetTransparencyPercent" to widgetAppearanceStore.appearance.value.transparencyPercent,
     )
 }
 
@@ -60,6 +67,7 @@ class FeedbackRepositoryImpl @Inject constructor(
     private val retentionStore: RetentionStore,
     private val appLockStore: AppLockStore,
     private val backupSettingsStore: BackupSettingsStore,
+    private val widgetAppearanceStore: WidgetAppearanceStore,
 ) : FeedbackRepository {
 
     override suspend fun submitFeedback(text: String, includeDeviceStats: Boolean) {
@@ -74,6 +82,7 @@ class FeedbackRepositoryImpl @Inject constructor(
                         retentionStore,
                         appLockStore,
                         backupSettingsStore,
+                        widgetAppearanceStore,
                     ),
                 )
             }

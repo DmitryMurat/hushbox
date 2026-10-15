@@ -1,5 +1,10 @@
 package com.hushbox.app.backup
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.WidgetFont
+
 /**
  * Снимок пользовательских данных для резервного копирования — правила, веса классификатора,
  * накопленная affinity (канал, отправитель SMS, шаблон) и настройки, но не зашифрованная БД
@@ -120,11 +125,13 @@ data class ContentAffinitySnapshot(
 )
 
 /** Подмножество [com.hushbox.app.notification.RetentionStore]/[com.hushbox.app.notification.ProcessingStateStore]/
- *  [com.hushbox.app.backup.BackupSettingsStore], которое имеет смысл переносить между установками —
- *  без PIN/биометрии ([com.hushbox.app.security.AppLockStore]) и разовых UI-флагов (онбординг,
- *  последний открытый экран). [appLanguage] — null, если пользователь ни разу не выбирал язык явно
+ *  [com.hushbox.app.backup.BackupSettingsStore]/[com.hushbox.app.widget.WidgetAppearanceStore],
+ *  которое имеет смысл переносить между установками — без PIN/биометрии
+ *  ([com.hushbox.app.security.AppLockStore]) и разовых UI-флагов (онбординг, последний открытый
+ *  экран). [appLanguage] — null, если пользователь ни разу не выбирал язык явно
  *  (см. [com.hushbox.app.notification.resolveEffectiveLanguage]); в этом случае язык при
- *  восстановлении не переносится и остаётся выведенным из системной локали на целевом устройстве. */
+ *  восстановлении не переносится и остаётся выведенным из системной локали на целевом устройстве.
+ *  Поля виджета имеют дефолт текущего вида, чтобы старый файл без этих ключей восстанавливался. */
 data class SettingsSnapshot(
     val retentionDays: Int,
     val processRuleNotifications: Boolean,
@@ -133,6 +140,11 @@ data class SettingsSnapshot(
     val processingEnabled: Boolean,
     val autostartEnabled: Boolean,
     val backupIntervalHours: Int,
+    val widgetFontFamily: String = WidgetFont.SANS.family,
+    val widgetFontColorArgb: Int = Color.White.toArgb(),
+    val widgetIconColorArgb: Int = Color.White.toArgb(),
+    val widgetBackgroundColorArgb: Int = CALM_COLOR.toArgb(),
+    val widgetTransparencyPercent: Int = 0,
 )
 
 /** Зеркало [com.hushbox.app.data.local.NotificationEntity] с `isFavorite == true` — единственная

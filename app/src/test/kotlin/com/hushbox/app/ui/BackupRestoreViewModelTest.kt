@@ -87,6 +87,7 @@ class BackupRestoreViewModelTest {
             context.retentionStore(),
             context.processingStateStore(),
             backupSettingsStore,
+            com.hushbox.app.widget.WidgetAppearanceStore(context, com.hushbox.app.data.local.testApplicationScope(), com.hushbox.app.widget.NoOpWidgetUpdater),
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao(), database.senderAffinityDao()),

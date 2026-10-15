@@ -21,6 +21,7 @@ sealed interface HushboxDestination : NavKey {
     @Serializable data object SettingsGeneral : HushboxDestination { override val routeId = "settings_general" }
     @Serializable data object SettingsNotifications : HushboxDestination { override val routeId = "settings_notifications" }
     @Serializable data object SettingsQuietMode : HushboxDestination { override val routeId = "settings_quiet_mode" }
+    @Serializable data object SettingsWidgets : HushboxDestination { override val routeId = "settings_widgets" }
     @Serializable data object SettingsSecurity : HushboxDestination { override val routeId = "settings_security" }
     @Serializable data object Debug : HushboxDestination { override val routeId = "debug" }
     @Serializable data object About : HushboxDestination { override val routeId = "about" }
@@ -37,6 +38,7 @@ sealed interface HushboxDestination : NavKey {
             SettingsGeneral.routeId -> SettingsGeneral
             SettingsNotifications.routeId -> SettingsNotifications
             SettingsQuietMode.routeId -> SettingsQuietMode
+            SettingsWidgets.routeId -> SettingsWidgets
             SettingsSecurity.routeId -> SettingsSecurity
             Debug.routeId -> Debug
             About.routeId -> About

@@ -8,6 +8,8 @@ import com.hushbox.app.data.local.retentionStore
 import com.hushbox.app.data.local.backupSettingsStore
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.backup.BackupSettingsStore
@@ -23,10 +25,15 @@ import com.hushbox.app.data.local.ClassifierWeightsPairEntity
 import com.hushbox.app.data.local.SenderAffinityEntity
 import com.hushbox.app.backup.AppAffinitySnapshot
 import com.hushbox.app.backup.WeightsPairSnapshot
+import com.hushbox.app.data.local.testApplicationScope
 import com.hushbox.app.notification.NotificationAttachmentStore
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
 import com.hushbox.app.notification.RetentionStore
+import com.hushbox.app.widget.NoOpWidgetUpdater
+import com.hushbox.app.widget.WidgetAppearance
+import com.hushbox.app.widget.WidgetAppearanceStore
+import com.hushbox.app.widget.WidgetFont
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -47,6 +54,7 @@ class BackupRepositoryTest {
     private lateinit var retentionStore: RetentionStore
     private lateinit var processingStateStore: ProcessingStateStore
     private lateinit var backupSettingsStore: BackupSettingsStore
+    private lateinit var widgetAppearanceStore: WidgetAppearanceStore
     private lateinit var context: android.content.Context
     private lateinit var repository: BackupRepository
 
@@ -67,6 +75,7 @@ class BackupRepositoryTest {
         retentionStore = context.retentionStore()
         processingStateStore = context.processingStateStore()
         backupSettingsStore = context.backupSettingsStore()
+        widgetAppearanceStore = WidgetAppearanceStore(context, testApplicationScope(), NoOpWidgetUpdater)
         repository = BackupRepositoryImpl(
             database.appRuleDao(),
             database.notificationDao(),
@@ -74,6 +83,7 @@ class BackupRepositoryTest {
             retentionStore,
             processingStateStore,
             backupSettingsStore,
+            widgetAppearanceStore,
             AppWhitelistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             AppBlacklistRuleRepositoryImpl(database.appRuleDao(), database.notificationDao(), database.notificationFeatureDao()),
             ClassifierDataRepositoryImpl(database.notificationFeatureDao(), database.notificationEventDao(), database.appAffinityDao(), database.classifierWeightsDao(), database.classifierWeightsPairDao(), database.contentAffinityDao(), database.senderAffinityDao()),
@@ -124,6 +134,15 @@ class BackupRepositoryTest {
         processingStateStore.setEnabled(false)
         processingStateStore.setAutostartEnabled(true)
         backupSettingsStore.setIntervalHours(72)
+        widgetAppearanceStore.replace(
+            WidgetAppearance(
+                fontFamily = WidgetFont.SERIF.family,
+                fontColorArgb = Color.Black.toArgb(),
+                iconColorArgb = Color.Yellow.toArgb(),
+                backgroundColorArgb = Color.White.toArgb(),
+                transparencyPercent = 30,
+            ),
+        )
 
         val snapshot = repository.buildSnapshot(now = 999L)
 
@@ -139,6 +158,7 @@ class BackupRepositoryTest {
         processingStateStore.setEnabled(true)
         processingStateStore.setAutostartEnabled(false)
         backupSettingsStore.setIntervalHours(12)
+        widgetAppearanceStore.replace(WidgetAppearance())
 
         repository.applySnapshot(snapshot)
 
@@ -155,6 +175,11 @@ class BackupRepositoryTest {
         assertEquals(false, processingStateStore.enabled.value)
         assertEquals(true, processingStateStore.autostartEnabled.value)
         assertEquals(72, backupSettingsStore.intervalHours.value)
+        assertEquals(WidgetFont.SERIF.family, widgetAppearanceStore.appearance.value.fontFamily)
+        assertEquals(Color.Black.toArgb(), widgetAppearanceStore.appearance.value.fontColorArgb)
+        assertEquals(Color.Yellow.toArgb(), widgetAppearanceStore.appearance.value.iconColorArgb)
+        assertEquals(Color.White.toArgb(), widgetAppearanceStore.appearance.value.backgroundColorArgb)
+        assertEquals(30, widgetAppearanceStore.appearance.value.transparencyPercent)
     }
 
     @Test

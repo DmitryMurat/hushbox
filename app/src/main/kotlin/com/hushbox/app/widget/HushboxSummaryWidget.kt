@@ -28,6 +28,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -65,8 +66,9 @@ class HushboxSummaryWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val summary = loadWidgetSummary(context)
+        val appearance = loadWidgetAppearance(context)
         provideContent {
-            SummaryWidgetContent(summary)
+            SummaryWidgetContent(summary, appearance)
         }
     }
 }
@@ -103,7 +105,7 @@ internal fun selectTrendIconRes(changeVsYesterdayPercent: Int?): Int = when {
 }
 
 @Composable
-private fun SummaryWidgetContent(summary: WidgetSummary) {
+private fun SummaryWidgetContent(summary: WidgetSummary, appearance: WidgetAppearance) {
     val context = LocalContext.current
     val openAppIntent = Intent(context, MainActivity::class.java)
         .putExtra(EXTRA_FROM_SHADE, true)
@@ -135,15 +137,21 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
             modifier = GlanceModifier
                 .size(availableWidthDp.dp, availableHeightDp.dp)
                 .cornerRadius(WIDGET_CORNER_RADIUS_DP.dp)
-                .background(CALM_COLOR)
+                .background(appearance.backgroundColor())
                 .padding(horizontal = HORIZONTAL_PADDING_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val contentColor = appearance.contentColorProvider()
+            val iconColor = appearance.iconColorProvider()
+            val fontFamily = appearance.glanceFontFamily()
             SummarySegment(
                 R.drawable.ic_widget_material_shield,
                 summary.hiddenToday.toString(),
                 context.getString(R.string.widget_summary_metric_hidden),
                 GlanceModifier.defaultWeight(),
+                contentColor,
+                iconColor,
+                fontFamily,
                 hasUnreadDot = summary.hasUnreadToday,
             )
             SummarySegment(
@@ -151,18 +159,27 @@ private fun SummaryWidgetContent(summary: WidgetSummary) {
                 minutesSavedText,
                 context.getString(R.string.widget_summary_metric_saved),
                 GlanceModifier.defaultWeight(),
+                contentColor,
+                iconColor,
+                fontFamily,
             )
             SummarySegment(
                 trendIconRes,
                 changeText,
                 context.getString(R.string.widget_summary_metric_trend),
                 GlanceModifier.defaultWeight(),
+                contentColor,
+                iconColor,
+                fontFamily,
             )
             SummarySegment(
                 R.drawable.ic_widget_streak,
                 streakText,
                 context.getString(R.string.widget_summary_metric_streak),
                 GlanceModifier.defaultWeight(),
+                contentColor,
+                iconColor,
+                fontFamily,
             )
         }
     }
@@ -179,9 +196,11 @@ private fun SummarySegment(
     value: String,
     label: String,
     modifier: GlanceModifier,
+    accent: ColorProvider,
+    iconColor: ColorProvider,
+    fontFamily: FontFamily,
     hasUnreadDot: Boolean = false,
 ) {
-    val accent = ColorProvider(Color.White)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +208,7 @@ private fun SummarySegment(
                     provider = ImageProvider(iconRes),
                     contentDescription = null,
                     modifier = GlanceModifier.size(ICON_SIZE_DP.dp),
-                    colorFilter = ColorFilter.tint(accent),
+                    colorFilter = ColorFilter.tint(iconColor),
                 )
                 Text(
                     text = value,
@@ -197,6 +216,7 @@ private fun SummarySegment(
                         color = accent,
                         fontSize = VALUE_FONT_SIZE_SP.sp,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = fontFamily,
                         textAlign = TextAlign.Center,
                     ),
                     maxLines = 1,
@@ -212,7 +232,7 @@ private fun SummarySegment(
                         modifier = GlanceModifier
                             .size(UNREAD_DOT_SIZE_DP.dp)
                             .cornerRadius((UNREAD_DOT_SIZE_DP / 2f).dp)
-                            .background(Color.White),
+                            .background(accent),
                     ) {}
                     Spacer(modifier = GlanceModifier.size(UNREAD_DOT_SPACING_DP.dp))
                 }
@@ -221,6 +241,7 @@ private fun SummarySegment(
                     style = TextStyle(
                         color = accent,
                         fontSize = LABEL_FONT_SIZE_SP.sp,
+                        fontFamily = fontFamily,
                         textAlign = TextAlign.Center,
                     ),
                 )
