@@ -37,9 +37,7 @@
         android:layout_marginTop="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingEnd="@dimen/status_notification_expand_chevron_end_inset"
-        android:visibility="gone"
-        tools:ignore="RtlSymmetry">
+        android:visibility="gone">
 
         <TextView
             android:id="@+id/status_new_label"

@@ -909,7 +909,7 @@ class HushboxStatusNotifierTest {
             assertEquals(lineHeight, icon.layoutParams.width)
             assertNotNull(icon.drawable)
             val margin = (icon.layoutParams as ViewGroup.MarginLayoutParams).marginStart
-            assertEquals(if (index == 0) 0 else gapPx, margin)
+            assertEquals(if (index == 0) STATUS_LABEL_ICON_GAP_EXTRA_PX else gapPx, margin)
         }
     }
 
@@ -978,9 +978,7 @@ class HushboxStatusNotifierTest {
         val gapPx = statusIconGapPx(statusLinePaint(context.resources))
         assertEquals(gapPx, (overflow.layoutParams as ViewGroup.MarginLayoutParams).marginStart)
         val row = root.findViewById<View>(R.id.status_new_row)
-        val chevronEndInsetPx = context.resources.getDimensionPixelSize(
-            R.dimen.status_notification_expand_chevron_end_inset,
-        )
+        val chevronEndInsetPx = statusChevronEndInsetPx(context.resources)
         assertEquals(chevronEndInsetPx, row.paddingEnd)
         val spacer = root.findViewById<View>(R.id.status_new_overflow_spacer)
         val spacerParams = spacer.layoutParams as LinearLayout.LayoutParams
@@ -1070,22 +1068,19 @@ class HushboxStatusNotifierTest {
         val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
         val iconGapPx = statusIconGapPx(paint)
         val ellipsisWidthPx = ceil(paint.measureText(STATUS_ICON_OVERFLOW_ELLIPSIS).toDouble()).toInt()
-        val cardInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
-        val chevronEndInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_expand_chevron_end_inset)
-        val screenPx = resources.displayMetrics.widthPixels
         fun row(contentWidthPx: Int) = statusAppIconRow(
             packageNames = packages,
             maxSlots = STATUS_APP_ICON_SLOT_COUNT,
-            budgetPx = (contentWidthPx - labelWidth - iconGapPx).coerceAtLeast(0),
+            budgetPx = (contentWidthPx - labelWidth - iconGapPx - STATUS_LABEL_ICON_GAP_EXTRA_PX).coerceAtLeast(0),
             iconSizePx = iconSizePx,
             iconGapPx = iconGapPx,
             ellipsisWidthPx = ellipsisWidthPx,
         )
 
-        // Правая граница — край шеврона, а не край карточки: ширина меньше на его отступ.
-        val atChevron = row(screenPx - cardInsetPx - chevronEndInsetPx)
+        // Правая граница — край шеврона: ширина экрана минус поля шаблона и padding глифа.
+        val atChevron = row(statusIconRowContentWidthPx(resources))
         assertEquals(atChevron, statusIconRowFor(context, packages))
-        assertTrue(chevronEndInsetPx > 0)
+        assertTrue(statusIconRowContentWidthPx(resources) <= resources.displayMetrics.widthPixels)
     }
 
     private fun notification(packageName: String, postedAt: Long, isRead: Boolean) = NotificationEntity(

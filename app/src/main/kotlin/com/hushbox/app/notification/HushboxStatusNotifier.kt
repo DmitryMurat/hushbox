@@ -519,6 +519,7 @@ class HushboxStatusNotifier @Inject constructor(
         }
 
         views.setViewVisibility(R.id.status_new_row, View.VISIBLE)
+        applyStatusChevronInset(views, localizedContext)
         val iconSizePx = localizedContext.resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
         val loaded = unreadPackages.mapNotNull { loadAppIcon(localizedContext, it, iconSizePx) }
         val packageNames = loaded.map { it.packageName }
@@ -535,8 +536,10 @@ class HushboxStatusNotifier @Inject constructor(
             views.setViewVisibility(viewId, View.VISIBLE)
             views.setImageViewBitmap(viewId, icon.bitmap)
             views.setContentDescription(viewId, icon.label)
-            // Подпись уже заканчивается пробелом — дополнительный зазор только между иконками.
-            if (index > 0) applyStatusStartGap(views, viewId, iconGapPx, localizedContext)
+            // Подпись уже заканчивается пробелом. Перед первой иконкой — только добавка,
+            // между остальными зазор равен ширине пробела плюс общая добавка.
+            val gapPx = if (index == 0) STATUS_LABEL_ICON_GAP_EXTRA_PX else iconGapPx
+            applyStatusStartGap(views, viewId, gapPx, localizedContext)
         }
         if (row.overflow > 0) {
             views.setViewVisibility(R.id.status_new_overflow, View.VISIBLE)
@@ -657,8 +660,8 @@ internal const val STATUS_ICON_OVERFLOW_ELLIPSIS = "…"
 
 /**
  * Какие иконки влезают во вторую строку сводки.
- * [budgetPx] — ширина строки без подписи. [iconGapPx] — зазор между иконками и перед многоточием;
- * перед первой иконкой его нет: подпись уже заканчивается пробелом.
+ * [budgetPx] — ширина строки без подписи и без добавки перед первой иконкой.
+ * [iconGapPx] — зазор между иконками и перед многоточием.
  * Если следующая иконка выходит за [budgetPx] или за [maxSlots], хвост заменяется на «…»,
  * и под многоточие тоже резервируется место, чтобы строка не переносилась.
  */
@@ -700,9 +703,15 @@ internal fun statusLinePaint(resources: Resources): TextPaint =
         textSize = resources.getDimension(R.dimen.status_notification_new_line_text)
     }
 
-/** Ширина одного пробела в тексте второй строки. Зазор между иконками равен ей. */
+/** Ширина одного пробела в тексте второй строки плюс [STATUS_ICON_GAP_EXTRA_PX]. */
 internal fun statusIconGapPx(paint: TextPaint): Int =
-    paint.measureText(" ").roundToInt().coerceAtLeast(1)
+    paint.measureText(" ").roundToInt().coerceAtLeast(1) + STATUS_ICON_GAP_EXTRA_PX
+
+/** Добавка к зазору между иконками сверх ширины пробела. */
+internal const val STATUS_ICON_GAP_EXTRA_PX = 4
+
+/** Добавка к пробелу после подписи «Новые:», перед первой иконкой. */
+internal const val STATUS_LABEL_ICON_GAP_EXTRA_PX = 4
 
 /**
  * Зазор в начале слота. На API 31+ это внешний отступ, иконка остаётся квадратом строки.
@@ -738,10 +747,10 @@ internal fun statusNewNotificationsLabel(context: Context, iconCount: Int): Stri
 }
 
 /**
- * Та же раскладка, что у развёрнутой сводки: ширина экрана минус поля карточки,
- * минус отступ до правого края шеврона, минус ширина подписи.
- * Отступ совпадает с paddingEnd строки: «…» прижато к этой линии распоркой,
- * а не к последней иконке.
+ * Сколько иконок влезает в строку при текущей ширине экрана.
+ * Поля берутся из шаблона шторки, а не из константы под один экран: на более широком
+ * экране влезает больше значков. Хвост, который не доходит до правого края шеврона, прячется,
+ * на его месте — «…».
  */
 internal fun statusIconRowFor(context: Context, packageNames: List<String>): StatusAppIconRow {
     val resources = context.resources
@@ -751,11 +760,9 @@ internal fun statusIconRowFor(context: Context, packageNames: List<String>): Sta
     ).toInt()
     val iconSizePx = resources.getDimensionPixelSize(R.dimen.status_notification_new_line_height)
     val iconGapPx = statusIconGapPx(paint)
-    val cardInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_content_inset)
-    val chevronEndInsetPx = resources.getDimensionPixelSize(R.dimen.status_notification_expand_chevron_end_inset)
-    val contentWidthPx = (resources.displayMetrics.widthPixels - cardInsetPx - chevronEndInsetPx).coerceAtLeast(0)
+    val contentWidthPx = statusIconRowContentWidthPx(resources)
     // Запас на расхождение TextPaint и реального TextView, чтобы последний значок не обрезало.
-    val budgetPx = (contentWidthPx - labelWidth - iconGapPx).coerceAtLeast(0)
+    val budgetPx = (contentWidthPx - labelWidth - iconGapPx - STATUS_LABEL_ICON_GAP_EXTRA_PX).coerceAtLeast(0)
     return statusAppIconRow(
         packageNames = packageNames,
         maxSlots = STATUS_APP_ICON_SLOT_COUNT,
@@ -764,6 +771,53 @@ internal fun statusIconRowFor(context: Context, packageNames: List<String>): Sta
         iconGapPx = iconGapPx,
         ellipsisWidthPx = ceil(paint.measureText(STATUS_ICON_OVERFLOW_ELLIPSIS).toDouble()).toInt(),
     )
+}
+
+/**
+ * Ширина строки от левого края текста до правого края глифа шеврона.
+ * Левый отступ шаблона уже включает колонку значка. Справа — поле карточки,
+ * внутренний отступ контента и padding глифа кнопки разворота.
+ */
+internal fun statusIconRowContentWidthPx(resources: Resources): Int {
+    val screenPx = resources.displayMetrics.widthPixels
+    return (screenPx - statusShadeStartInsetPx(resources) - statusShadeEndInsetPx(resources) - statusChevronEndInsetPx(resources))
+        .coerceAtLeast(0)
+}
+
+/** Левый край текста сводки относительно края экрана. */
+internal fun statusShadeStartInsetPx(resources: Resources): Int =
+    androidDimenPx(resources, "notification_2025_content_margin_start")
+        ?: androidDimenPx(resources, "notification_content_margin_start")
+        ?: 0
+
+/** Правый край custom view относительно края экрана: поле карточки и отступ контента. */
+internal fun statusShadeEndInsetPx(resources: Resources): Int {
+    val cardPx = androidDimenPx(resources, "notification_2025_margin")
+        ?: androidDimenPx(resources, "notification_content_margin")
+        ?: 0
+    val contentEndPx = androidDimenPx(resources, "notification_content_margin_end") ?: 0
+    return cardPx + contentEndPx
+}
+
+/** Насколько глиф шеврона левее правого края custom view. */
+internal fun statusChevronEndInsetPx(resources: Resources): Int =
+    androidDimenPx(resources, "notification_2025_expand_button_horizontal_icon_padding")
+        ?: androidDimenPx(resources, "notification_expand_button_icon_padding")
+        ?: 0
+
+private fun androidDimenPx(resources: Resources, name: String): Int? {
+    val id = resources.getIdentifier(name, "dimen", "android")
+    if (id == 0) return null
+    return resources.getDimensionPixelSize(id)
+}
+
+/** «…» прижато к правому краю глифа шеврона, а не к краю карточки. */
+private fun applyStatusChevronInset(views: RemoteViews, context: Context) {
+    val insetPx = statusChevronEndInsetPx(context.resources)
+    if (insetPx <= 0) return
+    val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    if (rtl) views.setViewPadding(R.id.status_new_row, insetPx, 0, 0, 0)
+    else views.setViewPadding(R.id.status_new_row, 0, 0, insetPx, 0)
 }
 
 /** SQL-строки [NotificationDao.observeHiddenLowCountsByDay] (`YYYY-MM-DD` ISO) в карту по дням. */

@@ -7,10 +7,4 @@
     <dimen name="status_notification_line_gap">4dp</dimen>
     <!-- Свёрнутый шаблон оставляет больший зазор под системной шапкой, чем развёрнутый. -->
     <dimen name="status_notification_collapsed_offset">-2dp</dimen>
-    <!-- Поля карточки шторки вне нашей вёрстки: от экрана до края уведомления. -->
-    <dimen name="status_notification_content_inset">64dp</dimen>
-    <!-- Правый край глифа шеврона на шторке One UI. Тот же отступ — paddingEnd строки
-         иконок: «…» стоит на этой линии, как обрезка текста обычного уведомления.
-         16dp (padding кнопки в AOSP) здесь не хватает, глиф уезжает левее. -->
-    <dimen name="status_notification_expand_chevron_end_inset">20dp</dimen>
 </resources>
