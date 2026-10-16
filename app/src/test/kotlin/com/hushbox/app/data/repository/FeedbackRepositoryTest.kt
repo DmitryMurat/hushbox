@@ -18,7 +18,8 @@ import androidx.compose.ui.graphics.toArgb
 import com.hushbox.app.data.local.testApplicationScope
 import com.hushbox.app.security.AppLockStore
 import com.hushbox.app.security.DEFAULT_LOCK_TIMEOUT_MINUTES
-import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.DEFAULT_WIDGET_BACKGROUND_ARGB
+import com.hushbox.app.widget.DEFAULT_WIDGET_TRANSPARENCY_PERCENT
 import com.hushbox.app.widget.NoOpWidgetUpdater
 import com.hushbox.app.widget.WidgetAppearanceStore
 import com.hushbox.app.widget.WidgetFont
@@ -119,8 +120,8 @@ class FeedbackRepositoryTest {
         assertEquals(WidgetFont.SANS.family, stats["widgetFontFamily"])
         assertEquals(Color.White.toArgb(), stats["widgetFontColorArgb"])
         assertEquals(Color.White.toArgb(), stats["widgetIconColorArgb"])
-        assertEquals(CALM_COLOR.toArgb(), stats["widgetBackgroundColorArgb"])
-        assertEquals(0, stats["widgetTransparencyPercent"])
+        assertEquals(DEFAULT_WIDGET_BACKGROUND_ARGB, stats["widgetBackgroundColorArgb"])
+        assertEquals(DEFAULT_WIDGET_TRANSPARENCY_PERCENT, stats["widgetTransparencyPercent"])
     }
 
     @Test

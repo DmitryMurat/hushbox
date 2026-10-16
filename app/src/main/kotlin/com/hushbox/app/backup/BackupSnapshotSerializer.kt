@@ -3,7 +3,8 @@ package com.hushbox.app.backup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.hushbox.app.notification.Priority
-import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.DEFAULT_WIDGET_BACKGROUND_ARGB
+import com.hushbox.app.widget.DEFAULT_WIDGET_TRANSPARENCY_PERCENT
 import com.hushbox.app.widget.WidgetFont
 import org.json.JSONArray
 import org.json.JSONObject
@@ -208,8 +209,8 @@ object BackupSnapshotSerializer {
         widgetFontFamily = optString("widgetFontFamily", WidgetFont.SANS.family),
         widgetFontColorArgb = optInt("widgetFontColorArgb", Color.White.toArgb()),
         widgetIconColorArgb = optInt("widgetIconColorArgb", Color.White.toArgb()),
-        widgetBackgroundColorArgb = optInt("widgetBackgroundColorArgb", CALM_COLOR.toArgb()),
-        widgetTransparencyPercent = optInt("widgetTransparencyPercent", 0),
+        widgetBackgroundColorArgb = optInt("widgetBackgroundColorArgb", DEFAULT_WIDGET_BACKGROUND_ARGB),
+        widgetTransparencyPercent = optInt("widgetTransparencyPercent", DEFAULT_WIDGET_TRANSPARENCY_PERCENT),
     )
 
     private fun FavoriteNotificationSnapshot.toJson(): JSONObject = JSONObject().apply {

@@ -23,8 +23,15 @@ enum class WidgetFont(val family: String, val labelRes: Int) {
     CURSIVE("cursive", R.string.widget_font_cursive),
 }
 
+/** Голубой кружок палитры: второй ряд, третий справа. Дефолтный фон обоих виджетов. */
+internal const val DEFAULT_WIDGET_BACKGROUND_ARGB = 0xFF039BE5.toInt()
+
+/** 0 — фон непрозрачный, 100 — фон полностью прозрачный. */
+internal const val DEFAULT_WIDGET_TRANSPARENCY_PERCENT = 60
+
 /** Общая палитра для цвета текста и фона. Порядок — сетка диалога по 5 кружков:
- *  нейтральные, синие, зелёно-жёлтые, тёплые. Текущий вид виджета — синий фон и белый текст. */
+ *  нейтральные, синие, зелёно-жёлтые, тёплые. Дефолт виджета — голубой фон, белые текст
+ *  и иконки, Roboto, прозрачность [DEFAULT_WIDGET_TRANSPARENCY_PERCENT]%. */
 data class WidgetPaletteColor(val argb: Int, val labelRes: Int)
 
 val WIDGET_PALETTE: List<WidgetPaletteColor> = listOf(
@@ -35,7 +42,7 @@ val WIDGET_PALETTE: List<WidgetPaletteColor> = listOf(
     WidgetPaletteColor(Color.Black.toArgb(), R.string.widget_color_black),
     WidgetPaletteColor(CALM_COLOR.toArgb(), R.string.widget_color_blue),
     WidgetPaletteColor(0xFF0D47A1.toInt(), R.string.widget_color_navy),
-    WidgetPaletteColor(0xFF039BE5.toInt(), R.string.widget_color_sky),
+    WidgetPaletteColor(DEFAULT_WIDGET_BACKGROUND_ARGB, R.string.widget_color_sky),
     WidgetPaletteColor(0xFF00ACC1.toInt(), R.string.widget_color_cyan),
     WidgetPaletteColor(0xFF00897B.toInt(), R.string.widget_color_teal),
     WidgetPaletteColor(0xFF2E7D32.toInt(), R.string.widget_color_green),
@@ -64,8 +71,8 @@ data class WidgetAppearance(
     val fontFamily: String = WidgetFont.SANS.family,
     val fontColorArgb: Int = Color.White.toArgb(),
     val iconColorArgb: Int = Color.White.toArgb(),
-    val backgroundColorArgb: Int = CALM_COLOR.toArgb(),
-    val transparencyPercent: Int = 0,
+    val backgroundColorArgb: Int = DEFAULT_WIDGET_BACKGROUND_ARGB,
+    val transparencyPercent: Int = DEFAULT_WIDGET_TRANSPARENCY_PERCENT,
 )
 
 internal fun resolveWidgetAppearance(
@@ -81,8 +88,8 @@ internal fun resolveWidgetAppearance(
         fontFamily = font,
         fontColorArgb = fontColorArgb ?: Color.White.toArgb(),
         iconColorArgb = iconColorArgb ?: Color.White.toArgb(),
-        backgroundColorArgb = backgroundColorArgb ?: CALM_COLOR.toArgb(),
-        transparencyPercent = (transparencyPercent ?: 0).coerceIn(0, 100),
+        backgroundColorArgb = backgroundColorArgb ?: DEFAULT_WIDGET_BACKGROUND_ARGB,
+        transparencyPercent = (transparencyPercent ?: DEFAULT_WIDGET_TRANSPARENCY_PERCENT).coerceIn(0, 100),
     )
 }
 

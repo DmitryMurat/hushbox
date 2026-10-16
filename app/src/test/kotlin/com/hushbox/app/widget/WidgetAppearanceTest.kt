@@ -20,9 +20,9 @@ class WidgetAppearanceTest {
         assertEquals(WidgetFont.SANS.family, appearance.fontFamily)
         assertEquals(Color.White.toArgb(), appearance.fontColorArgb)
         assertEquals(Color.White.toArgb(), appearance.iconColorArgb)
-        assertEquals(CALM_COLOR.toArgb(), appearance.backgroundColorArgb)
-        assertEquals(0, appearance.transparencyPercent)
-        assertEquals(1f, widgetBackgroundAlpha(appearance.transparencyPercent), 0.001f)
+        assertEquals(DEFAULT_WIDGET_BACKGROUND_ARGB, appearance.backgroundColorArgb)
+        assertEquals(DEFAULT_WIDGET_TRANSPARENCY_PERCENT, appearance.transparencyPercent)
+        assertEquals(0.4f, widgetBackgroundAlpha(appearance.transparencyPercent), 0.001f)
     }
 
     @Test

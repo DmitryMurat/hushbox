@@ -2,7 +2,8 @@ package com.hushbox.app.backup
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.hushbox.app.widget.CALM_COLOR
+import com.hushbox.app.widget.DEFAULT_WIDGET_BACKGROUND_ARGB
+import com.hushbox.app.widget.DEFAULT_WIDGET_TRANSPARENCY_PERCENT
 import com.hushbox.app.widget.WidgetFont
 
 /**
@@ -143,8 +144,8 @@ data class SettingsSnapshot(
     val widgetFontFamily: String = WidgetFont.SANS.family,
     val widgetFontColorArgb: Int = Color.White.toArgb(),
     val widgetIconColorArgb: Int = Color.White.toArgb(),
-    val widgetBackgroundColorArgb: Int = CALM_COLOR.toArgb(),
-    val widgetTransparencyPercent: Int = 0,
+    val widgetBackgroundColorArgb: Int = DEFAULT_WIDGET_BACKGROUND_ARGB,
+    val widgetTransparencyPercent: Int = DEFAULT_WIDGET_TRANSPARENCY_PERCENT,
 )
 
 /** Зеркало [com.hushbox.app.data.local.NotificationEntity] с `isFavorite == true` — единственная
