@@ -1,8 +1,13 @@
 package com.hushbox.app.notification
 
 import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
@@ -19,6 +24,7 @@ import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,9 +63,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     @Volatile
     private var destroyed = false
 
-    /** Listener уже привязан к шторке — можно читать [activeNotifications]. */
+    /**
+     * [ListenerBind.Pending] — onListenerConnected ещё не было, вызовы пробуем:
+     * часть прошивок шлёт onNotificationPosted раньше. [ListenerBind.Disconnected] —
+     * биндинг снят, повторный вызов только снова получит SecurityException.
+     */
     @Volatile
-    private var listenerConnected = false
+    private var listenerBind = ListenerBind.Pending
+
+    private val rebindGate = ListenerRebindGate()
+    private val rebindScheduled = AtomicBoolean(false)
+    private val rebindRunnable = Runnable {
+        rebindScheduled.set(false)
+        rebindListenerIfNeeded()
+    }
 
     /**
      * Кэш critical_packages прогрет. Пока false, ongoing не усыпляем: холодный кэш не отличает
@@ -170,27 +187,36 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     applySystemDndSync(quietModeStateStore, event.interruptionFilter)
             }
         }
-        if (listenerConnected) applicationScope.launch { snoozeVisibleOngoing() }
+        if (listenerBind == ListenerBind.Connected) applicationScope.launch { snoozeVisibleOngoing() }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        listenerConnected = true
+        listenerBind = ListenerBind.Connected
+        mainHandler.removeCallbacks(rebindRunnable)
+        rebindScheduled.set(false)
         if (storageReady) applicationScope.launch { snoozeVisibleOngoing() }
     }
 
     override fun onListenerDisconnected() {
-        listenerConnected = false
+        // HyperOS (Xiaomi, Android 15) снимает биндинг и сам его не поднимает.
+        // Пока не попросить requestRebind, следующие cancel/snooze получают
+        // SecurityException «unknown notification listener».
+        listenerBind = ListenerBind.Disconnected
         super.onListenerDisconnected()
+        scheduleListenerRebind()
     }
 
     override fun onDestroy() {
         destroyed = true
+        listenerBind = ListenerBind.Disconnected
         storageReady = false
         pendingEvents.clear()
         keptVisibleOngoingKeys.clear()
         swipeHidesOngoingKeys.clear()
         peekSnoozedKeys.clear()
+        mainHandler.removeCallbacks(rebindRunnable)
+        rebindScheduled.set(false)
         storageInitScope.cancel()
         cancellationJob?.cancel()
         super.onDestroy()
@@ -286,7 +312,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (isGroupSummary(notification.flags)) {
             val current = sbn.toActiveNotificationInfo()
             // Сначала отсекаем чужие пакеты — не трогаем notification.group/flags у всего шума шторки.
-            val hasSibling = current.groupKey != null && activeNotifications?.any { other ->
+            val active = readListenerState("activeNotifications") { activeNotifications }
+            val hasSibling = current.groupKey != null && active?.any { other ->
                 if (other.key == current.key || other.packageName != current.packageName) return@any false
                 isSiblingGroupChild(
                     current = current,
@@ -539,8 +566,91 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     /** Снять из шторки и пометить key pending — до upsert, из-за гонки с onNotificationRemoved. */
     private fun cancelPosted(notificationKey: String) {
+        if (!listenerCallsAllowed()) return
         pendingListenerCancelStore.markPending(notificationKey)
-        cancelNotification(notificationKey)
+        val cancelled = try {
+            runListenerCommand("cancelNotification") { cancelNotification(notificationKey) }
+        } catch (t: RuntimeException) {
+            pendingListenerCancelStore.clearPending(notificationKey)
+            throw t
+        }
+        if (!cancelled) pendingListenerCancelStore.clearPending(notificationKey)
+    }
+
+    /**
+     * Вызов API шторки. SecurityException «unknown notification listener» глушится:
+     * из корутины [applicationScope] она иначе уходит в Crashlytics как non-fatal.
+     * @return false, если вызов не сделан или шторка его отклонила.
+     */
+    private fun runListenerCommand(what: String, block: () -> Unit): Boolean {
+        if (!listenerCallsAllowed()) return false
+        return try {
+            block()
+            true
+        } catch (t: RuntimeException) {
+            if (!isUnknownNotificationListener(t)) throw t
+            onUnknownListener(what)
+            false
+        }
+    }
+
+    private fun <T> readListenerState(what: String, block: () -> T): T? {
+        if (!listenerCallsAllowed()) return null
+        return try {
+            block()
+        } catch (t: RuntimeException) {
+            if (isUnknownNotificationListener(t)) {
+                onUnknownListener(what)
+            } else {
+                Log.w(TAG, "$what unavailable", t)
+            }
+            null
+        }
+    }
+
+    private fun listenerCallsAllowed(): Boolean =
+        !destroyed && listenerBind != ListenerBind.Disconnected
+
+    private fun onUnknownListener(what: String) {
+        Log.w(TAG, "notification listener unbound during $what")
+        listenerBind = ListenerBind.Disconnected
+        scheduleListenerRebind()
+    }
+
+    private fun scheduleListenerRebind() {
+        if (destroyed) return
+        if (!rebindScheduled.compareAndSet(false, true)) return
+        mainHandler.postDelayed(rebindRunnable, LISTENER_REBIND_DELAY_MS)
+    }
+
+    private fun rebindListenerIfNeeded() {
+        if (destroyed || listenerBind == ListenerBind.Connected) return
+        val component = ComponentName(this, HushboxNotificationListenerService::class.java)
+        if (!isListenerAccessGranted(component)) return
+        if (!rebindGate.allow(SystemClock.elapsedRealtime())) return
+        Log.i(TAG, "requestRebind notification listener")
+        try {
+            NotificationListenerService.requestRebind(component)
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "requestRebind failed", t)
+        }
+    }
+
+    private fun isListenerAccessGranted(component: ComponentName): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            getSystemService(NotificationManager::class.java)
+                ?.isNotificationListenerAccessGranted(component) == true
+        } else {
+            // Поле Settings.Secure скрыто в SDK; на API 26 другого способа нет.
+            val enabled = Settings.Secure.getString(
+                contentResolver,
+                "enabled_notification_listeners",
+            )
+            enabled?.contains(component.flattenToString()) == true
+        }
+    } catch (t: RuntimeException) {
+        Log.w(TAG, "listener access check failed", t)
+        false
     }
 
     /** Peek-cancel был, но строку писать не будем — снять pending и отложенный REMOVED. */
@@ -643,18 +753,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private suspend fun snoozeVisibleOngoing() {
         if (!storageReady || !criticalCacheReady || destroyed) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
-        val active = try {
-            activeNotifications
-        } catch (t: RuntimeException) {
-            Log.w(TAG, "activeNotifications unavailable", t)
-            null
-        }
-        val rankingMap = try {
-            currentRanking
-        } catch (t: RuntimeException) {
-            Log.w(TAG, "currentRanking unavailable", t)
-            null
-        }
+        val active = readListenerState("activeNotifications") { activeNotifications }
+        val rankingMap = readListenerState("currentRanking") { currentRanking }
         val activeList = active?.toList().orEmpty()
         for (sbn in activeList) {
             if (isOwnNotification(sbn.packageName, packageName)) continue
@@ -676,12 +776,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         // Уже усыплённые не приходят в activeNotifications — карточку всё равно пишем,
         // срок snooze при этом не сдвигаем.
-        val alreadySnoozed = try {
-            getSnoozedNotifications()
-        } catch (t: RuntimeException) {
-            Log.w(TAG, "getSnoozedNotifications unavailable", t)
-            null
-        } ?: return
+        val alreadySnoozed = readListenerState("getSnoozedNotifications") { getSnoozedNotifications() }
+            ?: return
         for (sbn in alreadySnoozed) {
             if (isOwnNotification(sbn.packageName, packageName)) continue
             snoozeOngoingIfLearned(sbn, rankingMap, applySnooze = false)
@@ -736,7 +832,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     }
                     if (!applySnooze || peekSnoozed) return
                     Log.i(TAG, "snooze ongoing key=${sbn.key}")
-                    snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                    runListenerCommand("snoozeNotification") {
+                        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                    }
                 }
                 OngoingShadeDecision.Leave -> {
                     ongoingSnoozeCache.forget(sbn.packageName, sbn.notification.channelId)
@@ -817,7 +915,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         if (!applySnooze || peekSnoozed) return
         Log.i(TAG, "snooze ongoing key=${sbn.key}")
-        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+        runListenerCommand("snoozeNotification") {
+            snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+        }
     }
 
     /**
@@ -857,8 +957,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             return false
         }
         Log.i(TAG, "peek snooze ongoing key=${sbn.key}")
-        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
-        return true
+        return runListenerCommand("snoozeNotification") {
+            snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+        }
     }
 
     /** Холодный peek усыпил ключ, а повторный разбор его не подтвердил — вернуть в шторку. */
@@ -869,7 +970,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     private fun releasePeekSnooze(sbn: StatusBarNotification) {
         Log.i(TAG, "release peek snooze key=${sbn.key}")
-        snoozeNotification(sbn.key, ONGOING_UNSNOOZE_DURATION_MS)
+        runListenerCommand("snoozeNotification") {
+            snoozeNotification(sbn.key, ONGOING_UNSNOOZE_DURATION_MS)
+        }
     }
 
     /**
@@ -984,31 +1087,29 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     private fun snoozeActiveOngoing(key: String) {
-        val posted = try {
-            activeNotifications?.firstOrNull { it.key == key }?.takeIf { isOngoingSnoozeCandidate(it) }
-        } catch (t: RuntimeException) {
-            Log.w(TAG, "activeNotifications unavailable", t)
-            null
-        } ?: return
+        val posted = readListenerState("activeNotifications") { activeNotifications }
+            ?.firstOrNull { it.key == key }
+            ?.takeIf { isOngoingSnoozeCandidate(it) }
+            ?: return
         ShadeAppIconCache.remember(applicationContext, posted.packageName, posted.notification.smallIcon)
         Log.i(TAG, "snooze ongoing key=$key")
-        snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
+        runListenerCommand("snoozeNotification") {
+            snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
+        }
     }
 
     /** Обычное уведомление снимаем. Ongoing snooze-кандидат cancel не берёт — усыпляем. */
     private fun hidePostedFromShade(key: String) {
-        val posted = try {
-            activeNotifications?.firstOrNull { it.key == key }
-        } catch (t: RuntimeException) {
-            Log.w(TAG, "activeNotifications unavailable", t)
-            null
-        }
+        val posted = readListenerState("activeNotifications") { activeNotifications }
+            ?.firstOrNull { it.key == key }
         if (posted != null && isOngoingSnoozeCandidate(posted)) {
             ShadeAppIconCache.remember(applicationContext, posted.packageName, posted.notification.smallIcon)
             ongoingSnoozeCache.remember(posted.packageName, posted.notification.channelId)
-            snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
+            runListenerCommand("snoozeNotification") {
+                snoozeNotification(key, ONGOING_SNOOZE_DURATION_MS)
+            }
         } else {
-            cancelNotification(key)
+            runListenerCommand("cancelNotification") { cancelNotification(key) }
         }
     }
 
@@ -1018,15 +1119,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      * Ключ, которого нет среди усыплённых, не трогаем: иначе «в важные» мигнёт чужое уведомление.
      */
     private fun releaseOngoingSnooze(key: String) {
-        val posted = try {
-            getSnoozedNotifications()?.firstOrNull { it.key == key }
-        } catch (t: RuntimeException) {
-            Log.w(TAG, "getSnoozedNotifications unavailable", t)
-            null
-        }
-        if (posted == null) return
+        val posted = readListenerState("getSnoozedNotifications") { getSnoozedNotifications() }
+            ?.firstOrNull { it.key == key }
+            ?: return
         ongoingSnoozeCache.forget(posted.packageName, posted.notification.channelId)
-        snoozeNotification(key, ONGOING_UNSNOOZE_DURATION_MS)
+        runListenerCommand("snoozeNotification") {
+            snoozeNotification(key, ONGOING_UNSNOOZE_DURATION_MS)
+        }
     }
 
     /** Смахнутый ongoing без строки в базе всё равно должен сдвинуть affinity канала. */
@@ -1130,6 +1229,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             )
         }
     }
+
+    private enum class ListenerBind { Pending, Connected, Disconnected }
 
     private sealed interface PendingListenerEvent {
         data class Posted(val sbn: StatusBarNotification, val rankingMap: RankingMap) : PendingListenerEvent
