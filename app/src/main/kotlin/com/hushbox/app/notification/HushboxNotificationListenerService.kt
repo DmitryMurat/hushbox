@@ -309,6 +309,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // детей — тогда это единственное представление события, и его нужно обработать как обычное
         // уведомление, а не выбросить вникуда.
         // Снимок activeNotifications — после peek-cancel, чтобы не задерживать снятие из шторки.
+        // Только через readListenerState: на Android 8.1 (OPPO) getActiveNotifications внутри
+        // createLegacyIconExtras бросает RuntimeException «Could not read bitmap blob» и без
+        // обёртки валит процесс на binder-потоке (Crashlytics 1.6, строка с голым ?.any).
         if (isGroupSummary(notification.flags)) {
             val current = sbn.toActiveNotificationInfo()
             // Сначала отсекаем чужие пакеты — не трогаем notification.group/flags у всего шума шторки.
@@ -594,6 +597,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    /**
+     * Чтение шторки (active/snoozed/ranking). Любой [RuntimeException] глотаем:
+     * - SecurityException «unknown notification listener» — биндинг снят (HyperOS/Android 15);
+     * - «Could not read bitmap blob» — битый Icon в extras при cleanUpNotificationList
+     *   на Android 8.1 (OPPO и др.); AOSP ловит только IllegalArgumentException.
+     * Без снимка считаем, что siblings нет / кандидата нет — безопасный фоллбэк.
+     */
     private fun <T> readListenerState(what: String, block: () -> T): T? {
         if (!listenerCallsAllowed()) return null
         return try {

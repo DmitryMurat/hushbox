@@ -5,6 +5,9 @@ package com.hushbox.app.notification
  * [android.service.notification.NotificationListenerService] уже снят, а процесс ещё
  * вызывает cancel/snooze/activeNotifications. Гонка со шторкой, не сбой приложения:
  * в Crashlytics её не пишем.
+ *
+ * Не путать с [RuntimeException] «Could not read bitmap blob» при getActiveNotifications
+ * на Android 8.1: там биндинг жив, просто битый Icon — rebind не нужен.
  */
 internal fun isUnknownNotificationListener(error: Throwable): Boolean =
     error is SecurityException &&

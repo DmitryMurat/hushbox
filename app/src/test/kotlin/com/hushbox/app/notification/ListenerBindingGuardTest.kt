@@ -18,6 +18,15 @@ class ListenerBindingGuardTest {
     }
 
     @Test
+    fun `bitmap blob RuntimeException from getActiveNotifications is not unbound listener`() {
+        // OPPO Android 8.1: createLegacyIconExtras → Bitmap.nativeCreateFromParcel.
+        // Биндинг жив — requestRebind не вызываем, только глотаем чтение шторки.
+        assertFalse(
+            isUnknownNotificationListener(RuntimeException("Could not read bitmap blob.")),
+        )
+    }
+
+    @Test
     fun `rebind is coalesced inside the interval and capped per window`() {
         val gate = ListenerRebindGate(
             minIntervalMs = 1_000L,
