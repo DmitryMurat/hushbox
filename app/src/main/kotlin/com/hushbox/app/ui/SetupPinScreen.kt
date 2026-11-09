@@ -1,6 +1,7 @@
 package com.hushbox.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,8 +35,9 @@ import kotlinx.coroutines.delay
  * кода резервного копирования ([SettingsGeneralScreen], `pinLength = 8`, свои тексты) —
  * [com.hushbox.app.backup.crypto.BackupCrypto.BACKUP_CODE_LENGTH].
  *
- * [titleAtTop] — для встраивания в онбординг: заголовок сверху слева, как у остальных страниц.
- * По умолчанию false — весь блок по центру (настройки / вход в приложение).
+ * [titleAtTop] — для встраивания в онбординг: заголовок сверху слева, как у остальных страниц,
+ * при этом точки и клавиатура остаются по вертикальному центру. По умолчанию false — весь блок
+ * по центру (настройки / вход в приложение).
  */
 @Composable
 fun SetupPinScreen(
@@ -87,38 +89,96 @@ fun SetupPinScreen(
         }
     }
 
+    val titleText = if (firstPin == null) titleEnter else titleConfirm
+    val errorText = if (showMismatchError) mismatchText else ""
+
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            // Клавиатура и точки остаются по центру горизонтали; при titleAtTop меняется только
-            // вертикальное положение блока и выравнивание текста заголовка.
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (titleAtTop) Arrangement.Top else Arrangement.Center,
-        ) {
-            Text(
-                text = if (firstPin == null) titleEnter else titleConfirm,
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = if (titleAtTop) TextAlign.Start else TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(if (titleAtTop) 16.dp else 8.dp))
-            Text(
-                text = if (showMismatchError) mismatchText else "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = if (titleAtTop) TextAlign.Start else TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)
-            Spacer(modifier = Modifier.height(32.dp))
-            PinKeypad(onDigit = ::onDigit, onBackspace = { if (!isConfirming) currentInput = currentInput.dropLast(1) })
-            if (onCancel != null) {
+        if (titleAtTop) {
+            // Заголовок сверху (как у страниц онбординга); точки и клавиатура — по центру
+            // оставшейся высоты, а не уехавшие вверх вместе с заголовком.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(modifier = Modifier.height(16.dp))
-                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.action_cancel))
+                Text(
+                    text = errorText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        PinDotsIndicator(
+                            enteredLength = currentInput.length,
+                            shakeTrigger = shakeTrigger,
+                            length = pinLength,
+                        )
+                        Spacer(modifier = Modifier.height(32.dp))
+                        PinKeypad(
+                            onDigit = ::onDigit,
+                            onBackspace = { if (!isConfirming) currentInput = currentInput.dropLast(1) },
+                        )
+                        if (onCancel != null) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = errorText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                PinDotsIndicator(
+                    enteredLength = currentInput.length,
+                    shakeTrigger = shakeTrigger,
+                    length = pinLength,
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+                PinKeypad(
+                    onDigit = ::onDigit,
+                    onBackspace = { if (!isConfirming) currentInput = currentInput.dropLast(1) },
+                )
+                if (onCancel != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
                 }
             }
         }
