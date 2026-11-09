@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
 import com.hushbox.app.ui.nav.HushboxDestination
+import com.hushbox.app.ui.theme.HushboxDrawerItemShape
 
 /**
  * Содержимое бокового меню [MainScreen] — пункты навигации.
@@ -69,36 +70,42 @@ internal fun MainDrawerContent(
             icon = { Icon(Icons.Filled.Today, contentDescription = null) },
             selected = currentDestination == HushboxDestination.Main,
             onClick = { onNavigate(HushboxDestination.Main) },
+            shape = HushboxDrawerItemShape,
         )
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.Favorites)) },
             icon = { Icon(Icons.Filled.Star, contentDescription = null) },
             selected = currentDestination == HushboxDestination.Favorites,
             onClick = { onNavigate(HushboxDestination.Favorites) },
+            shape = HushboxDrawerItemShape,
         )
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.Statistics)) },
             icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
             selected = currentDestination == HushboxDestination.Statistics,
             onClick = { onNavigate(HushboxDestination.Statistics) },
+            shape = HushboxDrawerItemShape,
         )
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.Rules)) },
             icon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
             selected = currentDestination == HushboxDestination.Rules,
             onClick = { onNavigate(HushboxDestination.Rules) },
+            shape = HushboxDrawerItemShape,
         )
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.History)) },
             icon = { Icon(Icons.Filled.History, contentDescription = null) },
             selected = currentDestination == HushboxDestination.History,
             onClick = { onNavigate(HushboxDestination.History) },
+            shape = HushboxDrawerItemShape,
         )
         NavigationDrawerItem(
             label = { Text(screenLabel(HushboxDestination.Settings)) },
             icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
             selected = currentDestination == HushboxDestination.Settings,
             onClick = { onNavigate(HushboxDestination.Settings) },
+            shape = HushboxDrawerItemShape,
         )
         if (BuildConfig.DEBUG) {
             NavigationDrawerItem(
@@ -106,6 +113,7 @@ internal fun MainDrawerContent(
                 icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
                 selected = currentDestination == HushboxDestination.Debug,
                 onClick = { onNavigate(HushboxDestination.Debug) },
+                shape = HushboxDrawerItemShape,
             )
         }
         NavigationDrawerItem(
@@ -113,6 +121,7 @@ internal fun MainDrawerContent(
             icon = { Icon(Icons.Filled.Info, contentDescription = null) },
             selected = currentDestination == HushboxDestination.About,
             onClick = { onNavigate(HushboxDestination.About) },
+            shape = HushboxDrawerItemShape,
         )
     }
 }
