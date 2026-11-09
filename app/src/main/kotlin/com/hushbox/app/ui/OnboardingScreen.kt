@@ -117,17 +117,17 @@ fun OnboardingScreen(
                         manufacturerAutostartTarget = manufacturerAutostartTarget,
                         onOpenManufacturerAutostart = onOpenManufacturerAutostart,
                     )
-                    // Необязательный шаг — SetupPinScreen без onCancel, пропустить можно обычной
-                    // кнопкой «Далее» в нижней навигации, как и остальные необязательные шаги
-                    // (доступы/автозапуск) выше. Настроить PIN можно и позже, из «Настроек». После
-                    // подтверждения isPinAlreadySet становится true (см. MainActivity — прокидывает
-                    // AppLockViewModel.lockEnabled), и та же страница сама переключается на
-                    // подтверждение вместо повторного показа формы ввода — в т.ч. при возврате
-                    // сюда кнопкой «Назад» с одной из следующих страниц.
+                    // Необязательный шаг — SetupPinScreen без onCancel; пока PIN не задан, в нижней
+                    // навигации вместо «Далее» показывается «Пропустить». Настроить PIN можно и
+                    // позже, из «Настроек». После подтверждения isPinAlreadySet становится true
+                    // (см. MainActivity — прокидывает AppLockViewModel.lockEnabled), подпись кнопки
+                    // возвращается к «Далее», а та же страница сама переключается на подтверждение
+                    // вместо повторного показа формы ввода — в т.ч. при возврате сюда кнопкой
+                    // «Назад» с одной из следующих страниц.
                     PAGE_LOCK_SETUP -> if (isPinAlreadySet) {
                         PinAlreadySetPage()
                     } else {
-                        SetupPinScreen(onPinConfirmed = onSetPin)
+                        SetupPinScreen(onPinConfirmed = onSetPin, titleAtTop = true)
                     }
                     PAGE_DONE -> DonePage()
                 }
@@ -137,6 +137,7 @@ fun OnboardingScreen(
 
             OnboardingNavigationBar(
                 pagerState = pagerState,
+                isPinAlreadySet = isPinAlreadySet,
                 onBack = { goTo(pagerState.currentPage - 1) },
                 onNext = { goTo(pagerState.currentPage + 1) },
                 onFinish = onFinished,
@@ -170,10 +171,21 @@ fun OnboardingScreen(
 @Composable
 private fun OnboardingNavigationBar(
     pagerState: PagerState,
+    isPinAlreadySet: Boolean,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
 ) {
+    // На шаге установки PIN, пока код ещё не задан, кнопка продвижения вперёд — это «Пропустить»;
+    // после установки PIN (или если он уже был) — обычное «Далее».
+    val forwardLabelRes = if (
+        pagerState.currentPage == PAGE_LOCK_SETUP && !isPinAlreadySet
+    ) {
+        R.string.action_skip
+    } else {
+        R.string.action_next
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -190,7 +202,7 @@ private fun OnboardingNavigationBar(
 
         if (pagerState.currentPage < PAGE_COUNT - 1) {
             Button(onClick = onNext) {
-                Text(stringResource(R.string.action_next))
+                Text(stringResource(forwardLabelRes))
             }
         } else {
             Button(onClick = onFinish) {

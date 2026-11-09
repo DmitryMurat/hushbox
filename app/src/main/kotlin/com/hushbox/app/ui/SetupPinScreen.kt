@@ -33,6 +33,9 @@ import kotlinx.coroutines.delay
  * умолчанию, тексты [titleEnter]/[titleConfirm]/[mismatchText] по умолчанию), а также при задании
  * кода резервного копирования ([SettingsGeneralScreen], `pinLength = 8`, свои тексты) —
  * [com.hushbox.app.backup.crypto.BackupCrypto.BACKUP_CODE_LENGTH].
+ *
+ * [titleAtTop] — для встраивания в онбординг: заголовок сверху слева, как у остальных страниц.
+ * По умолчанию false — весь блок по центру (настройки / вход в приложение).
  */
 @Composable
 fun SetupPinScreen(
@@ -43,6 +46,7 @@ fun SetupPinScreen(
     titleEnter: String = stringResource(R.string.security_setup_pin_title_enter),
     titleConfirm: String = stringResource(R.string.security_setup_pin_title_confirm),
     mismatchText: String = stringResource(R.string.security_setup_pin_mismatch),
+    titleAtTop: Boolean = false,
 ) {
     var firstPin by remember { mutableStateOf<String?>(null) }
     var currentInput by remember { mutableStateOf("") }
@@ -88,19 +92,24 @@ fun SetupPinScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
+            // Клавиатура и точки остаются по центру горизонтали; при titleAtTop меняется только
+            // вертикальное положение блока и выравнивание текста заголовка.
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = if (titleAtTop) Arrangement.Top else Arrangement.Center,
         ) {
             Text(
                 text = if (firstPin == null) titleEnter else titleConfirm,
                 style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
+                textAlign = if (titleAtTop) TextAlign.Start else TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (titleAtTop) 16.dp else 8.dp))
             Text(
                 text = if (showMismatchError) mismatchText else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
+                textAlign = if (titleAtTop) TextAlign.Start else TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(24.dp))
             PinDotsIndicator(enteredLength = currentInput.length, shakeTrigger = shakeTrigger, length = pinLength)

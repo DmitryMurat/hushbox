@@ -160,10 +160,13 @@ class OnboardingScreenTest : HiltComposeScreenTest() {
         var finished = false
         setContent(onFinished = { finished = true })
 
-        repeat(5) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        // До шага PIN — «Далее», на самом шаге без PIN — «Пропустить».
+        repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        composeRule.onNodeWithText(string(R.string.action_skip)).performClick()
 
         composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.action_next)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_skip)).assertIsNotDisplayed()
 
         composeRule.onNodeWithText(string(R.string.action_finish_onboarding)).performClick()
 
@@ -171,14 +174,16 @@ class OnboardingScreenTest : HiltComposeScreenTest() {
     }
 
     @Test
-    fun `lock setup page can be skipped with next without setting a PIN`() {
+    fun `lock setup page shows skip until a PIN is set, then switches the forward button to next`() {
         var setPinCalled = false
         setContent(onSetPin = { setPinCalled = true })
 
         repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
         composeRule.onNodeWithText(string(R.string.security_setup_pin_title_enter)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_skip)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_next)).assertIsNotDisplayed()
 
-        composeRule.onNodeWithText(string(R.string.action_next)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_skip)).performClick()
 
         composeRule.onNodeWithText(string(R.string.onboarding_done_title)).assertIsDisplayed()
         assert(!setPinCalled) { "onSetPin should not be invoked when the step is skipped" }
@@ -204,12 +209,15 @@ class OnboardingScreenTest : HiltComposeScreenTest() {
         setContent(onSetPin = { confirmedPin = it })
 
         repeat(4) { composeRule.onNodeWithText(string(R.string.action_next)).performClick() }
+        composeRule.onNodeWithText(string(R.string.action_skip)).assertIsDisplayed()
         enterMatchingPinTwice()
 
         composeRule.waitUntil(timeoutMillis = 2_000) {
             composeRule.onAllNodesWithText(string(R.string.onboarding_pin_already_set_title)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(string(R.string.security_setup_pin_title_enter)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_skip)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_next)).assertIsDisplayed()
         assert(confirmedPin == "1133") { "onSetPin was not invoked with the confirmed PIN, got $confirmedPin" }
     }
 
