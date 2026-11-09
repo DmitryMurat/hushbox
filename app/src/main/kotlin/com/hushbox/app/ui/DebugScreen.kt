@@ -233,7 +233,10 @@ private fun NotificationRow(item: NotificationListItem) {
                 AppIconImage(icon = iconBitmap, size = 40.dp)
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(
-                        text = notification.title ?: stringResource(R.string.notification_no_title),
+                        text = item.resolvedTitle(
+                            hiddenBySystem = stringResource(R.string.notification_title_hidden_by_system),
+                            noTitle = stringResource(R.string.notification_no_title),
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

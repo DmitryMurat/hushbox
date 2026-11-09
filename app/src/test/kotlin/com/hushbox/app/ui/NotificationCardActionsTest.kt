@@ -33,6 +33,7 @@ class NotificationCardActionsTest {
         matchesRule: Boolean = false,
         title: String? = "Title",
         text: String? = "Text",
+        systemRedactedSensitive: Boolean = false,
     ) = NotificationListItem(
         notification = NotificationEntity(
             id = 1,
@@ -51,7 +52,22 @@ class NotificationCardActionsTest {
         removalReasonLabel = null,
         channelId = null,
         matchesRule = matchesRule,
+        systemRedactedSensitive = systemRedactedSensitive,
     )
+
+    @Test
+    fun `system-redacted card shows Hidden by system instead of an empty title`() {
+        composeRule.setContent {
+            NotificationCard(
+                item = sampleItem(title = "", text = "Sensitive notification content hidden", systemRedactedSensitive = true),
+                onClick = {},
+                onReclassifyClick = {},
+                onDeleteClick = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Hidden by system").assertExists()
+    }
 
     private fun setCard(
         favoritesScreen: Boolean = false,

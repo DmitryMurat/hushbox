@@ -76,6 +76,8 @@ class NotificationIngestionUseCase @Inject constructor(
         val priority: Priority?,
         val quietModeMuted: Boolean,
         val shouldHide: Boolean,
+        /** Зеркало ranking/заглушки — для [NotificationDao.upsert], даже когда [features] == null. */
+        val systemRedactedSensitive: Boolean = false,
     )
 
     /**
@@ -139,6 +141,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 priority = if (systemRedacted) Priority.IMPORTANT else null,
                 quietModeMuted = false,
                 shouldHide = shouldHide,
+                systemRedactedSensitive = systemRedacted,
             )
         }
 
@@ -223,6 +226,7 @@ class NotificationIngestionUseCase @Inject constructor(
             priority = classified.priority,
             quietModeMuted = quietModeMuted,
             shouldHide = classified.shouldHide || quietModeMuted,
+            systemRedactedSensitive = systemRedacted,
         )
     }
 
@@ -261,6 +265,7 @@ class NotificationIngestionUseCase @Inject constructor(
                     // непрочитанными в "Истории".
                     isRead = decision.isWhitelisted || decision.isBlacklisted,
                 ),
+                systemRedactedSensitive = decision.systemRedactedSensitive,
             )
             afterRowWritten()
             database.withTransaction {

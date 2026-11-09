@@ -114,6 +114,38 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `upsert does not merge system-redacted notifications with matching content under different keys`() = runTest {
+        val marker = "Sensitive notification content hidden"
+        val firstId = dao.upsert(
+            sampleNotification(key = "key-1", title = "", text = marker, postedAt = 1_000),
+            systemRedactedSensitive = true,
+        )
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-2", title = "", text = marker, postedAt = 2_000),
+            systemRedactedSensitive = true,
+        )
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `upsert does not collapse system-redacted notifications with the same key and content`() = runTest {
+        val marker = "Sensitive notification content hidden"
+        val firstId = dao.upsert(
+            sampleNotification(key = "key-1", title = "", text = marker, postedAt = 1_000),
+            systemRedactedSensitive = true,
+        )
+        val secondId = dao.upsert(
+            sampleNotification(key = "key-1", title = "", text = marker, postedAt = 2_000),
+            systemRedactedSensitive = true,
+        )
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(2, dao.observeAll().first().size)
+    }
+
+    @Test
     fun `upsert does not merge across different packages even with matching content`() = runTest {
         val firstId = dao.upsert(sampleNotification(key = "key-1", postedAt = 1_000))
         val secondId = dao.upsert(

@@ -61,7 +61,10 @@ interface NotificationRepository {
     fun observeHasHistory(showRuleNotifications: Boolean): Flow<Boolean>
     fun observeDistinctPackages(): Flow<List<String>>
 
-    suspend fun upsert(entity: NotificationEntity): Long
+    /**
+     * @param systemRedactedSensitive см. [NotificationDao.upsert] — не схлопывать sensitive-заглушки.
+     */
+    suspend fun upsert(entity: NotificationEntity, systemRedactedSensitive: Boolean = false): Long
 
     /**
      * Дописывает путь вложения к уже сохранённой строке по [notificationKey] (после hide/cancel,
@@ -203,8 +206,8 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override fun observeHasFavorites(): Flow<Boolean> = notificationDao.observeHasFavorites()
 
-    override suspend fun upsert(entity: NotificationEntity): Long {
-        val id = notificationDao.upsert(entity)
+    override suspend fun upsert(entity: NotificationEntity, systemRedactedSensitive: Boolean): Long {
+        val id = notificationDao.upsert(entity, systemRedactedSensitive = systemRedactedSensitive)
         // dao.upsert при merge в существующую строку не трогает attachmentPath — только что
         // извлечённый экстрактором файл иначе остаётся без ссылки. Если пришла новая непустая
         // картинка и она отличается от той, что уже в строке (для чистой вставки они совпадают —

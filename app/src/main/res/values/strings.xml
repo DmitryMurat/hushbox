@@ -162,6 +162,7 @@
     <string name="debug_channel_unknown">unknown</string>
     <string name="notification_no_title">(no title)</string>
     <string name="notification_no_text">(no text)</string>
+    <string name="notification_title_hidden_by_system">Hidden by system</string>
     <string name="debug_score_at_post">score at post time: %1$s</string>
     <string name="debug_score_before_after">notification score: %1$s » %2$s</string>
     <string name="debug_confidence">confidence for this app+channel: %1$d%% (based on real opens/dismisses)</string>

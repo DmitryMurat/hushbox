@@ -35,7 +35,19 @@ data class NotificationListItem(
     val notificationCategory: String? = null,
     /** Пояснение «почему здесь» для основного UI; `null` у SYSTEM. */
     val explanation: UserFacingExplanation? = null,
-)
+    /** Android скрыл title/text от слушателя — в карточке заголовок «Скрыто системой». */
+    val systemRedactedSensitive: Boolean = false,
+) {
+    /**
+     * Текст заголовка для UI: при [systemRedactedSensitive] — [hiddenBySystem], иначе непустой
+     * title или [noTitle] (в т.ч. для `""`, который иначе давал бы пустую строку в карточке).
+     */
+    fun resolvedTitle(hiddenBySystem: String, noTitle: String): String = when {
+        systemRedactedSensitive -> hiddenBySystem
+        !notification.title.isNullOrBlank() -> notification.title!!
+        else -> noTitle
+    }
+}
 
 /** Фильтр по пакету/тексту, общий для постраничных списков (история, избранное). */
 data class HistoryFilter(val packageName: String? = null, val query: String? = null)

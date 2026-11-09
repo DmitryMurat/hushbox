@@ -203,6 +203,7 @@ class NotificationEnricher @Inject constructor(
                 removalReasonLabel = removalReasonLabel,
                 channelId = features?.channelId,
                 explanation = null,
+                systemRedactedSensitive = features?.systemRedactedSensitive == true,
             )
         }
 
@@ -321,6 +322,7 @@ class NotificationEnricher @Inject constructor(
                 opens = opens,
                 dismissals = dismissals,
             ),
+            systemRedactedSensitive = features.systemRedactedSensitive,
         )
     }
 }

@@ -66,7 +66,10 @@ fun ClassificationExplanationSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = item.notification.title ?: stringResource(R.string.notification_no_title),
+                        text = item.resolvedTitle(
+                            hiddenBySystem = stringResource(R.string.notification_title_hidden_by_system),
+                            noTitle = stringResource(R.string.notification_no_title),
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

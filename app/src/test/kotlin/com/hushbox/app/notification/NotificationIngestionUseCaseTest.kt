@@ -555,7 +555,50 @@ class NotificationIngestionUseCaseTest {
         assertEquals(false, decision.isBlacklisted)
         assertEquals(false, decision.isWhitelisted)
         assertEquals(true, decision.features?.systemRedactedSensitive)
+        assertEquals(true, decision.systemRedactedSensitive)
         assertEquals(null, decision.features?.templateId)
+    }
+
+    @Test
+    fun `persist keeps two system-redacted SMS with the same placeholder text as separate rows`() = runTest {
+        val marker = "Sensitive notification content hidden"
+        val first = useCase.decide(
+            notificationKey = "key-sms-1",
+            packageName = "com.google.android.apps.messaging",
+            channelId = "sms",
+            postedAt = 1_000,
+            title = "",
+            text = marker,
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = true,
+            isSmsPackage = true,
+            smsProcessingEnabled = true,
+            systemRedactedSensitive = true,
+        )
+        val second = useCase.decide(
+            notificationKey = "key-sms-2",
+            packageName = "com.google.android.apps.messaging",
+            channelId = "sms",
+            postedAt = 2_000,
+            title = "",
+            text = marker,
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = true,
+            isSmsPackage = true,
+            smsProcessingEnabled = true,
+            systemRedactedSensitive = true,
+        )
+
+        useCase.persist(first)
+        useCase.persist(second)
+
+        val stored = repository.observeAll().first()
+        assertEquals(2, stored.size)
+        assertEquals(setOf("key-sms-1", "key-sms-2"), stored.map { it.notificationKey }.toSet())
     }
 
     @Test
@@ -584,6 +627,7 @@ class NotificationIngestionUseCaseTest {
         assertEquals(false, decision.isBlacklisted)
         assertEquals(false, decision.isWhitelisted)
         assertEquals(true, decision.features?.systemRedactedSensitive)
+        assertEquals(true, decision.systemRedactedSensitive)
         assertEquals(null, decision.features?.templateId)
     }
 
@@ -897,12 +941,12 @@ class NotificationIngestionUseCaseTest {
         val maxConcurrentUpserts = AtomicInteger(0)
         private val activeUpserts = AtomicInteger(0)
 
-        override suspend fun upsert(entity: NotificationEntity): Long {
+        override suspend fun upsert(entity: NotificationEntity, systemRedactedSensitive: Boolean): Long {
             val current = activeUpserts.incrementAndGet()
             maxConcurrentUpserts.updateAndGet { maxOf(it, current) }
             delay(10)
             try {
-                return delegate.upsert(entity)
+                return delegate.upsert(entity, systemRedactedSensitive = systemRedactedSensitive)
             } finally {
                 activeUpserts.decrementAndGet()
             }

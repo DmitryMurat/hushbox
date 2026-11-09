@@ -140,12 +140,21 @@ interface NotificationDao {
      * [findRecentDuplicateByContent]: то же самое уведомление могло прийти под другим key (см. его
      * комментарий) — иначе получаем в списке дубль, отличающийся только набором action-кнопок.
      *
+     * [systemRedactedSensitive]: Android подменил title/text заглушкой (см.
+     * [com.hushbox.app.data.local.NotificationFeatureEntity.systemRedactedSensitive]) — у разных
+     * SMS/OTP содержимое для слушателя одинаковое, поэтому схлопывать нельзя: всегда новая строка.
+     *
      * `attachmentPath` при merge эта функция не трогает (в отличие от `postedAt`/содержимого) —
      * перестановку колонки и удаление вытесненного файла делает
      * [com.hushbox.app.data.repository.NotificationRepositoryImpl.upsert] поверх результата.
      */
     @Transaction
-    suspend fun upsert(entity: NotificationEntity): Long {
+    suspend fun upsert(entity: NotificationEntity, systemRedactedSensitive: Boolean = false): Long {
+        // Заглушка Android одинакова у всех sensitive-уведомлений — дедуп по title/text смёл бы
+        // разные SMS в одну строку (в т.ч. при одном notificationKey диалога Messages).
+        if (systemRedactedSensitive) {
+            return insert(entity)
+        }
         val existingId = findIdByKey(entity.notificationKey)
         if (existingId != null) {
             val existingContent = findContentById(existingId)

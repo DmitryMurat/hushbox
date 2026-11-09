@@ -168,6 +168,7 @@
     <string name="debug_channel_unknown">неизвестен</string>
     <string name="notification_no_title">(без заголовка)</string>
     <string name="notification_no_text">(без текста)</string>
+    <string name="notification_title_hidden_by_system">Скрыто системой</string>
     <string name="debug_score_at_post">вес уведомления: %1$s</string>
     <string name="debug_score_before_after">вес уведомления: %1$s » %2$s</string>
     <string name="debug_confidence">уверенность в оценке: %1$d%%</string>
