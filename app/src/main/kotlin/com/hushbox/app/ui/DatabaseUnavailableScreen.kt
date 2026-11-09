@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.ui.theme.HushboxButtonShape
 
 @Composable
 fun DatabaseUnavailableScreen(
@@ -42,7 +43,7 @@ fun DatabaseUnavailableScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.padding(top = 24.dp))
-            Button(onClick = onOpenAppSettings) {
+            Button(onClick = onOpenAppSettings, shape = HushboxButtonShape) {
                 Text(stringResource(R.string.action_open_app_settings))
             }
         }

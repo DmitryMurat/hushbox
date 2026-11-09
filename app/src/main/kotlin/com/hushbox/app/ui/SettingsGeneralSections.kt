@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.LANGUAGE_RU
+import com.hushbox.app.ui.theme.HushboxButtonShape
 
 /** «Язык», «Тема», «Автозапуск» и, если применимо к производителю устройства, диплинк на его
  *  системный экран автозапуска/энергосбережения — вынесено из [SettingsGeneralScreen], который
@@ -108,10 +109,10 @@ internal fun BackupSettingsSection(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
     ) {
-        OutlinedButton(onClick = onExportClick, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = onExportClick, modifier = Modifier.weight(1f), shape = HushboxButtonShape) {
             Text(stringResource(R.string.settings_backup_export_action))
         }
-        OutlinedButton(onClick = onImportClick, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = onImportClick, modifier = Modifier.weight(1f), shape = HushboxButtonShape) {
             Text(stringResource(R.string.settings_backup_import_action))
         }
     }

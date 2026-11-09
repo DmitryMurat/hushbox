@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.ui.theme.HushboxButtonShape
 
 @Composable
 fun PermissionScreen(
@@ -41,7 +42,7 @@ fun PermissionScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(modifier = Modifier.padding(top = 16.dp))
-                Button(onClick = onRequestAccess) {
+                Button(onClick = onRequestAccess, shape = HushboxButtonShape) {
                     Text(stringResource(R.string.action_open_access_settings))
                 }
             }

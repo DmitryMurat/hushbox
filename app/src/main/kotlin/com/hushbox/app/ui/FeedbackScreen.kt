@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.hushbox.app.R
+import com.hushbox.app.ui.theme.HushboxButtonShape
 
 /** Экран «Обратная связь» (маршрут [com.hushbox.app.ui.nav.HushboxDestination.Feedback]) —
  * текстовый отзыв с опциональной анонимной диагностикой устройства, см. [FeedbackViewModel]. */
@@ -114,6 +115,7 @@ fun FeedbackScreen(
                     sendState != AsyncOpState.IN_PROGRESS &&
                     sendState != AsyncOpState.SUCCESS,
                 modifier = Modifier.fillMaxWidth(),
+                shape = HushboxButtonShape,
             ) {
                 Text(stringResource(R.string.action_send))
             }

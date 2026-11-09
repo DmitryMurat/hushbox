@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
+import com.hushbox.app.ui.theme.HushboxButtonShape
 import kotlinx.coroutines.launch
 
 private const val PAGE_COUNT = 6
@@ -201,11 +202,11 @@ private fun OnboardingNavigationBar(
         }
 
         if (pagerState.currentPage < PAGE_COUNT - 1) {
-            Button(onClick = onNext) {
+            Button(onClick = onNext, shape = HushboxButtonShape) {
                 Text(stringResource(forwardLabelRes))
             }
         } else {
-            Button(onClick = onFinish) {
+            Button(onClick = onFinish, shape = HushboxButtonShape) {
                 Text(stringResource(R.string.action_finish_onboarding))
             }
         }
@@ -283,7 +284,7 @@ private fun NotificationAccessPage(isGranted: Boolean, onRequestAccess: () -> Un
         },
     ) {
         if (!isGranted) {
-            Button(onClick = onRequestAccess) {
+            Button(onClick = onRequestAccess, shape = HushboxButtonShape) {
                 Text(stringResource(R.string.action_open_access_settings))
             }
         }
@@ -301,7 +302,7 @@ private fun PostNotificationsPage(isGranted: Boolean, onRequestPermission: () ->
         },
     ) {
         if (!isGranted) {
-            Button(onClick = onRequestPermission) {
+            Button(onClick = onRequestPermission, shape = HushboxButtonShape) {
                 Text(stringResource(R.string.action_grant_permission))
             }
         }
@@ -325,7 +326,7 @@ private fun BatteryOptimizationPage(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onOpenSettings) {
+        Button(onClick = onOpenSettings, shape = HushboxButtonShape) {
             Text(stringResource(R.string.action_open_battery_settings))
         }
 
@@ -343,7 +344,10 @@ private fun BatteryOptimizationPage(
         }
         if (manufacturerAutostartTarget != null) {
             Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = { onOpenManufacturerAutostart(manufacturerAutostartTarget.intent) }) {
+            Button(
+                onClick = { onOpenManufacturerAutostart(manufacturerAutostartTarget.intent) },
+                shape = HushboxButtonShape,
+            ) {
                 Text(stringResource(manufacturerAutostartTarget.labelRes))
             }
         }

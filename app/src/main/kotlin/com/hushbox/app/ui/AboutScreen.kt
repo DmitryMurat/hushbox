@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.BuildConfig
 import com.hushbox.app.R
+import com.hushbox.app.ui.theme.HushboxButtonShape
 
 /** Экран "О приложении": иконка, версия, краткое описание ценности приложения и вход в
  * экран обратной связи. */
@@ -95,6 +96,7 @@ fun AboutScreen(paddingValues: PaddingValues, onFeedbackClick: () -> Unit, modif
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp),
+            shape = HushboxButtonShape,
         ) {
             Text(stringResource(R.string.action_feedback))
         }
