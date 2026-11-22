@@ -15,6 +15,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -51,6 +52,8 @@ interface AppEntryPoint {
  * AppDatabase (см. DatabaseModule.provideAppDatabase) — а это синхронные Keystore-операции и
  * файловый I/O миграции БД. Вызов этих аксессоров запускается внутри applicationScope (IO), а не
  * напрямую из Application.onCreate(), чтобы не блокировать главный поток на холодном старте.
+ * Сам [applicationScope] тоже резолвится не на вызывающем потоке: первый доступ к Dispatchers.IO
+ * и лок Dagger DoubleCheck в [CoroutineModule.provideApplicationScope] на главном потоке давали ANR.
  * По той же причине сюда же вынесена [ProcessingStateStore.syncAutostartComponentState] — тоже
  * синхронный PackageManager IPC, который раньше выполнялся в конструкторе синглтона.
  *
@@ -65,27 +68,47 @@ interface AppEntryPoint {
  * тему/язык/расписание тихого режима не трогаем.
  */
 fun AppEntryPoint.startBackgroundWork(context: Context) {
-    startBackgroundWork(
-        scope = applicationScope(),
-        initializeFirebase = { FirebaseApp.initializeApp(context) },
-        resetOnboardingIfDbKeyLost = {
-            resetOnboardingIfDbKeyLost(
-                consumeKeyLostFlag = { databaseKeyProvider().consumeKeyLostFlag() },
-                setOnboardingCompleted = { processingStateStore().setOnboardingCompleted(it) },
-            )
-        },
-        // Прогрев critical_packages до binder-peek hide (SMS 9B) и первых lookup.
-        warmCriticalPackageCache = { criticalPackageRepository().ensureCacheLoaded() },
-        startStatusNotifier = { statusNotifier().start() },
-        startRetentionRunner = { retentionRunner().start() },
-        startBackupSnapshotRunner = { backupSnapshotRunner().start() },
-        startSnoozeAlarmScheduler = { snoozeAlarmScheduler().start() },
-        startQueuedImportantNotifier = { queuedImportantNotifier().start() },
-        startQuietModeScheduleEndScheduler = { quietModeScheduleEndScheduler().start() },
-        startMidnightRolloverScheduler = { midnightRolloverScheduler().start() },
-        syncQuietModeSchedule = { quietModeStateStore().syncManualWithScheduleIfActive() },
-        syncAutostartComponentState = { processingStateStore().syncAutostartComponentState() },
-    )
+    startBackgroundWorkOffCallerThread(context)
+}
+
+/**
+ * [applicationScope] вызывается только внутри [schedule]. По умолчанию это поток [STARTUP_THREAD_NAME],
+ * а не главный: иначе холодный старт стоит в `CoroutineModule.provideApplicationScope`.
+ */
+internal fun AppEntryPoint.startBackgroundWorkOffCallerThread(
+    context: Context,
+    schedule: (() -> Unit) -> Unit = ::scheduleOnStartupThread,
+) {
+    schedule {
+        startBackgroundWork(
+            scope = applicationScope(),
+            initializeFirebase = { FirebaseApp.initializeApp(context) },
+            resetOnboardingIfDbKeyLost = {
+                resetOnboardingIfDbKeyLost(
+                    consumeKeyLostFlag = { databaseKeyProvider().consumeKeyLostFlag() },
+                    setOnboardingCompleted = { processingStateStore().setOnboardingCompleted(it) },
+                )
+            },
+            // Прогрев critical_packages до binder-peek hide (SMS 9B) и первых lookup.
+            warmCriticalPackageCache = { criticalPackageRepository().ensureCacheLoaded() },
+            startStatusNotifier = { statusNotifier().start() },
+            startRetentionRunner = { retentionRunner().start() },
+            startBackupSnapshotRunner = { backupSnapshotRunner().start() },
+            startSnoozeAlarmScheduler = { snoozeAlarmScheduler().start() },
+            startQueuedImportantNotifier = { queuedImportantNotifier().start() },
+            startQuietModeScheduleEndScheduler = { quietModeScheduleEndScheduler().start() },
+            startMidnightRolloverScheduler = { midnightRolloverScheduler().start() },
+            syncQuietModeSchedule = { quietModeStateStore().syncManualWithScheduleIfActive() },
+            syncAutostartComponentState = { processingStateStore().syncAutostartComponentState() },
+        )
+    }
+}
+
+internal const val STARTUP_THREAD_NAME = "hushbox-start"
+
+/** Короткий поток только чтобы уйти с главного до резолва scope. Дальше работу держит Dispatchers.IO. */
+internal fun scheduleOnStartupThread(block: () -> Unit) {
+    thread(name = STARTUP_THREAD_NAME, isDaemon = true, start = true, block = block)
 }
 
 /** Сброс онбординга при утрате ключа БД (см. KDoc [AppEntryPoint.startBackgroundWork]) —
