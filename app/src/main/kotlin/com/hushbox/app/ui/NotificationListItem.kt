@@ -44,8 +44,10 @@ data class NotificationListItem(
      */
     fun resolvedTitle(hiddenBySystem: String, noTitle: String): String = when {
         systemRedactedSensitive -> hiddenBySystem
-        !notification.title.isNullOrBlank() -> notification.title!!
-        else -> noTitle
+        else -> {
+            val title = notification.title
+            if (!title.isNullOrBlank()) title else noTitle
+        }
     }
 }
 

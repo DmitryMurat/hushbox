@@ -83,7 +83,7 @@ android {
         // а unit-тесты используют слитые assets основного варианта), и
         // инструментальным тестам миграций.
         getByName("main") {
-            assets.srcDirs("$projectDir/schemas")
+            assets.directories.add("$projectDir/schemas")
         }
     }
 
