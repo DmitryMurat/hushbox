@@ -2,6 +2,7 @@ package com.hushbox.app.ui
 
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Card
@@ -44,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
@@ -333,7 +337,11 @@ internal fun NotificationCard(
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clickable(onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .animateContentSize()
+                .padding(12.dp),
+        ) {
             // Иконка + «приложение / время» + меню в одном ряду; заголовок и текст ниже
             // на всю ширину блока — от правого края иконки до правого края карточки.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -414,12 +422,54 @@ internal fun NotificationCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Text(
+            NotificationCardBody(
                 text = notification.text ?: stringResource(R.string.notification_no_text),
-                style = MaterialTheme.typography.bodyMedium,
+                expandedKey = notification.id,
+            )
+        }
+    }
+}
+
+/** Сколько строк текста карточки видно, пока уведомление не раскрыто. */
+private const val NOTIFICATION_CARD_COLLAPSED_TEXT_LINES = 5
+
+/**
+ * Текст уведомления: длиннее [NOTIFICATION_CARD_COLLAPSED_TEXT_LINES] строк обрезается,
+ * а в правом нижнем углу карточки появляется шеврон. Повторный тап по шеврону возвращает обрезку.
+ */
+@Composable
+private fun NotificationCardBody(
+    text: String,
+    expandedKey: Long,
+) {
+    var expanded by remember(expandedKey, text) { mutableStateOf(false) }
+    var overflows by remember(expandedKey, text) { mutableStateOf(false) }
+    val showToggle = expanded || overflows
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = if (expanded) Int.MAX_VALUE else NOTIFICATION_CARD_COLLAPSED_TEXT_LINES,
+            overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+            onTextLayout = { layout ->
+                if (!expanded) overflows = layout.hasVisualOverflow
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 52.dp),
+        )
+        if (showToggle) {
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = stringResource(
+                    if (expanded) R.string.cd_collapse_notification_text else R.string.cd_expand_notification_text,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 52.dp),
+                    .align(Alignment.End)
+                    .size(24.dp)
+                    .clickable(role = Role.Button) { expanded = !expanded },
             )
         }
     }

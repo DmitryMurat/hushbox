@@ -235,6 +235,8 @@
     <string name="msg_moved_to_important">Moved to important</string>
     <string name="msg_moved_to_hidden">Moved to hidden</string>
     <string name="cd_unread">Unread</string>
+    <string name="cd_expand_notification_text">Show full text</string>
+    <string name="cd_collapse_notification_text">Collapse text</string>
     <string name="cd_whitelisted_notification">Whitelisted</string>
     <string name="cd_blacklisted_notification">Blacklisted</string>
     <string name="cd_notification_actions">Notification actions</string>
