@@ -253,8 +253,8 @@
     <string name="explain_reason_sensitive_keyword">Looks like a confirmation / OTP code.</string>
     <string name="explain_reason_call_or_alarm">Looks like a call or alarm.</string>
     <string name="explain_reason_critical_package">This app is on the protected list (banks, phones, SMS, calendars, authenticators).</string>
-    <string name="explain_verdict_important_redacted_sms">Kept in Important: Android hid the notification text.</string>
-    <string name="explain_reason_system_redacted_sms">Android marked this notification as sensitive and hid its text. The original stays in the notification shade, so Hushbox does not hide it.</string>
+    <string name="explain_verdict_important_redacted_sms">Kept in Important: System hid the notification text.</string>
+    <string name="explain_reason_system_redacted_sms">The system marked this notification as sensitive and hid its text. The original stays in the notification shade, so Hushbox does not hide it.</string>
     <string name="explain_reason_rule_important">Allowlist rule: always treat as important.</string>
     <string name="explain_reason_rule_low">Blocklist rule: always hide.</string>
     <string name="explain_reason_manual">Manual priority change for this notification.</string>
