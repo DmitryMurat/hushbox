@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Пересчитывает «Сегодня» / шторку / виджеты, когда сменились календарные сутки. Источники:
@@ -17,27 +17,20 @@ import kotlinx.coroutines.launch
  * Room переисполняет [com.hushbox.app.data.repository.NotificationRepository.observeToday] только
  * по записи в таблицу notifications, а не по смене системной даты — поэтому
  * [DateChangeSignal.notifyDateChanged] заставляет today-зависимые Flow переподписаться, а
- * [HushboxStatusNotifier.refresh] сразу пересчитывает шторку и виджеты в окне [goAsync].
+ * [HushboxStatusNotifier.refresh] сразу пересчитывает шторку и виджеты в окне [goAsyncOffMain].
  */
 class DateChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Protected-broadcast + явный PendingIntent без action (будильник/sendBroadcast
         // из MidnightRolloverScheduler). Чужой action — no-op, см. UnsafeProtectedBroadcastReceiver.
         if (!isAcceptedDateChangeAction(intent.action)) return
-        if (!SqlCipherNative.ensureLoaded(context)) return
-        val entryPoint = NotificationServiceEntryPoint.resolve(context)
-        entryPoint.dateChangeSignal().notifyDateChanged()
-        entryPoint.midnightRolloverScheduler().reschedule()
-        val pendingResult = goAsync()
-        entryPoint.applicationScope().launch {
-            try {
-                // refresh() сама обновляет и статус-уведомление, и оба виджета (см.
-                // HushboxStatusNotifier.updateNotification → WidgetUpdater.updateAll) — здесь
-                // дожидаемся её явно, чтобы pendingResult.finish() не завершил окно goAsync()
-                // раньше, чем виджеты реально перерисуются.
+        goAsyncOffMain {
+            if (!SqlCipherNative.ensureLoaded(context)) return@goAsyncOffMain
+            val entryPoint = NotificationServiceEntryPoint.resolve(context)
+            entryPoint.dateChangeSignal().notifyDateChanged()
+            entryPoint.midnightRolloverScheduler().reschedule()
+            runBlocking {
                 entryPoint.statusNotifier().refresh()
-            } finally {
-                pendingResult.finish()
             }
         }
     }

@@ -13,11 +13,14 @@ import com.hushbox.app.di.NotificationServiceEntryPoint
  * открывать UI и не сворачивать текущее приложение пользователя ради разового действия.
  * [HushboxStatusNotifier] сам перерисует уведомление с новым текстом кнопки — он подписан на
  * [QuietModeStateStore.manualEnabled] в своём `start()`.
+ *
+ * EntryPoint — только внутри [goAsyncOffMain]: конструктор стора делает `runBlocking` по DataStore.
  */
 class QuietModeToggleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!SqlCipherNative.ensureLoaded(context)) return
-        val entryPoint = NotificationServiceEntryPoint.resolve(context)
-        entryPoint.quietModeStateStore().toggleManual()
+        goAsyncOffMain {
+            if (!SqlCipherNative.ensureLoaded(context)) return@goAsyncOffMain
+            NotificationServiceEntryPoint.resolve(context).quietModeStateStore().toggleManual()
+        }
     }
 }

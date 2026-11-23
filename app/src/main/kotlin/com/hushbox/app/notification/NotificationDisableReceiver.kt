@@ -12,16 +12,20 @@ import com.hushbox.app.di.NotificationServiceEntryPoint
  * BroadcastReceiver, а не Activity — чтобы не открывать UI и не сворачивать текущее приложение
  * пользователя ради разового действия. Создаётся системой напрямую, поэтому зависимости — через
  * EntryPoint (как и HushboxNotificationListenerService/BootCompletedReceiver).
+ *
+ * EntryPoint — только внутри [goAsyncOffMain]: иначе cold-start ANR на резолве scope/DataStore.
  */
 class NotificationDisableReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!SqlCipherNative.ensureLoaded(context)) return
-        val entryPoint = NotificationServiceEntryPoint.resolve(context)
-        entryPoint.processingStateStore().setEnabled(false)
-        entryPoint.quietModeStateStore().syncManualWithScheduleIfActive()
-        // Не полагаемся только на collect() в HushboxStatusNotifier.start() — тот тоже отменит
-        // уведомление по обновлению Flow, но с задержкой на диспетчеризацию корутины; здесь сразу
-        // же убираем сводку из шторки, как того требует нажатая кнопка.
-        NotificationManagerCompat.from(context).cancel(STATUS_NOTIFICATION_ID)
+        goAsyncOffMain {
+            if (!SqlCipherNative.ensureLoaded(context)) return@goAsyncOffMain
+            val entryPoint = NotificationServiceEntryPoint.resolve(context)
+            entryPoint.processingStateStore().setEnabled(false)
+            entryPoint.quietModeStateStore().syncManualWithScheduleIfActive()
+            // Не полагаемся только на collect() в HushboxStatusNotifier.start() — тот тоже отменит
+            // уведомление по обновлению Flow, но с задержкой на диспетчеризацию корутины; здесь сразу
+            // же убираем сводку из шторки, как того требует нажатая кнопка.
+            NotificationManagerCompat.from(context).cancel(STATUS_NOTIFICATION_ID)
+        }
     }
 }

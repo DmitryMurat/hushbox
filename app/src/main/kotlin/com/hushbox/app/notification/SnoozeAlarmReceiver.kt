@@ -6,7 +6,7 @@ import android.content.Intent
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** Extra с id уведомления ([NotificationEntity.id]) — кладётся [com.hushbox.app.di.SnoozeAlarmScheduler]
  *  в `PendingIntent`, адресующий этот receiver. */
@@ -22,22 +22,21 @@ private const val SNOOZE_REMINDER_NOTIFICATION_ID_OFFSET = 100_000
  * заголовком/текстом/иконкой приложения-источника и снимает отложенность. Создаётся системой
  * напрямую, поэтому зависимости — через EntryPoint (как и другие системные receiver'ы, см.
  * [NotificationDisableReceiver]/[com.hushbox.app.boot.BootCompletedReceiver]).
+ *
+ * EntryPoint и SQLCipher — только внутри [goAsyncOffMain]: на главном это cold-start ANR.
  */
 class SnoozeAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val notificationId = intent.getLongExtra(EXTRA_SNOOZE_NOTIFICATION_ID, -1L)
         if (notificationId == -1L) return
-        if (!SqlCipherNative.ensureLoaded(context)) return
-
-        val entryPoint = NotificationServiceEntryPoint.resolve(context)
-        val pendingResult = goAsync()
-        entryPoint.applicationScope().launch {
-            try {
-                val repository = entryPoint.notificationRepository()
-                repository.findById(notificationId)?.let { notification -> showSnoozeReminder(context, notification) }
+        goAsyncOffMain {
+            if (!SqlCipherNative.ensureLoaded(context)) return@goAsyncOffMain
+            val repository = NotificationServiceEntryPoint.resolve(context).notificationRepository()
+            runBlocking {
+                repository.findById(notificationId)?.let { notification ->
+                    showSnoozeReminder(context, notification)
+                }
                 repository.setSnoozedUntil(notificationId, null)
-            } finally {
-                pendingResult.finish()
             }
         }
     }

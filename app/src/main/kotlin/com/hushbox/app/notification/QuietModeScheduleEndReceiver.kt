@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.NotificationServiceEntryPoint
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Принимает ежедневные `AlarmManager`-будильники от [com.hushbox.app.di.QuietModeScheduleEndScheduler]
@@ -15,15 +15,16 @@ import kotlinx.coroutines.launch
  * и пересобрать заголовок шторки.
  * Начало ([BOUNDARY_START]): если окно реально активно — только [HushboxStatusNotifier.refresh],
  * чтобы заголовок «тихий режим» не ждал следующего уведомления.
+ *
+ * EntryPoint — только внутри [goAsyncOffMain], иначе cold-start ANR на главном потоке.
  */
 class QuietModeScheduleEndReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!SqlCipherNative.ensureLoaded(context)) return
-        val entryPoint = NotificationServiceEntryPoint.resolve(context)
-        val pendingResult = goAsync()
         val boundary = intent.getStringExtra(EXTRA_BOUNDARY) ?: BOUNDARY_END
-        entryPoint.applicationScope().launch {
-            try {
+        goAsyncOffMain {
+            if (!SqlCipherNative.ensureLoaded(context)) return@goAsyncOffMain
+            val entryPoint = NotificationServiceEntryPoint.resolve(context)
+            runBlocking {
                 when (boundary) {
                     BOUNDARY_START -> handleScheduleStart(
                         entryPoint.quietModeStateStore(),
@@ -35,11 +36,9 @@ class QuietModeScheduleEndReceiver : BroadcastReceiver() {
                         entryPoint.statusNotifier(),
                     )
                 }
-            } finally {
-                pendingResult.finish()
             }
+            entryPoint.quietModeScheduleEndScheduler().reschedule()
         }
-        entryPoint.quietModeScheduleEndScheduler().reschedule()
     }
 
     companion object {
