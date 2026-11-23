@@ -300,6 +300,16 @@ object Migrations {
         }
     }
 
+    /**
+     * Досев `critical_packages`: недостающие пакеты топ-20 банков (НСПК) и доп. OEM.
+     * Схема не меняется — как [MIGRATION_40_41].
+     */
+    val MIGRATION_47_48: Migration = object : Migration(47, 48) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            seedDefaultCriticalPackages(db)
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -318,6 +328,7 @@ object Migrations {
         MIGRATION_44_45,
         MIGRATION_45_46,
         MIGRATION_46_47,
+        MIGRATION_47_48,
     )
 
     /**
@@ -467,6 +478,21 @@ object Migrations {
             // Платёжные приложения: пуши об оплате по критичности как у банка.
             "ru.nspk.sbpay" to "BANKING",
             "ru.nspk.mirpay" to "BANKING",
+            // Топ-20 по активам (окт. 2026): только недостающие/обновлённые пакеты из НСПК.
+            // Остальные из топа уже выше (Сбер, ВТБ, ГПБ, Альфа, РСХБ, Т-Банк, МКБ, …).
+            "logo.com.mbanking" to "BANKING", // ПСБ — актуальный пакет (старый ru.psb.app оставляем)
+            "com.bssys.roscapretail" to "BANKING", // ДОМ.РФ — пакет из НСПК (рядом com.bank.domrf.v2)
+            "com.bssys.novikomretail" to "BANKING", // Новиком
+            "ru.artsofte.russiafl" to "BANKING", // Банк «Россия»
+            "com.bifit.nrb" to "BANKING", // Национальный резервный банк
+            "ru.unicredit.android" to "BANKING", // ЮниКредит
+            // Доп. OEM-дефолты: Transsion/TECNO и альтернативный Google Dialer.
+            "com.transsion.calendar" to "CALENDAR",
+            "com.transsion.deskclock" to "CLOCK",
+            "com.tecno.dialer" to "PHONE",
+            "com.tecno.contacts" to "PHONE",
+            "com.google.android.apps.dialer" to "PHONE",
+
             // Аутентификаторы: push-to-approve и TOTP. Не менеджеры паролей — у тех слишком много
             // промо и служебного шума, SMS-OTP и так ловится regex'ом.
             "com.google.android.apps.authenticator2" to "AUTH",
