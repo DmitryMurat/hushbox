@@ -45,6 +45,7 @@ class NotificationServiceEntryPointTest {
         assertNotNull(entryPoint.crashReporter())
         assertNotNull(entryPoint.hideFastPath())
         assertNotNull(entryPoint.hideDecisionCache())
+        assertNotNull(entryPoint.learnedHideSeeder())
         assertNotNull(entryPoint.applicationScope())
         assertNotNull(entryPoint.timeProvider())
         assertNotNull(entryPoint.processingStateStore())

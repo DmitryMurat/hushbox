@@ -47,6 +47,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var pendingListenerCancelStore: PendingListenerCancelStore
     private lateinit var crashReporter: CrashReporter
     private lateinit var hideFastPath: NotificationHideFastPath
+    private lateinit var learnedHideSeeder: LearnedHideSeeder
     private lateinit var criticalPackageRepository: CriticalPackageRepository
     private lateinit var classifierDataRepository: ClassifierDataRepository
     private lateinit var classifierFeedback: ClassifierFeedbackUseCase
@@ -135,6 +136,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             } catch (t: Throwable) {
                 Log.e(TAG, "peek rules cache failed", t)
             }
+            // Выученные HIDE в peek-кэш до storageReady — первый пост после kill без полного decide.
+            try {
+                learnedHideSeeder.seedFromAffinity()
+            } catch (t: Throwable) {
+                Log.e(TAG, "learned hide seed failed", t)
+            }
             if (destroyed) return@launch
             mainHandler.post { activateStorageOnMain() }
         }
@@ -164,6 +171,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
         crashReporter = entryPoint.crashReporter()
         hideFastPath = entryPoint.hideFastPath()
+        learnedHideSeeder = entryPoint.learnedHideSeeder()
         return true
     }
 
