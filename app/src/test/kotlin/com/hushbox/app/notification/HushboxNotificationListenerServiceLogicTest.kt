@@ -481,6 +481,26 @@ class HushboxNotificationListenerServiceLogicTest {
     }
 
     @Test
+    fun `groupSummaryIngestDecision abandons peek only when sibling summary was cancelled`() {
+        assertEquals(
+            GroupSummaryIngestDecision(skipIngest = false, abandonPeekCancel = false),
+            groupSummaryIngestDecision(isGroupSummary = false, hasSibling = true, alreadyCancelled = true),
+        )
+        assertEquals(
+            GroupSummaryIngestDecision(skipIngest = false, abandonPeekCancel = false),
+            groupSummaryIngestDecision(isGroupSummary = true, hasSibling = false, alreadyCancelled = true),
+        )
+        assertEquals(
+            GroupSummaryIngestDecision(skipIngest = true, abandonPeekCancel = true),
+            groupSummaryIngestDecision(isGroupSummary = true, hasSibling = true, alreadyCancelled = true),
+        )
+        assertEquals(
+            GroupSummaryIngestDecision(skipIngest = true, abandonPeekCancel = false),
+            groupSummaryIngestDecision(isGroupSummary = true, hasSibling = true, alreadyCancelled = false),
+        )
+    }
+
+    @Test
     fun `isSiblingGroupChild requires same package, same group and a non-summary other`() {
         val summary = GroupNotificationInfo(
             key = "summary",

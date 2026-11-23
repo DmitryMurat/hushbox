@@ -309,38 +309,6 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             cancelPosted(sbn.key)
         }
 
-        // Сводное уведомление группы (например "5 новых сообщений от Васи") не несёт своего
-        // содержимого — каждое дочернее уведомление и так приходит отдельным onNotificationPosted.
-        // Обрабатывать summary наравне с детьми означало бы задваивать счётчики/статистику и
-        // N+1-кратно тренировать affinity/классификатор на одном и том же пользовательском событии.
-        // Но некоторые приложения (особенно на старых Android) шлют ТОЛЬКО summary без раскрытых
-        // детей — тогда это единственное представление события, и его нужно обработать как обычное
-        // уведомление, а не выбросить вникуда.
-        // Снимок activeNotifications — после peek-cancel, чтобы не задерживать снятие из шторки.
-        // Только через readListenerState: на Android 8.1 (OPPO) getActiveNotifications внутри
-        // createLegacyIconExtras бросает RuntimeException «Could not read bitmap blob» и без
-        // обёртки валит процесс на binder-потоке (Crashlytics 1.6, строка с голым ?.any).
-        if (isGroupSummary(notification.flags)) {
-            val current = sbn.toActiveNotificationInfo()
-            // Сначала отсекаем чужие пакеты — не трогаем notification.group/flags у всего шума шторки.
-            val active = readListenerState("activeNotifications") { activeNotifications }
-            val hasSibling = current.groupKey != null && active?.any { other ->
-                if (other.key == current.key || other.packageName != current.packageName) return@any false
-                isSiblingGroupChild(
-                    current = current,
-                    otherKey = other.key,
-                    otherPackageName = other.packageName,
-                    otherGroupKey = other.notification.group,
-                    otherIsGroupSummary = isGroupSummary(other.notification.flags),
-                )
-            } == true
-            if (hasSibling) {
-                // В базу сводку не пишем, upsert не будет — pending от peek-cancel нельзя оставлять.
-                if (earlyShadeHide) abandonPeekCancel(sbn.key)
-                releaseColdPeek(sbn)
-                return
-            }
-        }
         // Несмахиваемый статус сам по себе не прячем. Смахнул пользователь — копим тот же
         // сигнал, что у обычных уведомлений; когда классификатор уже скрыл бы такой канал,
         // пишем карточку в «Скрытые» и усыпляем. «Важные» этот snooze снимают.
@@ -356,6 +324,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         releaseColdPeek(sbn)
 
+        // Group summary + activeNotifications — в корутине: на binder не откладываем launch
+        // пути к cancel при peek-промахе (снимок шторки дороже на шумном устройстве).
         applicationScope.launch {
             ingestPosted(sbn, rankingMap, isUnhideableNotification, alreadyCancelled = earlyShadeHide)
         }
@@ -373,6 +343,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         isUnhideableNotification: Boolean,
         alreadyCancelled: Boolean,
     ) {
+        // Сводное уведомление группы не пишем, если есть дети — иначе дубли счётчиков/affinity.
+        // Только summary без детей — обрабатываем как обычное. Снимок шторки через readListenerState
+        // (OPPO 8.1: голый getActiveNotifications валит процесс на bitmap blob).
+        if (skipPostedGroupSummaryIfSibling(sbn, alreadyCancelled)) return
+
         val channelId = sbn.notification.channelId
         val notificationCategory = sbn.notification.category
         val isCallOrAlarm = isCallOrAlarmCategory(notificationCategory)
@@ -675,6 +650,36 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private fun abandonPeekCancel(notificationKey: String) {
         pendingListenerCancelStore.clearPending(notificationKey)
         pendingListenerCancelStore.takeDeferredRemoval(notificationKey)
+    }
+
+    /**
+     * @return true — summary с детьми, ingest не продолжаем (pending от peek-cancel сбрасываем).
+     */
+    private fun skipPostedGroupSummaryIfSibling(
+        sbn: StatusBarNotification,
+        alreadyCancelled: Boolean,
+    ): Boolean {
+        if (!isGroupSummary(sbn.notification.flags)) return false
+        val current = sbn.toActiveNotificationInfo()
+        val active = readListenerState("activeNotifications") { activeNotifications }
+        val hasSibling = current.groupKey != null && active?.any { other ->
+            if (other.key == current.key || other.packageName != current.packageName) return@any false
+            isSiblingGroupChild(
+                current = current,
+                otherKey = other.key,
+                otherPackageName = other.packageName,
+                otherGroupKey = other.notification.group,
+                otherIsGroupSummary = isGroupSummary(other.notification.flags),
+            )
+        } == true
+        val decision = groupSummaryIngestDecision(
+            isGroupSummary = true,
+            hasSibling = hasSibling,
+            alreadyCancelled = alreadyCancelled,
+        )
+        if (!decision.skipIngest) return false
+        if (decision.abandonPeekCancel) abandonPeekCancel(sbn.key)
+        return true
     }
 
     /** Хвост peek/content-free hide: extras и гейт ещё не брали. */
@@ -1645,5 +1650,22 @@ internal fun hasSiblingGroupChildren(
         otherGroupKey = other.groupKey,
         otherIsGroupSummary = other.isGroupSummary,
     )
+}
+
+/** Решение после проверки siblings: пропустить ingest и/или сбросить peek-pending. */
+internal data class GroupSummaryIngestDecision(
+    val skipIngest: Boolean,
+    val abandonPeekCancel: Boolean,
+)
+
+internal fun groupSummaryIngestDecision(
+    isGroupSummary: Boolean,
+    hasSibling: Boolean,
+    alreadyCancelled: Boolean,
+): GroupSummaryIngestDecision {
+    if (!isGroupSummary || !hasSibling) {
+        return GroupSummaryIngestDecision(skipIngest = false, abandonPeekCancel = false)
+    }
+    return GroupSummaryIngestDecision(skipIngest = true, abandonPeekCancel = alreadyCancelled)
 }
 
