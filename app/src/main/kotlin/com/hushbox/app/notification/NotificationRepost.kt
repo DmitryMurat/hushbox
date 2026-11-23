@@ -8,8 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hushbox.app.R
-import com.hushbox.app.ui.isDynamicLauncherIcon
-import com.hushbox.app.ui.toLauncherIconBitmap
+import com.hushbox.app.ui.AppIconCache
 import com.hushbox.app.data.local.NotificationEntity
 
 /**
@@ -19,6 +18,9 @@ import com.hushbox.app.data.local.NotificationEntity
  * ([channelId]) и диапазон id ([notificationIdOffset]); всё остальное — permission-гейт,
  * `largeIcon`, launch-`PendingIntent`, [NotificationCompat.VISIBILITY_SECRET], BigText,
  * `autoCancel` — общее и не должно расходиться между двумя местами.
+ *
+ * largeIcon берётся из [AppIconCache] (память/диск, иначе PackageManager) — после uninstall
+ * исходного приложения остаётся последний сохранённый значок.
  */
 internal fun repostStoredNotification(
     context: Context,
@@ -34,14 +36,7 @@ internal fun repostStoredNotification(
         return
     }
 
-    val largeIcon = runCatching {
-        context.packageManager.getApplicationIcon(notification.packageName)
-            .toLauncherIconBitmap(
-                targetPx = 0,
-                dynamic = isDynamicLauncherIcon(context, notification.packageName),
-                resize = false,
-            )
-    }.getOrNull()
+    val largeIcon = AppIconCache.bitmapBlocking(context, notification.packageName)
 
     val launchIntent = context.packageManager.getLaunchIntentForPackage(notification.packageName)
     val contentIntent = launchIntent?.let {

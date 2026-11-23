@@ -7,6 +7,7 @@ import android.graphics.drawable.BitmapDrawable
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -153,5 +154,21 @@ class AppIconCacheTest {
 
         assertNull(AppIconCache.icon(context, missing))
         assertNull(AppIconCache.peekIcon(missing))
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `icon falls back to disk cache when the package is no longer installed`() = runTest {
+        val packageName = uniquePackageName("disk-fallback")
+        val stored = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.MAGENTA) }
+        AppIconDiskCache.put(context, packageName, versionCode = 42L, bitmap = stored)
+
+        val icon = AppIconCache.icon(context, packageName)
+
+        assertNotNull(icon)
+        assertNotNull(AppIconCache.peekIcon(packageName))
+        val blocking = AppIconCache.bitmapBlocking(context, packageName)
+        assertNotNull(blocking)
+        assertEquals(Color.MAGENTA, blocking!!.getPixel(32, 32))
     }
 }

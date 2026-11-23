@@ -23,39 +23,171 @@ internal const val APP_ICON_CACHE_SIZE_DP = 64
  *
  * Иконки кладутся уже даунскейленными до [APP_ICON_CACHE_SIZE_DP] — полноразмерный launcher-icon
  * в кэше не нужен (карточки/фильтры показывают 24–40 dp). LRU не заводим: объём — сотни пакетов.
+ *
+ * Диск ([AppIconDiskCache]): память → файл `package@versionCode` → PackageManager; при успехе PM
+ * пишем на диск. Удалённое приложение — `loadAny` с диска вместо заглушки. Динамические значки
+ * (часы/календарь) на диск не сохраняем.
  */
 object AppIconCache {
-    private val icons = ConcurrentHashMap<String, ImageBitmap>()
+    private val bitmaps = ConcurrentHashMap<String, Bitmap>()
+    private val imageBitmaps = ConcurrentHashMap<String, ImageBitmap>()
+    private val cachedVersions = ConcurrentHashMap<String, Long>()
     // ConcurrentHashMap не допускает null-значения (несмотря на nullable тип параметра в Kotlin —
     // это ограничение самого java.util.concurrent.ConcurrentHashMap), поэтому пакеты без иконки
-    // (например, уже удалённые) кэшируются отдельным сетом, а не значением null в icons.
+    // (например, уже удалённые и без файла на диске) кэшируются отдельным сетом.
     private val missingIcons = ConcurrentHashMap.newKeySet<String>()
     private val labels = ConcurrentHashMap<String, String>()
     private val installed = ConcurrentHashMap<String, Boolean>()
 
-    fun peekIcon(packageName: String): ImageBitmap? = icons[packageName]
+    fun peekIcon(packageName: String): ImageBitmap? = imageBitmaps[packageName]
 
     fun peekLabel(packageName: String): String? = labels[packageName]
 
     fun peekInstalled(packageName: String): Boolean? = installed[packageName]
 
     suspend fun icon(context: Context, packageName: String): ImageBitmap? {
-        icons[packageName]?.let { return it }
-        if (missingIcons.contains(packageName)) return null
+        resolve(context, packageName) ?: return null
+        return imageBitmaps[packageName]
+    }
+
+    /**
+     * Тот же значок, что и [icon], но как [Bitmap] — для RemoteViews / NotificationCompat.largeIcon.
+     * Не отдаёт владение: вызывающая сторона не должна recycle'ить результат.
+     */
+    suspend fun bitmap(context: Context, packageName: String): Bitmap? = resolve(context, packageName)
+
+    /**
+     * Синхронный вариант [bitmap] для BroadcastReceiver / RemoteViews, где нет корутины.
+     * Binder/IO — на вызывающем потоке; звать с фонового.
+     */
+    fun bitmapBlocking(context: Context, packageName: String): Bitmap? {
+        if (packageName.isBlank()) return null
+        bitmaps[packageName]?.let { return it }
+        if (shouldSkipAsMissing(context, packageName)) return null
+        return resolveOnIo(context, packageName, AppIconDiskCache.currentVersionCode(context, packageName))
+    }
+
+    /**
+     * Гарантирует файл на диске для текущей версии пакета (вызов при ingest уведомления).
+     * No-op, если файл уже есть, пакет dynamic или приложение недоступно.
+     */
+    suspend fun ensureDiskIcon(context: Context, packageName: String) = withContext(Dispatchers.IO) {
+        if (packageName.isBlank()) return@withContext
+        if (isDynamicLauncherIcon(context, packageName)) return@withContext
+        val versionCode = AppIconDiskCache.currentVersionCode(context, packageName) ?: return@withContext
+        if (AppIconDiskCache.has(context, packageName, versionCode)) {
+            // Подтянуть в память, если ещё нет или версия устарела.
+            rememberFromDiskIfNeeded(context, packageName, versionCode)
+            return@withContext
+        }
+        val sizePx = iconSizePx(context)
+        val loaded = loadFromPackageManager(context, packageName, sizePx, dynamic = false)
+            ?: return@withContext
+        runCatching { AppIconDiskCache.put(context, packageName, versionCode, loaded) }
+        putInMemory(packageName, loaded, versionCode)
+        missingIcons.remove(packageName)
+        installed[packageName] = true
+    }
+
+    private suspend fun resolve(context: Context, packageName: String): Bitmap? {
+        if (packageName.isBlank()) return null
+        // Память — источник правды до следующего ensureDiskIcon (ingest сменит версию).
+        bitmaps[packageName]?.let { return it }
+        if (shouldSkipAsMissing(context, packageName)) return null
         return withContext(Dispatchers.IO) {
-            val sizePx = iconSizePx(context)
-            val bitmap = runCatching {
-                context.packageManager.getApplicationIcon(packageName)
-                    .toLauncherIconBitmap(
-                        targetPx = sizePx,
-                        dynamic = isDynamicLauncherIcon(context, packageName),
-                    )
-                    .asImageBitmap()
-            }.getOrNull()
-            if (bitmap != null) icons[packageName] = bitmap else missingIcons.add(packageName)
-            bitmap
+            resolveOnIo(context, packageName, AppIconDiskCache.currentVersionCode(context, packageName))
         }
     }
+
+    /**
+     * Negative-cache не вечный: приложение могли переустановить после miss, либо на диск
+     * успели положить снимок. Если пакет снова виден PackageManager'у или есть файл — сбрасываем
+     * флаг и даём [resolveOnIo] ещё одну попытку.
+     */
+    private fun shouldSkipAsMissing(context: Context, packageName: String): Boolean {
+        if (!missingIcons.contains(packageName)) return false
+        val installedNow = runCatching {
+            context.packageManager.getApplicationInfo(packageName, 0)
+            true
+        }.getOrDefault(false)
+        if (installedNow || AppIconDiskCache.loadAny(context, packageName) != null) {
+            missingIcons.remove(packageName)
+            return false
+        }
+        return true
+    }
+
+    private fun resolveOnIo(context: Context, packageName: String, versionCode: Long?): Bitmap? {
+        val dynamic = isDynamicLauncherIcon(context, packageName)
+        // Установлен и версия известна — сначала диск для этой версии (кроме dynamic).
+        if (versionCode != null && !dynamic) {
+            AppIconDiskCache.load(context, packageName, versionCode)?.let { fromDisk ->
+                putInMemory(packageName, fromDisk, versionCode)
+                missingIcons.remove(packageName)
+                installed[packageName] = true
+                return fromDisk
+            }
+        }
+        // Кэша нет — тянем из приложения напрямую.
+        val sizePx = iconSizePx(context)
+        val fromPm = loadFromPackageManager(context, packageName, sizePx, dynamic)
+        if (fromPm != null) {
+            if (versionCode != null && !dynamic) {
+                // Сбой диска не должен лишать UI живого значка из PackageManager.
+                runCatching { AppIconDiskCache.put(context, packageName, versionCode, fromPm) }
+            }
+            putInMemory(packageName, fromPm, versionCode)
+            missingIcons.remove(packageName)
+            installed[packageName] = true
+            return fromPm
+        }
+        // Приложение недоступно — любой файл на диске (последняя известная версия).
+        if (!dynamic) {
+            AppIconDiskCache.loadAny(context, packageName)?.let { leftover ->
+                putInMemory(packageName, leftover, versionCode = null)
+                missingIcons.remove(packageName)
+                installed[packageName] = false
+                return leftover
+            }
+        }
+        missingIcons.add(packageName)
+        installed[packageName] = false
+        return null
+    }
+
+    private fun rememberFromDiskIfNeeded(context: Context, packageName: String, versionCode: Long) {
+        if (bitmaps[packageName] != null && cachedVersions[packageName] == versionCode) return
+        AppIconDiskCache.load(context, packageName, versionCode)?.let { fromDisk ->
+            putInMemory(packageName, fromDisk, versionCode)
+            missingIcons.remove(packageName)
+        }
+    }
+
+    private fun putInMemory(packageName: String, bitmap: Bitmap, versionCode: Long?) {
+        bitmaps[packageName] = bitmap
+        imageBitmaps[packageName] = bitmap.asImageBitmap()
+        if (versionCode != null) {
+            cachedVersions[packageName] = versionCode
+        } else {
+            cachedVersions.remove(packageName)
+        }
+    }
+
+    /**
+     * Через [android.content.pm.ApplicationInfo], не через String-overload getApplicationIcon:
+     * у пакетов без явного icon resource (в т.ч. в Robolectric shadow) String-путь бросает
+     * NameNotFoundException, а ApplicationInfo отдаёт дефолтный drawable.
+     */
+    private fun loadFromPackageManager(
+        context: Context,
+        packageName: String,
+        sizePx: Int,
+        dynamic: Boolean,
+    ): Bitmap? = runCatching {
+        val pm = context.packageManager
+        val info = pm.getApplicationInfo(packageName, 0)
+        pm.getApplicationIcon(info).toLauncherIconBitmap(targetPx = sizePx, dynamic = dynamic)
+    }.getOrNull()
 
     suspend fun label(context: Context, packageName: String): String {
         labels[packageName]?.let { return it }

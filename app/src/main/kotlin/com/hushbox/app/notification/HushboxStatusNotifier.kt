@@ -24,6 +24,7 @@ import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationWithFeatures
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.ApplicationScope
+import com.hushbox.app.ui.AppIconCache
 import com.hushbox.app.ui.EXTRA_FROM_SHADE
 import com.hushbox.app.ui.MainActivity
 import com.hushbox.app.ui.fitWithin
@@ -568,6 +569,23 @@ class HushboxStatusNotifier @Inject constructor(
     }
 
     private fun loadInstalledAppIcon(context: Context, packageName: String, sizePx: Int): LoadedAppIcon? {
+        // Сначала общий кэш (память/диск/PM); если пусто — прямой PackageManager как раньше.
+        val fromCache = try {
+            AppIconCache.bitmapBlocking(context, packageName)
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            Log.e(LOG_TAG, "Не удалось загрузить значок $packageName из кэша", t)
+            null
+        }
+        if (fromCache != null) {
+            val label = runCatching {
+                val pm = context.packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+            }.getOrDefault(packageName)
+            val owned = fromCache.copy(fromCache.config ?: Bitmap.Config.ARGB_8888, false)
+            return LoadedAppIcon(packageName = packageName, label = label, bitmap = owned)
+        }
         val pm = context.packageManager
         val info = try {
             pm.getApplicationInfo(packageName, 0)

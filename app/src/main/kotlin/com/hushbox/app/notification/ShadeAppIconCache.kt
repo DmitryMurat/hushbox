@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
+import com.hushbox.app.ui.AppIconDiskCache
 import com.hushbox.app.ui.applyLauncherIconMask
 import com.hushbox.app.ui.fitWithin
 import com.hushbox.app.ui.isDynamicLauncherIcon
@@ -36,8 +37,10 @@ internal object ShadeAppIconCache {
         synchronized(cache) {
             if (cache.get(packageName) != null) return
         }
+        // Диск Hushbox → PackageManager → smallIcon уведомления.
+        val fromDisk = loadFromDiskCache(context, packageName)
         val pm = context.packageManager
-        val fromPackage = try {
+        val fromPackage = fromDisk ?: try {
             val info = pm.getApplicationInfo(packageName, 0)
             val raw = pm.getApplicationIcon(info).toLauncherIconBitmap(
                 targetPx = SNAPSHOT_PX,
@@ -59,6 +62,22 @@ internal object ShadeAppIconCache {
         synchronized(cache) {
             cache.put(packageName, entry)
         }
+    }
+
+    private fun loadFromDiskCache(context: Context, packageName: String): Entry? {
+        if (isDynamicLauncherIcon(context, packageName)) return null
+        val versionCode = AppIconDiskCache.currentVersionCode(context, packageName)
+        val loaded = when {
+            versionCode != null -> AppIconDiskCache.load(context, packageName, versionCode)
+            else -> AppIconDiskCache.loadAny(context, packageName)
+        } ?: return null
+        val fitted = loaded.fitWithin(SNAPSHOT_PX)
+        if (fitted !== loaded) loaded.recycle()
+        val label = runCatching {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+        }.getOrDefault(packageName)
+        return Entry(label = label, bitmap = fitted)
     }
 
     fun label(packageName: String): String? = synchronized(cache) { cache.get(packageName)?.label }

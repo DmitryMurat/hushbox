@@ -11,6 +11,7 @@ import com.hushbox.app.data.local.NotificationFeatureEntity
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.NotificationEventRepository
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.ui.AppIconCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -289,5 +290,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 }
             }
         }
+        // Вне мьютекса БД: запись значка на диск не должна сериализовать ingest того же пакета.
+        AppIconCache.ensureDiskIcon(context, decision.packageName)
     }
 }
