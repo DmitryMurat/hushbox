@@ -57,9 +57,10 @@ interface AppEntryPoint {
  * По той же причине сюда же вынесена [ProcessingStateStore.syncAutostartComponentState] — тоже
  * синхронный PackageManager IPC, который раньше выполнялся в конструкторе синглтона.
  *
- * initializeFirebase — FirebaseInitProvider удалён из манифеста (см. AndroidManifest.xml),
- * поэтому FirebaseApp.initializeApp() вызывается здесь же вручную, до остальной работы: Firestore
- * (FeedbackRepository) и Crashlytics (FirebaseCrashReporter) требуют её отдельно.
+ * initializeFirebase — FirebaseInitProvider в манифесте отключён (enabled=false, см.
+ * AndroidManifest.xml), поэтому FirebaseApp.initializeApp() вызывается здесь же вручную, до
+ * остальной работы: Firestore (FeedbackRepository) и Crashlytics (FirebaseCrashReporter)
+ * требуют её отдельно.
  *
  * resetOnboardingIfDbKeyLost — после облачного/OEM-переноса на новое устройство обёрнутый ключ БД
  * не расшифровывается, БД пересоздаётся пустой (см. [DatabaseKeyProvider.consumeKeyLostFlag]), а
