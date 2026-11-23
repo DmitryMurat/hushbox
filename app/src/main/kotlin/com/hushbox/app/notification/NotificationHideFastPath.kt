@@ -1,5 +1,6 @@
 package com.hushbox.app.notification
 
+import android.app.NotificationManager
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -152,6 +153,34 @@ class NotificationHideFastPath @Inject constructor(
         )
     }
 
+    /**
+     * LOW/MIN канал на binder без extras — только при тёплых content-free hints.
+     * Попадание пишется в кэш для следующего peekCachedHide.
+     */
+    fun peekImportanceHide(
+        packageName: String,
+        channelId: String?,
+        channelImportance: Int?,
+        isCallOrAlarm: Boolean,
+        isUnhideable: Boolean,
+        hints: ContentFreeHideHints,
+    ): Boolean {
+        if (!shouldPeekHideByChannelImportance(
+                channelImportance = channelImportance,
+                isCallOrAlarm = isCallOrAlarm,
+                isUnhideable = isUnhideable,
+                isSmsPackage = hints.isSmsPackage,
+                isCriticalOrEmergency = hints.isCriticalPackage || hints.isEmergencyPackage,
+                hasUnconditionalWhitelist = hints.hasUnconditionalWhitelist,
+                hasTextPatternWhitelistCandidate = hints.hasTextPatternWhitelistCandidate,
+            )
+        ) {
+            return false
+        }
+        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
+        return true
+    }
+
     fun rememberDecision(
         packageName: String,
         channelId: String?,
@@ -207,6 +236,26 @@ internal fun shouldPeekCancelCachedHide(
     isCallOrAlarm: Boolean,
     isUnhideable: Boolean,
 ): Boolean = !isUnhideable && !isCallOrAlarm && cached == CachedHideDecision.HIDE
+
+/**
+ * Ранний hide по важности чужого канала (Ranking), без текста.
+ * Не трогаем call/SMS/critical и белый список (в т.ч. text-pattern candidate).
+ */
+internal fun shouldPeekHideByChannelImportance(
+    channelImportance: Int?,
+    isCallOrAlarm: Boolean,
+    isUnhideable: Boolean,
+    isSmsPackage: Boolean,
+    isCriticalOrEmergency: Boolean,
+    hasUnconditionalWhitelist: Boolean,
+    hasTextPatternWhitelistCandidate: Boolean,
+): Boolean {
+    if (channelImportance == null) return false
+    if (isUnhideable || isCallOrAlarm || isSmsPackage || isCriticalOrEmergency) return false
+    if (hasUnconditionalWhitelist || hasTextPatternWhitelistCandidate) return false
+    return channelImportance == NotificationManager.IMPORTANCE_LOW ||
+        channelImportance == NotificationManager.IMPORTANCE_MIN
+}
 
 /**
  * Hide до extras: только решения, которым не нужен title/text.

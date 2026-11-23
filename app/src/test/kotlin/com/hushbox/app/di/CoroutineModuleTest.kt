@@ -66,4 +66,10 @@ class CoroutineModuleTest {
 
         assertTrue(crashReporter.recorded.single() === exception)
     }
+
+    @Test
+    fun `hideCancelScope has an exception handler installed`() {
+        val scope = CoroutineModule.provideHideCancelScope(FakeCrashReporter())
+        assertNotNull(scope.coroutineContext[CoroutineExceptionHandler])
+    }
 }

@@ -46,6 +46,9 @@ interface NotificationServiceEntryPoint {
     @ApplicationScope
     fun applicationScope(): CoroutineScope
 
+    @HideCancelScope
+    fun hideCancelScope(): CoroutineScope
+
     fun timeProvider(): TimeProvider
 
     fun processingStateStore(): ProcessingStateStore

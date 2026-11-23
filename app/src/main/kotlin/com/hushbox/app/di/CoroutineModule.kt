@@ -17,6 +17,14 @@ import kotlinx.coroutines.SupervisorJob
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
 
+/**
+ * Корутины до `cancelNotification` на posted-пути — не делят очередь с persist/JPEG на
+ * общем [Dispatchers.IO] ([ApplicationScope]).
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class HideCancelScope
+
 @Module
 @InstallIn(SingletonComponent::class)
 object CoroutineModule {
@@ -40,4 +48,14 @@ object CoroutineModule {
     @ApplicationScope
     fun provideApplicationScope(crashReporter: CrashReporter): CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO + applicationScopeExceptionHandler(crashReporter))
+
+    @Provides
+    @Singleton
+    @HideCancelScope
+    fun provideHideCancelScope(crashReporter: CrashReporter): CoroutineScope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Default.limitedParallelism(4, "hide-cancel") +
+                applicationScopeExceptionHandler(crashReporter),
+        )
 }

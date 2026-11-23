@@ -21,6 +21,7 @@ import com.hushbox.app.notification.HideDecisionCacheInvalidator
 import com.hushbox.app.notification.NoOpOngoingSnoozeChannels
 import com.hushbox.app.notification.OngoingSnoozeChannels
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -39,6 +40,12 @@ interface ClassifierDataRepository {
     suspend fun getFeatures(notificationIds: List<Long>): Map<Long, NotificationFeatureEntity>
     suspend fun getAffinity(packageName: String, channelId: String): AppAffinityEntity?
     fun observeAffinities(): Flow<List<AppAffinityEntity>>
+
+    /**
+     * Прогрев weights + всех строк affinity в RAM до первых posted decide —
+     * чтобы miss-путь до cancel не ждал первый SQLCipher round-trip.
+     */
+    suspend fun warmCachesForPostedDecide()
 
     /** [com.hushbox.app.notification.AffinityDecay]-инкремент "открыто" для пары (см.
      *  [com.hushbox.app.data.local.AppAffinityDao.incrementOpen]) — единственный писатель этой
@@ -280,6 +287,13 @@ class ClassifierDataRepositoryImpl @Inject constructor(
     }
 
     override fun observeAffinities(): Flow<List<AppAffinityEntity>> = appAffinityDao.observeAll()
+
+    override suspend fun warmCachesForPostedDecide() {
+        getWeights()
+        for (row in appAffinityDao.observeAll().first()) {
+            affinityCache[AffinityKey(row.packageName, row.channelId)] = CacheEntry(row)
+        }
+    }
 
     override suspend fun incrementAffinityOpen(packageName: String, channelId: String, timestamp: Long, magnitude: Double) {
         appAffinityDao.incrementOpen(packageName, channelId, timestamp, magnitude)
