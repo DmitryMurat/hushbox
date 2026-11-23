@@ -2,6 +2,8 @@ package com.hushbox.app.di
 
 import com.hushbox.app.crash.CrashReporter
 import com.hushbox.app.crash.FirebaseCrashReporter
+import com.hushbox.app.notification.HideDecisionSnapshotMirror
+import com.hushbox.app.notification.HideDecisionSnapshotStore
 import com.hushbox.app.notification.HushboxStatusNotifier
 import com.hushbox.app.notification.OngoingSnoozeCache
 import com.hushbox.app.notification.OngoingSnoozeChannels
@@ -37,4 +39,8 @@ abstract class AppBindsModule {
     @Binds
     @Singleton
     abstract fun bindOngoingSnoozeChannels(impl: OngoingSnoozeCache): OngoingSnoozeChannels
+
+    @Binds
+    @Singleton
+    abstract fun bindHideDecisionSnapshotMirror(impl: HideDecisionSnapshotStore): HideDecisionSnapshotMirror
 }

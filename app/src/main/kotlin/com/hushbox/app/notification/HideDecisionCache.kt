@@ -15,9 +15,16 @@ enum class CachedHideDecision { HIDE, SHOW }
  *
  * Ключ с [AppRuleEntity.ALL_CHANNELS_ID] (`""`) — прогрев unconditional blacklist на весь пакет
  * ([UnconditionalBlacklistHideSeeder]); peek смотрит его через [getForPeekHide].
+ *
+ * HIDE без template зеркалится в [HideDecisionSnapshotMirror] для peek после kill до SQLCipher.
  */
 @Singleton
-class HideDecisionCache @Inject constructor() {
+class HideDecisionCache @Inject constructor(
+    private val snapshotMirror: HideDecisionSnapshotMirror,
+) {
+
+    /** Юнит-тесты без Hilt / без дискового снимка. */
+    constructor() : this(NoOpHideDecisionSnapshotMirror)
 
     private val cache = ConcurrentHashMap<String, CachedHideDecision>()
 
@@ -44,10 +51,22 @@ class HideDecisionCache @Inject constructor() {
         templateId: String? = null,
     ) {
         cache[key(packageName, channelId, templateId)] = decision
+        snapshotMirror.mirrorPut(packageName, channelId, decision, templateId)
+    }
+
+    /** Восстановление со снимка — без обратной записи в prefs. */
+    fun putLocal(
+        packageName: String,
+        channelId: String?,
+        decision: CachedHideDecision,
+        templateId: String? = null,
+    ) {
+        cache[key(packageName, channelId, templateId)] = decision
     }
 
     fun invalidateAll() {
         cache.clear()
+        snapshotMirror.mirrorInvalidateAll()
     }
 
     /**
@@ -57,6 +76,7 @@ class HideDecisionCache @Inject constructor() {
     fun invalidateFor(packageName: String, channelId: String?) {
         val prefix = key(packageName, channelId, templateId = null)
         cache.keys.removeIf { it.startsWith(prefix) }
+        snapshotMirror.mirrorInvalidateFor(packageName, channelId)
     }
 
     companion object {

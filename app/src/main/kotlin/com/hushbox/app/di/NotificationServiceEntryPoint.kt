@@ -37,6 +37,7 @@ interface NotificationServiceEntryPoint {
     fun crashReporter(): CrashReporter
     fun hideFastPath(): NotificationHideFastPath
     fun hideDecisionCache(): HideDecisionCache
+    fun hideDecisionSnapshotStore(): com.hushbox.app.notification.HideDecisionSnapshotStore
     fun learnedHideSeeder(): com.hushbox.app.notification.LearnedHideSeeder
     fun criticalPackageRepository(): com.hushbox.app.data.repository.CriticalPackageRepository
     fun classifierDataRepository(): ClassifierDataRepository

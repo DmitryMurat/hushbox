@@ -60,6 +60,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     @Volatile
     private var storageReady = false
 
+    /**
+     * HideDecisionCache + snapshot + hideFastPath готовы без SQLCipher —
+     * binder может peek-HIDE по снимку, пока Room ещё открывается.
+     */
+    @Volatile
+    private var earlyPeekReady = false
+
     /** onDestroy уже вызван — фоновый bind не должен публиковать зависимости. */
     @Volatile
     private var destroyed = false
@@ -117,6 +124,13 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         super.onCreate()
         storageInitScope.launch {
             if (destroyed) return@launch
+            // Снимок HIDE до Keystore/SQLCipher — peek в окне !storageReady.
+            try {
+                bindEarlyPeek()
+            } catch (t: Throwable) {
+                Log.e(TAG, "early peek bind failed", t)
+            }
+            if (destroyed) return@launch
             val bound = try {
                 bindStorage()
             } catch (t: Throwable) {
@@ -147,6 +161,37 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    /** Только cached HIDE со снимка — без critical/rules (ещё могут быть холодными). */
+    private fun peekCachedHideBeforeStorageReady(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        if (isOwnNotification(sbn.packageName, packageName)) return
+        val notification = sbn.notification
+        if (rankingHasSensitiveContent(rankingMap, sbn.key)) return
+        if (!hideFastPath.peekCachedHide(
+                packageName = sbn.packageName,
+                channelId = notification.channelId,
+                isCallOrAlarm = isCallOrAlarmCategory(notification.category),
+                isUnhideable = isUnhideable(notification.flags),
+                // Critical-кэш может быть холоден: SMS в снимок не пишем (remember/seeders).
+                isSmsPackage = false,
+            )
+        ) {
+            return
+        }
+        cancelPosted(sbn.key)
+    }
+
+    /**
+     * Зависимости peek без SQLCipher: кэш, снимок с диска, fast-path, pending cancel.
+     * EntryPoint для этих синглтонов не должен открывать БД.
+     */
+    private fun bindEarlyPeek() {
+        val entryPoint = NotificationServiceEntryPoint.resolve(applicationContext)
+        pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
+        hideFastPath = entryPoint.hideFastPath()
+        entryPoint.hideDecisionSnapshotStore().restoreInto(entryPoint.hideDecisionCache())
+        earlyPeekReady = true
+    }
+
     /**
      * @return false, если native недоступен — Hilt не резолвим, иначе
      * [com.hushbox.app.data.local.DatabaseUnavailableException] убьёт процесс.
@@ -172,6 +217,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         crashReporter = entryPoint.crashReporter()
         hideFastPath = entryPoint.hideFastPath()
         learnedHideSeeder = entryPoint.learnedHideSeeder()
+        // Если early peek не успел — поднять снимок здесь, до seedFromAffinity.
+        if (!earlyPeekReady) {
+            entryPoint.hideDecisionSnapshotStore().restoreInto(entryPoint.hideDecisionCache())
+            earlyPeekReady = true
+        }
         return true
     }
 
@@ -255,6 +305,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (!storageReady) {
             // База ещё открывается — уже выученный канал усыпляем сразу, карточку допишем на повторе.
             if (peekSnoozeOngoing(sbn)) peekSnoozedKeys.add(sbn.key)
+            // Снимок HIDE вне SQLCipher: cancel до Ready, без quiet/content-free (кэши правил холодные).
+            if (earlyPeekReady) peekCachedHideBeforeStorageReady(sbn, rankingMap)
             if (!destroyed) enqueueUntilReady(PendingListenerEvent.Posted(sbn, rankingMap))
             return
         }
