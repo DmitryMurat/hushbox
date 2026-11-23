@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.notification.Priority
@@ -118,7 +119,7 @@ class NotificationCardActionsTest {
         val application = ApplicationProvider.getApplicationContext<android.app.Application>()
         val chooserIntent = shadowOf(application).nextStartedActivity
         assertEquals(Intent.ACTION_CHOOSER, chooserIntent.action)
-        val sendIntent = chooserIntent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val sendIntent = IntentCompat.getParcelableExtra(chooserIntent, Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals(Intent.ACTION_SEND, sendIntent?.action)
         assertEquals("text/plain", sendIntent?.type)
         assertEquals("Title\nText", sendIntent?.getStringExtra(Intent.EXTRA_TEXT))
@@ -134,7 +135,7 @@ class NotificationCardActionsTest {
 
         val application = ApplicationProvider.getApplicationContext<android.app.Application>()
         val chooserIntent = shadowOf(application).nextStartedActivity
-        val sendIntent = chooserIntent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val sendIntent = IntentCompat.getParcelableExtra(chooserIntent, Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals("\n", sendIntent?.getStringExtra(Intent.EXTRA_TEXT))
     }
 
