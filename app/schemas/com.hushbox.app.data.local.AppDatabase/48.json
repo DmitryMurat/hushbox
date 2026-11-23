@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 47,
+    "version": 48,
     "identityHash": "7b888547d59cebbbce828b9d4a1fab31",
     "entities": [
       {
@@ -719,6 +719,5 @@
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
       "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7b888547d59cebbbce828b9d4a1fab31')"
     ]
-  },
-  "version": 48
+  }
 }
