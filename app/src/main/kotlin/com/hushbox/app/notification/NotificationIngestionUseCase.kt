@@ -112,24 +112,25 @@ class NotificationIngestionUseCase @Inject constructor(
         smsProcessingEnabled: Boolean = false,
         systemRedactedSensitive: Boolean = false,
     ): Decision {
-        // Ranking.hasSensitiveContent: текст слушателю уже подменён, оригинал только в шторке.
-        // Пол IMPORTANT — для любого пакета, не только SMS. Слой sender на заглушке не учим.
+        // Ranking.hasSensitiveContent: текст слушателю подменён. Если источник уже фильтруется
+        // (чёрный список, рейтинг, тихий режим), идём обычным путём и снимаем шторку.
+        // Заглушку в ключ отправителя не кладём — по ней sender не отличить.
         val systemRedacted = systemRedactedSensitive
-        val isWhitelisted = rawRulePriority == Priority.IMPORTANT && !systemRedacted
-        val effectiveBlacklisted = isBlacklisted && !systemRedacted
+        val isWhitelisted = rawRulePriority == Priority.IMPORTANT
+        val effectiveBlacklisted = isBlacklisted
 
         // Системные не классифицируем моделью — но явное правило чёрного списка (в т.ч. с текстовым
         // условием) должно суметь скрыть часть системных уведомлений, которые реально можно смахнуть.
         // Для по-настоящему несмахиваемых (FLAG_ONGOING_EVENT/FLAG_NO_CLEAR) cancelNotification() и
         // так молча ничего не делает (см. isUnhideable) — отдельно различать эти случаи здесь не нужно.
         if (isSystemNotification) {
-            val shouldHide = !systemRedacted && (isBlacklisted || isQuietModeMuted(
+            val shouldHide = isBlacklisted || isQuietModeMuted(
                 quietModeStateStore = quietModeStateStore,
                 isWhitelisted = isWhitelisted,
                 isCriticalPackage = isCriticalPackage,
                 isEmergencyPackage = isEmergencyPackage,
                 isCallOrAlarmCategory = isCallOrAlarmCategory,
-            ))
+            )
             return Decision(
                 notificationKey = notificationKey,
                 packageName = packageName,
@@ -143,7 +144,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 ruleId = ruleId,
                 features = null,
                 score = null,
-                priority = if (systemRedacted) Priority.IMPORTANT else null,
+                priority = null,
                 quietModeMuted = false,
                 shouldHide = shouldHide,
                 systemRedactedSensitive = systemRedacted,
@@ -187,7 +188,11 @@ class NotificationIngestionUseCase @Inject constructor(
         } else {
             classifierDataRepository.getAffinity(packageName, resolvedChannelId)
         }
-        val senderKey = if (softSms && !systemRedacted) SmsSenderKey.fromTitle(title) else null
+        val senderKey = if (softSms && !NotificationRedaction.isHidden(title, null)) {
+            SmsSenderKey.fromTitle(title)
+        } else {
+            null
+        }
         val senderAffinity = senderKey?.let {
             classifierDataRepository.getSenderAffinity(packageName, resolvedChannelId, it)
         }
@@ -207,7 +212,7 @@ class NotificationIngestionUseCase @Inject constructor(
             senderOpens = if (softSms) (senderAffinity?.opens ?: 0.0) else null,
             senderDismissals = if (softSms) (senderAffinity?.dismissals ?: 0.0) else null,
         )
-        val quietModeMuted = !systemRedacted && classified.priority != Priority.CRITICAL &&
+        val quietModeMuted = classified.priority != Priority.CRITICAL &&
             isQuietModeMuted(
                 quietModeStateStore = quietModeStateStore,
                 isWhitelisted = isWhitelisted,

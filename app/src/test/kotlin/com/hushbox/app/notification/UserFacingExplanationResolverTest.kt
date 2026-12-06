@@ -165,9 +165,9 @@ class UserFacingExplanationResolverTest {
     }
 
     @Test
-    fun `system-redacted SMS explains itself and beats a hide rule`() {
-        val result = UserFacingExplanationResolver.resolve(
-            priority = Priority.IMPORTANT,
+    fun `system-redacted notification explains a hide rule instead of the sensitive floor`() {
+        val hidden = UserFacingExplanationResolver.resolve(
+            priority = Priority.LOW,
             correctedPriority = null,
             rulePriority = Priority.LOW,
             isEmergencyPackage = false,
@@ -176,9 +176,20 @@ class UserFacingExplanationResolverTest {
             opens = 0.0,
             dismissals = 20.0,
         )
-        assertEquals(ExplanationReason.SYSTEM_REDACTED_SMS, result!!.primary)
-        assertEquals(null, result.secondary)
-        assertTrue(result.isProtection)
+        assertEquals(ExplanationReason.RULE_LOW, hidden!!.primary)
+
+        val kept = UserFacingExplanationResolver.resolve(
+            priority = Priority.IMPORTANT,
+            correctedPriority = null,
+            rulePriority = null,
+            isEmergencyPackage = false,
+            isCriticalPackage = false,
+            features = features(systemRedactedSensitive = true),
+            opens = 0.0,
+            dismissals = 0.0,
+        )
+        assertEquals(ExplanationReason.SYSTEM_REDACTED_SMS, kept!!.primary)
+        assertTrue(kept.isProtection)
     }
 
     @Test

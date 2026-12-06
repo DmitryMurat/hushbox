@@ -146,14 +146,14 @@ class NotificationClassifierTest {
     }
 
     @Test
-    fun `system-redacted SMS stays IMPORTANT over blacklist, a low rule, and a low score`() {
+    fun `system-redacted notification follows a blacklist, a low rule, and a low score`() {
         val features = feature(
             channelImportance = NotificationManager.IMPORTANCE_MIN,
             systemRedactedSensitive = true,
         )
 
         assertEquals(
-            Priority.IMPORTANT,
+            Priority.LOW,
             NotificationClassifier.classify(
                 features,
                 defaultWeights,
@@ -164,21 +164,38 @@ class NotificationClassifierTest {
             ),
         )
         assertEquals(
-            Priority.IMPORTANT,
+            Priority.LOW,
             NotificationClassifier.classifyFromScore(
                 features,
                 score = 0.0,
                 rulePriority = Priority.LOW,
             ),
         )
+        assertEquals(
+            Priority.LOW,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                opens = 0.0,
+                dismissals = 20.0,
+            ),
+        )
     }
 
     @Test
-    fun `system-redacted SMS from a critical package stays CRITICAL`() {
+    fun `system-redacted notification from a critical package stays CRITICAL unless blacklisted`() {
         val features = feature(systemRedactedSensitive = true)
 
         assertEquals(
             Priority.CRITICAL,
+            NotificationClassifier.classify(
+                features,
+                defaultWeights,
+                isCriticalPackage = true,
+            ),
+        )
+        assertEquals(
+            Priority.LOW,
             NotificationClassifier.classify(
                 features,
                 defaultWeights,

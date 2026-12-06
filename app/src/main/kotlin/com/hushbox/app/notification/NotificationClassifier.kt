@@ -87,7 +87,6 @@ object NotificationClassifier {
     ): Priority {
         if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
-        systemRedactedSmsPriority(features, isCriticalPackage)?.let { return it }
         if (rulePriority != null) return rulePriority
         if (isBlacklisted) return Priority.LOW
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
@@ -124,7 +123,6 @@ object NotificationClassifier {
     ): Priority {
         if (isEmergencyPackage) return Priority.CRITICAL
         if (correctedPriority != null) return correctedPriority
-        systemRedactedSmsPriority(features, isCriticalPackage)?.let { return it }
         if (rulePriority != null) return rulePriority
         if (features.hasSensitiveKeyword) return Priority.CRITICAL
         if (features.isCallOrAlarmCategory) return Priority.CRITICAL
@@ -238,23 +236,6 @@ object NotificationClassifier {
             templateDismissals,
         )
         return PostedNotificationDecision(priority, score, shouldHide = priority == Priority.LOW)
-    }
-
-    /**
-     * Уведомление любого пакета, у которого система подменила текст (Ranking.hasSensitiveContent).
-     * Оригинал остаётся только в шторке, поэтому пол — IMPORTANT, а критичный пакет /
-     * OTP-ключевые слова / звонок не понижаем до Important. Чёрный список и модельный LOW этот
-     * пол не пробивают; ручная коррекция и emergency проверяются раньше.
-     */
-    private fun systemRedactedSmsPriority(
-        features: NotificationFeatureEntity,
-        isCriticalPackage: Boolean,
-    ): Priority? {
-        if (!features.systemRedactedSensitive) return null
-        if (features.hasSensitiveKeyword || features.isCallOrAlarmCategory || isCriticalPackage) {
-            return Priority.CRITICAL
-        }
-        return Priority.IMPORTANT
     }
 
     /** Порог `updateCount` парной модели, при котором блендинг в [score] полностью доверяет ей

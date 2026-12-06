@@ -553,7 +553,7 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
-    fun `a system-redacted SMS stays visible in Important over blacklist and quiet mode`() = runTest {
+    fun `a system-redacted SMS from a blacklisted sender is hidden like a normal one`() = runTest {
         quietModeStateStore.toggleManual()
 
         val decision = useCase.decide(
@@ -573,14 +573,100 @@ class NotificationIngestionUseCaseTest {
             systemRedactedSensitive = true,
         )
 
-        assertEquals(false, decision.shouldHide)
-        assertEquals(false, decision.quietModeMuted)
-        assertEquals(Priority.IMPORTANT, decision.priority)
-        assertEquals(false, decision.isBlacklisted)
+        assertEquals(true, decision.shouldHide)
+        assertEquals(ShadeAction.CANCEL, decision.shadeAction)
+        assertEquals(true, decision.quietModeMuted)
+        assertEquals(Priority.LOW, decision.priority)
+        assertEquals(true, decision.isBlacklisted)
         assertEquals(false, decision.isWhitelisted)
         assertEquals(true, decision.features?.systemRedactedSensitive)
         assertEquals(true, decision.systemRedactedSensitive)
         assertEquals(null, decision.features?.templateId)
+    }
+
+    @Test
+    fun `a system-redacted SMS stays in the shade when the sender is not filtered`() = runTest {
+        val decision = useCase.decide(
+            notificationKey = "key-sms",
+            packageName = "com.google.android.apps.messaging",
+            channelId = "sms",
+            postedAt = 1_000,
+            title = "BANK",
+            text = "Sensitive notification content hidden",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isSmsPackage = true,
+            smsProcessingEnabled = true,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(false, decision.shouldHide)
+        assertEquals(ShadeAction.LEAVE, decision.shadeAction)
+        assertEquals(Priority.IMPORTANT, decision.priority)
+        assertEquals(false, decision.ratingSnoozed)
+    }
+
+    @Test
+    fun `a system-redacted SMS from a dismissed sender is rating-snoozed`() = runTest {
+        classifierDataRepository.incrementSenderAffinityDismiss(
+            "com.google.android.apps.messaging",
+            "sms",
+            "BANK",
+            1_000,
+        )
+
+        val decision = useCase.decide(
+            notificationKey = "key-sms",
+            packageName = "com.google.android.apps.messaging",
+            channelId = "sms",
+            postedAt = 2_000,
+            title = "BANK",
+            text = "Sensitive notification content hidden",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isSmsPackage = true,
+            smsProcessingEnabled = true,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(ShadeAction.SNOOZE, decision.shadeAction)
+        assertEquals(Priority.LOW, decision.priority)
+        assertEquals(true, decision.shouldHide)
+        assertEquals(true, decision.ratingSnoozed)
+    }
+
+    @Test
+    fun `a system-redacted SMS with a placeholder title does not use sender rating`() = runTest {
+        classifierDataRepository.incrementSenderAffinityDismiss(
+            "com.google.android.apps.messaging",
+            "sms",
+            "Sensitive notification content hidden",
+            1_000,
+        )
+
+        val decision = useCase.decide(
+            notificationKey = "key-sms",
+            packageName = "com.google.android.apps.messaging",
+            channelId = "sms",
+            postedAt = 2_000,
+            title = "Sensitive notification content hidden",
+            text = "Sensitive notification content hidden",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            isSmsPackage = true,
+            smsProcessingEnabled = true,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(false, decision.shouldHide)
+        assertEquals(ShadeAction.LEAVE, decision.shadeAction)
+        assertEquals(false, decision.ratingSnoozed)
     }
 
     @Test
@@ -626,7 +712,7 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
-    fun `a system-redacted notification from a non-SMS app stays visible in Important`() = runTest {
+    fun `a system-redacted notification from a filtered app follows the normal hide path`() = runTest {
         quietModeStateStore.toggleManual()
 
         val decision = useCase.decide(
@@ -645,14 +731,38 @@ class NotificationIngestionUseCaseTest {
             systemRedactedSensitive = true,
         )
 
-        assertEquals(false, decision.shouldHide)
-        assertEquals(false, decision.quietModeMuted)
-        assertEquals(Priority.IMPORTANT, decision.priority)
-        assertEquals(false, decision.isBlacklisted)
+        assertEquals(true, decision.shouldHide)
+        assertEquals(ShadeAction.CANCEL, decision.shadeAction)
+        assertEquals(true, decision.quietModeMuted)
+        assertEquals(Priority.LOW, decision.priority)
+        assertEquals(true, decision.isBlacklisted)
         assertEquals(false, decision.isWhitelisted)
         assertEquals(true, decision.features?.systemRedactedSensitive)
         assertEquals(true, decision.systemRedactedSensitive)
         assertEquals(null, decision.features?.templateId)
+    }
+
+    @Test
+    fun `a system-redacted notification from an app the user dismisses is rating-snoozed`() = runTest {
+        classifierDataRepository.incrementAffinityDismiss("com.example.chat", "messages", 1_000)
+
+        val decision = useCase.decide(
+            notificationKey = "key-chat",
+            packageName = "com.example.chat",
+            channelId = "messages",
+            postedAt = 2_000,
+            title = "Chat",
+            text = "Sensitive notification content hidden",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_MIN,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+            systemRedactedSensitive = true,
+        )
+
+        assertEquals(ShadeAction.SNOOZE, decision.shadeAction)
+        assertEquals(Priority.LOW, decision.priority)
+        assertEquals(true, decision.ratingSnoozed)
     }
 
     @Test

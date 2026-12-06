@@ -16,7 +16,7 @@ enum class ExplanationReason {
     CALL_OR_ALARM,
     /** Пакет из seed-списка критичных (банк, SMS, аутентификатор…). */
     CRITICAL_PACKAGE,
-    /** Android подменил текст (Ranking.hasSensitiveContent) — держим в Важных, любой пакет. */
+    /** Android подменил текст, и источник не отфильтрован — оставляем в шторке. */
     SYSTEM_REDACTED_SMS,
     /** Белый список. */
     RULE_IMPORTANT,
@@ -57,7 +57,8 @@ data class UserFacingExplanation(
 
 /**
  * Порядок совпадает с [NotificationClassifier.classifyFromScore]: emergency → ручная
- * правка → правило → sensitive → call/alarm → critical package → обучение/дефолт.
+ * правка → правило → sensitive keyword → call/alarm → critical package. Заглушка
+ * системы объясняет карточку только если её не скрыл фильтр.
  */
 object UserFacingExplanationResolver {
 
@@ -85,18 +86,6 @@ object UserFacingExplanationResolver {
         if (correctedPriority != null) {
             return UserFacingExplanation(ExplanationReason.MANUAL_CORRECTION)
         }
-        if (features?.systemRedactedSensitive == true) {
-            if (features.hasSensitiveKeyword) {
-                return UserFacingExplanation(ExplanationReason.SENSITIVE_KEYWORD)
-            }
-            if (features.isCallOrAlarmCategory) {
-                return UserFacingExplanation(ExplanationReason.CALL_OR_ALARM)
-            }
-            if (isCriticalPackage) {
-                return UserFacingExplanation(ExplanationReason.CRITICAL_PACKAGE)
-            }
-            return UserFacingExplanation(ExplanationReason.SYSTEM_REDACTED_SMS)
-        }
         when (rulePriority) {
             Priority.IMPORTANT -> return UserFacingExplanation(ExplanationReason.RULE_IMPORTANT)
             Priority.LOW -> return UserFacingExplanation(ExplanationReason.RULE_LOW)
@@ -113,6 +102,9 @@ object UserFacingExplanationResolver {
         }
         if (isCriticalPackage) {
             return UserFacingExplanation(ExplanationReason.CRITICAL_PACKAGE)
+        }
+        if (features.systemRedactedSensitive && priority != Priority.LOW) {
+            return UserFacingExplanation(ExplanationReason.SYSTEM_REDACTED_SMS)
         }
 
         val confidence = AffinitySmoothing.confidence(opens, dismissals)

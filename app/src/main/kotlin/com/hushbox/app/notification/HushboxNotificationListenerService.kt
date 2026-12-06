@@ -172,10 +172,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     }
 
     /** Только cached HIDE со снимка — без critical/rules (ещё могут быть холодными). */
-    private fun peekCachedHideBeforeStorageReady(sbn: StatusBarNotification, rankingMap: RankingMap) {
+    private fun peekCachedHideBeforeStorageReady(sbn: StatusBarNotification) {
         if (isOwnNotification(sbn.packageName, packageName)) return
         val notification = sbn.notification
-        if (rankingHasSensitiveContent(rankingMap, sbn.key)) return
         when (
             hideFastPath.peekCachedShade(
                 packageName = sbn.packageName,
@@ -333,7 +332,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             // База ещё открывается — уже выученный канал усыпляем сразу, карточку допишем на повторе.
             if (peekSnoozeOngoing(sbn)) peekSnoozedKeys.add(sbn.key)
             // Снимок HIDE вне SQLCipher: cancel до Ready, без quiet/content-free (кэши правил холодные).
-            if (earlyPeekReady) peekCachedHideBeforeStorageReady(sbn, rankingMap)
+            if (earlyPeekReady) peekCachedHideBeforeStorageReady(sbn)
             if (!destroyed) enqueueUntilReady(PendingListenerEvent.Posted(sbn, rankingMap))
             return
         }
@@ -350,26 +349,19 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val isCallOrAlarm = isCallOrAlarmCategory(notification.category)
         // Peek-HIDE до снимка шторки и до extras: cancel не ждёт Dispatchers.IO.
         // isSmsPackage из синхронного кэша critical_packages (9B: SMS hide не peek’аем).
-        // hasSensitiveContent — тот же запрет для любого пакета: оригинал только в шторке.
+        // Sensitive от уже отфильтрованного канала снимаем так же, как обычное.
         val isSmsPackage =
             criticalPackageRepository.cachedLookup(sbn.packageName) == CriticalAppType.SMS
-        // Один getRanking: sensitive + importance (п.8).
-        val rankingFacts = rankingPeekFacts(rankingMap, sbn.key)
-        val rankingSensitive = rankingFacts.hasSensitiveContent
-        val binderPeek = if (rankingSensitive) {
-            ShadePeek.NONE
-        } else {
-            hideFastPath.peekCachedShade(
-                packageName = sbn.packageName,
-                channelId = notification.channelId,
-                isCallOrAlarm = isCallOrAlarm,
-                isUnhideable = isUnhideableNotification,
-                isSmsPackage = isSmsPackage,
-            )
-        }
+        val binderPeek = hideFastPath.peekCachedShade(
+            packageName = sbn.packageName,
+            channelId = notification.channelId,
+            isCallOrAlarm = isCallOrAlarm,
+            isUnhideable = isUnhideableNotification,
+            isSmsPackage = isSmsPackage,
+        )
         val binderPeekHide = binderPeek != ShadePeek.NONE
         // Тихий режим — тоже до снимка шторки. Холодный кэш правил оставляет путь через корутину.
-        val quietPeekHide = !binderPeekHide && !rankingSensitive &&
+        val quietPeekHide = !binderPeekHide &&
             gate.quietModePeekFacts(sbn.packageName, notification.channelId)?.let { facts ->
                 hideFastPath.peekQuietModeHide(
                     packageName = sbn.packageName,
@@ -381,8 +373,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 )
             } == true
         // Blacklist без текста и тихий режим, если кэши уже тёплые — тот же ответ, что в корутине,
-        // но до снимка шторки. SMS и sensitive не снимаем. Холодный кэш остаётся на IO.
-        val contentFreeHints = if (!binderPeekHide && !quietPeekHide && !rankingSensitive &&
+        // но до снимка шторки. SMS не снимаем: фильтр отправителя виден только после title.
+        // Холодный кэш остаётся на IO.
+        val contentFreeHints = if (!binderPeekHide && !quietPeekHide &&
             !isSmsPackage && !isUnhideableNotification
         ) {
             gate.contentFreeHintsCached(
@@ -466,36 +459,31 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
 
         // Повторный hide-канал: кэш мог прогреться, пока корутина ждала IO-поток.
-        // hasSensitiveContent не снимаем до decide — пол Important, оригинал в шторке.
-        val rankingSensitive = rankingHasSensitiveContent(rankingMap, sbn.key)
         val earlyHints = gate.contentFreeHints(sbn.packageName, channelId, notificationCategory)
-        if (!rankingSensitive) {
-            when (
-                hideFastPath.peekCachedShade(
-                    sbn.packageName,
-                    channelId,
-                    isCallOrAlarm,
-                    isSmsPackage = earlyHints.isSmsPackage,
-                )
-            ) {
-                ShadePeek.SNOOZE -> {
-                    snoozePosted(sbn.key)
-                    persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
-                    return
-                }
-                ShadePeek.CANCEL -> {
-                    cancelPosted(sbn.key)
-                    persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
-                    return
-                }
-                ShadePeek.NONE -> Unit
+        when (
+            hideFastPath.peekCachedShade(
+                sbn.packageName,
+                channelId,
+                isCallOrAlarm,
+                isSmsPackage = earlyHints.isSmsPackage,
+            )
+        ) {
+            ShadePeek.SNOOZE -> {
+                snoozePosted(sbn.key)
+                persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+                return
             }
+            ShadePeek.CANCEL -> {
+                cancelPosted(sbn.key)
+                persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+                return
+            }
+            ShadePeek.NONE -> Unit
         }
 
         // Blacklist без текста / тихий режим — cancel до extras и PackageManager.
-        // SMS здесь не снимаем: чувствительность видна по ranking или по тексту заглушки,
-        // а оригинал OTP читается только в шторке. Тот же ranking-флаг — для любого пакета.
-        val withoutContent = if (earlyHints.isSmsPackage || rankingSensitive) {
+        // SMS здесь не снимаем: отправитель виден только по title, а не по пакету.
+        val withoutContent = if (earlyHints.isSmsPackage) {
             NotificationHideFastPath.Outcome.Unknown
         } else {
             hideFastPath.resolveWithoutContent(
@@ -524,9 +512,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         val fields = collectPostedFields(sbn, rankingMap, isUnhideableNotification, isSystemPackage)
 
         // Early hide/show + кэш — cancel до полного decide, когда ответ уже известен.
-        // Ranking.hasSensitiveContent (и заглушка, если скрытый API недоступен) не снимаем
-        // даже при blacklist/тихом режиме и не пишем SHOW в кэш: иначе следующие обычные
-        // уведомления этого канала перестали бы скрываться.
+        // Sensitive не прогоняем через resolve(): тот пишет SHOW для critical/белого списка,
+        // и следующее обычное уведомление канала перестало бы скрываться. Скрытие по фильтру
+        // считает decide; HIDE/SNOOZE в кэш пишем ниже, SHOW — нет.
         val systemRedacted = fields.rankingSensitive
         val fast = if (systemRedacted) {
             NotificationHideFastPath.Outcome.Unknown
@@ -551,7 +539,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     ShadeAction.LEAVE -> Unit
                 }
             }
-            if (!systemRedacted) {
+            if (!systemRedacted || decision.shouldHide) {
                 hideFastPath.rememberDecision(
                     packageName = sbn.packageName,
                     channelId = sbn.notification.channelId,

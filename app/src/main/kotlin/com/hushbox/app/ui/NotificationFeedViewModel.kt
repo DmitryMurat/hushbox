@@ -68,8 +68,9 @@ class NotificationFeedViewModel @Inject constructor(
      * (см. [com.hushbox.app.data.local.NotificationEntity.isWhitelisted]/[com.hushbox.app.data.local.NotificationEntity.isBlacklisted]):
      * они всё равно сохранены в БД и видны в «Истории», просто не показаны здесь.
      * Заглушка sensitive (Android скрыл текст от слушателя) тоже не показывается, если пакет
-     * сейчас есть в любом из списков — даже когда флаги на строке не проставлены: на ingest
-     * такое уведомление намеренно не помечается списком, чтобы не снимать оригинал из шторки.
+     * сейчас есть в любом из списков — даже когда флаги на строке не проставлены (текстовое
+     * правило по заглушке не сработало). Если источник уже фильтруется, ingest снимает шторку
+     * как у обычного уведомления.
      * `includeDebugFields = false` — currentScore/affinityConfidence/reasons здесь не показываются
      * (см. [DebugScreen]), поэтому не считаются на самом частом экране приложения. */
     val notifications: StateFlow<LoadState<List<NotificationListItem>>> = todayWithContext
