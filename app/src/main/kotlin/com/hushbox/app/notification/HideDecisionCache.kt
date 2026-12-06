@@ -5,8 +5,11 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Кэшированный ответ «скрывать ли» для пакета(+канала(+шаблона)). */
-enum class CachedHideDecision { HIDE, SHOW }
+/**
+ * Кэшированный ответ для пакета(+канала(+шаблона)).
+ * [HIDE] — снять сразу (чёрный список, тихий режим). [SNOOZE] — усыпить рейтинговое «Скрытые».
+ */
+enum class CachedHideDecision { HIDE, SNOOZE, SHOW }
 
 /**
  * Быстрый кэш hide-решений на пути [HushboxNotificationListenerService.onNotificationPosted].
@@ -41,7 +44,11 @@ class HideDecisionCache @Inject constructor(
     fun getForPeekHide(packageName: String, channelId: String?): CachedHideDecision? {
         get(packageName, channelId)?.let { return it }
         val allChannels = get(packageName, AppRuleEntity.ALL_CHANNELS_ID)
-        return if (allChannels == CachedHideDecision.HIDE) allChannels else null
+        return if (allChannels == CachedHideDecision.HIDE || allChannels == CachedHideDecision.SNOOZE) {
+            allChannels
+        } else {
+            null
+        }
     }
 
     fun put(

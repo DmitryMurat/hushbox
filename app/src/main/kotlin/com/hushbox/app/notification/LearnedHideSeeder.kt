@@ -47,6 +47,6 @@ internal fun seedAffinityRows(
         if (!shouldSeedHideFromAffinity(row.opens, row.dismissals)) continue
         // Любой seed critical/SMS/emergency/clock — не peek-HIDE (как у blacklist seeder для SMS).
         if (criticalPackageRepository.cachedLookup(row.packageName) != null) continue
-        hideDecisionCache.put(row.packageName, row.channelId, CachedHideDecision.HIDE)
+        hideDecisionCache.put(row.packageName, row.channelId, CachedHideDecision.SNOOZE)
     }
 }

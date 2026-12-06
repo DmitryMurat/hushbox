@@ -371,6 +371,20 @@ interface NotificationDao {
     @Query("UPDATE notifications SET snoozedUntil = :snoozedUntil WHERE id = :id")
     suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?)
 
+    @Query("UPDATE notifications SET ratingSnoozed = :ratingSnoozed WHERE id = :id")
+    suspend fun setRatingSnoozed(id: Long, ratingSnoozed: Boolean)
+
+    @Query("UPDATE notifications SET ratingSnoozed = 0 WHERE notificationKey = :notificationKey AND ratingSnoozed = 1")
+    suspend fun clearRatingSnoozedByKey(notificationKey: String)
+
+    @Query(
+        """
+        SELECT notificationKey FROM notifications
+        WHERE ratingSnoozed = 1 AND postedAt < :threshold
+        """,
+    )
+    suspend fun ratingSnoozedKeysPostedBefore(threshold: Long): List<String>
+
     @Query("SELECT * FROM notifications WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): NotificationEntity?
 

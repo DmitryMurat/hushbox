@@ -79,6 +79,10 @@ class NotificationIngestionUseCase @Inject constructor(
         val shouldHide: Boolean,
         /** Зеркало ranking/заглушки — для [NotificationDao.upsert], даже когда [features] == null. */
         val systemRedactedSensitive: Boolean = false,
+        /** Чем снимать шторку. [shouldHide] истинно, когда это не [ShadeAction.LEAVE]. */
+        val shadeAction: ShadeAction = if (shouldHide) ShadeAction.CANCEL else ShadeAction.LEAVE,
+        /** Рейтинговый snooze, который можно вернуть до смены суток. */
+        val ratingSnoozed: Boolean = false,
     )
 
     /**
@@ -143,6 +147,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 quietModeMuted = false,
                 shouldHide = shouldHide,
                 systemRedactedSensitive = systemRedacted,
+                shadeAction = if (shouldHide) ShadeAction.CANCEL else ShadeAction.LEAVE,
             )
         }
 
@@ -210,6 +215,19 @@ class NotificationIngestionUseCase @Inject constructor(
                 isEmergencyPackage = isEmergencyPackage,
                 isCallOrAlarmCategory = isCallOrAlarmCategory,
             )
+        // Soft SMS не пишет app_affinity: смахивания копятся на отправителе.
+        val userDismissals = if (softSms) {
+            senderAffinity?.dismissals ?: 0.0
+        } else {
+            affinity?.dismissals ?: 0.0
+        }
+        val shadeAction = ratingShadeAction(
+            modelPriority = classified.priority,
+            isBlacklisted = effectiveBlacklisted,
+            quietModeMuted = quietModeMuted,
+            userDismissals = userDismissals,
+        )
+        val storedPriority = storedPriorityForShade(classified.priority, shadeAction)
 
         return Decision(
             notificationKey = notificationKey,
@@ -224,10 +242,12 @@ class NotificationIngestionUseCase @Inject constructor(
             ruleId = ruleId,
             features = features,
             score = classified.score,
-            priority = classified.priority,
+            priority = storedPriority,
             quietModeMuted = quietModeMuted,
-            shouldHide = classified.shouldHide || quietModeMuted,
+            shouldHide = shadeAction != ShadeAction.LEAVE,
             systemRedactedSensitive = systemRedacted,
+            shadeAction = shadeAction,
+            ratingSnoozed = shadeAction == ShadeAction.SNOOZE,
         )
     }
 
@@ -260,6 +280,7 @@ class NotificationIngestionUseCase @Inject constructor(
                     } else {
                         decision.priority
                     },
+                    ratingSnoozed = decision.ratingSnoozed,
                     // Уведомления из белого и чёрного списков скрыты на главном экране всегда (см.
                     // NotificationFeedViewModel.notifications) — пользователь их там не видит и не
                     // может тапнуть, поэтому помечаем прочитанными сразу, иначе они бесконечно висят
@@ -268,6 +289,7 @@ class NotificationIngestionUseCase @Inject constructor(
                 ),
                 systemRedactedSensitive = decision.systemRedactedSensitive,
             )
+            if (decision.ratingSnoozed) repository.setRatingSnoozed(id, true)
             afterRowWritten()
             database.withTransaction {
                 eventRepository.recordEvent(

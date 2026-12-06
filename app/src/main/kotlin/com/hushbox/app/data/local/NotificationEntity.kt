@@ -77,4 +77,9 @@ data class NotificationEntity(
      * — ждёт повторного показа по завершении тихого режима (см.
      * [com.hushbox.app.notification.QueuedImportantNotifier]), который сбрасывает флаг обратно после показа. */
     val queuedForQuietMode: Boolean = false,
+    /**
+     * Рейтинговое скрытие усыплено в шторке и ещё можно вернуть до смены суток.
+     * Не путать с [snoozedUntil] — то напоминание пользователя.
+     */
+    val ratingSnoozed: Boolean = false,
 )

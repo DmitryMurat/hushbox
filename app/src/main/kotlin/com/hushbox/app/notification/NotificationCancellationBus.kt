@@ -42,4 +42,16 @@ class NotificationCancellationBus @Inject constructor() {
     fun requestUnsnooze(notificationKey: String) {
         _unsnoozes.tryEmit(notificationKey)
     }
+
+    private val _ratingSnoozes = MutableSharedFlow<String>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Снова усыпить рейтинговое скрытие (отмена «Вернуть»). */
+    val ratingSnoozes: SharedFlow<String> = _ratingSnoozes.asSharedFlow()
+
+    fun requestRatingSnooze(notificationKey: String) {
+        _ratingSnoozes.tryEmit(notificationKey)
+    }
 }

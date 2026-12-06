@@ -45,6 +45,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     private lateinit var quietModeStateStore: QuietModeStateStore
     private lateinit var statusNotifier: HushboxStatusNotifier
     private lateinit var cancellationBus: NotificationCancellationBus
+    private lateinit var dateChangeSignal: DateChangeSignal
     private lateinit var notificationRepository: NotificationRepository
     private lateinit var pendingListenerCancelStore: PendingListenerCancelStore
     private lateinit var crashReporter: CrashReporter
@@ -109,6 +110,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      * Свайп в [onNotificationRemoved] помечает ключ синхронно, до повторного [onNotificationPosted].
      */
     private val keptVisibleOngoingKeys = ConcurrentHashMap.newKeySet<String>()
+    /** Ключи, которые после неудачного cancel усыплённого надо снять на следующем posted. */
+    private val cancelOnNextPost = ConcurrentHashMap.newKeySet<String>()
 
     /** Пользователь снова смахнул ongoing, который до этого вернул в «Важные». Следующий пост усыпляем. */
     private val swipeHidesOngoingKeys = ConcurrentHashMap.newKeySet<String>()
@@ -173,7 +176,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         if (isOwnNotification(sbn.packageName, packageName)) return
         val notification = sbn.notification
         if (rankingHasSensitiveContent(rankingMap, sbn.key)) return
-        if (!hideFastPath.peekCachedHide(
+        when (
+            hideFastPath.peekCachedShade(
                 packageName = sbn.packageName,
                 channelId = notification.channelId,
                 isCallOrAlarm = isCallOrAlarmCategory(notification.category),
@@ -182,9 +186,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 isSmsPackage = false,
             )
         ) {
-            return
+            ShadePeek.SNOOZE -> snoozePosted(sbn.key)
+            ShadePeek.CANCEL -> cancelPosted(sbn.key)
+            ShadePeek.NONE -> return
         }
-        cancelPosted(sbn.key)
     }
 
     /**
@@ -220,6 +225,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         classifierDataRepository = entryPoint.classifierDataRepository()
         classifierFeedback = entryPoint.classifierFeedback()
         cancellationBus = entryPoint.cancellationBus()
+        dateChangeSignal = entryPoint.dateChangeSignal()
         notificationRepository = entryPoint.notificationRepository()
         pendingListenerCancelStore = entryPoint.pendingListenerCancelStore()
         crashReporter = entryPoint.crashReporter()
@@ -241,6 +247,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         cancellationJob = applicationScope.launch {
             launch { cancellationBus.cancellations.collect { key -> hidePostedFromShade(key) } }
             launch { cancellationBus.unsnoozes.collect { key -> releaseOngoingSnooze(key) } }
+            launch { cancellationBus.ratingSnoozes.collect { key -> snoozePosted(key) } }
+            launch { dateChangeSignal.events.collect { promoteExpiredRatingSnoozes() } }
         }
         storageReady = true
         val queued = pendingEvents.toList()
@@ -253,7 +261,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     applySystemDndSync(quietModeStateStore, event.interruptionFilter)
             }
         }
-        if (listenerBind == ListenerBind.Connected) applicationScope.launch { snoozeVisibleOngoing() }
+        if (listenerBind == ListenerBind.Connected) {
+            applicationScope.launch {
+                snoozeVisibleOngoing()
+                promoteExpiredRatingSnoozes()
+            }
+        }
     }
 
     override fun onListenerConnected() {
@@ -261,7 +274,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         listenerBind = ListenerBind.Connected
         mainHandler.removeCallbacks(rebindRunnable)
         rebindScheduled.set(false)
-        if (storageReady) applicationScope.launch { snoozeVisibleOngoing() }
+        if (storageReady) {
+            applicationScope.launch {
+                snoozeVisibleOngoing()
+                promoteExpiredRatingSnoozes()
+            }
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -281,6 +299,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         keptVisibleOngoingKeys.clear()
         swipeHidesOngoingKeys.clear()
         peekSnoozedKeys.clear()
+        cancelOnNextPost.clear()
         mainHandler.removeCallbacks(rebindRunnable)
         rebindScheduled.set(false)
         storageInitScope.cancel()
@@ -320,6 +339,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         if (isOwnNotification(sbn.packageName, packageName)) return
         if (shouldSkipWhilePaused(processingStateStore.enabled.value)) return
+        if (cancelOnNextPost.remove(sbn.key)) {
+            cancelPosted(sbn.key)
+            hideCancelScope.launch { notificationRepository.clearRatingSnoozedByKey(sbn.key) }
+            return
+        }
 
         val notification = sbn.notification
         val isUnhideableNotification = isUnhideable(notification.flags)
@@ -332,13 +356,18 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // Один getRanking: sensitive + importance (п.8).
         val rankingFacts = rankingPeekFacts(rankingMap, sbn.key)
         val rankingSensitive = rankingFacts.hasSensitiveContent
-        val binderPeekHide = !rankingSensitive && hideFastPath.peekCachedHide(
-            packageName = sbn.packageName,
-            channelId = notification.channelId,
-            isCallOrAlarm = isCallOrAlarm,
-            isUnhideable = isUnhideableNotification,
-            isSmsPackage = isSmsPackage,
-        )
+        val binderPeek = if (rankingSensitive) {
+            ShadePeek.NONE
+        } else {
+            hideFastPath.peekCachedShade(
+                packageName = sbn.packageName,
+                channelId = notification.channelId,
+                isCallOrAlarm = isCallOrAlarm,
+                isUnhideable = isUnhideableNotification,
+                isSmsPackage = isSmsPackage,
+            )
+        }
+        val binderPeekHide = binderPeek != ShadePeek.NONE
         // Тихий режим — тоже до снимка шторки. Холодный кэш правил оставляет путь через корутину.
         val quietPeekHide = !binderPeekHide && !rankingSensitive &&
             gate.quietModePeekFacts(sbn.packageName, notification.channelId)?.let { facts ->
@@ -371,21 +400,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 hints = hints,
             ) is NotificationHideFastPath.Outcome.Hide
         } == true
-        // LOW/MIN канал без кэша HIDE — cancel на binder со стражами whitelist/critical.
-        val importanceHide = !binderPeekHide && !quietPeekHide && !contentFreeHide &&
-            !rankingSensitive && contentFreeHints != null &&
-            hideFastPath.peekImportanceHide(
-                packageName = sbn.packageName,
-                channelId = notification.channelId,
-                channelImportance = rankingFacts.channelImportance,
-                isCallOrAlarm = isCallOrAlarm,
-                isUnhideable = isUnhideableNotification,
-                hints = contentFreeHints,
-            )
-        val earlyShadeHide = binderPeekHide || quietPeekHide || contentFreeHide || importanceHide
-        if (earlyShadeHide) {
-            cancelPosted(sbn.key)
-        }
+        // LOW/MIN сам по себе больше не снимаем: ждём первое смахивание, карточку пишем во «Важные».
+        val earlyCancel = quietPeekHide || contentFreeHide || binderPeek == ShadePeek.CANCEL
+        val earlySnooze = !earlyCancel && binderPeek == ShadePeek.SNOOZE
+        val earlyShadeHide = earlyCancel || earlySnooze
+        if (earlySnooze) snoozePosted(sbn.key)
+        if (earlyCancel) cancelPosted(sbn.key)
 
         // Несмахиваемый статус сам по себе не прячем. Смахнул пользователь — копим тот же
         // сигнал, что у обычных уведомлений; когда классификатор уже скрыл бы такой канал,
@@ -449,18 +469,27 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // hasSensitiveContent не снимаем до decide — пол Important, оригинал в шторке.
         val rankingSensitive = rankingHasSensitiveContent(rankingMap, sbn.key)
         val earlyHints = gate.contentFreeHints(sbn.packageName, channelId, notificationCategory)
-        if (
-            !rankingSensitive &&
-            hideFastPath.peekCachedHide(
-                sbn.packageName,
-                channelId,
-                isCallOrAlarm,
-                isSmsPackage = earlyHints.isSmsPackage,
-            )
-        ) {
-            cancelPosted(sbn.key)
-            persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
-            return
+        if (!rankingSensitive) {
+            when (
+                hideFastPath.peekCachedShade(
+                    sbn.packageName,
+                    channelId,
+                    isCallOrAlarm,
+                    isSmsPackage = earlyHints.isSmsPackage,
+                )
+            ) {
+                ShadePeek.SNOOZE -> {
+                    snoozePosted(sbn.key)
+                    persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+                    return
+                }
+                ShadePeek.CANCEL -> {
+                    cancelPosted(sbn.key)
+                    persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+                    return
+                }
+                ShadePeek.NONE -> Unit
+            }
         }
 
         // Blacklist без текста / тихий режим — cancel до extras и PackageManager.
@@ -504,10 +533,10 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         } else {
             hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
         }
-        var cancelled = false
+        var removedFromShade = false
         if (fast is NotificationHideFastPath.Outcome.Hide) {
-            cancelPosted(sbn.key)
-            cancelled = true
+            if (fast.snooze) snoozePosted(sbn.key) else cancelPosted(sbn.key)
+            removedFromShade = true
         }
 
         val precomputed = if (shouldDecideBeforeLimiter(fast)) {
@@ -515,8 +544,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 sbn, rankingMap, fields.gateResult, fields.title, fields.text, notificationCategory,
                 systemRedactedSensitive = fields.rankingSensitive,
             )
-            if (decision.shouldHide && !cancelled) {
-                cancelPosted(sbn.key)
+            if (!removedFromShade) {
+                when (decision.shadeAction) {
+                    ShadeAction.SNOOZE -> snoozePosted(sbn.key)
+                    ShadeAction.CANCEL -> cancelPosted(sbn.key)
+                    ShadeAction.LEAVE -> Unit
+                }
             }
             if (!systemRedacted) {
                 hideFastPath.rememberDecision(
@@ -525,6 +558,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     shouldHide = decision.shouldHide,
                     templateId = decision.features?.templateId,
                     isSmsPackage = fields.gateResult.isSmsPackage,
+                    snooze = decision.shadeAction == ShadeAction.SNOOZE,
                 )
             }
             decision
@@ -640,6 +674,45 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             throw t
         }
         if (!cancelled) pendingListenerCancelStore.clearPending(notificationKey)
+    }
+
+    /** Усыпить рейтинговое «Скрытые» и пометить key pending — до upsert, из-за гонки с onNotificationRemoved. */
+    private fun snoozePosted(notificationKey: String) {
+        if (!listenerCallsAllowed()) return
+        pendingListenerCancelStore.markPending(notificationKey)
+        val snoozed = try {
+            runListenerCommand("snoozeNotification") {
+                snoozeNotification(notificationKey, RATING_SNOOZE_DURATION_MS)
+            }
+        } catch (t: RuntimeException) {
+            pendingListenerCancelStore.clearPending(notificationKey)
+            throw t
+        }
+        if (!snoozed) pendingListenerCancelStore.clearPending(notificationKey)
+    }
+
+    /**
+     * Смена суток: рейтинговый snooze вчерашних карточек становится обычным снятием.
+     * Если cancel по усыплённому ключу не сработал, будим на 1 мс и снимаем на следующем posted.
+     */
+    private suspend fun promoteExpiredRatingSnoozes() {
+        if (!listenerCallsAllowed()) return
+        val keys = notificationRepository.ratingSnoozedKeysPostedBefore(
+            startOfLocalDayMillis(timeProvider.nowMillis()),
+        )
+        for (key in keys) {
+            runListenerCommand("cancelNotification") { cancelNotification(key) }
+            val stillSnoozed = readListenerState("getSnoozedNotifications") { getSnoozedNotifications() }
+                ?.any { it.key == key } == true
+            if (stillSnoozed) {
+                cancelOnNextPost.add(key)
+                runListenerCommand("snoozeNotification") {
+                    snoozeNotification(key, ONGOING_UNSNOOZE_DURATION_MS)
+                }
+            } else {
+                notificationRepository.clearRatingSnoozedByKey(key)
+            }
+        }
     }
 
     /**
@@ -1435,6 +1508,17 @@ internal fun shouldRefreshOwnNotification(notificationId: Int, reason: Int): Boo
  * шторку не попадает; когда срок выйдет, придёт обычный onNotificationPosted и статус усыпляется снова.
  */
 internal const val ONGOING_SNOOZE_DURATION_MS = 24L * 60 * 60 * 1000
+
+/** Начало текущих локальных суток в epoch millis. */
+internal fun startOfLocalDayMillis(nowMillis: Long): Long {
+    val zone = java.time.ZoneId.systemDefault()
+    return java.time.Instant.ofEpochMilli(nowMillis)
+        .atZone(zone)
+        .toLocalDate()
+        .atStartOfDay(zone)
+        .toInstant()
+        .toEpochMilli()
+}
 
 /**
  * Повторный snooze на 1 мс: API listener-а не умеет снимать snooze, но умеет заменить срок.

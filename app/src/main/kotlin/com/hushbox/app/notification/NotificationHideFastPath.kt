@@ -15,8 +15,11 @@ class NotificationHideFastPath @Inject constructor(
 ) {
 
     sealed class Outcome {
-        /** Скрыть сейчас; [cacheable] — можно запомнить для pkg+channel без template. */
-        data class Hide(val cacheable: Boolean) : Outcome()
+        /**
+         * Скрыть сейчас. [snooze] — рейтинговое «Скрытые» (уснуть), иначе снять сразу.
+         * [cacheable] — можно запомнить для pkg+channel без template.
+         */
+        data class Hide(val cacheable: Boolean, val snooze: Boolean = false) : Outcome()
 
         /** Точно не скрывать по правилам/критичности. */
         data class Show(val cacheable: Boolean) : Outcome()
@@ -79,6 +82,10 @@ class NotificationHideFastPath @Inject constructor(
                 if (gate.isSmsPackage) return Outcome.Unknown
                 return Outcome.Hide(cacheable = false)
             }
+            CachedHideDecision.SNOOZE -> {
+                if (gate.isSmsPackage) return Outcome.Unknown
+                return Outcome.Hide(cacheable = false, snooze = true)
+            }
             CachedHideDecision.SHOW -> return Outcome.Show(cacheable = false)
             null -> Unit
         }
@@ -138,25 +145,40 @@ class NotificationHideFastPath @Inject constructor(
         return true
     }
 
-    fun peekCachedHide(
+    fun peekCachedShade(
         packageName: String,
         channelId: String?,
         isCallOrAlarm: Boolean,
         isUnhideable: Boolean = false,
         isSmsPackage: Boolean = false,
-    ): Boolean {
-        if (isSmsPackage) return false
-        return shouldPeekCancelCachedHide(
+    ): ShadePeek {
+        if (isSmsPackage) return ShadePeek.NONE
+        return shadePeekFromCache(
             cached = hideDecisionCache.getForPeekHide(packageName, channelId),
             isCallOrAlarm = isCallOrAlarm,
             isUnhideable = isUnhideable,
         )
     }
 
+    fun peekCachedHide(
+        packageName: String,
+        channelId: String?,
+        isCallOrAlarm: Boolean,
+        isUnhideable: Boolean = false,
+        isSmsPackage: Boolean = false,
+    ): Boolean = peekCachedShade(
+        packageName,
+        channelId,
+        isCallOrAlarm,
+        isUnhideable,
+        isSmsPackage,
+    ) != ShadePeek.NONE
+
     /**
-     * LOW/MIN канал на binder без extras — только при тёплых content-free hints.
-     * Попадание пишется в кэш для следующего peekCachedHide.
+     * Важность канала LOW/MIN сама по себе шторку больше не снимает и в кэш не пишется:
+     * первое уведомление остаётся, пока пользователь сам его не смахнёт.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun peekImportanceHide(
         packageName: String,
         channelId: String?,
@@ -164,22 +186,7 @@ class NotificationHideFastPath @Inject constructor(
         isCallOrAlarm: Boolean,
         isUnhideable: Boolean,
         hints: ContentFreeHideHints,
-    ): Boolean {
-        if (!shouldPeekHideByChannelImportance(
-                channelImportance = channelImportance,
-                isCallOrAlarm = isCallOrAlarm,
-                isUnhideable = isUnhideable,
-                isSmsPackage = hints.isSmsPackage,
-                isCriticalOrEmergency = hints.isCriticalPackage || hints.isEmergencyPackage,
-                hasUnconditionalWhitelist = hints.hasUnconditionalWhitelist,
-                hasTextPatternWhitelistCandidate = hints.hasTextPatternWhitelistCandidate,
-            )
-        ) {
-            return false
-        }
-        hideDecisionCache.put(packageName, channelId, CachedHideDecision.HIDE)
-        return true
-    }
+    ): Boolean = false
 
     fun rememberDecision(
         packageName: String,
@@ -187,10 +194,15 @@ class NotificationHideFastPath @Inject constructor(
         shouldHide: Boolean,
         templateId: String?,
         isSmsPackage: Boolean = false,
+        snooze: Boolean = false,
     ) {
         // 9B: для SMS не пишем HIDE в кэш (и не прогреваем peek).
-        if (shouldHide && isSmsPackage) return
-        val decision = if (shouldHide) CachedHideDecision.HIDE else CachedHideDecision.SHOW
+        if ((shouldHide || snooze) && isSmsPackage) return
+        val decision = when {
+            snooze -> CachedHideDecision.SNOOZE
+            shouldHide -> CachedHideDecision.HIDE
+            else -> CachedHideDecision.SHOW
+        }
         // Без text-pattern правил кэшируем и «голый» pkg+channel, и ключ с template.
         hideDecisionCache.put(packageName, channelId, decision, templateId = null)
         if (!templateId.isNullOrBlank()) {
@@ -236,6 +248,22 @@ internal fun shouldPeekCancelCachedHide(
     isCallOrAlarm: Boolean,
     isUnhideable: Boolean,
 ): Boolean = !isUnhideable && !isCallOrAlarm && cached == CachedHideDecision.HIDE
+
+/** Что сделать со шторкой по кэшу, до модели. */
+enum class ShadePeek { NONE, CANCEL, SNOOZE }
+
+internal fun shadePeekFromCache(
+    cached: CachedHideDecision?,
+    isCallOrAlarm: Boolean,
+    isUnhideable: Boolean,
+): ShadePeek {
+    if (isUnhideable || isCallOrAlarm) return ShadePeek.NONE
+    return when (cached) {
+        CachedHideDecision.HIDE -> ShadePeek.CANCEL
+        CachedHideDecision.SNOOZE -> ShadePeek.SNOOZE
+        CachedHideDecision.SHOW, null -> ShadePeek.NONE
+    }
+}
 
 /**
  * Ранний hide по важности чужого канала (Ranking), без текста.

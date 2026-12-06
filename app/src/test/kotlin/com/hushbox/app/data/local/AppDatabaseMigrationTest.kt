@@ -644,6 +644,29 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration 48 to 49 adds ratingSnoozed defaulting existing rows to 0`() {
+        val dbV48 = helper.createDatabase(TEST_DB, 48)
+        dbV48.execSQL(
+            """
+            INSERT INTO notifications
+                (notificationKey, packageName, title, text, postedAt, isRead, isSystem, isFavorite, isWhitelisted, isBlacklisted, queuedForQuietMode)
+            VALUES
+                ('key-1', 'com.example.app', 'Title', 'Text', 1000, 0, 0, 0, 0, 0, 0)
+            """.trimIndent(),
+        )
+        dbV48.close()
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 49, true, *Migrations.ALL)
+        val cursor = db.query("SELECT ratingSnoozed FROM notifications WHERE notificationKey = 'key-1'")
+        try {
+            org.junit.Assert.assertTrue(cursor.moveToFirst())
+            org.junit.Assert.assertEquals(0, cursor.getInt(0))
+        } finally {
+            cursor.close()
+        }
+    }
+
     private fun insertV39Notification(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         key: String,

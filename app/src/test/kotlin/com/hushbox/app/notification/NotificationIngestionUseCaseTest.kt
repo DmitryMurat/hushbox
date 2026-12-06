@@ -204,7 +204,7 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
-    fun `a low-importance channel is classified LOW and reported as shouldHide`() = runTest {
+    fun `a low-importance channel stays visible until the user dismisses it`() = runTest {
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
             packageName = "com.example.app",
@@ -218,10 +218,33 @@ class NotificationIngestionUseCaseTest {
             isCriticalPackage = false,
         )
 
-        assertTrue(shouldHide)
+        assertFalse(shouldHide)
         val stored = repository.observeAll().first().single()
         assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
-        assertEquals(Priority.LOW, stored.classifiedPriority)
+        assertEquals(Priority.IMPORTANT, stored.classifiedPriority)
+        assertTrue((stored.score ?: 1.0) < NotificationClassifier.LOW_SCORE_THRESHOLD)
+        assertFalse(stored.ratingSnoozed)
+    }
+
+    @Test
+    fun `a low-importance channel is snoozed after the user has dismissed that channel`() = runTest {
+        classifierDataRepository.incrementAffinityDismiss("com.example.app", "promo", 1_000)
+        val decision = useCase.decide(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 2_000,
+            title = "Title",
+            text = "Text",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        assertEquals(ShadeAction.SNOOZE, decision.shadeAction)
+        assertEquals(Priority.LOW, decision.priority)
+        assertTrue(decision.shouldHide)
+        assertTrue(decision.ratingSnoozed)
     }
 
     @Test
@@ -265,8 +288,9 @@ class NotificationIngestionUseCaseTest {
             ),
         )
 
-        // channelImportance = HIGH классифицировался бы IMPORTANT (shouldHide = false) по чистой
-        // глобальной модели — см. `saves the notification and a POSTED event` с тем же importance.
+        // channelImportance = HIGH классифицировался бы IMPORTANT по чистой глобальной модели.
+        // Веса пары уводят скор в LOW; одно смахивание открывает рейтинговый snooze.
+        classifierDataRepository.incrementAffinityDismiss("com.example.app", "messages", 1_000)
         val shouldHide = useCase.ingest(
             notificationKey = "key-1",
             packageName = "com.example.app",
@@ -985,13 +1009,14 @@ class NotificationIngestionUseCaseTest {
             rawRulePriority = null,
             isCriticalPackage = false,
         )
-        assertTrue(decision.shouldHide)
+        assertFalse(decision.shouldHide)
+        assertTrue(decision.score!! < NotificationClassifier.LOW_SCORE_THRESHOLD)
 
         useCase.persist(decision)
 
         val stored = repository.observeAll().first().single()
         assertEquals(decision.score, stored.score)
-        assertEquals(decision.priority, stored.classifiedPriority)
+        assertEquals(Priority.IMPORTANT, stored.classifiedPriority)
         assertEquals(false, classifierDataRepository.getFeatures(stored.id) == null)
     }
 

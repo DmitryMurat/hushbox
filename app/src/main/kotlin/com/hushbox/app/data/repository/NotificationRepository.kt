@@ -137,6 +137,14 @@ interface NotificationRepository {
      *  `null` снимает отложенность. См. [NotificationEntity.snoozedUntil]. */
     suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?)
 
+    /** Рейтинговый snooze, который ещё можно вернуть в шторку. */
+    suspend fun setRatingSnoozed(id: Long, ratingSnoozed: Boolean)
+
+    suspend fun clearRatingSnoozedByKey(notificationKey: String)
+
+    /** Ключи рейтингового snooze, поставленные до [threshold] (начало текущих суток). */
+    suspend fun ratingSnoozedKeysPostedBefore(threshold: Long): List<String>
+
     suspend fun findById(id: Long): NotificationEntity?
 
     /** Самая свежая строка с этим [NotificationEntity.notificationKey], если она есть. */
@@ -289,6 +297,15 @@ class NotificationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setSnoozedUntil(id: Long, snoozedUntil: Long?) = notificationDao.setSnoozedUntil(id, snoozedUntil)
+
+    override suspend fun setRatingSnoozed(id: Long, ratingSnoozed: Boolean) =
+        notificationDao.setRatingSnoozed(id, ratingSnoozed)
+
+    override suspend fun clearRatingSnoozedByKey(notificationKey: String) =
+        notificationDao.clearRatingSnoozedByKey(notificationKey)
+
+    override suspend fun ratingSnoozedKeysPostedBefore(threshold: Long): List<String> =
+        notificationDao.ratingSnoozedKeysPostedBefore(threshold)
 
     override suspend fun findById(id: Long): NotificationEntity? = notificationDao.findById(id)
 

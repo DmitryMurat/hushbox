@@ -89,7 +89,7 @@ class SeedAffinityRowsTest {
             hideDecisionCache = cache,
             criticalPackageRepository = critical,
         )
-        assertEquals(CachedHideDecision.HIDE, cache.get("com.spam", "promo"))
+        assertEquals(CachedHideDecision.SNOOZE, cache.get("com.spam", "promo"))
         assertNull(cache.get("com.bank", "otp"))
         assertNull(cache.get("com.sms", "msg"))
         assertNull(cache.get("com.news", "alerts"))

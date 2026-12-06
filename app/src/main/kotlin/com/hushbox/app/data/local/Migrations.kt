@@ -310,6 +310,15 @@ object Migrations {
         }
     }
 
+    /** Рейтинговое скрытие, которое ещё можно вернуть в шторку до смены суток. */
+    val MIGRATION_48_49: Migration = object : Migration(48, 49) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE notifications ADD COLUMN ratingSnoozed INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_30_31,
         MIGRATION_31_32,
@@ -329,6 +338,7 @@ object Migrations {
         MIGRATION_45_46,
         MIGRATION_46_47,
         MIGRATION_47_48,
+        MIGRATION_48_49,
     )
 
     /**
