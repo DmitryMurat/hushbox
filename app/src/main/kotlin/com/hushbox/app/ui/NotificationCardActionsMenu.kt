@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -97,7 +97,7 @@ internal fun NotificationCardActionsMenu(
                 modifier = Modifier.size(40.dp),
             ) {
                 Icon(
-                    Icons.Outlined.Notifications,
+                    Icons.Outlined.Restore,
                     modifier = Modifier.size(20.dp),
                     contentDescription = stringResource(R.string.cd_restore_notification),
                 )
