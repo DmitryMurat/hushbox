@@ -96,6 +96,7 @@ fun TabNotificationScreen(
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
         onSnooze = onSnooze,
+        showShadeRestoreAction = true,
     )
 }
 
@@ -121,6 +122,7 @@ internal fun NotificationCardList(
     onAddToFavorites: (NotificationListItem) -> Unit = {},
     onRemoveFromFavorites: (NotificationListItem) -> Unit = {},
     onSnooze: (NotificationListItem) -> Unit = {},
+    showShadeRestoreAction: Boolean = false,
 ) {
     NotificationCardListScaffold(
         isEmpty = cards.isEmpty(),
@@ -147,6 +149,7 @@ internal fun NotificationCardList(
                     onAddToFavoritesClick = { requestAddToFavorites(item) },
                     onRemoveFromFavoritesClick = { requestRemoveFromFavorites(item) },
                     onSnoozeClick = { onSnooze(item) },
+                    showShadeRestoreAction = showShadeRestoreAction,
                 )
             }
         }
@@ -324,6 +327,7 @@ internal fun NotificationCard(
     onAddToFavoritesClick: () -> Unit = {},
     onRemoveFromFavoritesClick: () -> Unit = {},
     onSnoozeClick: () -> Unit = {},
+    showShadeRestoreAction: Boolean = false,
 ) {
     val notification = item.notification
     val (iconBitmap, appLabel) = rememberAppIcon(notification.packageName)
@@ -393,6 +397,7 @@ internal fun NotificationCard(
                     onAddToFavoritesClick = onAddToFavoritesClick,
                     onRemoveFromFavoritesClick = onRemoveFromFavoritesClick,
                     onSnoozeClick = onSnoozeClick,
+                    showShadeRestoreAction = showShadeRestoreAction,
                 )
             }
             Row(

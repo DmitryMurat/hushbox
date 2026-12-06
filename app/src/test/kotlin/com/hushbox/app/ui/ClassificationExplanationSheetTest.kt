@@ -117,10 +117,11 @@ class ClassificationExplanationSheetTest {
     }
 
     @Test
-    fun `hidden sheet shows reclassify hint as a second paragraph`() {
+    fun `hidden sheet shows restore hint when the card can be returned`() {
         val hidden = itemWithExplanation().copy(
             priority = Priority.LOW,
             explanation = UserFacingExplanation(ExplanationReason.LEARNING_HIDDEN),
+            notification = itemWithExplanation().notification.copy(ratingSnoozed = true),
         )
         composeRule.setContent {
             NotificationCard(
@@ -128,18 +129,19 @@ class ClassificationExplanationSheetTest {
                 onClick = {},
                 onReclassifyClick = {},
                 onDeleteClick = {},
+                showShadeRestoreAction = true,
             )
         }
 
         composeRule.onNodeWithContentDescription("Why is it here?").performClick()
         composeRule.onNodeWithText(
-            "If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.",
+            "To put it back in the shade and mark it important, tap Restore. This lasts until the end of the day.",
             substring = true,
         ).assertExists()
     }
 
     @Test
-    fun `important sheet shows reclassify hint as a second paragraph`() {
+    fun `important sheet does not mention moving the card to hidden`() {
         val important = itemWithExplanation().copy(
             priority = Priority.IMPORTANT,
             explanation = UserFacingExplanation(ExplanationReason.LEARNING_IMPORTANT),
@@ -157,7 +159,7 @@ class ClassificationExplanationSheetTest {
         composeRule.onNodeWithText(
             "If you disagree with this decision, use the \"Move to hidden\" menu item to update the notification weight.",
             substring = true,
-        ).assertExists()
+        ).assertDoesNotExist()
     }
 
     @Test

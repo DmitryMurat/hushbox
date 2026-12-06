@@ -38,6 +38,7 @@ class NotificationCardListReclassifyUndoTest {
             title = "Title",
             text = "Text",
             postedAt = 0,
+            ratingSnoozed = true,
         ),
         priority = priority,
         affinityScore = null,
@@ -70,12 +71,12 @@ class NotificationCardListReclassifyUndoTest {
                     },
                     onRevertCorrection = { snapshot -> revertedSnapshot = snapshot },
                     onDelete = { DeletedNotificationSnapshot(it.notification, features = null) },
+                    showShadeRestoreAction = true,
                 )
             }
         }
 
-        composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Move to important").performClick()
+        composeRule.onNodeWithContentDescription("Restore notification").performClick()
         composeRule.waitForIdle()
 
         assertEquals(item to Priority.IMPORTANT, reclassifyArgs)
@@ -90,40 +91,18 @@ class NotificationCardListReclassifyUndoTest {
     }
 
     @Test
-    fun `move to hidden shows moved-to-hidden snackbar and undoes via the same snapshot`() {
+    fun `move to hidden is not offered in the card menu`() {
         val item = listItem(Priority.IMPORTANT)
-        val snackbarHostState = SnackbarHostState()
-        val expectedSnapshot = PriorityCorrectionSnapshot(item.notification, classifierSnapshot = null)
-        var reclassifyArgs: Pair<NotificationListItem, Priority>? = null
-        var revertedSnapshot: PriorityCorrectionSnapshot? = null
-
         composeRule.setContent {
-            Column {
-                HushboxSnackbarHost(snackbarHostState)
-                NotificationCardList(
-                    cards = listOf(item),
-                    emptyStateText = "empty",
-                    snackbarHostState = snackbarHostState,
-                    onReclassify = { clickedItem, priority ->
-                        reclassifyArgs = clickedItem to priority
-                        expectedSnapshot
-                    },
-                    onRevertCorrection = { snapshot -> revertedSnapshot = snapshot },
-                    onDelete = { DeletedNotificationSnapshot(it.notification, features = null) },
-                )
-            }
+            NotificationCardList(
+                cards = listOf(item),
+                emptyStateText = "empty",
+                onReclassify = { _, _ -> error("not used") },
+                onDelete = { DeletedNotificationSnapshot(it.notification, features = null) },
+            )
         }
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Move to hidden").performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(item to Priority.LOW, reclassifyArgs)
-        composeRule.onNodeWithText("Moved to hidden").assertExists()
-
-        composeRule.onNodeWithText("Undo").performClick()
-        composeRule.waitForIdle()
-
-        assertSame(expectedSnapshot, revertedSnapshot)
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
     }
 }

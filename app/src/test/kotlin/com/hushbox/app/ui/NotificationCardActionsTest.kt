@@ -35,6 +35,7 @@ class NotificationCardActionsTest {
         title: String? = "Title",
         text: String? = "Text",
         systemRedactedSensitive: Boolean = false,
+        ratingSnoozed: Boolean = false,
     ) = NotificationListItem(
         notification = NotificationEntity(
             id = 1,
@@ -43,6 +44,7 @@ class NotificationCardActionsTest {
             title = title,
             text = text,
             postedAt = 0,
+            ratingSnoozed = ratingSnoozed,
         ),
         priority = priority,
         affinityScore = null,
@@ -77,17 +79,20 @@ class NotificationCardActionsTest {
         title: String? = "Title",
         text: String? = "Text",
         showReclassifyAction: Boolean = true,
+        showShadeRestoreAction: Boolean = false,
+        ratingSnoozed: Boolean = false,
         onSnoozeClick: () -> Unit = {},
         onReclassifyClick: (Priority) -> Unit = {},
     ) {
         composeRule.setContent {
             NotificationCard(
-                item = sampleItem(priority, matchesRule, title, text),
+                item = sampleItem(priority, matchesRule, title, text, ratingSnoozed = ratingSnoozed),
                 onClick = {},
                 onReclassifyClick = onReclassifyClick,
                 onDeleteClick = {},
                 favoritesScreen = favoritesScreen,
                 showReclassifyAction = showReclassifyAction,
+                showShadeRestoreAction = showShadeRestoreAction,
                 onSnoozeClick = onSnoozeClick,
             )
         }
@@ -170,47 +175,36 @@ class NotificationCardActionsTest {
     }
 
     @Test
-    fun `mark important menu item invokes onReclassifyClick with IMPORTANT`() {
+    fun `restore icon invokes onReclassifyClick with IMPORTANT`() {
         var target: Priority? = null
-        setCard(priority = Priority.LOW, onReclassifyClick = { target = it })
+        setCard(
+            priority = Priority.LOW,
+            ratingSnoozed = true,
+            showShadeRestoreAction = true,
+            onReclassifyClick = { target = it },
+        )
 
-        composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Move to important").performClick()
+        composeRule.onNodeWithContentDescription("Restore notification").performClick()
         composeRule.waitForIdle()
 
         assertEquals(Priority.IMPORTANT, target)
     }
 
     @Test
-    fun `mark hidden menu item invokes onReclassifyClick with LOW`() {
-        var target: Priority? = null
-        setCard(priority = Priority.IMPORTANT, onReclassifyClick = { target = it })
-
-        composeRule.onNodeWithContentDescription("Notification actions").performClick()
-        composeRule.onNodeWithText("Move to hidden").performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(Priority.LOW, target)
-    }
-
-    @Test
-    fun `mark important menu item is hidden when already important`() {
+    fun `reclassify menu items are gone`() {
         setCard(priority = Priority.IMPORTANT)
 
         composeRule.onNodeWithContentDescription("Notification actions").performClick()
 
         composeRule.onNodeWithText("Move to important").assertDoesNotExist()
-        composeRule.onNodeWithText("Move to hidden").assertExists()
+        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
     }
 
     @Test
-    fun `mark hidden menu item is hidden when already hidden`() {
-        setCard(priority = Priority.LOW)
+    fun `restore icon is hidden when the card was not rating-snoozed`() {
+        setCard(priority = Priority.LOW, showShadeRestoreAction = true)
 
-        composeRule.onNodeWithContentDescription("Notification actions").performClick()
-
-        composeRule.onNodeWithText("Move to hidden").assertDoesNotExist()
-        composeRule.onNodeWithText("Move to important").assertExists()
+        composeRule.onNodeWithContentDescription("Restore notification").assertDoesNotExist()
     }
 
     @Test

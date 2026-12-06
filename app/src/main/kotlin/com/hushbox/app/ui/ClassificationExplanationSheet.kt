@@ -36,6 +36,7 @@ fun ClassificationExplanationSheet(
     item: NotificationListItem,
     appLabel: String,
     onDismiss: () -> Unit,
+    showShadeRestoreHint: Boolean = false,
 ) {
     val explanation = item.explanation ?: return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -97,20 +98,10 @@ fun ClassificationExplanationSheet(
                 text = "• $reasonParagraph",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            // Подсказка про ручную коррекцию — только там, где в меню есть зеркальный
-            // пункт («в важные» / «в скрытые»). На Критичных и Системных его нет.
-            val reclassifyHint = when (item.priority) {
-                Priority.LOW -> stringResource(R.string.explain_hidden_reclassify_hint)
-                Priority.IMPORTANT -> stringResource(
-                    R.string.explain_important_reclassify_hint,
-                    stringResource(R.string.action_mark_hidden),
-                )
-                else -> null
-            }
-            if (reclassifyHint != null) {
+            if (showShadeRestoreHint) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "• $reclassifyHint",
+                    text = "• ${stringResource(R.string.explain_shade_restore_hint)}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

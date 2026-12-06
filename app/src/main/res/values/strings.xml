@@ -241,6 +241,8 @@
     <string name="cd_blacklisted_notification">Blacklisted</string>
     <string name="cd_notification_actions">Notification actions</string>
     <string name="cd_why_here">Why is it here?</string>
+    <string name="cd_restore_notification">Restore notification</string>
+    <string name="explain_shade_restore_hint">To put it back in the shade and mark it important, tap Restore. This lasts until the end of the day.</string>
     <string name="explain_verdict_critical_protected">Protected as critical — always visible.</string>
     <string name="explain_verdict_important_rule">Marked important by your rule.</string>
     <string name="explain_verdict_hidden_rule">Hidden by your blocklist rule.</string>
@@ -268,13 +270,9 @@
     <string name="explain_protection_body">Critical items (codes, calls, banking, emergencies) stay visible and are not lowered by learning.</string>
     <string name="explain_privacy_footer">Learning stays on this device. Notification content is not sent anywhere.</string>
     <string name="explain_weight">Weight: %1$s</string>
-    <string name="explain_hidden_reclassify_hint">If you disagree with this decision, use the \"Move to important\" menu to update the notification weight.</string>
-    <string name="explain_important_reclassify_hint">If you disagree with this decision, use the \"%1$s\" menu item to update the notification weight.</string>
     <string name="cd_notification_attachment">Open attachment</string>
     <string name="msg_attachment_unavailable">Attachment unavailable</string>
     <string name="action_close">Close</string>
-    <string name="action_mark_important">Move to important</string>
-    <string name="action_mark_hidden">Move to hidden</string>
     <string name="action_mute_sound">Mute sound</string>
     <string name="action_delete_from_list">Delete notification</string>
     <string name="action_open_app">Open app</string>

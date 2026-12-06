@@ -247,6 +247,8 @@
     <string name="cd_blacklisted_notification">В чёрном списке</string>
     <string name="cd_notification_actions">Действия с оповещением</string>
     <string name="cd_why_here">Почему здесь?</string>
+    <string name="cd_restore_notification">Вернуть уведомление</string>
+    <string name="explain_shade_restore_hint">Чтобы вернуть его в шторку и отметить важным, нажмите «Вернуть». Это можно сделать до конца дня.</string>
     <string name="explain_verdict_critical_protected">Защищено как критичное — всегда на виду.</string>
     <string name="explain_verdict_important_rule">Помечено важным по вашему правилу.</string>
     <string name="explain_verdict_hidden_rule">Скрыто по правилу чёрного списка.</string>
@@ -274,13 +276,9 @@
     <string name="explain_protection_body">Критичные (коды, звонки, банк, экстренные) остаются на виду и не понижаются обучением.</string>
     <string name="explain_privacy_footer">Обучение только на этом устройстве. Содержимое уведомлений никуда не отправляется.</string>
     <string name="explain_weight">Вес: %1$s</string>
-    <string name="explain_hidden_reclassify_hint">Если Вы не согласны с решением, то используйте меню \"Перенести в важные\" для обновления веса уведомления.</string>
-    <string name="explain_important_reclassify_hint">Если Вы не согласны с решением, то используйте меню «%1$s» для обновления веса уведомления.</string>
     <string name="cd_notification_attachment">Открыть вложение</string>
     <string name="msg_attachment_unavailable">Вложение недоступно</string>
     <string name="action_close">Закрыть</string>
-    <string name="action_mark_important">Перенести в важные</string>
-    <string name="action_mark_hidden">Перенести в скрытые</string>
     <string name="action_mute_sound">Отключить звук</string>
     <string name="action_delete_from_list">Удалить уведомление</string>
     <string name="action_open_app">Открыть приложение</string>
