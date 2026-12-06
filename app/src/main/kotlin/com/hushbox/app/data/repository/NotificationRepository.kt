@@ -2,6 +2,7 @@ package com.hushbox.app.data.repository
 
 import androidx.paging.PagingSource
 import com.hushbox.app.data.local.DayCountRow
+import com.hushbox.app.data.local.ImportantCorrectionShadeRow
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventDao
@@ -144,6 +145,9 @@ interface NotificationRepository {
 
     /** Ключи рейтингового snooze, поставленные до [threshold] (начало текущих суток). */
     suspend fun ratingSnoozedKeysPostedBefore(threshold: Long): List<String>
+
+    /** Ручные коррекции «Важные»: ключ и текст, чтобы после перезапуска не усыплять возвращённое. */
+    suspend fun importantCorrectionShadeRows(): List<ImportantCorrectionShadeRow>
 
     suspend fun findById(id: Long): NotificationEntity?
 
@@ -306,6 +310,9 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun ratingSnoozedKeysPostedBefore(threshold: Long): List<String> =
         notificationDao.ratingSnoozedKeysPostedBefore(threshold)
+
+    override suspend fun importantCorrectionShadeRows(): List<ImportantCorrectionShadeRow> =
+        notificationDao.importantCorrectionShadeRows()
 
     override suspend fun findById(id: Long): NotificationEntity? = notificationDao.findById(id)
 

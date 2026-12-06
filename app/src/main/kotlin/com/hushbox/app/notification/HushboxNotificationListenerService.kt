@@ -113,6 +113,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     /** Ключи, которые после неудачного cancel усыплённого надо снять на следующем posted. */
     private val cancelOnNextPost = ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * Рейтинговый snooze, который пользователь вернул в шторку.
+     * Unsnooze будит уведомление обычным posted, а кэш канала тут же усыпил бы его снова.
+     */
+    private val restoredShadeKeys = RestoredShadeKeys()
+
     /** Пользователь снова смахнул ongoing, который до этого вернул в «Важные». Следующий пост усыпляем. */
     private val swipeHidesOngoingKeys = ConcurrentHashMap.newKeySet<String>()
 
@@ -246,10 +252,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         cancellationJob = applicationScope.launch {
             launch { cancellationBus.cancellations.collect { key -> hidePostedFromShade(key) } }
             launch { cancellationBus.unsnoozes.collect { key -> releaseOngoingSnooze(key) } }
-            launch { cancellationBus.ratingSnoozes.collect { key -> snoozePosted(key) } }
+            launch { cancellationBus.ratingSnoozes.collect { key ->
+                restoredShadeKeys.forget(key)
+                snoozePosted(key)
+            } }
             launch { dateChangeSignal.events.collect { promoteExpiredRatingSnoozes() } }
         }
         storageReady = true
+        applicationScope.launch { hydrateRestoredShadeKeys() }
         val queued = pendingEvents.toList()
         pendingEvents.clear()
         queued.forEach { event ->
@@ -299,6 +309,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         swipeHidesOngoingKeys.clear()
         peekSnoozedKeys.clear()
         cancelOnNextPost.clear()
+        restoredShadeKeys.clear()
         mainHandler.removeCallbacks(rebindRunnable)
         rebindScheduled.set(false)
         storageInitScope.cancel()
@@ -395,7 +406,9 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         } == true
         // LOW/MIN сам по себе больше не снимаем: ждём первое смахивание, карточку пишем во «Важные».
         val earlyCancel = quietPeekHide || contentFreeHide || binderPeek == ShadePeek.CANCEL
-        val earlySnooze = !earlyCancel && binderPeek == ShadePeek.SNOOZE
+        // Возвращённый ключ нельзя усыплять на этом же posted: unsnooze как раз им будит шторку.
+        val earlySnooze = !earlyCancel && binderPeek == ShadePeek.SNOOZE &&
+            !shouldSkipCachedRatingSnooze(restoredShadeKeys.contains(sbn.key), cachedSnooze = true)
         val earlyShadeHide = earlyCancel || earlySnooze
         if (earlySnooze) snoozePosted(sbn.key)
         if (earlyCancel) cancelPosted(sbn.key)
@@ -469,9 +482,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             )
         ) {
             ShadePeek.SNOOZE -> {
-                snoozePosted(sbn.key)
-                persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
-                return
+                // Текст возвращённого ключа сравним ниже. Здесь только не усыпляем его сразу.
+                if (!shouldSkipCachedRatingSnooze(restoredShadeKeys.contains(sbn.key), cachedSnooze = true)) {
+                    snoozePosted(sbn.key)
+                    persistPostedTailWithoutFields(sbn, rankingMap, isUnhideableNotification, notificationCategory)
+                    return
+                }
             }
             ShadePeek.CANCEL -> {
                 cancelPosted(sbn.key)
@@ -510,6 +526,16 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         notificationCategory: String?,
     ) {
         val fields = collectPostedFields(sbn, rankingMap, isUnhideableNotification, isSystemPackage)
+        val rawExtras = sbn.notification.extras
+        val keepRestored = restoredShadeKeys.keeps(
+            sbn.key,
+            listOf(
+                rawExtras.getCharSequence(Notification.EXTRA_TITLE)?.toString() to
+                    rawExtras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+                fields.title to fields.text,
+            ),
+        )
+        if (keepRestored) Log.i(TAG, "keep restored shade key=${sbn.key}")
 
         // Early hide/show + кэш — cancel до полного decide, когда ответ уже известен.
         // Sensitive не прогоняем через resolve(): тот пишет SHOW для critical/белого списка,
@@ -523,8 +549,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         }
         var removedFromShade = false
         if (fast is NotificationHideFastPath.Outcome.Hide) {
-            if (fast.snooze) snoozePosted(sbn.key) else cancelPosted(sbn.key)
-            removedFromShade = true
+            val suppressSnooze = keepRestored && fast.snooze
+            if (!suppressSnooze) {
+                if (fast.snooze) snoozePosted(sbn.key) else cancelPosted(sbn.key)
+                removedFromShade = true
+            }
         }
 
         val precomputed = if (shouldDecideBeforeLimiter(fast)) {
@@ -533,7 +562,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 systemRedactedSensitive = fields.rankingSensitive,
             )
             if (!removedFromShade) {
-                when (decision.shadeAction) {
+                val action = if (keepRestored && decision.shadeAction == ShadeAction.SNOOZE) {
+                    ShadeAction.LEAVE
+                } else {
+                    decision.shadeAction
+                }
+                when (action) {
                     ShadeAction.SNOOZE -> snoozePosted(sbn.key)
                     ShadeAction.CANCEL -> cancelPosted(sbn.key)
                     ShadeAction.LEAVE -> Unit
@@ -562,6 +596,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             notificationCategory = notificationCategory,
             fields = fields,
             precomputed = precomputed,
+            keepRestoredShade = keepRestored,
         )
     }
 
@@ -851,6 +886,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         notificationCategory: String?,
         fields: PostedIngestFields?,
         precomputed: NotificationIngestionUseCase.Decision?,
+        keepRestoredShade: Boolean = false,
     ) {
         ingestLimiter.withPermit {
             try {
@@ -867,7 +903,8 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                     sbn, rankingMap, resolved.gateResult, resolved.title, resolved.text, notificationCategory,
                     systemRedactedSensitive = resolved.rankingSensitive,
                 )
-                ingestionUseCase.persist(decision)
+                val toPersist = if (keepRestoredShade) decision.leavingRestoredShade() else decision
+                ingestionUseCase.persist(toPersist)
 
                 // Декод JPEG/URI — после decide/cancel: не блокирует скрытие шторки.
                 if (shouldExtractAttachment(
@@ -1279,15 +1316,32 @@ class HushboxNotificationListenerService : NotificationListenerService() {
     /**
      * Отдельного unsnooze у [NotificationListenerService] нет. Короткий повторный snooze
      * переписывает срок, и система почти сразу шлёт обычный onNotificationPosted.
+     * Текст обычного уведомления запоминаем до этого posted: кэш канала иначе усыпит его снова.
      * Ключ, которого нет среди усыплённых, не трогаем: иначе «в важные» мигнёт чужое уведомление.
      */
     private fun releaseOngoingSnooze(key: String) {
         val posted = readListenerState("getSnoozedNotifications") { getSnoozedNotifications() }
             ?.firstOrNull { it.key == key }
             ?: return
+        if (!isOngoingSnoozeCandidate(posted)) {
+            val extras = posted.notification.extras
+            restoredShadeKeys.remember(
+                key,
+                extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+                extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+            )
+        }
         ongoingSnoozeCache.forget(posted.packageName, posted.notification.channelId)
         runListenerCommand("snoozeNotification") {
             snoozeNotification(key, ONGOING_UNSNOOZE_DURATION_MS)
+        }
+    }
+
+    /** После перезапуска процесса возвращённые «Важные» снова не усыпляем, пока текст тот же. */
+    private suspend fun hydrateRestoredShadeKeys() {
+        val rows = notificationRepository.importantCorrectionShadeRows()
+        for (row in rows) {
+            restoredShadeKeys.rememberIfAbsent(row.notificationKey, row.title, row.text)
         }
     }
 

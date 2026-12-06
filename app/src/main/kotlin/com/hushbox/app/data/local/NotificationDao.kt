@@ -33,6 +33,13 @@ data class DayCountRow(val day: String, val count: Int)
 /** Строка [observePackageCriticalShares] — доля вручную помеченных IMPORTANT для рейтинга полезности. */
 data class PackageCriticalShareRow(val packageName: String, val totalCount: Int, val importantCount: Int)
 
+/** Ключ и текст ручной коррекции «Важные» — защита шторки после «Вернуть». */
+data class ImportantCorrectionShadeRow(
+    val notificationKey: String,
+    val title: String?,
+    val text: String?,
+)
+
 /** Насколько близко по времени два поста с одинаковым содержимым, но разным notificationKey,
  * ещё считаются одним и тем же уведомлением (см. [NotificationDao.upsert]), а не совпадением
  * текста двух разных сообщений. */
@@ -384,6 +391,19 @@ interface NotificationDao {
         """,
     )
     suspend fun ratingSnoozedKeysPostedBefore(threshold: Long): List<String>
+
+    /**
+     * Ручные «Важные». Несколько строк одного ключа идут по id: вызывающий
+     * обрабатывает их по порядку, и свежая коррекция перекрывает старую.
+     */
+    @Query(
+        """
+        SELECT notificationKey, title, text FROM notifications
+        WHERE correctedPriority = 'IMPORTANT'
+        ORDER BY id ASC
+        """,
+    )
+    suspend fun importantCorrectionShadeRows(): List<ImportantCorrectionShadeRow>
 
     @Query("SELECT * FROM notifications WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): NotificationEntity?
