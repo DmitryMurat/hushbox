@@ -73,7 +73,6 @@ fun TabNotificationScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot,
-    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit = {},
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -90,7 +89,6 @@ fun TabNotificationScreen(
         snackbarHostState = snackbarHostState,
         onCardClick = onCardClick,
         onReclassify = onReclassify,
-        onRevertCorrection = onRevertCorrection,
         onDelete = onDelete,
         onRestore = onRestore,
         onAddToFavorites = onAddToFavorites,
@@ -116,7 +114,6 @@ internal fun NotificationCardList(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onCardClick: (NotificationListItem) -> Unit = {},
     onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot,
-    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit = {},
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -134,7 +131,6 @@ internal fun NotificationCardList(
         onDelete = onDelete,
         onRestore = onRestore,
         onReclassify = onReclassify,
-        onRevertCorrection = onRevertCorrection,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
     ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify ->
@@ -178,7 +174,6 @@ internal fun NotificationCardPagingList(
     onCardClick: (NotificationListItem) -> Unit = {},
     // Недостижимо, когда favoritesScreen = true — реклассификация там не показана (см. NotificationCard).
     onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot = { _, _ -> error("onReclassify is not wired for this list") },
-    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit = {},
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit = {},
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -198,7 +193,6 @@ internal fun NotificationCardPagingList(
         onDelete = onDelete,
         onRestore = onRestore,
         onReclassify = onReclassify,
-        onRevertCorrection = onRevertCorrection,
         onAddToFavorites = onAddToFavorites,
         onRemoveFromFavorites = onRemoveFromFavorites,
     ) { requestAddToFavorites, requestDelete, requestRemoveFromFavorites, requestReclassify ->
@@ -226,12 +220,13 @@ internal fun NotificationCardPagingList(
 }
 
 /**
- * Общая обёртка (пустое состояние + снэкбары "Отменить" для удаления/избранного/реклассификации)
+ * Общая обёртка (пустое состояние + снэкбары "Отменить" для удаления и избранного)
  * для [NotificationCardList] и [NotificationCardPagingList] — единственное отличие двух версий
  * списка в том, откуда берутся элементы (`List` целиком в памяти против [LazyPagingItems]).
  * Каждое действие применяется сразу (без диалога подтверждения — см. обсуждение UX-плана с
  * пользователем), а снэкбар с [showUndoSnackbar] даёт короткое окно на откат; новое действие,
  * пока снэкбар ещё виден, сразу его заменяет — предыдущее остаётся в силе.
+ * Возврат усыплённого в шторку ([onReclassify]) применяется сразу и без полоски «Отменить».
  */
 @Composable
 private fun NotificationCardListScaffold(
@@ -243,7 +238,6 @@ private fun NotificationCardListScaffold(
     onDelete: suspend (NotificationListItem) -> DeletedNotificationSnapshot,
     onRestore: suspend (DeletedNotificationSnapshot) -> Unit,
     onReclassify: suspend (item: NotificationListItem, priority: Priority) -> PriorityCorrectionSnapshot,
-    onRevertCorrection: suspend (PriorityCorrectionSnapshot) -> Unit,
     isLoading: Boolean = false,
     scope: CoroutineScope = rememberCoroutineScope(),
     onAddToFavorites: (NotificationListItem) -> Unit = {},
@@ -261,8 +255,6 @@ private fun NotificationCardListScaffold(
     val addedToFavoriteMessage = stringResource(R.string.msg_added_to_favorite)
     val alreadyFavoriteMessage = stringResource(R.string.msg_already_favorite)
     val removedFromFavoriteMessage = stringResource(R.string.msg_removed_from_favorite)
-    val movedToImportantMessage = stringResource(R.string.msg_moved_to_important)
-    val movedToHiddenMessage = stringResource(R.string.msg_moved_to_hidden)
 
     Surface(modifier = modifier.fillMaxSize()) {
         val phase = when { isLoading -> "loading"; isEmpty -> "empty"; else -> "data" }
@@ -294,17 +286,7 @@ private fun NotificationCardListScaffold(
                         }
                     },
                     { item, priority ->
-                        scope.launch {
-                            val snapshot = onReclassify(item, priority)
-                            val message = if (priority == Priority.IMPORTANT) {
-                                movedToImportantMessage
-                            } else {
-                                movedToHiddenMessage
-                            }
-                            runUndoSnackbar(snackbarHostState, context, message, undoLabel) {
-                                onRevertCorrection(snapshot)
-                            }
-                        }
+                        scope.launch { onReclassify(item, priority) }
                     },
                 )
             }

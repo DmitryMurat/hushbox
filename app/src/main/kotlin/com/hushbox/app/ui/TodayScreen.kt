@@ -253,7 +253,6 @@ fun TodayScreen(
                     snackbarHostState = snackbarHostState,
                     onCardClick = { item -> viewModel.markRead(item) },
                     onReclassify = { item, priority -> viewModel.correctPriority(item, priority) },
-                    onRevertCorrection = { snapshot -> viewModel.revertCorrection(snapshot) },
                     onDelete = { item -> viewModel.delete(item) },
                     onRestore = { notification -> viewModel.restore(notification) },
                     onAddToFavorites = { item -> viewModel.addToFavorites(item) },

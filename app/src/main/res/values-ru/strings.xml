@@ -238,8 +238,6 @@
     <string name="msg_removed_from_favorite">Убрано из избранного</string>
     <string name="msg_added_to_favorite">Добавлено в избранное</string>
     <string name="msg_already_favorite">Уведомление уже в избранном</string>
-    <string name="msg_moved_to_important">Перемещено в важные</string>
-    <string name="msg_moved_to_hidden">Перемещено в скрытые</string>
     <string name="cd_unread">Непрочитано</string>
     <string name="cd_expand_notification_text">Показать текст полностью</string>
     <string name="cd_collapse_notification_text">Свернуть текст</string>
