@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
@@ -38,11 +37,11 @@ import com.hushbox.app.notification.Priority
 internal val NotificationCardMenuEndOffset = 12.dp
 
 /**
- * Скрепка вложения (если есть) + пояснение «почему здесь» + выпадающее меню действий над
- * карточкой [item] — вынесено из [NotificationCard], который занимался и телом карточки, и этим
- * меню в одном composable. Состояние диалога вложения ([AttachmentViewerDialog]), sheet
- * пояснения и самого меню — локальные здесь же, а не подняты выше: наружу нужны только конечные
- * действия (колбэки), а не факт того, открыто ли меню.
+ * Пояснение «почему здесь» + выпадающее меню действий над карточкой [item] — вынесено из
+ * [NotificationCard], который занимался и телом карточки, и этим меню в одном composable.
+ * Состояние sheet пояснения и самого меню — локальные здесь же, а не подняты выше: наружу
+ * нужны только конечные действия (колбэки), а не факт того, открыто ли меню. Значок вложения
+ * живёт отдельно, под иконкой приложения в [NotificationCard].
  */
 @Composable
 internal fun NotificationCardActionsMenu(
@@ -61,12 +60,7 @@ internal fun NotificationCardActionsMenu(
     val notification = item.notification
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
-    var showAttachment by remember { mutableStateOf(false) }
     var showWhySheet by remember { mutableStateOf(false) }
-    val attachmentPath = notification.attachmentPath
-    if (showAttachment && attachmentPath != null) {
-        AttachmentViewerDialog(path = attachmentPath, onDismiss = { showAttachment = false })
-    }
     val showShadeRestore = showShadeRestoreAction && notification.ratingSnoozed
     if (showWhySheet && item.explanation != null) {
         val (_, appLabel) = rememberAppIcon(notification.packageName)
@@ -77,20 +71,9 @@ internal fun NotificationCardActionsMenu(
             onDismiss = { showWhySheet = false },
         )
     }
+    // 40.dp вместо стандартных 48.dp у IconButton — соседние кнопки дают ровно
+    // 8+8=16.dp между значками, Row между ними без своего spacing.
     Row(modifier = modifier.offset(x = NotificationCardMenuEndOffset)) {
-        if (attachmentPath != null) {
-            // 40.dp вместо стандартных 48.dp у IconButton — вместе со вторым таким же
-            // button'ом ниже даёт ровно 8+8=16.dp между значками (см. обсуждение с
-            // пользователем), Row между ними без своего spacing.
-            IconButton(onClick = { showAttachment = true }, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Filled.AttachFile,
-                    // Уменьшена с дефолтных 24.dp — скрепка визуально выглядит крупнее MoreVert при одинаковом размере
-                    modifier = Modifier.size(20.dp),
-                    contentDescription = stringResource(R.string.cd_notification_attachment),
-                )
-            }
-        }
         if (showShadeRestore) {
             IconButton(
                 onClick = { onReclassifyClick(Priority.IMPORTANT) },

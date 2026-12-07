@@ -14,9 +14,9 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 
 /**
- * Значок вложения слева от кнопки-меню (три точки, см. TabNotificationScreen.kt) — показывается
- * только когда у уведомления есть сохранённое превью ([NotificationEntity.attachmentPath]), и по
- * тапу открывает полноэкранный просмотр ([AttachmentViewerDialog]).
+ * Значок вложения под иконкой приложения (см. TabNotificationScreen.kt) — показывается только
+ * когда у уведомления есть сохранённое превью ([NotificationEntity.attachmentPath]), и по тапу
+ * открывает полноэкранный просмотр ([AttachmentViewerDialog]).
  */
 @RunWith(RobolectricTestRunner::class)
 class NotificationCardAttachmentIconTest {

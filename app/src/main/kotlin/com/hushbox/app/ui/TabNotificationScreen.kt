@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -27,10 +29,12 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -46,9 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hushbox.app.R
 import com.hushbox.app.notification.DeletedNotificationSnapshot
@@ -316,6 +322,14 @@ internal fun NotificationCard(
     val relativeTime = remember(notification.postedAt) {
         DateUtils.getRelativeTimeSpanString(notification.postedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
     }
+    val attachmentPath = notification.attachmentPath
+    var showAttachment by remember(notification.id) { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val bodyLineHeight = with(density) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
+    var textFirstLineHeight by remember(notification.id) { mutableStateOf(bodyLineHeight) }
+    if (showAttachment && attachmentPath != null) {
+        AttachmentViewerDialog(path = attachmentPath, onDismiss = { showAttachment = false })
+    }
 
     Card(
         modifier = modifier
@@ -328,8 +342,9 @@ internal fun NotificationCard(
                 .animateContentSize()
                 .padding(12.dp),
         ) {
-            // Иконка + «приложение / время» + меню в одном ряду; заголовок и текст ниже
-            // на всю ширину блока — от правого края иконки до правого края карточки.
+            // Иконка + «приложение / время» + меню в одном ряду; заголовок и текст ниже,
+            // с отступом на ширину иконки. Значок вложения — под иконкой, по её центральной
+            // оси и по центру первой строки текста.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIconImage(icon = iconBitmap, size = 40.dp)
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
@@ -409,10 +424,44 @@ internal fun NotificationCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            NotificationCardBody(
-                text = notification.text ?: stringResource(R.string.notification_no_text),
-                expandedKey = notification.id,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                // 40.dp — ширина иконки приложения: слот той же ширины держит значок на её оси
+                // и сохраняет отступ текста (40+12), даже когда вложения нет.
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(textFirstLineHeight)
+                        .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (attachmentPath != null) {
+                        IconButton(
+                            onClick = { showAttachment = true },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Image,
+                                // 20.dp — в высоту первой строки bodyMedium, чтобы глиф не вылезал из строки.
+                                modifier = Modifier.size(20.dp),
+                                contentDescription = stringResource(R.string.cd_notification_attachment),
+                            )
+                        }
+                    }
+                }
+                NotificationCardBody(
+                    text = notification.text ?: stringResource(R.string.notification_no_text),
+                    expandedKey = notification.id,
+                    onFirstLineHeight = { height ->
+                        if (textFirstLineHeight != height) textFirstLineHeight = height
+                    },
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .weight(1f),
+                )
+            }
         }
     }
 }
@@ -428,12 +477,15 @@ private const val NOTIFICATION_CARD_COLLAPSED_TEXT_LINES = 5
 private fun NotificationCardBody(
     text: String,
     expandedKey: Long,
+    onFirstLineHeight: (Dp) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var expanded by remember(expandedKey, text) { mutableStateOf(false) }
     var overflows by remember(expandedKey, text) { mutableStateOf(false) }
     val showToggle = expanded || overflows
+    val density = LocalDensity.current
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
@@ -441,10 +493,13 @@ private fun NotificationCardBody(
             overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
             onTextLayout = { layout ->
                 if (!expanded) overflows = layout.hasVisualOverflow
+                if (layout.lineCount > 0) {
+                    onFirstLineHeight(with(density) {
+                        (layout.getLineBottom(0) - layout.getLineTop(0)).toDp()
+                    })
+                }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 52.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
         if (showToggle) {
             Icon(
