@@ -1,0 +1,20 @@
+---
+description: Сборка Gradle только уже установленным 9.7.1, без скачивания дистрибутива
+alwaysApply: true
+---
+
+# Сборка Gradle
+
+Версия — **9.7.1** (`gradle/wrapper/gradle-wrapper.properties`). В `PATH` команды `gradle` нет.
+Распакованный дистрибутив уже лежит в кэше; zip нет, поэтому `./gradlew` заново качает
+`gradle-9.7.1-all.zip`. Это запрещено. Не ставить Gradle через brew и не качать другой версии.
+
+```
+export GRADLE_USER_HOME="$HOME/.gradle"
+GRADLE=$(find "$GRADLE_USER_HOME/wrapper/dists/gradle-9.7.1-all" -type f -path '*/gradle-9.7.1/bin/gradle' | head -1)
+"$GRADLE" :app:assembleDebug --offline
+```
+
+На этой машине: `~/.gradle/wrapper/dists/gradle-9.7.1-all/62v79ucs7za836kmh1huc3s8x/gradle-9.7.1/bin/gradle`.
+
+`GRADLE_USER_HOME` обязателен, иначе демон идёт в сеть за зависимостями. Если бинарник 9.7.1 не найден — остановиться и спросить пользователя. Подробности — в README, раздел «Сборка из исходников».

@@ -119,8 +119,28 @@ Hushbox — приложение для Android, которое наводит �
 
 ### Сборка из исходников
 
+Версия Gradle зафиксирована в `gradle/wrapper/gradle-wrapper.properties`: **9.7.1**.
+Отдельной команды `gradle` в `PATH` нет. Дистрибутив уже распакован в кэше пользователя,
+zip-архива рядом нет — из‑за этого `./gradlew` каждый раз пытается скачать
+`gradle-9.7.1-all.zip` с `services.gradle.org`. Так делать не нужно: ни обёртку, ни
+`brew install gradle`, ни ручную загрузку другой версии.
+
+Сборка и тесты — уже установленным бинарником, с домашним каталогом Gradle пользователя:
+
 ```
-./gradlew :app:assembleDebug
+export GRADLE_USER_HOME="$HOME/.gradle"
+GRADLE=$(find "$GRADLE_USER_HOME/wrapper/dists/gradle-9.7.1-all" -type f -path '*/gradle-9.7.1/bin/gradle' | head -1)
+"$GRADLE" :app:assembleDebug --offline
 ```
 
-Требуется Android SDK с platform 37 (compileSdk).
+На этой машине бинарник лежит здесь:
+
+`~/.gradle/wrapper/dists/gradle-9.7.1-all/62v79ucs7za836kmh1huc3s8x/gradle-9.7.1/bin/gradle`
+
+`--offline` обязателен, пока зависимости уже есть в `$GRADLE_USER_HOME`: без своего
+`GRADLE_USER_HOME` демон смотрит в пустой каталог и идёт в сеть за плагинами. Если бинарник
+9.7.1 не находится — остановиться и спросить, а не качать дистрибутив.
+
+Нужны JDK 21 и Android SDK с platform 37 (`compileSdk`). Путь к SDK — `sdk.dir` в
+`local.properties` (сейчас `/opt/homebrew/share/android-commandlinetools`). Юнит-тесты:
+`"$GRADLE" :app:testDebugUnitTest --offline`.
