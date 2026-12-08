@@ -23,6 +23,7 @@ import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
+import com.hushbox.app.di.scheduleOnStartupThread
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -100,8 +101,14 @@ class HushboxNotificationListenerService : NotificationListenerService() {
      * Keystore (`Cipher.init` в [com.hushbox.app.data.local.DatabaseKeyProvider]) и открытие
      * Room на главном потоке в onCreate дают ANR: система поднимает listener вместе с процессом,
      * а перебор провайдеров и binder к keystore2 легко превышают таймаут. Граф резолвим на IO.
+     *
+     * Сам scope нельзя собирать в инициализаторе поля. Первый доступ к [Dispatchers.IO]
+     * инициализирует kotlinx-coroutines на том потоке, где к нему обратились, а сервис
+     * создаётся на главном — это тот же фоновый ANR, что раньше давал `Application.onCreate`.
+     * Scope появляется уже на потоке `hushbox-start`.
      */
-    private val storageInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var storageInitScope: CoroutineScope? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pendingEvents = ArrayDeque<PendingListenerEvent>()
 
@@ -133,47 +140,55 @@ class HushboxNotificationListenerService : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
-        storageInitScope.launch {
-            if (destroyed) return@launch
-            // Снимок HIDE до Keystore/SQLCipher — peek в окне !storageReady.
-            try {
-                bindEarlyPeek()
-            } catch (t: Throwable) {
-                Log.e(TAG, "early peek bind failed", t)
+        scheduleOnStartupThread {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            storageInitScope = scope
+            if (destroyed) {
+                scope.cancel()
+                return@scheduleOnStartupThread
             }
-            if (destroyed) return@launch
-            val bound = try {
-                bindStorage()
-            } catch (t: Throwable) {
-                Log.e(TAG, "listener storage init failed", t)
-                false
+            scope.launch {
+                if (destroyed) return@launch
+                // Снимок HIDE до Keystore/SQLCipher — peek в окне !storageReady.
+                try {
+                    bindEarlyPeek()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "early peek bind failed", t)
+                }
+                if (destroyed) return@launch
+                val bound = try {
+                    bindStorage()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "listener storage init failed", t)
+                    false
+                }
+                if (!bound || destroyed) return@launch
+                criticalCacheReady = try {
+                    criticalPackageRepository.ensureCacheLoaded()
+                    true
+                } catch (t: Throwable) {
+                    Log.e(TAG, "critical package cache failed", t)
+                    false
+                }
+                try {
+                    gate.ensurePeekRulesLoaded()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "peek rules cache failed", t)
+                }
+                // Выученные HIDE в peek-кэш до storageReady — первый пост после kill без полного decide.
+                try {
+                    learnedHideSeeder.seedFromAffinity()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "learned hide seed failed", t)
+                }
+                try {
+                    classifierDataRepository.warmCachesForPostedDecide()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "classifier cache warm failed", t)
+                }
+                if (destroyed) return@launch
+                mainHandler.post { activateStorageOnMain() }
             }
-            if (!bound || destroyed) return@launch
-            criticalCacheReady = try {
-                criticalPackageRepository.ensureCacheLoaded()
-                true
-            } catch (t: Throwable) {
-                Log.e(TAG, "critical package cache failed", t)
-                false
-            }
-            try {
-                gate.ensurePeekRulesLoaded()
-            } catch (t: Throwable) {
-                Log.e(TAG, "peek rules cache failed", t)
-            }
-            // Выученные HIDE в peek-кэш до storageReady — первый пост после kill без полного decide.
-            try {
-                learnedHideSeeder.seedFromAffinity()
-            } catch (t: Throwable) {
-                Log.e(TAG, "learned hide seed failed", t)
-            }
-            try {
-                classifierDataRepository.warmCachesForPostedDecide()
-            } catch (t: Throwable) {
-                Log.e(TAG, "classifier cache warm failed", t)
-            }
-            if (destroyed) return@launch
-            mainHandler.post { activateStorageOnMain() }
         }
     }
 
@@ -312,7 +327,7 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         restoredShadeKeys.clear()
         mainHandler.removeCallbacks(rebindRunnable)
         rebindScheduled.set(false)
-        storageInitScope.cancel()
+        storageInitScope?.cancel()
         cancellationJob?.cancel()
         super.onDestroy()
     }
