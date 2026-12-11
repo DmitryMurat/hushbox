@@ -53,14 +53,21 @@ internal fun shouldSkipCachedRatingSnooze(restoredKey: Boolean, cachedSnooze: Bo
     restoredKey && cachedSnooze
 
 /**
- * Возврат в шторку не должен заново пометить строку рейтинговым snooze.
+ * Возврат в шторку не должен заново пометить строку рейтинговым snooze
+ * и не должен оставить её в «Скрытых»: модель по-прежнему LOW, но карточка уже важная.
  * Cancel (чёрный список, тихий режим) этим не трогаем.
  */
 internal fun NotificationIngestionUseCase.Decision.leavingRestoredShade(): NotificationIngestionUseCase.Decision {
-    if (shadeAction != ShadeAction.SNOOZE) return this
-    return copy(
-        shadeAction = ShadeAction.LEAVE,
-        shouldHide = false,
-        ratingSnoozed = false,
-    )
+    if (shadeAction == ShadeAction.CANCEL) return this
+    val unsnoozed = if (shadeAction == ShadeAction.SNOOZE) {
+        copy(
+            shadeAction = ShadeAction.LEAVE,
+            shouldHide = false,
+            ratingSnoozed = false,
+            priority = Priority.IMPORTANT,
+        )
+    } else {
+        this
+    }
+    return unsnoozed.copy(replacesHiddenRow = true)
 }

@@ -83,6 +83,11 @@ class NotificationIngestionUseCase @Inject constructor(
         val shadeAction: ShadeAction = if (shouldHide) ShadeAction.CANCEL else ShadeAction.LEAVE,
         /** Рейтинговый snooze, который можно вернуть до смены суток. */
         val ratingSnoozed: Boolean = false,
+        /**
+         * Повторный posted после возврата из рейтингового snooze.
+         * [persist] обновляет уже перенесённую в «Важные» строку, а не вставляет вторую.
+         */
+        val replacesHiddenRow: Boolean = false,
     )
 
     /**
@@ -267,33 +272,37 @@ class NotificationIngestionUseCase @Inject constructor(
      */
     suspend fun persist(decision: Decision, afterRowWritten: suspend () -> Unit = {}) {
         mutexFor(decision.packageName).withLock {
-            val id = repository.upsert(
-                NotificationEntity(
-                    notificationKey = decision.notificationKey,
-                    packageName = decision.packageName,
-                    title = decision.title,
-                    text = decision.text,
-                    postedAt = decision.postedAt,
-                    isSystem = decision.isSystemNotification,
-                    isWhitelisted = decision.isWhitelisted,
-                    isBlacklisted = decision.isBlacklisted,
-                    attachmentPath = decision.attachmentPath,
-                    // Системные в decide() не классифицируются (priority == null) — колонка всё равно
-                    // нужна SQL-агрегатам Hidden, чтобы не принять сырой score за LOW.
-                    classifiedPriority = if (decision.isSystemNotification) {
-                        Priority.SYSTEM
-                    } else {
-                        decision.priority
-                    },
-                    ratingSnoozed = decision.ratingSnoozed,
-                    // Уведомления из белого и чёрного списков скрыты на главном экране всегда (см.
-                    // NotificationFeedViewModel.notifications) — пользователь их там не видит и не
-                    // может тапнуть, поэтому помечаем прочитанными сразу, иначе они бесконечно висят
-                    // непрочитанными в "Истории".
-                    isRead = decision.isWhitelisted || decision.isBlacklisted,
-                ),
-                systemRedactedSensitive = decision.systemRedactedSensitive,
+            val entity = NotificationEntity(
+                notificationKey = decision.notificationKey,
+                packageName = decision.packageName,
+                title = decision.title,
+                text = decision.text,
+                postedAt = decision.postedAt,
+                isSystem = decision.isSystemNotification,
+                isWhitelisted = decision.isWhitelisted,
+                isBlacklisted = decision.isBlacklisted,
+                attachmentPath = decision.attachmentPath,
+                // Системные в decide() не классифицируются (priority == null) — колонка всё равно
+                // нужна SQL-агрегатам Hidden, чтобы не принять сырой score за LOW.
+                classifiedPriority = if (decision.isSystemNotification) {
+                    Priority.SYSTEM
+                } else {
+                    decision.priority
+                },
+                ratingSnoozed = decision.ratingSnoozed,
+                // Уведомления из белого и чёрного списков скрыты на главном экране всегда (см.
+                // NotificationFeedViewModel.notifications) — пользователь их там не видит и не
+                // может тапнуть, поэтому помечаем прочитанными сразу, иначе они бесконечно висят
+                // непрочитанными в "Истории".
+                isRead = decision.isWhitelisted || decision.isBlacklisted,
             )
+            // Возврат из «Скрытых» уже переписал ту же карточку в «Важные».
+            // Обычный upsert при другом тексте extras вставил бы вторую строку.
+            val id = if (decision.replacesHiddenRow && !decision.isSystemNotification) {
+                repository.absorbRestoredShade(entity)
+            } else {
+                repository.upsert(entity, systemRedactedSensitive = decision.systemRedactedSensitive)
+            }
             if (decision.ratingSnoozed) repository.setRatingSnoozed(id, true)
             afterRowWritten()
             database.withTransaction {

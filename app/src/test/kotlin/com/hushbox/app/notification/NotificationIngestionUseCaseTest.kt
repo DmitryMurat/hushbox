@@ -1106,6 +1106,56 @@ class NotificationIngestionUseCaseTest {
     }
 
     @Test
+    fun `persist of a restored shade updates the important row instead of inserting a hidden duplicate`() = runTest {
+        val hiddenId = repository.upsert(
+            NotificationEntity(
+                notificationKey = "key-1",
+                packageName = "com.example.app",
+                title = "Mail",
+                text = "From database",
+                postedAt = 1_000,
+                classifiedPriority = Priority.LOW,
+                ratingSnoozed = true,
+                score = 0.1,
+            ),
+        )
+        repository.updateCorrectedPriority(hiddenId, Priority.IMPORTANT)
+        repository.upsert(
+            NotificationEntity(
+                notificationKey = "key-1",
+                packageName = "com.example.app",
+                title = "Mail",
+                text = "From shade",
+                postedAt = 2_000,
+                classifiedPriority = Priority.LOW,
+                score = 0.1,
+            ),
+        )
+
+        val decision = useCase.decide(
+            notificationKey = "key-1",
+            packageName = "com.example.app",
+            channelId = "promo",
+            postedAt = 3_000,
+            title = "Mail",
+            text = "From shade",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        useCase.persist(decision.copy(shadeAction = ShadeAction.SNOOZE, shouldHide = true, ratingSnoozed = true).leavingRestoredShade())
+
+        val stored = repository.observeAll().first()
+        assertEquals(1, stored.size)
+        assertEquals(hiddenId, stored.single().id)
+        assertEquals("From shade", stored.single().text)
+        assertEquals(Priority.IMPORTANT, stored.single().correctedPriority)
+        assertEquals(Priority.IMPORTANT, stored.single().classifiedPriority)
+        assertFalse(stored.single().ratingSnoozed)
+    }
+
+    @Test
     fun `persist writes what decide computed, including the shouldHide-driving score`() = runTest {
         val decision = useCase.decide(
             notificationKey = "key-1",

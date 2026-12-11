@@ -33,6 +33,12 @@ data class DayCountRow(val day: String, val count: Int)
 /** Строка [observePackageCriticalShares] — доля вручную помеченных IMPORTANT для рейтинга полезности. */
 data class PackageCriticalShareRow(val packageName: String, val totalCount: Int, val importantCount: Int)
 
+/** Результат [NotificationDao.absorbRestoredShade]: какую строку оставили и какие вложения ушли вместе с дублем. */
+data class AbsorbRestoredShadeResult(
+    val keptId: Long,
+    val removedAttachmentPaths: List<String>,
+)
+
 /** Ключ и текст ручной коррекции «Важные» — защита шторки после «Вернуть». */
 data class ImportantCorrectionShadeRow(
     val notificationKey: String,
@@ -192,6 +198,55 @@ interface NotificationDao {
         }
         return insert(entity)
     }
+
+    @Query("SELECT * FROM notifications WHERE notificationKey = :key ORDER BY id ASC")
+    suspend fun findAllByKey(key: String): List<NotificationEntity>
+
+    /**
+     * Возврат из рейтингового snooze: одна карточка во «Важных».
+     * Берём уже исправленную строку (или ещё усыплённую, если коррекция не успела),
+     * переписываем текст и время поста из шторки. Скрытый дубль с тем же текстом,
+     * вставленный позже, удаляем. Более раннее сообщение с другим текстом остаётся.
+     */
+    @Transaction
+    suspend fun absorbRestoredShade(entity: NotificationEntity): AbsorbRestoredShadeResult {
+        val rows = findAllByKey(entity.notificationKey)
+        val keep = rows.filter { it.correctedPriority == Priority.IMPORTANT }.maxByOrNull { it.id }
+            ?: rows.filter { it.ratingSnoozed }.maxByOrNull { it.id }
+            ?: rows.maxByOrNull { it.id }
+        if (keep == null) {
+            val id = insert(
+                entity.copy(
+                    classifiedPriority = entity.classifiedPriority ?: Priority.IMPORTANT,
+                    ratingSnoozed = false,
+                ),
+            )
+            return AbsorbRestoredShadeResult(id, emptyList())
+        }
+        updateRestoredShadeRow(keep.id, entity.title, entity.text, entity.postedAt)
+        val dupes = rows.filter { row ->
+            row.id > keep.id &&
+                row.correctedPriority != Priority.IMPORTANT &&
+                row.title == entity.title &&
+                row.text == entity.text
+        }
+        val removedPaths = dupes.mapNotNull { it.attachmentPath }
+        if (dupes.any { it.isFavorite } && !keep.isFavorite) {
+            setFavorite(keep.id, true)
+        }
+        dupes.forEach { delete(it.id) }
+        return AbsorbRestoredShadeResult(keep.id, removedPaths)
+    }
+
+    @Query(
+        """
+        UPDATE notifications
+        SET title = :title, text = :text, postedAt = :postedAt,
+            classifiedPriority = 'IMPORTANT', ratingSnoozed = 0
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateRestoredShadeRow(id: Long, title: String?, text: String?, postedAt: Long)
 
     @Query("SELECT * FROM notifications ORDER BY postedAt DESC")
     fun observeAll(): Flow<List<NotificationEntity>>

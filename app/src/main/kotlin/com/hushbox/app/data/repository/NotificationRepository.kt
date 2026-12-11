@@ -68,6 +68,13 @@ interface NotificationRepository {
     suspend fun upsert(entity: NotificationEntity, systemRedactedSensitive: Boolean = false): Long
 
     /**
+     * Повторный posted после возврата скрытого уведомления в шторку.
+     * Обновляет карточку, уже перенесённую в «Важные», и удаляет скрытый дубль с тем же текстом.
+     * Более ранние сообщения того же ключа с другим текстом не трогает.
+     */
+    suspend fun absorbRestoredShade(entity: NotificationEntity): Long
+
+    /**
      * Дописывает путь вложения к уже сохранённой строке по [notificationKey] (после hide/cancel,
      * когда JPEG извлечён уже не на критическом пути). `false`, если строки ещё нет.
      */
@@ -233,6 +240,20 @@ class NotificationRepositoryImpl @Inject constructor(
             }
         }
         return id
+    }
+
+    override suspend fun absorbRestoredShade(entity: NotificationEntity): Long {
+        val result = notificationDao.absorbRestoredShade(entity)
+        result.removedAttachmentPaths.forEach { NotificationAttachmentStore.delete(it) }
+        val newPath = entity.attachmentPath
+        if (newPath != null) {
+            val currentPath = notificationDao.findAttachmentPathById(result.keptId)
+            if (currentPath != newPath) {
+                notificationDao.updateAttachmentPath(result.keptId, newPath)
+                currentPath?.let { NotificationAttachmentStore.delete(it) }
+            }
+        }
+        return result.keptId
     }
 
     override suspend fun updateAttachmentPathForKey(notificationKey: String, attachmentPath: String): Boolean {

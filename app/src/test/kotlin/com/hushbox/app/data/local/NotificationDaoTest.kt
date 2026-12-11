@@ -62,6 +62,93 @@ class NotificationDaoTest {
     }
 
     @Test
+    fun `absorbRestoredShade keeps the important row when shade text matches`() = runTest {
+        val id = dao.insert(
+            sampleNotification(key = "key-1", title = "Mail", text = "Hello").copy(
+                classifiedPriority = Priority.LOW,
+                ratingSnoozed = true,
+            ),
+        )
+        dao.updateCorrectedPriority(id, Priority.IMPORTANT)
+
+        val kept = dao.absorbRestoredShade(
+            sampleNotification(key = "key-1", title = "Mail", text = "Hello", postedAt = 2_000).copy(
+                classifiedPriority = Priority.IMPORTANT,
+            ),
+        )
+
+        assertEquals(id, kept.keptId)
+        val stored = dao.observeAll().first().single()
+        assertEquals(2_000L, stored.postedAt)
+        assertEquals(Priority.IMPORTANT, stored.correctedPriority)
+        assertEquals(Priority.IMPORTANT, stored.classifiedPriority)
+        assertEquals(false, stored.ratingSnoozed)
+    }
+
+    @Test
+    fun `absorbRestoredShade rewrites the important row when shade text differs and drops the hidden duplicate`() = runTest {
+        val importantId = dao.insert(
+            sampleNotification(key = "key-1", title = "Mail", text = "From database").copy(
+                classifiedPriority = Priority.LOW,
+                ratingSnoozed = true,
+            ),
+        )
+        dao.updateCorrectedPriority(importantId, Priority.IMPORTANT)
+        val duplicateId = dao.insert(
+            sampleNotification(key = "key-1", title = "Mail", text = "From shade", postedAt = 3_000).copy(
+                classifiedPriority = Priority.LOW,
+                score = 0.1,
+                isFavorite = true,
+            ),
+        )
+
+        val kept = dao.absorbRestoredShade(
+            sampleNotification(key = "key-1", title = "Mail", text = "From shade", postedAt = 4_000).copy(
+                classifiedPriority = Priority.IMPORTANT,
+            ),
+        )
+
+        assertEquals(importantId, kept.keptId)
+        assertEquals(listOf<String>(), kept.removedAttachmentPaths)
+        val stored = dao.observeAll().first().single()
+        assertEquals(importantId, stored.id)
+        assertEquals("From shade", stored.text)
+        assertEquals(4_000L, stored.postedAt)
+        assertEquals(Priority.IMPORTANT, stored.correctedPriority)
+        assertEquals(true, stored.isFavorite)
+        assertEquals(null, dao.findById(duplicateId))
+    }
+
+    @Test
+    fun `absorbRestoredShade leaves an earlier message with different text`() = runTest {
+        val earlierId = dao.insert(
+            sampleNotification(key = "key-1", title = "Mail", text = "Older message", postedAt = 500).copy(
+                classifiedPriority = Priority.LOW,
+            ),
+        )
+        val importantId = dao.insert(
+            sampleNotification(key = "key-1", title = "Mail", text = "Hidden card", postedAt = 1_000).copy(
+                classifiedPriority = Priority.LOW,
+                ratingSnoozed = true,
+            ),
+        )
+        dao.updateCorrectedPriority(importantId, Priority.IMPORTANT)
+
+        dao.absorbRestoredShade(
+            sampleNotification(key = "key-1", title = "Mail", text = "From shade", postedAt = 2_000).copy(
+                classifiedPriority = Priority.IMPORTANT,
+            ),
+        )
+
+        val all = dao.observeAll().first()
+        assertEquals(2, all.size)
+        assertEquals("Older message", all.first { it.id == earlierId }.text)
+        val kept = all.first { it.id == importantId }
+        assertEquals("From shade", kept.text)
+        assertEquals(Priority.IMPORTANT, kept.correctedPriority)
+    }
+
+    @Test
     fun `findIdByKey returns the most recently inserted row for a key with multiple messages`() = runTest {
         dao.upsert(sampleNotification(key = "key-1", title = "First message"))
         val secondId = dao.upsert(sampleNotification(key = "key-1", title = "Second message", postedAt = 2_000))

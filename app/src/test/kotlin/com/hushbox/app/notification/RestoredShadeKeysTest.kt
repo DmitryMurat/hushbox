@@ -63,10 +63,17 @@ class RestoredShadeKeysTest {
         assertEquals(ShadeAction.LEAVE, snoozed.shadeAction)
         assertFalse(snoozed.shouldHide)
         assertFalse(snoozed.ratingSnoozed)
+        assertEquals(Priority.IMPORTANT, snoozed.priority)
+        assertTrue(snoozed.replacesHiddenRow)
+
+        val alreadyLeft = decision(ShadeAction.LEAVE).leavingRestoredShade()
+        assertEquals(ShadeAction.LEAVE, alreadyLeft.shadeAction)
+        assertTrue(alreadyLeft.replacesHiddenRow)
 
         val cancelled = decision(ShadeAction.CANCEL).leavingRestoredShade()
         assertEquals(ShadeAction.CANCEL, cancelled.shadeAction)
         assertTrue(cancelled.shouldHide)
+        assertFalse(cancelled.replacesHiddenRow)
     }
 
     private fun decision(action: ShadeAction) = NotificationIngestionUseCase.Decision(
