@@ -157,6 +157,25 @@
             android:enabled="false"
             tools:node="merge" />
 
+        <!-- WorkManagerInitializer открывает свою базу прямо в ContentProvider.onCreate, то есть
+             на главном потоке ещё до Application.onCreate. На холодном старте фонового процесса
+             (listener) это BACKGROUND ANR: дамп часто застаёт main внутри зависимости
+             ProcessLifecycleInitializer. Сам ProcessLifecycleInitializer не трогаем — он обязан
+             быть eager (иначе бросает IllegalStateException) и дешёвый. WorkManager поднимаем
+             сами на hushbox-start, см. WorkManagerStartup. Glance по-прежнему зовёт getInstance().
+             merge*UnitTestManifest предупреждает, что удалять уже нечего: в тестовый манифест
+             библиотечный initializer не попадает. На сборку приложения это не влияет. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
     </application>
 
 </manifest>

@@ -66,7 +66,7 @@ fun OnboardingScreen(
     onOpenManufacturerAutostart: (Intent) -> Unit,
     onSetPin: suspend (String) -> Unit,
     isPinAlreadySet: Boolean,
-    isBiometricAvailable: Boolean,
+    isBiometricAvailable: Boolean?,
     onEnableBiometric: () -> Unit,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
@@ -86,10 +86,13 @@ fun OnboardingScreen(
         scope.launch { pagerState.animateScrollToPage(page) }
     }
 
-    LaunchedEffect(isPinAlreadySet) {
+    LaunchedEffect(isPinAlreadySet, isBiometricAvailable) {
+        // null — проба BiometricManager ещё на фоновом потоке. Не помечаем диалог показанным,
+        // иначе ответ «железо есть» придёт слишком поздно и предложение уже не всплывёт.
+        val available = isBiometricAvailable ?: return@LaunchedEffect
         if (isPinAlreadySet && !biometricOfferShown) {
             biometricOfferShown = true
-            if (isBiometricAvailable) showBiometricOfferDialog = true
+            if (available) showBiometricOfferDialog = true
         }
     }
 

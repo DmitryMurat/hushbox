@@ -1,7 +1,6 @@
 package com.hushbox.app.security
 
 import android.content.Context
-import androidx.biometric.BiometricManager
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,6 +30,13 @@ class AppLockViewModel @Inject constructor(
 
     private val _isUnlocked = MutableStateFlow(computeInitialUnlocked())
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
+
+    /** Кэш пробы BiometricManager. null, пока фоновый поток не вернул ответ. */
+    val biometricAvailable: StateFlow<Boolean?> = BiometricAvailability.available
+
+    init {
+        BiometricAvailability.start(context)
+    }
 
     // Момент ухода в фон (onAppBackgrounded) — используется onAppForegrounded, чтобы решить,
     // истёк ли настроенный таймаут повторной блокировки. Дублируется в AppLockStore на случай
@@ -116,7 +122,6 @@ class AppLockViewModel @Inject constructor(
         appLockStore.setLockTimeoutMinutes(minutes)
     }
 
-    fun isBiometricAvailable(): Boolean =
-        BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-            BiometricManager.BIOMETRIC_SUCCESS
+    /** Уже посчитанный кэш, без нового binder. Пока проба не завершилась — false. */
+    fun isBiometricAvailable(): Boolean = biometricAvailable.value == true
 }

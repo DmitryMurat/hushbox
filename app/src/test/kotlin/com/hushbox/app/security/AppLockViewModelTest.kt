@@ -19,6 +19,7 @@ class AppLockViewModelTest {
 
     @Before
     fun setUp() {
+        BiometricAvailability.resetForTesting()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         context.getSharedPreferences("hushbox_app_lock", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         store = AppLockStore(context)

@@ -1,8 +1,7 @@
 package com.hushbox.app.widget
 
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 
-class HiddenCountWidgetReceiver : GlanceAppWidgetReceiver() {
+class HiddenCountWidgetReceiver : HushboxGlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = HiddenCountWidget()
 }

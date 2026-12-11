@@ -23,7 +23,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -160,7 +159,8 @@ class MainActivity : FragmentActivity() {
                 val lockEnabled by lockViewModel.lockEnabled.collectAsState()
                 val isUnlocked by lockViewModel.isUnlocked.collectAsState()
                 val biometricEnabled by lockViewModel.biometricEnabled.collectAsState()
-                val biometricAvailable = remember { lockViewModel.isBiometricAvailable() }
+                val biometricProbe by lockViewModel.biometricAvailable.collectAsState()
+                val biometricAvailable = biometricProbe == true
                 val backupRestoreCodeNeeded by backupRestoreViewModel.needsRestoreCode.collectAsState()
 
                 val topLevelScreen = AppStartupCoordinator.resolveTopLevelScreen(
@@ -217,7 +217,7 @@ class MainActivity : FragmentActivity() {
                                 onOpenManufacturerAutostart = { intent -> ManufacturerAutostart.launch(this@MainActivity, intent) },
                                 onSetPin = { pin -> lockViewModel.setPin(pin) },
                                 isPinAlreadySet = lockEnabled,
-                                isBiometricAvailable = biometricAvailable,
+                                isBiometricAvailable = biometricProbe,
                                 onEnableBiometric = {
                                     showBiometricPrompt(getString(R.string.security_enable_biometric_prompt_title)) {
                                         lockViewModel.setBiometricEnabled(true)

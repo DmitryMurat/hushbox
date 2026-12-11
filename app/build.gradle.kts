@@ -109,9 +109,10 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
-    // work-runtime тянется транзитивно и обязателен: androidx.glance.session.SessionManagerImpl
-    // реально вызывает WorkManager.getInstance()/enqueueUniqueWork при каждом рендере виджета —
-    // исключать или отключать авто-инициализацию WorkManager нельзя.
+    // Glance (SessionManagerImpl и виджеты на vivo) вызывает WorkManager.getInstance().
+    // Автоинициализация через ContentProvider выключена в манифесте: базу открывает
+    // WorkManagerStartup на hushbox-start. Зависимость прямая — транзитивная не видна компилятору.
+    implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
 
     implementation(libs.hilt.android)
