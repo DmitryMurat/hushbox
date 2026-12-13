@@ -5,4 +5,8 @@
     <dimen name="status_notification_new_line_height">20sp</dimen>
     <!-- Зазор между названием, строкой новых скрытых и счётчиком за сегодня. -->
     <dimen name="status_notification_line_gap">4dp</dimen>
+    <!-- Отступ ряда кнопок «Отключить» / тихий режим от счётчика в раскрытой сводке. -->
+    <dimen name="status_notification_actions_gap">8dp</dimen>
+    <dimen name="status_notification_action_padding_horizontal">12dp</dimen>
+    <dimen name="status_notification_action_padding_vertical">8dp</dimen>
 </resources>

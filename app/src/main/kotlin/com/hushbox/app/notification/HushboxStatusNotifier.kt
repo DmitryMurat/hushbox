@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -13,6 +14,7 @@ import android.text.TextPaint
 import android.util.Log
 import android.util.LruCache
 import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -307,12 +309,28 @@ class HushboxStatusNotifier @Inject constructor(
         val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
         val expanded = try {
-            statusBodyViews(localizedContext, title, summaryLine, todayLow)
+            statusBodyViews(
+                localizedContext,
+                title,
+                summaryLine,
+                todayLow,
+                disableIntent,
+                quietModeToggleIntent,
+                quietModeManualEnabled,
+            )
         } catch (t: CancellationException) {
             throw t
         } catch (t: Exception) {
             Log.e(LOG_TAG, "Не удалось собрать строку новых уведомлений", t)
-            statusBodyViews(localizedContext, title, summaryLine, emptyList())
+            statusBodyViews(
+                localizedContext,
+                title,
+                summaryLine,
+                emptyList(),
+                disableIntent,
+                quietModeToggleIntent,
+                quietModeManualEnabled,
+            )
         }
 
         val notification = statusNotification(
@@ -338,7 +356,15 @@ class HushboxStatusNotifier @Inject constructor(
             // Полноразмерные значки в RemoteViews роняют binder (TransactionTooLargeException).
             // Счётчик в тексте важнее строки иконок: публикуем сводку без них.
             Log.e(LOG_TAG, "Не удалось обновить сводку с иконками, повторяю без них", t)
-            val plainExpanded = statusBodyViews(localizedContext, title, summaryLine, emptyList())
+            val plainExpanded = statusBodyViews(
+                localizedContext,
+                title,
+                summaryLine,
+                emptyList(),
+                disableIntent,
+                quietModeToggleIntent,
+                quietModeManualEnabled,
+            )
             manager.notify(
                 STATUS_NOTIFICATION_ID,
                 statusNotification(
@@ -368,12 +394,15 @@ class HushboxStatusNotifier @Inject constructor(
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(title)
         .setContentText(summaryLine)
-        // Свой макет только у раскрытого тела: значки не попадают в шапку свёрнутой карточки.
+        // Свёрнутый вид — стандартный шаблон (компактный зазор как у обычных уведомлений).
+        // Кнопки «Отключить» / тихий режим вшиты в customBigContentView: DecoratedCustomViewStyle
+        // на ColorOS раздувает свёрнутую карточку, а без стиля системные addAction не рисуются.
         .setCustomBigContentView(expanded)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .setContentIntent(contentIntent)
+        // Дублируем в Notification.actions — для тестов, Wear и систем, где custom view недоступен.
         .addAction(
             NotificationCompat.Action.Builder(
                 R.drawable.ic_notification,
@@ -484,18 +513,41 @@ class HushboxStatusNotifier @Inject constructor(
         }
 
     /**
-     * Раскрытое тело: название, строка значков новых скрытых, счётчик за сегодня.
-     * Строка значков скрыта, пока непрочитанных «Скрытых» нет. Имя сборки рисует системная шапка.
+     * Раскрытое тело: название, строка значков новых скрытых, счётчик за сегодня и кнопки действий.
+     * Строка значков скрыта, пока непрочитанных «Скрытых» нет.
      */
     private fun statusBodyViews(
         localizedContext: Context,
         title: String,
         summaryLine: String,
         todayLow: List<NotificationEntity>,
+        disableIntent: PendingIntent,
+        quietModeToggleIntent: PendingIntent,
+        quietModeManualEnabled: Boolean,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.status_notification_expanded)
         views.setTextViewText(R.id.status_title, title)
         views.setTextViewText(R.id.status_summary, summaryLine)
+        views.setTextViewText(
+            R.id.status_action_disable,
+            localizedContext.getString(R.string.status_notification_action_disable),
+        )
+        views.setTextViewText(
+            R.id.status_action_quiet_mode,
+            localizedContext.getString(
+                if (quietModeManualEnabled) {
+                    R.string.status_notification_action_quiet_mode_off
+                } else {
+                    R.string.status_notification_action_quiet_mode_on
+                },
+            ),
+        )
+        // Системный accent текущей светлой/тёмной темы — как у обычных action-кнопок шторки.
+        val actionColor = statusActionTextColor(context)
+        views.setTextColor(R.id.status_action_disable, actionColor)
+        views.setTextColor(R.id.status_action_quiet_mode, actionColor)
+        views.setOnClickPendingIntent(R.id.status_action_disable, disableIntent)
+        views.setOnClickPendingIntent(R.id.status_action_quiet_mode, quietModeToggleIntent)
         STATUS_APP_ICON_IDS.forEach { views.setViewVisibility(it, View.GONE) }
         views.setViewVisibility(R.id.status_new_overflow, View.GONE)
 
@@ -661,6 +713,40 @@ internal data class StatusAppIconRow(
 
 /** Многоточие вместо иконок, которые уже не влезают в строку сводки. */
 internal const val STATUS_ICON_OVERFLOW_ELLIPSIS = "…"
+
+/**
+ * Цвет текста кнопок раскрытой сводки: системный accent под текущий uiMode.
+ * API 31+ — Material You `system_accent1_*`, раньше — `colorAccent` у DeviceDefault DayNight.
+ */
+internal fun statusActionTextColor(context: Context): Int {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        val colorRes = if (night) {
+            android.R.color.system_accent1_200
+        } else {
+            android.R.color.system_accent1_600
+        }
+        return context.getColor(colorRes)
+    }
+    val themeRes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        android.R.style.Theme_DeviceDefault_DayNight
+    } else {
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        if (night) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
+    }
+    val themed = ContextThemeWrapper(context, themeRes)
+    val value = TypedValue()
+    if (!themed.theme.resolveAttribute(android.R.attr.colorAccent, value, true)) {
+        return ContextCompat.getColor(context, android.R.color.holo_blue_light)
+    }
+    return if (value.resourceId != 0) {
+        ContextCompat.getColor(themed, value.resourceId)
+    } else {
+        value.data
+    }
+}
 
 /**
  * Какие иконки влезают во вторую строку сводки.

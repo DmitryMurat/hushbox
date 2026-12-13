@@ -818,11 +818,17 @@ class HushboxStatusNotifierTest {
         assertEquals(R.id.status_title, body.getChildAt(0).id)
         assertEquals(R.id.status_new_row, body.getChildAt(1).id)
         assertEquals(R.id.status_summary, body.getChildAt(2).id)
+        assertEquals(R.id.status_actions, body.getChildAt(3).id)
         assertEquals("● Глушилка", body.findViewById<TextView>(R.id.status_title).text.toString())
         assertEquals(
             "Сегодня скрыто 1 уведомление",
             body.findViewById<TextView>(R.id.status_summary).text.toString(),
         )
+        assertEquals("Отключить", body.findViewById<TextView>(R.id.status_action_disable).text.toString())
+        assertEquals("Тихий режим", body.findViewById<TextView>(R.id.status_action_quiet_mode).text.toString())
+        val actionColor = statusActionTextColor(context)
+        assertEquals(actionColor, body.findViewById<TextView>(R.id.status_action_disable).currentTextColor)
+        assertEquals(actionColor, body.findViewById<TextView>(R.id.status_action_quiet_mode).currentTextColor)
         assertEquals(0, topMargin(body))
         assertEquals(lineGap, topMargin(body.findViewById(R.id.status_new_row)))
         assertEquals(lineGap, topMargin(body.findViewById(R.id.status_summary)))
