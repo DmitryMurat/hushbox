@@ -3,8 +3,6 @@
     <!-- Вторая строка сводки: текст 14sp в боксе 20sp (line-height). Иконки равны высоте бокса. -->
     <dimen name="status_notification_new_line_text">14sp</dimen>
     <dimen name="status_notification_new_line_height">20sp</dimen>
-    <!-- Зазор заголовок → первая строка, как у обычной карточки в шторке. -->
+    <!-- Зазор между названием, строкой новых скрытых и счётчиком за сегодня. -->
     <dimen name="status_notification_line_gap">4dp</dimen>
-    <!-- Свёрнутый шаблон оставляет больший зазор под системной шапкой, чем развёрнутый. -->
-    <dimen name="status_notification_collapsed_offset">-2dp</dimen>
 </resources>
