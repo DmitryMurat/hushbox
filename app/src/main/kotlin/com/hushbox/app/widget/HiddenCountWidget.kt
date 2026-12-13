@@ -53,8 +53,7 @@ private const val SHIELD_VERTICAL_MARGIN_FRACTION = 0.1f
 // Насколько цифра приподнимается вверх от центра синего прямоугольника — доля его высоты.
 // Было 0.1f, затем 0.05f, по фидбэку сдвинули ещё чуть ниже.
 private const val TEXT_RAISE_FRACTION = 0.025f
-// Точка непрочитанных «Скрытых» рисуется тем же UNREAD_TITLE_MARKER-символом, что и в шторке
-// (см. HushboxStatusNotifier) — общий текстовый маркер для обоих мест.
+// Точка непрочитанных «Скрытых» на виджете 1×1. В шторке текстового маркера нет.
 private const val UNREAD_DOT_MARKER = "●"
 // Точка теперь рисуется мельче цифры — иначе на 1x1 она выглядела непропорционально крупной.
 private const val UNREAD_DOT_SIZE_DIVISOR = 1.5f
