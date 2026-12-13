@@ -57,6 +57,9 @@ internal const val STATUS_NOTIFICATION_ID = 1
 
 private const val LOG_TAG = "HushboxStatus"
 
+/** Жирная точка перед названием в шапке стандартного шаблона, пока есть непрочитанные «Скрытые». */
+private const val UNREAD_TITLE_MARKER = "●"
+
 /** Сглаживает серию быстрых вставок/изменений в течение долей секунды (например, несколько
  * уведомлений от разных приложений почти одновременно) в один пересчёт сводки
  * вместо одного пересчёта на каждую промежуточную эмиссию источников. */
@@ -250,6 +253,7 @@ class HushboxStatusNotifier @Inject constructor(
         quietModeManualEnabled: Boolean,
     ) {
         val lowToday = todayLow.size
+        val lowTodayUnread = todayLow.count { !it.isRead }
         val manager = NotificationManagerCompat.from(context)
         if (!enabled) {
             manager.cancel(STATUS_NOTIFICATION_ID)
@@ -295,27 +299,25 @@ class HushboxStatusNotifier @Inject constructor(
         // isActiveNow() читается заново на каждую пересборку (а не пробрасывается параметром, как
         // quietModeManualEnabled для кнопки) — учитывает не только ручной флаг, но и расписание, которое
         // само по себе не эмитит события при пересечении границы часа.
-        // Название приложения, не имя сборки. «Hushbox Debug» в раскрытом виде рисует
-        // системная шапка; точка перед названием не нужна — новые скрытые видны строкой значков.
-        val title = localizedContext.getString(
+        // Свёрнутый вид — стандартный шаблон: заголовок становится верхней строкой, имя сборки
+        // появляется только при раскрытии. Точка в заголовке отмечает новые скрытые.
+        val baseTitle = localizedContext.getString(
             if (quietModeStateStore.isActiveNow()) R.string.status_notification_title_quiet_mode_on else R.string.status_notification_title,
         )
+        val title = if (lowTodayUnread > 0) "$UNREAD_TITLE_MARKER $baseTitle" else baseTitle
 
-        val (collapsed, expanded) = try {
-            statusBodyViews(R.layout.status_notification_collapsed, localizedContext, title, summaryLine, todayLow) to
-                statusBodyViews(R.layout.status_notification_expanded, localizedContext, title, summaryLine, todayLow)
+        val expanded = try {
+            statusBodyViews(localizedContext, title, summaryLine, todayLow)
         } catch (t: CancellationException) {
             throw t
         } catch (t: Exception) {
             Log.e(LOG_TAG, "Не удалось собрать строку новых уведомлений", t)
-            statusBodyViews(R.layout.status_notification_collapsed, localizedContext, title, summaryLine, emptyList()) to
-                statusBodyViews(R.layout.status_notification_expanded, localizedContext, title, summaryLine, emptyList())
+            statusBodyViews(localizedContext, title, summaryLine, emptyList())
         }
 
         val notification = statusNotification(
             title,
             summaryLine,
-            collapsed,
             expanded,
             contentIntent,
             disableIntent,
@@ -336,26 +338,12 @@ class HushboxStatusNotifier @Inject constructor(
             // Полноразмерные значки в RemoteViews роняют binder (TransactionTooLargeException).
             // Счётчик в тексте важнее строки иконок: публикуем сводку без них.
             Log.e(LOG_TAG, "Не удалось обновить сводку с иконками, повторяю без них", t)
-            val plainCollapsed = statusBodyViews(
-                R.layout.status_notification_collapsed,
-                localizedContext,
-                title,
-                summaryLine,
-                emptyList(),
-            )
-            val plainExpanded = statusBodyViews(
-                R.layout.status_notification_expanded,
-                localizedContext,
-                title,
-                summaryLine,
-                emptyList(),
-            )
+            val plainExpanded = statusBodyViews(localizedContext, title, summaryLine, emptyList())
             manager.notify(
                 STATUS_NOTIFICATION_ID,
                 statusNotification(
                     title,
                     summaryLine,
-                    plainCollapsed,
                     plainExpanded,
                     contentIntent,
                     disableIntent,
@@ -370,7 +358,6 @@ class HushboxStatusNotifier @Inject constructor(
     private fun statusNotification(
         title: String,
         summaryLine: String,
-        collapsed: RemoteViews,
         expanded: RemoteViews,
         contentIntent: PendingIntent,
         disableIntent: PendingIntent,
@@ -381,14 +368,7 @@ class HushboxStatusNotifier @Inject constructor(
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(title)
         .setContentText(summaryLine)
-        .apply {
-            // До API 31 без этого стиля у custom view нет времени и шеврона, а имя сборки
-            // видно и в свёрнутом виде. С API 31 шапка с именем сборки появляется только при раскрытии.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            }
-        }
-        .setCustomContentView(collapsed)
+        // Свой макет только у раскрытого тела: значки не попадают в шапку свёрнутой карточки.
         .setCustomBigContentView(expanded)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
@@ -504,17 +484,16 @@ class HushboxStatusNotifier @Inject constructor(
         }
 
     /**
-     * Тело сводки для свёрнутого и развёрнутого вида: название, строка значков новых скрытых,
-     * счётчик за сегодня. Строка значков скрыта, пока непрочитанных «Скрытых» нет.
+     * Раскрытое тело: название, строка значков новых скрытых, счётчик за сегодня.
+     * Строка значков скрыта, пока непрочитанных «Скрытых» нет. Имя сборки рисует системная шапка.
      */
     private fun statusBodyViews(
-        layoutRes: Int,
         localizedContext: Context,
         title: String,
         summaryLine: String,
         todayLow: List<NotificationEntity>,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, layoutRes)
+        val views = RemoteViews(context.packageName, R.layout.status_notification_expanded)
         views.setTextViewText(R.id.status_title, title)
         views.setTextViewText(R.id.status_summary, summaryLine)
         STATUS_APP_ICON_IDS.forEach { views.setViewVisibility(it, View.GONE) }

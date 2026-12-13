@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Развёрнутая сводка: то же тело, что в сложенной. Имя сборки добавляет системная шапка. -->
+<!-- Раскрытое тело под системной шапкой. Свёрнутый вид — стандартный шаблон, без этого макета. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
