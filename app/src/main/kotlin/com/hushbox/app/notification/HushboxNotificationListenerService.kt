@@ -557,10 +557,20 @@ class HushboxNotificationListenerService : NotificationListenerService() {
         // и следующее обычное уведомление канала перестало бы скрываться. Скрытие по фильтру
         // считает decide; HIDE/SNOOZE в кэш пишем ниже, SHOW — нет.
         val systemRedacted = fields.rankingSensitive
+        val templateIdForShade = if (systemRedacted) {
+            null
+        } else {
+            NotificationTemplateFingerprint.from(fields.title, fields.text).templateId
+        }
         val fast = if (systemRedacted) {
             NotificationHideFastPath.Outcome.Unknown
         } else {
-            hideFastPath.resolve(sbn.packageName, sbn.notification.channelId, fields.gateResult)
+            hideFastPath.resolve(
+                sbn.packageName,
+                sbn.notification.channelId,
+                fields.gateResult,
+                templateId = templateIdForShade,
+            )
         }
         var removedFromShade = false
         if (fast is NotificationHideFastPath.Outcome.Hide) {
@@ -576,12 +586,12 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 sbn, rankingMap, fields.gateResult, fields.title, fields.text, notificationCategory,
                 systemRedactedSensitive = fields.rankingSensitive,
             )
+            val action = if (!removedFromShade && keepRestored && decision.shadeAction == ShadeAction.SNOOZE) {
+                ShadeAction.LEAVE
+            } else {
+                decision.shadeAction
+            }
             if (!removedFromShade) {
-                val action = if (keepRestored && decision.shadeAction == ShadeAction.SNOOZE) {
-                    ShadeAction.LEAVE
-                } else {
-                    decision.shadeAction
-                }
                 when (action) {
                     ShadeAction.SNOOZE -> snoozePosted(sbn.key)
                     ShadeAction.CANCEL -> cancelPosted(sbn.key)
@@ -592,10 +602,11 @@ class HushboxNotificationListenerService : NotificationListenerService() {
                 hideFastPath.rememberDecision(
                     packageName = sbn.packageName,
                     channelId = sbn.notification.channelId,
-                    shouldHide = decision.shouldHide,
                     templateId = decision.features?.templateId,
                     isSmsPackage = fields.gateResult.isSmsPackage,
-                    snooze = decision.shadeAction == ShadeAction.SNOOZE,
+                    shadeAction = action,
+                    channelDismissals = decision.channelDismissals,
+                    templateDismissals = decision.templateDismissals,
                 )
             }
             decision

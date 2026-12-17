@@ -32,6 +32,7 @@ class NotificationHideFastPath @Inject constructor(
         packageName: String,
         channelId: String?,
         gate: PostedNotificationGateResult,
+        templateId: String? = null,
     ): Outcome {
         // WEA/Cell Broadcast — выше blacklist (как в NotificationClassifier).
         if (gate.isEmergencyPackage) {
@@ -76,6 +77,22 @@ class NotificationHideFastPath @Inject constructor(
             return Outcome.Show(cacheable = cacheable)
         }
 
+        // Шаблонный snooze не лежит на голом канале: чужой текст того же канала его не видит.
+        if (!templateId.isNullOrBlank()) {
+            when (hideDecisionCache.get(packageName, channelId, templateId)) {
+                CachedHideDecision.HIDE -> {
+                    if (gate.isSmsPackage) return Outcome.Unknown
+                    return Outcome.Hide(cacheable = false)
+                }
+                CachedHideDecision.SNOOZE -> {
+                    if (gate.isSmsPackage) return Outcome.Unknown
+                    return Outcome.Hide(cacheable = false, snooze = true)
+                }
+                CachedHideDecision.SHOW -> return Outcome.Show(cacheable = false)
+                null -> Unit
+            }
+        }
+
         when (hideDecisionCache.get(packageName, channelId)) {
             CachedHideDecision.HIDE -> {
                 // 9B: даже если в кэше остался HIDE — для SMS не доверяем peek/early-hide.
@@ -86,7 +103,12 @@ class NotificationHideFastPath @Inject constructor(
                 if (gate.isSmsPackage) return Outcome.Unknown
                 return Outcome.Hide(cacheable = false, snooze = true)
             }
-            CachedHideDecision.SHOW -> return Outcome.Show(cacheable = false)
+            // SHOW канала не перекрывает шаблон, которого в кэше ещё нет: его оценка
+            // могла уйти в «Скрытые» отдельно от остальных текстов.
+            CachedHideDecision.SHOW -> {
+                if (!templateId.isNullOrBlank()) return Outcome.Unknown
+                return Outcome.Show(cacheable = false)
+            }
             null -> Unit
         }
 
@@ -188,27 +210,66 @@ class NotificationHideFastPath @Inject constructor(
         hints: ContentFreeHideHints,
     ): Boolean = false
 
+    /**
+     * Запоминает решение шторки. [ShadeAction.LEAVE] не пишет HIDE на канал: низкая оценка
+     * без смахиваний должна остаться видимой и у следующей копии.
+     * Snooze только из-за шаблона пишется в ключ с [templateId], не на весь канал.
+     */
     fun rememberDecision(
         packageName: String,
         channelId: String?,
-        shouldHide: Boolean,
         templateId: String?,
         isSmsPackage: Boolean = false,
-        snooze: Boolean = false,
+        shadeAction: ShadeAction,
+        channelDismissals: Double,
+        templateDismissals: Double,
     ) {
+        val write = shadeCacheWrite(
+            shadeAction = shadeAction,
+            channelDismissals = channelDismissals,
+            templateDismissals = templateDismissals,
+            hasTemplateId = !templateId.isNullOrBlank(),
+        )
+        if (write == ShadeCacheWrite.NONE) return
         // 9B: для SMS не пишем HIDE в кэш (и не прогреваем peek).
-        if ((shouldHide || snooze) && isSmsPackage) return
-        val decision = when {
-            snooze -> CachedHideDecision.SNOOZE
-            shouldHide -> CachedHideDecision.HIDE
-            else -> CachedHideDecision.SHOW
+        if (isSmsPackage) return
+        val decision = when (shadeAction) {
+            ShadeAction.SNOOZE -> CachedHideDecision.SNOOZE
+            ShadeAction.CANCEL -> CachedHideDecision.HIDE
+            ShadeAction.LEAVE -> return
         }
-        // Без text-pattern правил кэшируем и «голый» pkg+channel, и ключ с template.
-        hideDecisionCache.put(packageName, channelId, decision, templateId = null)
+        if (write == ShadeCacheWrite.CHANNEL) {
+            hideDecisionCache.put(packageName, channelId, decision, templateId = null)
+        }
         if (!templateId.isNullOrBlank()) {
             hideDecisionCache.put(packageName, channelId, decision, templateId = templateId)
         }
     }
+}
+
+/** Куда положить решение шторки. [NONE] — не кэшировать. */
+internal enum class ShadeCacheWrite { NONE, CHANNEL, TEMPLATE_ONLY }
+
+/**
+ * [ShadeAction.LEAVE] не кэшируем. Snooze при нуле смахиваний канала и ненулевых смахиваниях
+ * шаблона не должен прятать остальные тексты этого канала.
+ */
+internal fun shadeCacheWrite(
+    shadeAction: ShadeAction,
+    channelDismissals: Double,
+    templateDismissals: Double,
+    hasTemplateId: Boolean,
+): ShadeCacheWrite {
+    if (shadeAction == ShadeAction.LEAVE) return ShadeCacheWrite.NONE
+    if (
+        shadeAction == ShadeAction.SNOOZE &&
+        channelDismissals <= 0.0 &&
+        templateDismissals > 0.0 &&
+        hasTemplateId
+    ) {
+        return ShadeCacheWrite.TEMPLATE_ONLY
+    }
+    return ShadeCacheWrite.CHANNEL
 }
 
 /** Факты для тихого режима на потоке колбэка. Собирает [PostedNotificationGate.quietModePeekFacts]. */

@@ -245,10 +245,87 @@ class NotificationHideFastPathTest {
     }
 
     @Test
-    fun `rememberDecision stores package and template keys`() {
-        fastPath.rememberDecision("com.chat", "msgs", shouldHide = true, templateId = "t1")
+    fun `rememberDecision stores cancel on package and template keys`() {
+        fastPath.rememberDecision(
+            "com.chat",
+            "msgs",
+            templateId = "t1",
+            shadeAction = ShadeAction.CANCEL,
+            channelDismissals = 0.0,
+            templateDismissals = 0.0,
+        )
         assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs"))
         assertEquals(CachedHideDecision.HIDE, cache.get("com.chat", "msgs", "t1"))
+    }
+
+    @Test
+    fun `rememberDecision does not cache a low score that stays in the shade`() {
+        fastPath.rememberDecision(
+            "com.chat",
+            "msgs",
+            templateId = "t1",
+            shadeAction = ShadeAction.LEAVE,
+            channelDismissals = 0.0,
+            templateDismissals = 0.0,
+        )
+        assertNull(cache.get("com.chat", "msgs"))
+        assertNull(cache.get("com.chat", "msgs", "t1"))
+    }
+
+    @Test
+    fun `template snooze is not cached on the bare channel`() {
+        fastPath.rememberDecision(
+            "ru.setka",
+            "fcm_fallback_notification_channel",
+            templateId = "tpl-promo",
+            shadeAction = ShadeAction.SNOOZE,
+            channelDismissals = 0.0,
+            templateDismissals = 3.0,
+        )
+        assertNull(cache.get("ru.setka", "fcm_fallback_notification_channel"))
+        assertEquals(
+            CachedHideDecision.SNOOZE,
+            cache.get("ru.setka", "fcm_fallback_notification_channel", "tpl-promo"),
+        )
+        assertTrue(
+            fastPath.resolve(
+                "ru.setka",
+                "fcm_fallback_notification_channel",
+                gate(),
+                templateId = "tpl-promo",
+            ) is NotificationHideFastPath.Outcome.Hide,
+        )
+        assertTrue(
+            fastPath.resolve(
+                "ru.setka",
+                "fcm_fallback_notification_channel",
+                gate(),
+                templateId = "tpl-other",
+            ) is NotificationHideFastPath.Outcome.Unknown,
+        )
+    }
+
+    @Test
+    fun `channel snooze still covers the bare channel`() {
+        fastPath.rememberDecision(
+            "ru.setka",
+            "Mindbox",
+            templateId = "tpl-promo",
+            shadeAction = ShadeAction.SNOOZE,
+            channelDismissals = 1.0,
+            templateDismissals = 3.0,
+        )
+        assertEquals(CachedHideDecision.SNOOZE, cache.get("ru.setka", "Mindbox"))
+    }
+
+    @Test
+    fun `channel SHOW does not skip a template that is not cached`() {
+        cache.put("ru.setka", "Mindbox", CachedHideDecision.SHOW)
+        assertTrue(
+            fastPath.resolve("ru.setka", "Mindbox", gate(), templateId = "tpl-promo")
+                is NotificationHideFastPath.Outcome.Unknown,
+        )
+        assertTrue(fastPath.resolve("ru.setka", "Mindbox", gate()) is NotificationHideFastPath.Outcome.Show)
     }
 
     @Test
@@ -256,9 +333,11 @@ class NotificationHideFastPathTest {
         fastPath.rememberDecision(
             "com.google.android.apps.messaging",
             "bugle_default_channel",
-            shouldHide = true,
             templateId = "tpl",
             isSmsPackage = true,
+            shadeAction = ShadeAction.CANCEL,
+            channelDismissals = 0.0,
+            templateDismissals = 0.0,
         )
         assertNull(cache.get("com.google.android.apps.messaging", "bugle_default_channel"))
         assertNull(cache.get("com.google.android.apps.messaging", "bugle_default_channel", "tpl"))

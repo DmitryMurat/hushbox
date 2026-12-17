@@ -88,6 +88,10 @@ class NotificationIngestionUseCase @Inject constructor(
          * [persist] обновляет уже перенесённую в «Важные» строку, а не вставляет вторую.
          */
         val replacesHiddenRow: Boolean = false,
+        /** Смахивания канала на момент [decide]. Кэш шторки не пишет шаблонный snooze на весь канал, пока здесь ноль. */
+        val channelDismissals: Double = 0.0,
+        /** Смахивания отпечатка текста на момент [decide]. Вместе с [channelDismissals] открывают [ShadeAction.SNOOZE]. */
+        val templateDismissals: Double = 0.0,
     )
 
     /**
@@ -226,10 +230,14 @@ class NotificationIngestionUseCase @Inject constructor(
                 isCallOrAlarmCategory = isCallOrAlarmCategory,
             )
         // Soft SMS не пишет app_affinity: смахивания копятся на отправителе.
+        // Обычный текст: шторка смотрит и канал, и шаблон. Свайп уже выделенного шаблона
+        // канал не увеличивает, но следующую копию того же текста прячет.
+        val channelDismissals = affinity?.dismissals ?: 0.0
+        val templateDismissals = contentAffinity?.dismissals ?: 0.0
         val userDismissals = if (softSms) {
             senderAffinity?.dismissals ?: 0.0
         } else {
-            affinity?.dismissals ?: 0.0
+            maxOf(channelDismissals, templateDismissals)
         }
         val shadeAction = ratingShadeAction(
             modelPriority = classified.priority,
@@ -258,6 +266,8 @@ class NotificationIngestionUseCase @Inject constructor(
             systemRedactedSensitive = systemRedacted,
             shadeAction = shadeAction,
             ratingSnoozed = shadeAction == ShadeAction.SNOOZE,
+            channelDismissals = if (softSms) 0.0 else channelDismissals,
+            templateDismissals = if (softSms) 0.0 else templateDismissals,
         )
     }
 

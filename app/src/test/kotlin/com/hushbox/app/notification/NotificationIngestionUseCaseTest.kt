@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hushbox.app.data.local.AppDatabase
 import com.hushbox.app.data.local.ClassifierWeightsEntity
 import com.hushbox.app.data.local.ClassifierWeightsPairEntity
+import com.hushbox.app.data.local.ContentAffinityEntity
 import com.hushbox.app.data.local.NotificationEntity
 import com.hushbox.app.data.local.NotificationEventType
 import com.hushbox.app.data.repository.ClassifierDataRepository
@@ -245,6 +246,77 @@ class NotificationIngestionUseCaseTest {
         assertEquals(Priority.LOW, decision.priority)
         assertTrue(decision.shouldHide)
         assertTrue(decision.ratingSnoozed)
+    }
+
+    @Test
+    fun `a repeated template is snoozed after its own dismissals even when the channel has none`() = runTest {
+        val title = "Новый пост в ленте"
+        val fingerprint = NotificationTemplateFingerprint.from(title, null)
+        classifierDataRepository.saveContentAffinity(
+            ContentAffinityEntity(
+                packageName = "ru.setka",
+                channelId = "fcm_fallback_notification_channel",
+                templateId = fingerprint.templateId,
+                preview = fingerprint.preview,
+                opens = 0.0,
+                dismissals = 5.0,
+                score = 0.0,
+                updatedAt = 1_000,
+            ),
+        )
+
+        val decision = useCase.decide(
+            notificationKey = "key-1",
+            packageName = "ru.setka",
+            channelId = "fcm_fallback_notification_channel",
+            postedAt = 2_000,
+            title = title,
+            text = null,
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_DEFAULT,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertEquals(0.0, decision.channelDismissals, 0.0)
+        assertEquals(5.0, decision.templateDismissals, 0.0)
+        assertTrue((decision.score ?: 1.0) < NotificationClassifier.LOW_SCORE_THRESHOLD)
+        assertEquals(ShadeAction.SNOOZE, decision.shadeAction)
+        assertEquals(Priority.LOW, decision.priority)
+    }
+
+    @Test
+    fun `a different template on the same channel stays visible without its own dismissals`() = runTest {
+        val swiped = NotificationTemplateFingerprint.from("Новый пост в ленте", null)
+        classifierDataRepository.saveContentAffinity(
+            ContentAffinityEntity(
+                packageName = "ru.setka",
+                channelId = "fcm_fallback_notification_channel",
+                templateId = swiped.templateId,
+                preview = swiped.preview,
+                opens = 0.0,
+                dismissals = 5.0,
+                score = 0.0,
+                updatedAt = 1_000,
+            ),
+        )
+
+        val decision = useCase.decide(
+            notificationKey = "key-2",
+            packageName = "ru.setka",
+            channelId = "fcm_fallback_notification_channel",
+            postedAt = 2_000,
+            title = "Вас упомянули в комментарии",
+            text = null,
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+
+        assertEquals(0.0, decision.templateDismissals, 0.0)
+        assertEquals(ShadeAction.LEAVE, decision.shadeAction)
+        assertEquals(Priority.IMPORTANT, decision.priority)
     }
 
     @Test
