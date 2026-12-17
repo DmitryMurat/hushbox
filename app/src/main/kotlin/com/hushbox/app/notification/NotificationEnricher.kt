@@ -240,17 +240,24 @@ class NotificationEnricher @Inject constructor(
         // NotificationClassifier.classifyFromScore), а не пересчитан заново по текущим весам:
         // иначе обучение модели на одной ручной коррекции задним числом меняло бы видимый тип
         // у других уже показанных уведомлений, включая уведомления других приложений.
+        // Исключение — первое ещё видимое LOW/MIN: скор ниже порога, но шторку не трогали,
+        // и classifiedPriority уже IMPORTANT (см. listPriorityForShade).
         val isCriticalPackage = packageName in ctx.criticalPackages
         val isEmergencyPackage = packageName in ctx.emergencyPackages
         val rulePriority = resolveRulePriority(ctx, packageName, features.channelId, title, text)
         val matchesRule = rulePriority != null
-        val priority = NotificationClassifier.classifyFromScore(
-            features,
-            score,
-            rulePriority,
-            correctedPriority,
-            isCriticalPackage,
-            isEmergencyPackage,
+        val priority = listPriorityForShade(
+            scorePriority = NotificationClassifier.classifyFromScore(
+                features,
+                score,
+                rulePriority,
+                correctedPriority,
+                isCriticalPackage,
+                isEmergencyPackage,
+            ),
+            correctedPriority = correctedPriority,
+            rulePriority = rulePriority,
+            classifiedPriority = classifiedPriority,
         )
         // Только для экрана отладки: во что превратился бы скор этого же уведомления по текущим
         // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,

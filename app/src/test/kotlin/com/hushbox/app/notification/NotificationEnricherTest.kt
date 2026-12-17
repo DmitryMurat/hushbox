@@ -86,6 +86,7 @@ class NotificationEnricherTest {
         packageName: String = "com.example.app",
         isSystem: Boolean = false,
         correctedPriority: Priority? = null,
+        classifiedPriority: Priority? = null,
         score: Double? = null,
     ) = NotificationEntity(
         id = id,
@@ -96,6 +97,7 @@ class NotificationEnricherTest {
         postedAt = System.currentTimeMillis(),
         isSystem = isSystem,
         correctedPriority = correctedPriority,
+        classifiedPriority = classifiedPriority,
         score = score,
     )
 
@@ -191,6 +193,41 @@ class NotificationEnricherTest {
         assertEquals(Priority.IMPORTANT, result.priority)
         assertFalse(result.isPinned)
         assertFalse(result.matchesRule)
+    }
+
+    @Test
+    fun `a still-visible low score stays IMPORTANT when the shade snapshot says so`() {
+        val entity = notification(score = 0.1, classifiedPriority = Priority.IMPORTANT)
+        val featureEntity = features(channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertEquals(Priority.IMPORTANT, result.priority)
+        assertFalse(result.isPinned)
+    }
+
+    @Test
+    fun `a low score with a LOW shade snapshot stays hidden`() {
+        val entity = notification(score = 0.1, classifiedPriority = Priority.LOW)
+        val featureEntity = features(channelImportance = NotificationManager.IMPORTANCE_MIN)
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
+
+        assertEquals(Priority.LOW, result.priority)
+    }
+
+    @Test
+    fun `a LOW rule still hides a notification whose shade snapshot is IMPORTANT`() {
+        val entity = notification(score = 0.1, classifiedPriority = Priority.IMPORTANT)
+        val featureEntity = features(channelImportance = NotificationManager.IMPORTANCE_LOW)
+
+        val result = enricher.toListItem(
+            entity,
+            ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.LOW))),
+            featureEntity,
+        )
+
+        assertEquals(Priority.LOW, result.priority)
     }
 
     @Test

@@ -39,3 +39,19 @@ internal fun ratingShadeAction(
  */
 internal fun storedPriorityForShade(modelPriority: Priority, action: ShadeAction): Priority =
     if (action == ShadeAction.LEAVE && modelPriority == Priority.LOW) Priority.IMPORTANT else modelPriority
+
+/**
+ * Вкладка читает снимок [storedPriorityForShade], а не сырой скор.
+ * Первое ещё видимое LOW/MIN остаётся во «Важных»; коррекция и правило уже сидят в [scorePriority].
+ */
+internal fun listPriorityForShade(
+    scorePriority: Priority,
+    correctedPriority: Priority?,
+    rulePriority: Priority?,
+    classifiedPriority: Priority?,
+): Priority {
+    if (scorePriority != Priority.LOW) return scorePriority
+    if (correctedPriority != null || rulePriority != null) return scorePriority
+    if (classifiedPriority == Priority.IMPORTANT) return Priority.IMPORTANT
+    return scorePriority
+}
