@@ -166,7 +166,11 @@ class NotificationRetentionRunnerTest {
             sampleNotification(key = "old-favorite", postedAt = now - 31 * DAY_MS),
         )
         database.notificationDao().setFavorite(oldFavoriteId, true)
-        database.notificationDao().upsert(sampleNotification(key = "old", postedAt = now - 31 * DAY_MS))
+        // Другой текст: одинаковые title/text в окне 15 с склеиваются в одну строку
+        // (см. NotificationDao.upsert) и тест перестаёт различать избранное и обычное.
+        database.notificationDao().upsert(
+            sampleNotification(key = "old", postedAt = now - 31 * DAY_MS).copy(text = "Other"),
+        )
         retentionStore.setRetentionDays(30)
 
         runner.pruneIfDue(now)
