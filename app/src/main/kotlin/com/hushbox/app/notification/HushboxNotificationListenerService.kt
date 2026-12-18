@@ -21,6 +21,7 @@ import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.data.repository.ClassifierDataRepository
 import com.hushbox.app.data.repository.CriticalPackageRepository
 import com.hushbox.app.data.repository.NotificationRepository
+import com.hushbox.app.data.repository.RemovalContentMatch
 import com.hushbox.app.di.NotificationServiceEntryPoint
 import com.hushbox.app.di.TimeProvider
 import com.hushbox.app.di.scheduleOnStartupThread
@@ -1448,11 +1449,22 @@ class HushboxNotificationListenerService : NotificationListenerService() {
             if (pendingListenerCancelStore.deferRemovalIfPending(sbn.key, eventType, timestamp, reason)) {
                 return@launch
             }
+            val (title, text, redacted) = extractPostedTitleText(
+                sbn,
+                rankingHasSensitiveContent(rankingMap, sbn.key),
+            )
             val recorded = notificationRepository.recordEventForKey(
                 notificationKey = sbn.key,
                 eventType = eventType,
                 timestamp = timestamp,
                 reasonCode = reason,
+                contentMatch = removalContentMatchOrNull(
+                    isGroupSummary = isGroupSummary(sbn.notification.flags),
+                    systemRedacted = redacted,
+                    packageName = sbn.packageName,
+                    title = title,
+                    text = text,
+                ),
             )
             if (recorded == null) {
                 if (ongoingCandidate) noteOngoingUserSignal(sbn, eventType, timestamp)
@@ -1502,6 +1514,23 @@ class HushboxNotificationListenerService : NotificationListenerService() {
  * (приложение само убрало уведомление, канал забанен и т.п.) не несут сигнала о намерении
  * пользователя — пишем как раньше обобщённый `REMOVED`.
  */
+/**
+ * Запасной поиск карточки при снятии. Сводка группы своего события не даёт.
+ * Спрятанный системой текст тоже: заглушка совпала бы у разных уведомлений, а приём таких
+ * постов их не склеивает.
+ */
+internal fun removalContentMatchOrNull(
+    isGroupSummary: Boolean,
+    systemRedacted: Boolean,
+    packageName: String,
+    title: String?,
+    text: String?,
+): RemovalContentMatch? {
+    if (isGroupSummary || systemRedacted) return null
+    val match = RemovalContentMatch(packageName, title, text)
+    return match.takeIf { it.isUsable() }
+}
+
 internal fun removalReasonToEventType(reason: Int): NotificationEventType = when (reason) {
     NotificationListenerService.REASON_CLICK -> NotificationEventType.OPENED
     NotificationListenerService.REASON_CANCEL,

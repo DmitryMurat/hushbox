@@ -1,10 +1,12 @@
 package com.hushbox.app.data.repository
 
 import androidx.paging.PagingSource
+import com.hushbox.app.data.local.DUPLICATE_CONTENT_WINDOW_MS
 import com.hushbox.app.data.local.DayCountRow
 import com.hushbox.app.data.local.ImportantCorrectionShadeRow
 import com.hushbox.app.data.local.NotificationDao
 import com.hushbox.app.data.local.NotificationEntity
+import com.hushbox.app.data.local.NotificationIdPackageRow
 import com.hushbox.app.data.local.NotificationEventDao
 import com.hushbox.app.data.local.NotificationEventEntity
 import com.hushbox.app.data.local.NotificationEventType
@@ -22,6 +24,20 @@ import javax.inject.Singleton
  *  [com.hushbox.app.notification.NotificationEventRecorder]) продолжила обучение классификатора без
  *  повторного похода в БД за тем же уведомлением по ключу. */
 data class RecordedNotificationEvent(val notificationId: Long, val packageName: String)
+
+/**
+ * Текст снятого уведомления, если строки с его ключом нет.
+ * Так ищется карточка, в которую [com.hushbox.app.data.local.NotificationDao.upsert] уже склеил
+ * повтор с другим ключом, но смена ключа ещё не записана (свайп пришёл раньше склейки).
+ * Пустые заголовок и текст не используются: под них попали бы разные пустые уведомления.
+ */
+data class RemovalContentMatch(
+    val packageName: String,
+    val title: String?,
+    val text: String?,
+) {
+    fun isUsable(): Boolean = !title.isNullOrBlank() || !text.isNullOrBlank()
+}
 
 /**
  * CRUD-ядро над уведомлениями: список, пейджинг, чтение, удаление, избранное. Прочие доменные
@@ -102,8 +118,18 @@ interface NotificationRepository {
      * `null`, если уведомление с таким ключом неизвестно (запись не создаётся) — иначе id и пакет
      * записанного уведомления, которых достаточно вызывающей стороне, чтобы продолжить без
      * повторного похода в БД за тем же уведомлением.
+     *
+     * [contentMatch] — запасной поиск в окне [DUPLICATE_CONTENT_WINDOW_MS], когда ключ в шторке
+     * уже новый, а в строке ещё старый. Групповую сводку и спрятанный системой текст сюда не
+     * передают.
      */
-    suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int? = null): RecordedNotificationEvent?
+    suspend fun recordEventForKey(
+        notificationKey: String,
+        eventType: NotificationEventType,
+        timestamp: Long,
+        reasonCode: Int? = null,
+        contentMatch: RemovalContentMatch? = null,
+    ): RecordedNotificationEvent?
 
     suspend fun markRead(notificationId: Long)
     suspend fun markRead(notificationIds: List<Long>)
@@ -275,8 +301,16 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun clearCorrectedPriority(notificationId: Long, classifiedPriority: Priority) =
         notificationDao.clearCorrectedPriority(notificationId, classifiedPriority)
 
-    override suspend fun recordEventForKey(notificationKey: String, eventType: NotificationEventType, timestamp: Long, reasonCode: Int?): RecordedNotificationEvent? {
-        val row = notificationDao.findIdAndPackageByKey(notificationKey) ?: return null
+    override suspend fun recordEventForKey(
+        notificationKey: String,
+        eventType: NotificationEventType,
+        timestamp: Long,
+        reasonCode: Int?,
+        contentMatch: RemovalContentMatch?,
+    ): RecordedNotificationEvent? {
+        val row = notificationDao.findIdAndPackageByKey(notificationKey)
+            ?: rowForRemovalContent(contentMatch, timestamp)
+            ?: return null
         notificationEventDao.insert(
             NotificationEventEntity(
                 notificationId = row.id,
@@ -286,6 +320,22 @@ class NotificationRepositoryImpl @Inject constructor(
             ),
         )
         return RecordedNotificationEvent(row.id, row.packageName)
+    }
+
+    /** Ключ в шторке не найден: та же карточка по тексту, если повтор ещё в окне склейки. */
+    private suspend fun rowForRemovalContent(
+        contentMatch: RemovalContentMatch?,
+        removedAt: Long,
+    ): NotificationIdPackageRow? {
+        if (contentMatch == null || !contentMatch.isUsable()) return null
+        val id = notificationDao.findRecentDuplicateByContent(
+            contentMatch.packageName,
+            contentMatch.title,
+            contentMatch.text,
+            removedAt - DUPLICATE_CONTENT_WINDOW_MS,
+        ) ?: return null
+        val stored = notificationDao.findById(id) ?: return null
+        return NotificationIdPackageRow(stored.id, stored.packageName)
     }
 
     override suspend fun markRead(notificationId: Long) = notificationDao.markRead(notificationId)

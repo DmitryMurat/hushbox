@@ -2,7 +2,9 @@ package com.hushbox.app.notification
 
 import android.service.notification.NotificationListenerService
 import com.hushbox.app.data.local.NotificationEventType
+import com.hushbox.app.data.repository.RemovalContentMatch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RemovalReasonMappingTest {
@@ -56,6 +58,51 @@ class RemovalReasonMappingTest {
         assertEquals(
             NotificationEventType.REMOVED,
             removalReasonToEventType(NotificationListenerService.REASON_LISTENER_CANCEL),
+        )
+    }
+
+    @Test
+    fun `removal content match keeps package title and text of a normal notification`() {
+        assertEquals(
+            RemovalContentMatch("ru.setka", "новая вакансия для вас", "по фильтрам"),
+            removalContentMatchOrNull(
+                isGroupSummary = false,
+                systemRedacted = false,
+                packageName = "ru.setka",
+                title = "новая вакансия для вас",
+                text = "по фильтрам",
+            ),
+        )
+    }
+
+    @Test
+    fun `removal content match is skipped for a group summary, redacted text, and an empty notification`() {
+        assertNull(
+            removalContentMatchOrNull(
+                isGroupSummary = true,
+                systemRedacted = false,
+                packageName = "ru.setka",
+                title = "новая вакансия для вас",
+                text = "по фильтрам",
+            ),
+        )
+        assertNull(
+            removalContentMatchOrNull(
+                isGroupSummary = false,
+                systemRedacted = true,
+                packageName = "ru.setka",
+                title = "новая вакансия для вас",
+                text = "по фильтрам",
+            ),
+        )
+        assertNull(
+            removalContentMatchOrNull(
+                isGroupSummary = false,
+                systemRedacted = false,
+                packageName = "ru.setka",
+                title = null,
+                text = "",
+            ),
         )
     }
 }

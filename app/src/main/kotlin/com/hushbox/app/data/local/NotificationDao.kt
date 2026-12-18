@@ -48,8 +48,8 @@ data class ImportantCorrectionShadeRow(
 
 /** Насколько близко по времени два поста с одинаковым содержимым, но разным notificationKey,
  * ещё считаются одним и тем же уведомлением (см. [NotificationDao.upsert]), а не совпадением
- * текста двух разных сообщений. */
-private const val DUPLICATE_CONTENT_WINDOW_MS = 15_000L
+ * текста двух разных сообщений. То же окно у снятия, если шторка прислала уже новый ключ. */
+internal const val DUPLICATE_CONTENT_WINDOW_MS = 15_000L
 
 /** Насколько близко по времени два поста с одним notificationKey и отличиями только в цифрах
  * (проценты, байты, счётчики устройств) считаются одним и тем же техническим обновлением, а не
@@ -123,6 +123,10 @@ interface NotificationDao {
     @Query("UPDATE notifications SET postedAt = :postedAt WHERE id = :id")
     suspend fun updatePostedAt(id: Long, postedAt: Long)
 
+    /** Склейка повторного поста: в шторке жива уже новая копия, её ключ и нужен свайпу. */
+    @Query("UPDATE notifications SET postedAt = :postedAt, notificationKey = :notificationKey WHERE id = :id")
+    suspend fun updatePostedAtAndKey(id: Long, postedAt: Long, notificationKey: String)
+
     @Query("UPDATE notifications SET title = :title, text = :text, postedAt = :postedAt WHERE id = :id")
     suspend fun updateContent(id: Long, title: String?, text: String?, postedAt: Long)
 
@@ -152,6 +156,8 @@ interface NotificationDao {
      * Если по notificationKey совпадения нет вовсе — прежде чем вставлять новую строку, проверяем
      * [findRecentDuplicateByContent]: то же самое уведомление могло прийти под другим key (см. его
      * комментарий) — иначе получаем в списке дубль, отличающийся только набором action-кнопок.
+     * У склеенной строки ключ заменяется на ключ этой новой копии: старый уже снят, а свайп
+     * придёт с новым.
      *
      * [systemRedactedSensitive]: Android подменил title/text заглушкой (см.
      * [com.hushbox.app.data.local.NotificationFeatureEntity.systemRedactedSensitive]) — у разных
@@ -193,7 +199,7 @@ interface NotificationDao {
             entity.postedAt - DUPLICATE_CONTENT_WINDOW_MS,
         )
         if (duplicateId != null) {
-            updatePostedAt(duplicateId, entity.postedAt)
+            updatePostedAtAndKey(duplicateId, entity.postedAt, entity.notificationKey)
             return duplicateId
         }
         return insert(entity)

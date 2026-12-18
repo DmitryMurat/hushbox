@@ -1,5 +1,6 @@
 package com.hushbox.app.data.repository
 
+import com.hushbox.app.data.local.DUPLICATE_CONTENT_WINDOW_MS
 import com.hushbox.app.data.repository.CriticalPackageRepositoryImpl
 import com.hushbox.app.data.local.processingStateStore
 import com.hushbox.app.data.local.contentTemplatePromoter
@@ -99,6 +100,71 @@ class NotificationRepositoryImplTest {
         val recorded = repository.recordEventForKey("key-1", NotificationEventType.OPENED, timestamp = 4_000)
 
         assertEquals(RecordedNotificationEvent(id, "com.example.app"), recorded)
+    }
+
+    @Test
+    fun `recordEventForKey attaches a swipe of a reposted key to the recent card with the same text`() = runTest {
+        val id = repository.upsert(
+            sampleNotification(key = "key-old", packageName = "ru.setka").copy(
+                title = "новая вакансия для вас",
+                text = "по фильтрам: Технический директор (CTO) и ещё 1",
+                postedAt = 1_000,
+            ),
+        )
+
+        val recorded = repository.recordEventForKey(
+            notificationKey = "key-new",
+            eventType = NotificationEventType.DISMISSED,
+            timestamp = 1_000 + 2_000,
+            reasonCode = 2,
+            contentMatch = RemovalContentMatch(
+                packageName = "ru.setka",
+                title = "новая вакансия для вас",
+                text = "по фильтрам: Технический директор (CTO) и ещё 1",
+            ),
+        )
+
+        assertEquals(RecordedNotificationEvent(id, "ru.setka"), recorded)
+        val events = database.notificationEventDao().observeFor(id).first()
+        assertEquals(NotificationEventType.DISMISSED, events.single().eventType)
+    }
+
+    @Test
+    fun `recordEventForKey does not attach a swipe when the same text is older than the duplicate window`() = runTest {
+        repository.upsert(
+            sampleNotification(key = "key-old").copy(
+                title = "новая вакансия для вас",
+                text = "повтор",
+                postedAt = 1_000,
+            ),
+        )
+
+        val recorded = repository.recordEventForKey(
+            notificationKey = "key-new",
+            eventType = NotificationEventType.DISMISSED,
+            timestamp = 1_000 + DUPLICATE_CONTENT_WINDOW_MS + 1,
+            contentMatch = RemovalContentMatch(
+                packageName = "com.example.app",
+                title = "новая вакансия для вас",
+                text = "повтор",
+            ),
+        )
+
+        assertEquals(null, recorded)
+    }
+
+    @Test
+    fun `recordEventForKey does not use an empty text as a content match`() = runTest {
+        repository.upsert(sampleNotification(key = "key-old").copy(title = null, text = null, postedAt = 1_000))
+
+        val recorded = repository.recordEventForKey(
+            notificationKey = "key-new",
+            eventType = NotificationEventType.DISMISSED,
+            timestamp = 2_000,
+            contentMatch = RemovalContentMatch(packageName = "com.example.app", title = null, text = "  "),
+        )
+
+        assertEquals(null, recorded)
     }
 
     @Test

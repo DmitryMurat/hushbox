@@ -197,7 +197,8 @@ class NotificationDaoTest {
         val all = dao.observeAll().first()
         assertEquals(1, all.size)
         assertEquals(2_000L, all.single().postedAt)
-        assertEquals("key-1", all.single().notificationKey)
+        // В шторке жива вторая копия — свайп придёт с её ключом.
+        assertEquals("key-2", all.single().notificationKey)
     }
 
     @Test
@@ -422,8 +423,8 @@ class NotificationDaoTest {
 
     @Test
     fun `setFavorite toggles the flag and pagingSourceFavorites returns only favorite rows`() = runTest {
-        val favoriteId = dao.upsert(sampleNotification(key = "key-favorite"))
-        dao.upsert(sampleNotification(key = "key-other"))
+        val favoriteId = dao.upsert(sampleNotification(key = "key-favorite", title = "Favorite"))
+        dao.upsert(sampleNotification(key = "key-other", title = "Other"))
 
         dao.setFavorite(favoriteId, true)
 
