@@ -33,6 +33,7 @@ import com.hushbox.app.R
 import com.hushbox.app.backup.crypto.BackupCrypto
 import com.hushbox.app.data.local.SqlCipherNative
 import com.hushbox.app.di.ExactAlarmRescheduler
+import com.hushbox.app.di.ProfileInstallerStartup
 import com.hushbox.app.notification.NotificationAccessChecker
 import com.hushbox.app.notification.Priority
 import com.hushbox.app.notification.ProcessingStateStore
@@ -113,6 +114,9 @@ class MainActivity : FragmentActivity() {
         // раньше после системного сплэша пользователь на кадр видел ещё и наш ручной пустой Surface.
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // ProfileInstallerInitializer убран из InitializationProvider, чтобы фоновый старт процесса
+        // не трогал Choreographer (ANR в Realme FrameBoost). Ставим профиль только при открытии UI.
+        ProfileInstallerStartup.schedule(applicationContext)
         // Приложение показывает содержимое приватных уведомлений — в релизной сборке запрещаем
         // скриншоты, screen recording и превью в карточке Recents на всё время жизни активности.
         // В debug-сборке флаг не ставим, чтобы не мешать разработке (снятие скриншотов, запись
