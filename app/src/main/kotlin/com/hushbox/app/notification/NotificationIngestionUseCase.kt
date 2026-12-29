@@ -308,12 +308,15 @@ class NotificationIngestionUseCase @Inject constructor(
             )
             // Возврат из «Скрытых» уже переписал ту же карточку в «Важные».
             // Обычный upsert при другом тексте extras вставил бы вторую строку.
-            val id = if (decision.replacesHiddenRow && !decision.isSystemNotification) {
+            val replacedHiddenRow = decision.replacesHiddenRow && !decision.isSystemNotification
+            val id = if (replacedHiddenRow) {
                 repository.absorbRestoredShade(entity)
             } else {
                 repository.upsert(entity, systemRedactedSensitive = decision.systemRedactedSensitive)
             }
-            if (decision.ratingSnoozed) repository.setRatingSnoozed(id, true)
+            if (!replacedHiddenRow) {
+                repository.updateShadeClassification(id, entity.classifiedPriority, decision.ratingSnoozed)
+            }
             afterRowWritten()
             database.withTransaction {
                 eventRepository.recordEvent(

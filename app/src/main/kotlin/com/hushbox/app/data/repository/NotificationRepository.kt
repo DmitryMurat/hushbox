@@ -174,6 +174,10 @@ interface NotificationRepository {
     /** Рейтинговый snooze, который ещё можно вернуть в шторку. */
     suspend fun setRatingSnoozed(id: Long, ratingSnoozed: Boolean)
 
+    /** Синхронизирует снимок [NotificationEntity.classifiedPriority] (если нет ручной коррекции)
+     *  и [NotificationEntity.ratingSnoozed] после склейки в [upsert]. */
+    suspend fun updateShadeClassification(id: Long, classifiedPriority: Priority?, ratingSnoozed: Boolean)
+
     suspend fun clearRatingSnoozedByKey(notificationKey: String)
 
     /** Ключи рейтингового snooze, поставленные до [threshold] (начало текущих суток). */
@@ -375,6 +379,12 @@ class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun setRatingSnoozed(id: Long, ratingSnoozed: Boolean) =
         notificationDao.setRatingSnoozed(id, ratingSnoozed)
+
+    override suspend fun updateShadeClassification(
+        id: Long,
+        classifiedPriority: Priority?,
+        ratingSnoozed: Boolean,
+    ) = notificationDao.updateShadeClassification(id, classifiedPriority, ratingSnoozed)
 
     override suspend fun clearRatingSnoozedByKey(notificationKey: String) =
         notificationDao.clearRatingSnoozedByKey(notificationKey)

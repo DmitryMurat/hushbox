@@ -1326,4 +1326,89 @@ class NotificationIngestionUseCaseTest {
         assertEquals(emptyList<NotificationEventType>(), database.notificationEventDao().observeFor(stored.id).first().map { it.eventType })
     }
 
+    @Test
+    fun `persist updates classifiedPriority to LOW when a snoozed repost merges into an IMPORTANT row`() = runTest {
+        // Регресс: первый пост того же ключа/текста ушёл во «Важные» (classifiedPriority = IMPORTANT),
+        // повторный пост после смахивания усыпляется рейтингом (SNOOZE, LOW) и склеивается в ту же
+        // строку через upsert — classifiedPriority должен обновиться на LOW, иначе карточка с
+        // ratingSnoozed = true попадёт во вкладку «Важные» вместе с иконкой восстановления.
+        val first = useCase.decide(
+            notificationKey = "key-repost",
+            packageName = "ru.setka",
+            channelId = "fcm_fallback_notification_channel",
+            postedAt = 1_000,
+            title = "Новая вакансия",
+            text = "Посмотрите подборку",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        assertEquals(Priority.IMPORTANT, first.priority)
+        assertFalse(first.ratingSnoozed)
+        useCase.persist(first)
+
+        classifierDataRepository.incrementAffinityDismiss("ru.setka", "fcm_fallback_notification_channel", 1_500)
+
+        val second = useCase.decide(
+            notificationKey = "key-repost",
+            packageName = "ru.setka",
+            channelId = "fcm_fallback_notification_channel",
+            postedAt = 2_000,
+            title = "Новая вакансия",
+            text = "Посмотрите подборку",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_LOW,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        assertEquals(ShadeAction.SNOOZE, second.shadeAction)
+        assertEquals(Priority.LOW, second.priority)
+        assertTrue(second.ratingSnoozed)
+        useCase.persist(second)
+
+        val stored = repository.observeAll().first().single()
+        assertEquals(Priority.LOW, stored.classifiedPriority)
+        assertTrue(stored.ratingSnoozed)
+        assertTrue(stored.score!! < NotificationClassifier.LOW_SCORE_THRESHOLD)
+    }
+
+    @Test
+    fun `persist clears stale ratingSnoozed when a visible IMPORTANT repost merges into a snoozed row`() = runTest {
+        val existingId = repository.upsert(
+            NotificationEntity(
+                notificationKey = "key-repost-visible",
+                packageName = "ru.setka",
+                title = "Новое сообщение",
+                text = "Привет",
+                postedAt = 1_000,
+                classifiedPriority = Priority.LOW,
+                ratingSnoozed = true,
+                score = 0.2,
+            ),
+        )
+
+        val decision = useCase.decide(
+            notificationKey = "key-repost-visible",
+            packageName = "ru.setka",
+            channelId = "fcm_fallback_notification_channel",
+            postedAt = 2_000,
+            title = "Новое сообщение",
+            text = "Привет",
+            isSystemNotification = false,
+            channelImportance = NotificationManager.IMPORTANCE_HIGH,
+            rawRulePriority = null,
+            isCriticalPackage = false,
+        )
+        assertEquals(ShadeAction.LEAVE, decision.shadeAction)
+        assertEquals(Priority.IMPORTANT, decision.priority)
+        assertFalse(decision.ratingSnoozed)
+        useCase.persist(decision)
+
+        val stored = repository.observeAll().first().single()
+        assertEquals(existingId, stored.id)
+        assertEquals(Priority.IMPORTANT, stored.classifiedPriority)
+        assertFalse(stored.ratingSnoozed)
+    }
+
 }

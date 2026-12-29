@@ -258,6 +258,7 @@ class NotificationEnricher @Inject constructor(
             correctedPriority = correctedPriority,
             rulePriority = rulePriority,
             classifiedPriority = classifiedPriority,
+            ratingSnoozed = ratingSnoozed,
         )
         // Только для экрана отладки: во что превратился бы скор этого же уведомления по текущим
         // (уже обучившимся с момента появления) весам — сам priority выше от этого не зависит,

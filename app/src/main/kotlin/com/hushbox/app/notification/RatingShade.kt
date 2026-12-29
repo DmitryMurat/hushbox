@@ -44,15 +44,19 @@ internal fun storedPriorityForShade(modelPriority: Priority, action: ShadeAction
 /**
  * Вкладка читает снимок [storedPriorityForShade], а не сырой скор.
  * Первое ещё видимое LOW/MIN остаётся во «Важных»; коррекция и правило уже сидят в [scorePriority].
+ * Если уведомление усыплено рейтингом ([ratingSnoozed]), оно уже скрыто из шторки и не может
+ * считаться «ещё видимым» даже при устаревшем снимке [classifiedPriority].
  */
 internal fun listPriorityForShade(
     scorePriority: Priority,
     correctedPriority: Priority?,
     rulePriority: Priority?,
     classifiedPriority: Priority?,
+    ratingSnoozed: Boolean = false,
 ): Priority {
     if (scorePriority != Priority.LOW) return scorePriority
     if (correctedPriority != null || rulePriority != null) return scorePriority
+    if (ratingSnoozed) return Priority.LOW
     if (classifiedPriority == Priority.IMPORTANT) return Priority.IMPORTANT
     return scorePriority
 }

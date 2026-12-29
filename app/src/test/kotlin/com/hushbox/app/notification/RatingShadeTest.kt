@@ -63,4 +63,18 @@ class RatingShadeTest {
             ),
         )
     }
+
+    @Test
+    fun `a rating-snoozed notification stays hidden even if classifiedPriority is stale IMPORTANT`() {
+        assertEquals(
+            Priority.LOW,
+            listPriorityForShade(
+                scorePriority = Priority.LOW,
+                correctedPriority = null,
+                rulePriority = null,
+                classifiedPriority = Priority.IMPORTANT,
+                ratingSnoozed = true,
+            ),
+        )
+    }
 }

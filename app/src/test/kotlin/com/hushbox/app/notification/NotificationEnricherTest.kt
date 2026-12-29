@@ -88,6 +88,7 @@ class NotificationEnricherTest {
         correctedPriority: Priority? = null,
         classifiedPriority: Priority? = null,
         score: Double? = null,
+        ratingSnoozed: Boolean = false,
     ) = NotificationEntity(
         id = id,
         notificationKey = "key-$id",
@@ -99,6 +100,7 @@ class NotificationEnricherTest {
         correctedPriority = correctedPriority,
         classifiedPriority = classifiedPriority,
         score = score,
+        ratingSnoozed = ratingSnoozed,
     )
 
     private fun features(
@@ -226,6 +228,20 @@ class NotificationEnricherTest {
             ctx(enabledRules = listOf(allChannelsRule("com.example.app", Priority.LOW))),
             featureEntity,
         )
+
+        assertEquals(Priority.LOW, result.priority)
+    }
+
+    @Test
+    fun `a rating-snoozed low score stays hidden even when classifiedPriority is stale IMPORTANT`() {
+        val entity = notification(
+            score = 0.1,
+            classifiedPriority = Priority.IMPORTANT,
+            ratingSnoozed = true,
+        )
+        val featureEntity = features(channelImportance = NotificationManager.IMPORTANCE_DEFAULT)
+
+        val result = enricher.toListItem(entity, ctx(), featureEntity)
 
         assertEquals(Priority.LOW, result.priority)
     }

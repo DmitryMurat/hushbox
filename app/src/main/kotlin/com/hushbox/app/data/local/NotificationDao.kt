@@ -442,6 +442,22 @@ interface NotificationDao {
     @Query("UPDATE notifications SET ratingSnoozed = :ratingSnoozed WHERE id = :id")
     suspend fun setRatingSnoozed(id: Long, ratingSnoozed: Boolean)
 
+    /**
+     * Синхронизирует снимок приоритета и флаг [NotificationEntity.ratingSnoozed] после склейки
+     * в [upsert]: иначе повторный пост, уже усыплённый рейтингом, оставлял старый
+     * `classifiedPriority = IMPORTANT` при `ratingSnoozed = 1` (и наоборот).
+     * Ручную коррекцию ([NotificationEntity.correctedPriority]) не затираем.
+     */
+    @Query(
+        """
+        UPDATE notifications
+        SET classifiedPriority = CASE WHEN correctedPriority IS NULL THEN :classifiedPriority ELSE classifiedPriority END,
+            ratingSnoozed = :ratingSnoozed
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateShadeClassification(id: Long, classifiedPriority: Priority?, ratingSnoozed: Boolean)
+
     @Query("UPDATE notifications SET ratingSnoozed = 0 WHERE notificationKey = :notificationKey AND ratingSnoozed = 1")
     suspend fun clearRatingSnoozedByKey(notificationKey: String)
 
